@@ -1,0 +1,31 @@
+---
+type: note
+status: active
+updated: 2026-10-10
+---
+
+# Glossary
+
+**One meaning per term.** Four people's agents will drift to four meanings unless this note
+pins each term down. Add terms as they come up. To change a definition, record the reason in
+[[Decisions]].
+
+| Term | Meaning |
+|---|---|
+| **Shared engineering state** | The one typed graph that both the human and the agent read and edit. It holds program structure and engineering context together |
+| **Node** | A thing in the graph. *Program* nodes: repository, module, file, function, test. *Engineering* nodes: objective, constraint, hypothesis, proposed change, comment, verification result |
+| **Edge** | A typed relation between nodes. There are four families: structural (`contains`), dependency (`calls`), verification (`verified-by`), and engineering (`modifies`) |
+| **Provenance** | Where a node or edge came from: *extracted* from code, an *agent* hypothesis, or a *human* judgment |
+| **Encode** | Code → graph. An extractor reads source and emits the graph. *Working definition, 2026-10-10* |
+| **Decode** | Graph → code. The agent reads the graph and writes code. *Working definition, 2026-10-10* |
+| **Serialization** | How the graph is written down: on disk (JSON in git), or in the agent's context (JSON, outline, or Mermaid, still to be tested). This is separate from encode and decode |
+| **Round trip** | Decode a graph G into code, then encode that code back into G′. The G vs. G′ diff measures graph–code fidelity |
+| **Toy app** | The small web app the first graph is built from. It is a test fixture, not the product |
+| **Reference graph** | A hand-drawn graph for a task, treated as ground truth |
+| **Project inception** | An eval setting: build a small web app starting from an empty graph. First priority |
+| **Scoped extension** | An eval setting: add one component to an existing small app and change nothing else. Only if time permits |
+| **B1 / B2 / D** | The eval conditions. **B1** is chat only. **B2** is chat plus a graph extracted from code. **D** is the full system, starting from the reference graph |
+
+---
+
+**Parent:** [[Doppelganger]]

@@ -1,0 +1,21 @@
+# OS / editor
+.DS_Store
+.vscode/
+.idea/
+
+# Dependencies and build output
+node_modules/
+dist/
+build/
+coverage/
+
+# Secrets: never commit API keys
+.env
+.env.*
+!.env.example
+
+# Obsidian: commit shared config, ignore per-person state
+vault/.obsidian/workspace.json
+vault/.obsidian/workspace-mobile.json
+vault/.obsidian/cache
+vault/.trash/

@@ -1,0 +1,23 @@
+---
+type: map
+status: active
+updated: 2026-10-10
+---
+
+# Decisions
+
+**One file per choice someone could reasonably undo.** This is how an agent learns that something
+was deliberate before it "fixes" it. Make one from `Templates/Decision Template.md`, number it,
+and add it to the list below in the same edit.
+
+`status` is `proposed`, `accepted`, or `superseded`. When a decision is superseded, link to the
+one that replaced it. Never delete it.
+
+## Decisions
+
+- [[0001 Team vault lives in the repo]]: `proposed`. The team's notes and task board are an
+  Obsidian vault in `vault/`, with one file per task.
+
+---
+
+**Parent:** [[Doppelganger]]

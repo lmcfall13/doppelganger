@@ -1,0 +1,75 @@
+filters:
+  and:
+    - file.inFolder("Tasks")
+    - 'type == "task"'
+
+formulas:
+  days_left: 'if(due, (date(due) - today()).days, "")'
+
+properties:
+  formula.days_left:
+    displayName: "Days left"
+  blocked_by:
+    displayName: "Blocked by"
+
+views:
+  - type: table
+    name: Board
+    filters:
+      and:
+        - 'status != "done"'
+    groupBy:
+      property: status
+      direction: ASC
+    order:
+      - file.name
+      - owner
+      - lane
+      - week
+      - due
+      - formula.days_left
+      - blocked_by
+  - type: table
+    name: By owner
+    filters:
+      and:
+        - 'status != "done"'
+    groupBy:
+      property: owner
+      direction: ASC
+    order:
+      - file.name
+      - status
+      - lane
+      - week
+      - due
+  - type: table
+    name: By week
+    groupBy:
+      property: week
+      direction: ASC
+    order:
+      - file.name
+      - status
+      - owner
+      - lane
+  - type: table
+    name: Blocked
+    filters:
+      and:
+        - 'status == "blocked"'
+    order:
+      - file.name
+      - owner
+      - blocked_by
+      - due
+  - type: table
+    name: Done
+    filters:
+      and:
+        - 'status == "done"'
+    order:
+      - file.name
+      - owner
+      - week
+      - file.mtime

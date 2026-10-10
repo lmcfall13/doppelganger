@@ -1,0 +1,23 @@
+---
+type: map
+status: active
+updated: 2026-10-10
+---
+
+# Log
+
+**What each person did, as history.** There is one file per person per ISO week, named
+`<week> <Name>.md` (`2026-W41 Luke.md`), so two people never edit the same file. Make one from
+`Templates/Log Template.md`. Each entry covers what was done, what is next, and what was
+surprising.
+
+The logs are the raw material for the checkpoint and the final report ([[Reports]]). Write the
+surprises down while they are fresh.
+
+## By week
+
+- **2026-W41:** [[2026-W41 Luke]]
+
+---
+
+**Parent:** [[Doppelganger]]
