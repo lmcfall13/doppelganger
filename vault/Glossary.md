@@ -1,7 +1,7 @@
 ---
 type: note
 status: active
-updated: 2026-10-10
+updated: 2026-10-11
 ---
 
 # Glossary
@@ -20,7 +20,7 @@ pins each term down. Add terms as they come up. To change a definition, record t
 | **Decode** | Graph → code. The agent reads the graph and writes code. *Working definition, 2026-10-10* |
 | **Serialization** | How the graph is written down: on disk (JSON in git), or in the agent's context (JSON, outline, or Mermaid, still to be tested). This is separate from encode and decode |
 | **Round trip** | Decode a graph G into code, then encode that code back into G′. The G vs. G′ diff measures graph–code fidelity |
-| **Toy app** | The small web app the first graph is built from. It is a test fixture, not the product |
+| **Toy app** | The multi-user todo app in `examples/todo-app/` (Expo client + Express server) that the first graph is built from. It is a test fixture, not the product |
 | **Reference graph** | A hand-drawn graph for a task, treated as ground truth |
 | **Project inception** | An eval setting: build a small web app starting from an empty graph. First priority |
 | **Scoped extension** | An eval setting: add one component to an existing small app and change nothing else. Only if time permits |

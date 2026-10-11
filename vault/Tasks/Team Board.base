@@ -1,23 +1,20 @@
 filters:
   and:
     - file.inFolder("Tasks")
-    - 'type == "task"'
-
+    - type == "task"
 formulas:
-  days_left: 'if(due, (date(due) - today()).days, "")'
-
+  days_left: if(due, (date(due) - today()).days, "")
 properties:
   formula.days_left:
-    displayName: "Days left"
+    displayName: Days left
   blocked_by:
-    displayName: "Blocked by"
-
+    displayName: Blocked by
 views:
   - type: table
     name: Board
     filters:
       and:
-        - 'status != "done"'
+        - status != "done"
     groupBy:
       property: status
       direction: ASC
@@ -33,7 +30,7 @@ views:
     name: By owner
     filters:
       and:
-        - 'status != "done"'
+        - status != "done"
     groupBy:
       property: owner
       direction: ASC
@@ -57,7 +54,7 @@ views:
     name: Blocked
     filters:
       and:
-        - 'status == "blocked"'
+        - status == "blocked"
     order:
       - file.name
       - owner
@@ -67,7 +64,7 @@ views:
     name: Done
     filters:
       and:
-        - 'status == "done"'
+        - status == "done"
     order:
       - file.name
       - owner

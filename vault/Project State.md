@@ -1,7 +1,7 @@
 ---
 type: state
 status: active
-updated: 2026-10-10
+updated: 2026-10-11
 ---
 
 # Project State
@@ -26,7 +26,7 @@ These block the code skeleton. Each one becomes a note in [[Decisions]] once it 
 |---|---|---|
 | 1 | Stack for the Doppelgänger tool | TypeScript monorepo, so the front end, extractor and tests share one schema type |
 | 2 | Stack for the target apps | **Toy app decided:** React Native + Node ([[0002 Toy app stack is React Native and Node]]). **Open:** whether the ten eval tasks use the same stack, plus the details in [[Toy App Spec]] |
-| 3 | Graph granularity in v0 | Repository → file → function/component. No statements yet |
+| 3 | Graph granularity in v0 (**next up**) | Repository → file → function/component. No statements yet |
 | 4 | Where the repo is hosted, and who owns it | **Decided:** `lmcfall13/doppelganger` (private). **Open:** adding teammates as collaborators |
 | 5 | Does everyone use Obsidian? | If not, the board degrades to plain markdown, which is still usable |
 | 6 | Tasks in this vault or in GitHub Issues | This vault ([[0001 Team vault lives in the repo]]) |
@@ -39,7 +39,9 @@ proposal's split is not authoritative.
 
 ### Graph and agent (back end)
 - Repo and vault initialized on 2026-10-10.
-- Toy app: the stack is decided. The feature set and setup are being brainstormed in [[Toy App Spec]].
+- **Toy app built** (2026-10-11) in `examples/todo-app/`, with 8 tests passing. [[Build the toy app]] is in `review`.
+- **Next: build the first graph from the toy app's code** (encode v0). [[Toy App Spec]] lists
+  what the graph should contain.
 
 ### Interface
 - Nothing recorded yet.
@@ -49,7 +51,7 @@ proposal's split is not authoritative.
 
 ## Blocked
 
-- The code skeleton is blocked on open decisions 1–3.
+- The Doppelgänger tool's own code (schema, encode, decode) is blocked on open decisions 1 and 3.
 
 ---
 

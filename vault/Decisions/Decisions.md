@@ -1,7 +1,7 @@
 ---
 type: map
 status: active
-updated: 2026-10-10
+updated: 2026-10-11
 ---
 
 # Decisions
@@ -18,7 +18,9 @@ one that replaced it. Never delete it.
 - [[0001 Team vault lives in the repo]]: `proposed`. The team's notes and task board are an
   Obsidian vault in `vault/`, with one file per task.
 - [[0002 Toy app stack is React Native and Node]]: `accepted`. The toy app is a React Native
-  client and a Node.js server. The details are open in [[Toy App Spec]].
+  client and a Node.js server.
+- [[0003 Toy app setup]]: `accepted`. Expo with a web target, React Navigation (not Expo
+  Router), Express, an in-memory store, TypeScript, and code before graph.
 
 ---
 

@@ -16,5 +16,18 @@
   "canvas": true,
   "daily-notes": false,
   "sync": false,
-  "publish": false
+  "publish": false,
+  "footnotes": false,
+  "note-composer": true,
+  "slash-command": false,
+  "editor-status": true,
+  "bookmarks": true,
+  "markdown-importer": false,
+  "zk-prefixer": false,
+  "random-note": false,
+  "word-count": true,
+  "slides": false,
+  "audio-recorder": false,
+  "workspaces": false,
+  "webviewer": false
 }

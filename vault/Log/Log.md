@@ -1,7 +1,7 @@
 ---
 type: map
 status: active
-updated: 2026-10-10
+updated: 2026-10-11
 ---
 
 # Log
@@ -16,6 +16,7 @@ surprises down while they are fresh.
 
 ## By week
 
+- **2026-W42:** [[2026-W42 Luke]]
 - **2026-W41:** [[2026-W41 Luke]]
 
 ---

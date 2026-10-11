@@ -1,15 +1,19 @@
 ---
 type: spec
-status: draft
-updated: 2026-10-10
+status: active
+updated: 2026-10-11
 ---
 
 # Toy App Spec
 
 **The toy app is a test fixture for the graph, not a product.** The question is not "what app is
 useful?" but "what code lets us test every graph feature, while staying small enough to draw by
-hand?" Stack: React Native and Node ([[0002 Toy app stack is React Native and Node]]). This is a
-brainstorm from 2026-10-10 and nothing is agreed.
+hand?" Stack: React Native and Node ([[0002 Toy app stack is React Native and Node]]). Setup:
+[[0003 Toy app setup]].
+
+**Built on 2026-10-11** in `examples/todo-app/`, as the multi-user todo app below. The "Where each
+feature lives" section maps every graph feature to the file that contains it. The "Open choices"
+table is kept as the record of what was weighed.
 
 ## Design rules for a fixture
 
@@ -58,7 +62,26 @@ features:
 **Held back as extension tasks:** due dates, tags or filters, todos shared between users, and
 swapping the storage backend.
 
-## Open choices
+## Where each feature lives
+
+Paths are relative to `examples/todo-app/`. This is the checklist the first extracted graph gets
+compared against.
+
+| Graph feature | Where it lives |
+|---|---|
+| Three subsystems | `mobile/`, `server/`, `shared/` |
+| Call chain | `server/src/routes/todoRoutes.ts` → `services/todoService.ts` → `store/memoryStore.ts` |
+| Component tree | `TodoListScreen` → `AddTodoForm`, `TodoItem`. `StatsScreen` → `StatRow` |
+| Client → server | `mobile/src/api/client.ts`, one function per route, matched to `server/src/routes/*` |
+| Shared types | `shared/src/types.ts`, imported by both sides |
+| Cross-package call | `StatsScreen` → `computeStats` in `shared/src/stats.ts` |
+| Client state | `mobile/src/state/TodosContext.tsx`, read by both screens |
+| Navigation | `mobile/src/navigation/RootNavigator.tsx`, plus `navigate('Stats')` in `TodoListScreen` |
+| Middleware | `server/src/middleware/requireAuth.ts`, mounted in `todoRoutes.ts` |
+| **Access rule (constraint)** | Enforced in `findOwnedTodo` in `server/src/services/todoService.ts`. Verified by `server/test/accessRules.test.ts` |
+| Tests | `shared/test/stats.test.ts`, `server/test/todos.test.ts`, `server/test/accessRules.test.ts` |
+
+## Open choices (settled in [[0003 Toy app setup]])
 
 | Choice | Options | Leaning | Why |
 |---|---|---|---|
@@ -71,7 +94,10 @@ swapping the storage backend.
 
 ## Graph first or code first?
 
-**Proposal: draw the graph first.** Spend about 30 minutes drawing the toy app's graph, then build
+**Settled 2026-10-11: code first.** Luke chose to build the app and then build the graph from the
+code. The original proposal is kept below.
+
+**Original proposal: draw the graph first.** Spend about 30 minutes drawing the toy app's graph, then build
 the app to match it. This gives us three things:
 
 - **A spec** to build from.
