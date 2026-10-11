@@ -40,8 +40,8 @@ proposal's split is not authoritative.
 ### Graph and agent (back end)
 - Repo and vault initialized on 2026-10-10.
 - **Toy app built** (2026-10-11) in `examples/todo-app/`, with 8 tests passing. [[Build the toy app]] is in `review`.
-- **Next: build the first graph from the toy app's code** (encode v0). [[Toy App Spec]] lists
-  what the graph should contain.
+- **Next: build the first graph from the toy app's code** (encode v0). The approach is being
+  brainstormed in [[Encoder Spec]], and its five decisions are listed there.
 
 ### Interface
 - Nothing recorded yet.
