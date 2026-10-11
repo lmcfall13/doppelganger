@@ -25,9 +25,9 @@ These block the code skeleton. Each one becomes a note in [[Decisions]] once it 
 | # | Decision | Proposed |
 |---|---|---|
 | 1 | Stack for the Doppelgänger tool | TypeScript monorepo, so the front end, extractor and tests share one schema type |
-| 2 | Stack for the target apps | One fixed web stack for the toy app and all ten eval tasks |
+| 2 | Stack for the target apps | **Toy app decided:** React Native + Node ([[0002 Toy app stack is React Native and Node]]). **Open:** whether the ten eval tasks use the same stack, plus the details in [[Toy App Spec]] |
 | 3 | Graph granularity in v0 | Repository → file → function/component. No statements yet |
-| 4 | Where the repo is hosted, and who owns it | A shared GitHub repo |
+| 4 | Where the repo is hosted, and who owns it | **Decided:** `lmcfall13/doppelganger` (private). **Open:** adding teammates as collaborators |
 | 5 | Does everyone use Obsidian? | If not, the board degrades to plain markdown, which is still usable |
 | 6 | Tasks in this vault or in GitHub Issues | This vault ([[0001 Team vault lives in the repo]]) |
 | 7 | Which AI tools teammates use | Decides whether `AGENTS.md` and `CLAUDE.md` are enough |
@@ -38,7 +38,8 @@ Each area keeps its own section so edits do not collide. Who owns what is not se
 proposal's split is not authoritative.
 
 ### Graph and agent (back end)
-- Repo and vault initialized on 2026-10-10. No code yet: the stack is still open.
+- Repo and vault initialized on 2026-10-10.
+- Toy app: the stack is decided. The feature set and setup are being brainstormed in [[Toy App Spec]].
 
 ### Interface
 - Nothing recorded yet.

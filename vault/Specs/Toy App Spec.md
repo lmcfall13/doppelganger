@@ -1,0 +1,83 @@
+---
+type: spec
+status: draft
+updated: 2026-10-10
+---
+
+# Toy App Spec
+
+**The toy app is a test fixture for the graph, not a product.** The question is not "what app is
+useful?" but "what code lets us test every graph feature, while staying small enough to draw by
+hand?" Stack: React Native and Node ([[0002 Toy app stack is React Native and Node]]). This is a
+brainstorm from 2026-10-10 and nothing is agreed.
+
+## Design rules for a fixture
+
+1. **Every graph feature appears at least once, and only a few times.** If a node or edge kind
+   never appears, we can't test it. If it appears fifty times, we can't draw the graph by hand.
+2. **Hand-drawable size:** about 20 files, under about 1,000 lines, and roughly 50–80 nodes.
+3. **Edges are explicit in v0.** Prefer code where the relation is written down, such as
+   `app.get('/todos', listTodos)` or `navigation.navigate('Detail')`. Avoid framework magic
+   where it is implied, such as file-based routing. One deliberate implicit edge can come later
+   as a harder case.
+4. **Hold features back.** Whatever we don't build becomes a *scoped extension* eval task (add
+   one screen or data source and change nothing else). The app should leave obvious room for them.
+
+## What the graph needs the app to contain
+
+| Graph feature | What the app needs | Example |
+|---|---|---|
+| Hierarchy (`contains`) at three levels | Two subsystems plus a shared package | `mobile/`, `server/`, `shared/` |
+| Imports and calls | A call chain more than one hop deep | route → service → store |
+| Component tree (`renders`) | Screens made from small components | `TodoListScreen` → `TodoItem` |
+| **Client → server (across the network)** | API client functions matched to server routes | `api.getTodos()` → `GET /todos` |
+| Shared data types | One type used on both sides | `Todo` in `shared/types.ts` |
+| Client state | One store or hook that several components read | `useTodos()` |
+| Navigation | Two or three screens with explicit navigation | List → Detail |
+| Tests (`tests`, `verified-by`) | Server route tests and one pure-logic unit test | `todos.test.ts` |
+| **Constraint nodes** (engineering state) | An access rule enforced in one place | "users see only their own todos" → auth middleware |
+
+The two rows in bold are the interesting ones. **Client → server edges** are invisible to plain
+import analysis. **The access rule** gives us a real engineering node that can link to the code
+enforcing it and the test checking it. The proposal also asks for access-rule tests.
+
+## Candidate app: multi-user todo list
+
+The structure is familiar to everyone, so a hand-drawn graph is easy to check. The **must-have**
+features:
+
+1. **Stub login.** Enter a username and get a token. No real auth. This provides the middleware
+   and the access rule.
+2. **Todo list screen.** Fetch the current user's todos. This exercises client → server, state,
+   and `renders`.
+3. **Add, toggle and delete.** This gives three write routes, each going route → service → store.
+4. **Stats or detail screen.** This adds navigation, plus one pure function (for example
+   `computeStats`) to give the call graph some depth.
+5. **Tests.** Route tests, an access-rule test, and a unit test of the pure function.
+
+**Held back as extension tasks:** due dates, tags or filters, todos shared between users, and
+swapping the storage backend.
+
+## Open choices
+
+| Choice | Options | Leaning | Why |
+|---|---|---|---|
+| React Native setup | Expo vs. bare | **Expo, with a web target** | The web build keeps Playwright usable for the eval harness |
+| Navigation | React Navigation vs. Expo Router | **React Navigation** | Explicit `navigate()` calls are visible edges. Expo Router's file-based routes are implied |
+| Server framework | Express vs. Fastify vs. plain `http` | **Express** | Explicit route registration. It is also the framework models write most reliably, which matters for decode |
+| Storage | In-memory vs. SQLite vs. JSON file | **In-memory behind a `store` module** | Smallest graph. Swapping in SQLite later is a ready-made extension task |
+| Language | TypeScript vs. JavaScript | **TypeScript** | Shared types give the cross-boundary data edges |
+| Scope of the stack | Toy app only, or all ten eval tasks too | **Ask the group** | It decides whether the eval harness is web-based |
+
+## Graph first or code first?
+
+**Proposal: draw the graph first.** Spend about 30 minutes drawing the toy app's graph, then build
+the app to match it. This gives us three things:
+
+- **A spec** to build from.
+- **A dry run of condition D**, which starts from a reference graph.
+- **Ground truth** for encode: extract the built app, then diff the result against the drawing.
+
+---
+
+**Parent:** [[Specs]]

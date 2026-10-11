@@ -21,6 +21,7 @@ shape. This vault owns the reasons. The rules for writing here are in `AGENTS.md
 | Map | What goes there |
 |---|---|
 | [[Tasks]] | Every piece of work someone owns. One file per task, found by query |
+| [[Specs]] | What we are building, before we build it: requirements, open choices, and what done means |
 | [[Decisions]] | One file per choice someone could reasonably undo: context, choice, alternatives |
 | [[Log]] | What each person did, one file per person per ISO week |
 | [[Meetings]] | One note per team meeting. Each one turns into decisions and tasks |

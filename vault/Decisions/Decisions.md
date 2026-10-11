@@ -17,6 +17,8 @@ one that replaced it. Never delete it.
 
 - [[0001 Team vault lives in the repo]]: `proposed`. The team's notes and task board are an
   Obsidian vault in `vault/`, with one file per task.
+- [[0002 Toy app stack is React Native and Node]]: `accepted`. The toy app is a React Native
+  client and a Node.js server. The details are open in [[Toy App Spec]].
 
 ---
 
