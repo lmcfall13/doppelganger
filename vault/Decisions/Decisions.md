@@ -1,7 +1,7 @@
 ---
 type: map
 status: active
-updated: 2026-10-11
+updated: 2026-10-20
 ---
 
 # Decisions
@@ -21,6 +21,8 @@ one that replaced it. Never delete it.
   client and a Node.js server.
 - [[0003 Toy app setup]]: `accepted`. Expo with a web target, React Navigation (not Expo
   Router), Express, an in-memory store, TypeScript, and code before graph.
+- [[0004 Work splits into encode and decode pairs]]: `accepted`. Luke and Urja on decode
+  (graph → code), Tim and Jerry on encode (code → graph), the toy app as the shared baseline.
 
 ---
 

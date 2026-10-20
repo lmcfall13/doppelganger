@@ -1,7 +1,7 @@
 ---
 type: state
 status: active
-updated: 2026-10-11
+updated: 2026-10-20
 ---
 
 # Project State
@@ -34,20 +34,23 @@ These block the code skeleton. Each one becomes a note in [[Decisions]] once it 
 
 ## In flight
 
-Each area keeps its own section so edits do not collide. Who owns what is not settled yet. The
-proposal's split is not authoritative.
+**Since [[Meeting 2026-10-14]] the work is split into two pairs**
+([[0004 Work splits into encode and decode pairs]]). Both target the **top two abstraction levels**
+first, using the toy app as the shared baseline. **Full-team check-in: Tue Oct 20, after class.**
+**Checkpoint presentation: Tue Oct 27** (outline on Canvas).
 
-### Graph and agent (back end)
-- Repo and vault initialized on 2026-10-10.
+### Encode: code → graph (Tim, Jerry)
 - **Toy app built** (2026-10-11) in `examples/todo-app/`, with 8 tests passing. [[Build the toy app]] is in `review`.
-- **Next: build the first graph from the toy app's code** (encode v0). The approach is being
-  brainstormed in [[Encoder Spec]], and its five decisions are listed there.
+- **Next:** [[Build encode v0 for agents and users]] and [[Set up encode and decode evals]].
+  [[Encoder Spec]] is Luke's earlier brainstorm, with five open decisions. It is a starting point.
 
-### Interface
-- Nothing recorded yet.
-
-### Evaluation
-- Nothing recorded yet.
+### Decode: graph → code (Luke, Urja)
+- **Next:** [[Vibe code a graph editor and define the top two levels]],
+  [[Explore how users build a graph]], [[Review startup interfaces for graph editors]].
+- **Open design questions:** what the top two levels are, what fields a node carries, whether
+  the user ever types natural language (Luke wants a visual editor, not a chat box), and who the
+  user is.
+- **Graph editor mockups** started 2026-10-20 (Luke).
 
 ## Blocked
 

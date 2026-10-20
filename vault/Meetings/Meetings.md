@@ -1,7 +1,7 @@
 ---
 type: map
 status: active
-updated: 2026-10-10
+updated: 2026-10-20
 ---
 
 # Meetings
@@ -13,7 +13,8 @@ choices go in [[Decisions]], work goes in [[Tasks]], and changes to the week's g
 
 ## Meetings
 
-None recorded yet.
+- [[Meeting 2026-10-14]]: the team split into encode and decode pairs and took on a graph →
+  code direction.
 
 ---
 
