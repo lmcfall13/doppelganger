@@ -1,6 +1,6 @@
 ---
 type: task
-status: todo
+status: doing
 owner: luke
 lane: interface
 week: 2026-W42
@@ -19,6 +19,12 @@ updated: 2026-10-20
 ## Notes
 
 - **2026-10-14:** Assigned at [[Meeting 2026-10-14]]. Pairs with Urja. Luke called the levels a design problem that needs exploration first. Jerry's starting suggestion for the top level: front end, back end, services, database.
+
+- **2026-10-20:** First mid-fi mockup in the Figma file *CS329 Designs*
+  (https://www.figma.com/design/Cnm7ZX6AyCYIAWWjVZ1HmA/CS329-Designs), frame
+  `L1 · To-do screen + system graph`. It shows the app on the left and the Level 1 graph (Frontend →
+  API → Services → Data, plus Shared types). Pressing Add in the app highlights its path through every
+  node. **Not yet decided:** whether these four are the real top level.
 
 ---
 

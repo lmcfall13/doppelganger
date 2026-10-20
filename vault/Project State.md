@@ -50,7 +50,8 @@ first, using the toy app as the shared baseline. **Full-team check-in: Tue Oct 2
 - **Open design questions:** what the top two levels are, what fields a node carries, whether
   the user ever types natural language (Luke wants a visual editor, not a chat box), and who the
   user is.
-- **Graph editor mockups** started 2026-10-20 (Luke).
+- **Graph editor mockups** started 2026-10-20 (Luke) in the Figma file *CS329 Designs*. First frame:
+  the to-do screen beside the Level 1 graph, with the Add button's path traced.
 
 ## Blocked
 
