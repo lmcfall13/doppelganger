@@ -27,6 +27,15 @@ updated: 2026-10-20
   bare-bones: the My todos screen beside a graph for saving a new to-do. The App side has Add button,
   Send to backend and Show list. The Backend side has Save to-do and To-do list.
 
+- **2026-10-20 (later):** Luke changed nodes to **typed ports**. Each port is a dot plus a label,
+  with inputs on the left and outputs on the right. The dot's color is the data type: magenta for
+  string, blue for JSON, green for int, gray for untyped. Wires are straight lines in the type's
+  color with the type name above them. The full loop is now drawn: OnClick → POST Request
+  (payload + metadata) → Save to-do → To-do list, and Save to-do's `response` → Split
+  (status / payload / metadata) → Response Received → Add to list → the end-state phone, which
+  shows the new row. A dashed **Await** arrow marks where the app waits for the server.
+  **Open:** Split's `status` output goes nowhere yet.
+
 ---
 
 **Parent:** [[Tasks]]
