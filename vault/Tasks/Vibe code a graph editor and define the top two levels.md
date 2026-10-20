@@ -34,7 +34,10 @@ updated: 2026-10-20
   (payload + metadata) → Save to-do → To-do list, and Save to-do's `response` → Split
   (status / payload / metadata) → Response Received → Add to list → the end-state phone, which
   shows the new row. A dashed **Await** arrow marks where the app waits for the server.
-  **Open:** Split's `status` output goes nowhere yet.
+  Split's `status` (int) now feeds an **If / else** node with cases 200–299, 404 and else. Success
+  triggers Response Received, which then runs Add to list. 404 and else trigger **Show error**,
+  which links to a third phone, **Error App State**, showing an "Error" pop-up. **Trigger wires**
+  (control flow, not data) are black lines with black triangle ports.
 
 ---
 
