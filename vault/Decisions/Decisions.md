@@ -23,6 +23,8 @@ one that replaced it. Never delete it.
   Router), Express, an in-memory store, TypeScript, and code before graph.
 - [[0004 Work splits into encode and decode pairs]]: `accepted`. Luke and Urja on decode
   (graph → code), Tim and Jerry on encode (code → graph), the toy app as the shared baseline.
+- [[0005 Decode work does not read the toy app code]]: `accepted`. The graph → code side may use
+  the app's screens, never its code.
 
 ---
 
