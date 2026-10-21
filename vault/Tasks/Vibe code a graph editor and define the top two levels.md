@@ -43,6 +43,11 @@ updated: 2026-10-20
   left it takes the server's `response` (JSON) and a `run` trigger from POST Request's new `sent`
   output. On the right it outputs `response` to Split. Async waits are now nodes, not annotations.
 
+- **2026-10-20 (later):** There are two additions. First, an unwired alternative stacked node (POST
+  Request and Await in one node). Second, a **state node**, `Current state`, gray like the app-state
+  panels. It brings the current screen in as an input (`list view`), and Add to list now has a `list`
+  input, so it has something to add to. A transition reads as (current state + event) → next state.
+
 ---
 
 **Parent:** [[Tasks]]
