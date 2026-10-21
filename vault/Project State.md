@@ -47,7 +47,9 @@ first, using the toy app as the shared baseline. **Full-team check-in: Tue Oct 2
 ### Decode: graph → code (Luke, Urja)
 - **Next:** [[Vibe code a graph editor and define the top two levels]],
   [[Explore how users build a graph]], [[Review startup interfaces for graph editors]].
-- **Open design questions:** what the top two levels are, what fields a node carries, whether
+- **Levels named (2026-10-20):** Level 1 = app states (screens), Level 2 = transition logic
+  between them ([[0006 Level 1 is app states and Level 2 is transition logic]]).
+- **Open design questions:** what fields a node carries, whether
   the user ever types natural language (Luke wants a visual editor, not a chat box), and who the
   user is.
 - **Graph editor mockups** started 2026-10-20 (Luke) in the Figma file *CS329 Designs*. They are

@@ -18,7 +18,7 @@ pins each term down. Add terms as they come up. To change a definition, record t
 | **Provenance** | Where a node or edge came from: *extracted* from code, an *agent* hypothesis, or a *human* judgment |
 | **Encode** | Code → graph. An extractor reads source and emits the graph. Also said as "code to graph". *Working definition, 2026-10-10* |
 | **Decode** | Graph → code. The agent reads the graph and writes code. Also said as "graph to code". *Working definition, 2026-10-10* |
-| **Abstraction level** | How far a view of the graph is from the code. The bottom levels sit closest to code (files, functions, calls) and are extracted. The top levels are human-designed, for example front end / back end / services / database. **The top two are not named yet** ([[Meeting 2026-10-14]]) |
+| **Abstraction level** | How far a view of the graph is from the code. The bottom levels sit closest to code (files, functions, calls) and are extracted. The top levels are human-designed, for example front end / back end / services / database. **For decode, Level 1 = app states (screens), Level 2 = transition logic between two states** ([[0006 Level 1 is app states and Level 2 is transition logic]]) |
 | **Serialization** | How the graph is written down: on disk (JSON in git), or in the agent's context (JSON, outline, or Mermaid, still to be tested). This is separate from encode and decode |
 | **Round trip** | Decode a graph G into code, then encode that code back into G′. The G vs. G′ diff measures graph–code fidelity |
 | **Toy app** | The multi-user todo app in `examples/todo-app/` (Expo client + Express server) that the first graph is built from. It is a test fixture, not the product |

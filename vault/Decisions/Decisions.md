@@ -25,6 +25,8 @@ one that replaced it. Never delete it.
   (graph → code), Tim and Jerry on encode (code → graph), the toy app as the shared baseline.
 - [[0005 Decode work does not read the toy app code]]: `accepted`. The graph → code side may use
   the app's screens, never its code.
+- [[0006 Level 1 is app states and Level 2 is transition logic]]: `accepted`. For decode, Level 1
+  is the app's screens and Level 2 is the node graph between two of them.
 
 ---
 
