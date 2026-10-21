@@ -39,6 +39,10 @@ updated: 2026-10-20
   which links to a third phone, **Error App State**, showing an "Error" pop-up. **Trigger wires**
   (control flow, not data) are black lines with black triangle ports.
 
+- **2026-10-20 (later):** The dashed Await arrow is now an **Await** node with a clock icon. On the
+  left it takes the server's `response` (JSON) and a `run` trigger from POST Request's new `sent`
+  output. On the right it outputs `response` to Split. Async waits are now nodes, not annotations.
+
 ---
 
 **Parent:** [[Tasks]]
