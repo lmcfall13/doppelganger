@@ -27,6 +27,8 @@ one that replaced it. Never delete it.
   the app's screens, never its code.
 - [[0006 Level 1 is app states and Level 2 is transition logic]]: `accepted`. For decode, Level 1
   is the app's screens and Level 2 is the node graph between two of them.
+- [[0007 Level 2 nodes target screen elements]]: `accepted`. Nodes point at what the user sees,
+  for example `My todos › list`. Each element declares its state binding once, on its screen.
 
 ---
 
