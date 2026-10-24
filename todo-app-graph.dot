@@ -1,0 +1,195 @@
+digraph contains {
+  rankdir=LR;
+  compound=true;
+  ranksep=0.6; nodesep=0.12;
+  bgcolor="white";
+  node [shape=box, style="rounded,filled", fontname="Menlo", fontsize=11, height=0.3, margin="0.12,0.04"];
+  edge [color="#9ca3af", arrowsize=0.6];
+  "repository" [label="todo-app/", tooltip="repository", fillcolor="#eef2ff", color="#6366f1", fontcolor="#6366f1", penwidth=1.5, fontname="Menlo Bold"];
+  "file:README.md" [label="README.md", tooltip="file:README.md", fillcolor="#e5e7eb", color="#9ca3af", fontcolor="#111827"];
+  "dir:mobile" [label="mobile/", tooltip="dir:mobile", fillcolor="#ecfdf5", color="#10b981", fontcolor="#10b981", penwidth=1.5, fontname="Menlo Bold"];
+  "file:mobile/.gitignore" [label=".gitignore", tooltip="file:mobile/.gitignore", fillcolor="#f3f4f6", color="#9ca3af", fontcolor="#111827"];
+  "file:mobile/AGENTS.md" [label="AGENTS.md", tooltip="file:mobile/AGENTS.md", fillcolor="#e5e7eb", color="#9ca3af", fontcolor="#111827"];
+  "file:mobile/app.json" [label="app.json", tooltip="file:mobile/app.json", fillcolor="#fef9c3", color="#9ca3af", fontcolor="#111827"];
+  "file:mobile/package.json" [label="package.json", tooltip="file:mobile/package.json", fillcolor="#fef9c3", color="#9ca3af", fontcolor="#111827"];
+  "file:mobile/tsconfig.json" [label="tsconfig.json", tooltip="file:mobile/tsconfig.json", fillcolor="#fef9c3", color="#9ca3af", fontcolor="#111827"];
+  "dir:mobile/assets" [label="assets/", tooltip="dir:mobile/assets", fillcolor="#fff7ed", color="#f97316", fontcolor="#f97316", penwidth=1.5, fontname="Menlo Bold"];
+  "file:mobile/assets/android-icon-background.png" [label="android-icon-background.png", tooltip="file:mobile/assets/android-icon-background.png", fillcolor="#fce7f3", color="#9ca3af", fontcolor="#111827"];
+  "file:mobile/assets/android-icon-foreground.png" [label="android-icon-foreground.png", tooltip="file:mobile/assets/android-icon-foreground.png", fillcolor="#fce7f3", color="#9ca3af", fontcolor="#111827"];
+  "file:mobile/assets/android-icon-monochrome.png" [label="android-icon-monochrome.png", tooltip="file:mobile/assets/android-icon-monochrome.png", fillcolor="#fce7f3", color="#9ca3af", fontcolor="#111827"];
+  "file:mobile/assets/favicon.png" [label="favicon.png", tooltip="file:mobile/assets/favicon.png", fillcolor="#fce7f3", color="#9ca3af", fontcolor="#111827"];
+  "file:mobile/assets/icon.png" [label="icon.png", tooltip="file:mobile/assets/icon.png", fillcolor="#fce7f3", color="#9ca3af", fontcolor="#111827"];
+  "file:mobile/assets/splash-icon.png" [label="splash-icon.png", tooltip="file:mobile/assets/splash-icon.png", fillcolor="#fce7f3", color="#9ca3af", fontcolor="#111827"];
+  "dir:mobile/src" [label="src/", tooltip="dir:mobile/src", fillcolor="#fff7ed", color="#f97316", fontcolor="#f97316", penwidth=1.5, fontname="Menlo Bold"];
+  "dir:mobile/src/api" [label="api/", tooltip="dir:mobile/src/api", fillcolor="#fdf2f8", color="#ec4899", fontcolor="#ec4899", penwidth=1.5, fontname="Menlo Bold"];
+  "dir:mobile/src/components" [label="components/", tooltip="dir:mobile/src/components", fillcolor="#fdf2f8", color="#ec4899", fontcolor="#ec4899", penwidth=1.5, fontname="Menlo Bold"];
+  "dir:mobile/src/navigation" [label="navigation/", tooltip="dir:mobile/src/navigation", fillcolor="#fdf2f8", color="#ec4899", fontcolor="#ec4899", penwidth=1.5, fontname="Menlo Bold"];
+  "dir:mobile/src/screens" [label="screens/", tooltip="dir:mobile/src/screens", fillcolor="#fdf2f8", color="#ec4899", fontcolor="#ec4899", penwidth=1.5, fontname="Menlo Bold"];
+  "dir:mobile/src/state" [label="state/", tooltip="dir:mobile/src/state", fillcolor="#fdf2f8", color="#ec4899", fontcolor="#ec4899", penwidth=1.5, fontname="Menlo Bold"];
+  "dir:server" [label="server/", tooltip="dir:server", fillcolor="#ecfdf5", color="#10b981", fontcolor="#10b981", penwidth=1.5, fontname="Menlo Bold"];
+  "file:server/package.json" [label="package.json", tooltip="file:server/package.json", fillcolor="#fef9c3", color="#9ca3af", fontcolor="#111827"];
+  "file:server/tsconfig.json" [label="tsconfig.json", tooltip="file:server/tsconfig.json", fillcolor="#fef9c3", color="#9ca3af", fontcolor="#111827"];
+  "dir:server/src" [label="src/", tooltip="dir:server/src", fillcolor="#fff7ed", color="#f97316", fontcolor="#f97316", penwidth=1.5, fontname="Menlo Bold"];
+  "dir:server/src/middleware" [label="middleware/", tooltip="dir:server/src/middleware", fillcolor="#fdf2f8", color="#ec4899", fontcolor="#ec4899", penwidth=1.5, fontname="Menlo Bold"];
+  "dir:server/src/routes" [label="routes/", tooltip="dir:server/src/routes", fillcolor="#fdf2f8", color="#ec4899", fontcolor="#ec4899", penwidth=1.5, fontname="Menlo Bold"];
+  "dir:server/src/services" [label="services/", tooltip="dir:server/src/services", fillcolor="#fdf2f8", color="#ec4899", fontcolor="#ec4899", penwidth=1.5, fontname="Menlo Bold"];
+  "dir:server/src/store" [label="store/", tooltip="dir:server/src/store", fillcolor="#fdf2f8", color="#ec4899", fontcolor="#ec4899", penwidth=1.5, fontname="Menlo Bold"];
+  "dir:server/test" [label="test/", tooltip="dir:server/test", fillcolor="#fff7ed", color="#f97316", fontcolor="#f97316", penwidth=1.5, fontname="Menlo Bold"];
+  "dir:shared" [label="shared/", tooltip="dir:shared", fillcolor="#ecfdf5", color="#10b981", fontcolor="#10b981", penwidth=1.5, fontname="Menlo Bold"];
+  "file:shared/package.json" [label="package.json", tooltip="file:shared/package.json", fillcolor="#fef9c3", color="#9ca3af", fontcolor="#111827"];
+  "file:shared/tsconfig.json" [label="tsconfig.json", tooltip="file:shared/tsconfig.json", fillcolor="#fef9c3", color="#9ca3af", fontcolor="#111827"];
+  "dir:shared/src" [label="src/", tooltip="dir:shared/src", fillcolor="#fff7ed", color="#f97316", fontcolor="#f97316", penwidth=1.5, fontname="Menlo Bold"];
+  "dir:shared/test" [label="test/", tooltip="dir:shared/test", fillcolor="#fff7ed", color="#f97316", fontcolor="#f97316", penwidth=1.5, fontname="Menlo Bold"];
+  subgraph cluster_ts_0 {
+    label=".ts / .tsx (2)"; labeljust=l; fontname="Menlo"; fontsize=10; fontcolor="#3b82f6";
+    style="rounded,dashed"; color="#60a5fa"; bgcolor="#f8fbff";
+    "file:mobile/App.tsx" [label="App.tsx", tooltip="file:mobile/App.tsx", fillcolor="#dbeafe", color="#9ca3af", fontcolor="#111827"];
+    "file:mobile/index.ts" [label="index.ts", tooltip="file:mobile/index.ts", fillcolor="#dbeafe", color="#9ca3af", fontcolor="#111827"];
+  }
+  subgraph cluster_ts_1 {
+    label=".ts / .tsx (1)"; labeljust=l; fontname="Menlo"; fontsize=10; fontcolor="#3b82f6";
+    style="rounded,dashed"; color="#60a5fa"; bgcolor="#f8fbff";
+    "file:mobile/src/config.ts" [label="config.ts", tooltip="file:mobile/src/config.ts", fillcolor="#dbeafe", color="#9ca3af", fontcolor="#111827"];
+  }
+  subgraph cluster_ts_2 {
+    label=".ts / .tsx (1)"; labeljust=l; fontname="Menlo"; fontsize=10; fontcolor="#3b82f6";
+    style="rounded,dashed"; color="#60a5fa"; bgcolor="#f8fbff";
+    "file:mobile/src/api/client.ts" [label="client.ts", tooltip="file:mobile/src/api/client.ts", fillcolor="#dbeafe", color="#9ca3af", fontcolor="#111827"];
+  }
+  subgraph cluster_ts_3 {
+    label=".ts / .tsx (3)"; labeljust=l; fontname="Menlo"; fontsize=10; fontcolor="#3b82f6";
+    style="rounded,dashed"; color="#60a5fa"; bgcolor="#f8fbff";
+    "file:mobile/src/components/AddTodoForm.tsx" [label="AddTodoForm.tsx", tooltip="file:mobile/src/components/AddTodoForm.tsx", fillcolor="#dbeafe", color="#9ca3af", fontcolor="#111827"];
+    "file:mobile/src/components/StatRow.tsx" [label="StatRow.tsx", tooltip="file:mobile/src/components/StatRow.tsx", fillcolor="#dbeafe", color="#9ca3af", fontcolor="#111827"];
+    "file:mobile/src/components/TodoItem.tsx" [label="TodoItem.tsx", tooltip="file:mobile/src/components/TodoItem.tsx", fillcolor="#dbeafe", color="#9ca3af", fontcolor="#111827"];
+  }
+  subgraph cluster_ts_4 {
+    label=".ts / .tsx (2)"; labeljust=l; fontname="Menlo"; fontsize=10; fontcolor="#3b82f6";
+    style="rounded,dashed"; color="#60a5fa"; bgcolor="#f8fbff";
+    "file:mobile/src/navigation/RootNavigator.tsx" [label="RootNavigator.tsx", tooltip="file:mobile/src/navigation/RootNavigator.tsx", fillcolor="#dbeafe", color="#9ca3af", fontcolor="#111827"];
+    "file:mobile/src/navigation/types.ts" [label="types.ts", tooltip="file:mobile/src/navigation/types.ts", fillcolor="#dbeafe", color="#9ca3af", fontcolor="#111827"];
+  }
+  subgraph cluster_ts_5 {
+    label=".ts / .tsx (3)"; labeljust=l; fontname="Menlo"; fontsize=10; fontcolor="#3b82f6";
+    style="rounded,dashed"; color="#60a5fa"; bgcolor="#f8fbff";
+    "file:mobile/src/screens/LoginScreen.tsx" [label="LoginScreen.tsx", tooltip="file:mobile/src/screens/LoginScreen.tsx", fillcolor="#dbeafe", color="#9ca3af", fontcolor="#111827"];
+    "file:mobile/src/screens/StatsScreen.tsx" [label="StatsScreen.tsx", tooltip="file:mobile/src/screens/StatsScreen.tsx", fillcolor="#dbeafe", color="#9ca3af", fontcolor="#111827"];
+    "file:mobile/src/screens/TodoListScreen.tsx" [label="TodoListScreen.tsx", tooltip="file:mobile/src/screens/TodoListScreen.tsx", fillcolor="#dbeafe", color="#9ca3af", fontcolor="#111827"];
+  }
+  subgraph cluster_ts_6 {
+    label=".ts / .tsx (2)"; labeljust=l; fontname="Menlo"; fontsize=10; fontcolor="#3b82f6";
+    style="rounded,dashed"; color="#60a5fa"; bgcolor="#f8fbff";
+    "file:mobile/src/state/AuthContext.tsx" [label="AuthContext.tsx", tooltip="file:mobile/src/state/AuthContext.tsx", fillcolor="#dbeafe", color="#9ca3af", fontcolor="#111827"];
+    "file:mobile/src/state/TodosContext.tsx" [label="TodosContext.tsx", tooltip="file:mobile/src/state/TodosContext.tsx", fillcolor="#dbeafe", color="#9ca3af", fontcolor="#111827"];
+  }
+  subgraph cluster_ts_7 {
+    label=".ts / .tsx (2)"; labeljust=l; fontname="Menlo"; fontsize=10; fontcolor="#3b82f6";
+    style="rounded,dashed"; color="#60a5fa"; bgcolor="#f8fbff";
+    "file:server/src/app.ts" [label="app.ts", tooltip="file:server/src/app.ts", fillcolor="#dbeafe", color="#9ca3af", fontcolor="#111827"];
+    "file:server/src/index.ts" [label="index.ts", tooltip="file:server/src/index.ts", fillcolor="#dbeafe", color="#9ca3af", fontcolor="#111827"];
+  }
+  subgraph cluster_ts_8 {
+    label=".ts / .tsx (1)"; labeljust=l; fontname="Menlo"; fontsize=10; fontcolor="#3b82f6";
+    style="rounded,dashed"; color="#60a5fa"; bgcolor="#f8fbff";
+    "file:server/src/middleware/requireAuth.ts" [label="requireAuth.ts", tooltip="file:server/src/middleware/requireAuth.ts", fillcolor="#dbeafe", color="#9ca3af", fontcolor="#111827"];
+  }
+  subgraph cluster_ts_9 {
+    label=".ts / .tsx (2)"; labeljust=l; fontname="Menlo"; fontsize=10; fontcolor="#3b82f6";
+    style="rounded,dashed"; color="#60a5fa"; bgcolor="#f8fbff";
+    "file:server/src/routes/authRoutes.ts" [label="authRoutes.ts", tooltip="file:server/src/routes/authRoutes.ts", fillcolor="#dbeafe", color="#9ca3af", fontcolor="#111827"];
+    "file:server/src/routes/todoRoutes.ts" [label="todoRoutes.ts", tooltip="file:server/src/routes/todoRoutes.ts", fillcolor="#dbeafe", color="#9ca3af", fontcolor="#111827"];
+  }
+  subgraph cluster_ts_10 {
+    label=".ts / .tsx (2)"; labeljust=l; fontname="Menlo"; fontsize=10; fontcolor="#3b82f6";
+    style="rounded,dashed"; color="#60a5fa"; bgcolor="#f8fbff";
+    "file:server/src/services/authService.ts" [label="authService.ts", tooltip="file:server/src/services/authService.ts", fillcolor="#dbeafe", color="#9ca3af", fontcolor="#111827"];
+    "file:server/src/services/todoService.ts" [label="todoService.ts", tooltip="file:server/src/services/todoService.ts", fillcolor="#dbeafe", color="#9ca3af", fontcolor="#111827"];
+  }
+  subgraph cluster_ts_11 {
+    label=".ts / .tsx (1)"; labeljust=l; fontname="Menlo"; fontsize=10; fontcolor="#3b82f6";
+    style="rounded,dashed"; color="#60a5fa"; bgcolor="#f8fbff";
+    "file:server/src/store/memoryStore.ts" [label="memoryStore.ts", tooltip="file:server/src/store/memoryStore.ts", fillcolor="#dbeafe", color="#9ca3af", fontcolor="#111827"];
+  }
+  subgraph cluster_ts_12 {
+    label=".ts / .tsx (3)"; labeljust=l; fontname="Menlo"; fontsize=10; fontcolor="#3b82f6";
+    style="rounded,dashed"; color="#60a5fa"; bgcolor="#f8fbff";
+    "file:server/test/accessRules.test.ts" [label="accessRules.test.ts", tooltip="file:server/test/accessRules.test.ts", fillcolor="#dbeafe", color="#9ca3af", fontcolor="#111827"];
+    "file:server/test/helpers.ts" [label="helpers.ts", tooltip="file:server/test/helpers.ts", fillcolor="#dbeafe", color="#9ca3af", fontcolor="#111827"];
+    "file:server/test/todos.test.ts" [label="todos.test.ts", tooltip="file:server/test/todos.test.ts", fillcolor="#dbeafe", color="#9ca3af", fontcolor="#111827"];
+  }
+  subgraph cluster_ts_13 {
+    label=".ts / .tsx (3)"; labeljust=l; fontname="Menlo"; fontsize=10; fontcolor="#3b82f6";
+    style="rounded,dashed"; color="#60a5fa"; bgcolor="#f8fbff";
+    "file:shared/src/index.ts" [label="index.ts", tooltip="file:shared/src/index.ts", fillcolor="#dbeafe", color="#9ca3af", fontcolor="#111827"];
+    "file:shared/src/stats.ts" [label="stats.ts", tooltip="file:shared/src/stats.ts", fillcolor="#dbeafe", color="#9ca3af", fontcolor="#111827"];
+    "file:shared/src/types.ts" [label="types.ts", tooltip="file:shared/src/types.ts", fillcolor="#dbeafe", color="#9ca3af", fontcolor="#111827"];
+  }
+  subgraph cluster_ts_14 {
+    label=".ts / .tsx (1)"; labeljust=l; fontname="Menlo"; fontsize=10; fontcolor="#3b82f6";
+    style="rounded,dashed"; color="#60a5fa"; bgcolor="#f8fbff";
+    "file:shared/test/stats.test.ts" [label="stats.test.ts", tooltip="file:shared/test/stats.test.ts", fillcolor="#dbeafe", color="#9ca3af", fontcolor="#111827"];
+  }
+  "repository" -> "file:README.md" [tooltip="contains:repository->file:README.md"];
+  "dir:mobile" -> "file:mobile/.gitignore" [tooltip="contains:dir:mobile->file:mobile/.gitignore"];
+  "dir:mobile" -> "file:mobile/AGENTS.md" [tooltip="contains:dir:mobile->file:mobile/AGENTS.md"];
+  "dir:mobile" -> "file:mobile/app.json" [tooltip="contains:dir:mobile->file:mobile/app.json"];
+  "dir:mobile" -> "file:mobile/App.tsx" [lhead=cluster_ts_0, tooltip="contains:dir:mobile->cluster_ts_0"];
+  "dir:mobile" -> "file:mobile/index.ts" [style=invis];
+  "dir:mobile" -> "file:mobile/package.json" [tooltip="contains:dir:mobile->file:mobile/package.json"];
+  "dir:mobile" -> "file:mobile/tsconfig.json" [tooltip="contains:dir:mobile->file:mobile/tsconfig.json"];
+  "dir:mobile/assets" -> "file:mobile/assets/android-icon-background.png" [tooltip="contains:dir:mobile/assets->file:mobile/assets/android-icon-background.png"];
+  "dir:mobile/assets" -> "file:mobile/assets/android-icon-foreground.png" [tooltip="contains:dir:mobile/assets->file:mobile/assets/android-icon-foreground.png"];
+  "dir:mobile/assets" -> "file:mobile/assets/android-icon-monochrome.png" [tooltip="contains:dir:mobile/assets->file:mobile/assets/android-icon-monochrome.png"];
+  "dir:mobile/assets" -> "file:mobile/assets/favicon.png" [tooltip="contains:dir:mobile/assets->file:mobile/assets/favicon.png"];
+  "dir:mobile/assets" -> "file:mobile/assets/icon.png" [tooltip="contains:dir:mobile/assets->file:mobile/assets/icon.png"];
+  "dir:mobile/assets" -> "file:mobile/assets/splash-icon.png" [tooltip="contains:dir:mobile/assets->file:mobile/assets/splash-icon.png"];
+  "dir:mobile" -> "dir:mobile/assets" [tooltip="contains:dir:mobile->dir:mobile/assets"];
+  "dir:mobile/src" -> "file:mobile/src/config.ts" [lhead=cluster_ts_1, tooltip="contains:dir:mobile/src->cluster_ts_1"];
+  "dir:mobile/src/api" -> "file:mobile/src/api/client.ts" [lhead=cluster_ts_2, tooltip="contains:dir:mobile/src/api->cluster_ts_2"];
+  "dir:mobile/src" -> "dir:mobile/src/api" [tooltip="contains:dir:mobile/src->dir:mobile/src/api"];
+  "dir:mobile/src/components" -> "file:mobile/src/components/AddTodoForm.tsx" [style=invis];
+  "dir:mobile/src/components" -> "file:mobile/src/components/StatRow.tsx" [lhead=cluster_ts_3, tooltip="contains:dir:mobile/src/components->cluster_ts_3"];
+  "dir:mobile/src/components" -> "file:mobile/src/components/TodoItem.tsx" [style=invis];
+  "dir:mobile/src" -> "dir:mobile/src/components" [tooltip="contains:dir:mobile/src->dir:mobile/src/components"];
+  "dir:mobile/src/navigation" -> "file:mobile/src/navigation/RootNavigator.tsx" [lhead=cluster_ts_4, tooltip="contains:dir:mobile/src/navigation->cluster_ts_4"];
+  "dir:mobile/src/navigation" -> "file:mobile/src/navigation/types.ts" [style=invis];
+  "dir:mobile/src" -> "dir:mobile/src/navigation" [tooltip="contains:dir:mobile/src->dir:mobile/src/navigation"];
+  "dir:mobile/src/screens" -> "file:mobile/src/screens/LoginScreen.tsx" [style=invis];
+  "dir:mobile/src/screens" -> "file:mobile/src/screens/StatsScreen.tsx" [lhead=cluster_ts_5, tooltip="contains:dir:mobile/src/screens->cluster_ts_5"];
+  "dir:mobile/src/screens" -> "file:mobile/src/screens/TodoListScreen.tsx" [style=invis];
+  "dir:mobile/src" -> "dir:mobile/src/screens" [tooltip="contains:dir:mobile/src->dir:mobile/src/screens"];
+  "dir:mobile/src/state" -> "file:mobile/src/state/AuthContext.tsx" [lhead=cluster_ts_6, tooltip="contains:dir:mobile/src/state->cluster_ts_6"];
+  "dir:mobile/src/state" -> "file:mobile/src/state/TodosContext.tsx" [style=invis];
+  "dir:mobile/src" -> "dir:mobile/src/state" [tooltip="contains:dir:mobile/src->dir:mobile/src/state"];
+  "dir:mobile" -> "dir:mobile/src" [tooltip="contains:dir:mobile->dir:mobile/src"];
+  "repository" -> "dir:mobile" [tooltip="contains:repository->dir:mobile"];
+  "dir:server" -> "file:server/package.json" [tooltip="contains:dir:server->file:server/package.json"];
+  "dir:server" -> "file:server/tsconfig.json" [tooltip="contains:dir:server->file:server/tsconfig.json"];
+  "dir:server/src" -> "file:server/src/app.ts" [lhead=cluster_ts_7, tooltip="contains:dir:server/src->cluster_ts_7"];
+  "dir:server/src" -> "file:server/src/index.ts" [style=invis];
+  "dir:server/src/middleware" -> "file:server/src/middleware/requireAuth.ts" [lhead=cluster_ts_8, tooltip="contains:dir:server/src/middleware->cluster_ts_8"];
+  "dir:server/src" -> "dir:server/src/middleware" [tooltip="contains:dir:server/src->dir:server/src/middleware"];
+  "dir:server/src/routes" -> "file:server/src/routes/authRoutes.ts" [lhead=cluster_ts_9, tooltip="contains:dir:server/src/routes->cluster_ts_9"];
+  "dir:server/src/routes" -> "file:server/src/routes/todoRoutes.ts" [style=invis];
+  "dir:server/src" -> "dir:server/src/routes" [tooltip="contains:dir:server/src->dir:server/src/routes"];
+  "dir:server/src/services" -> "file:server/src/services/authService.ts" [lhead=cluster_ts_10, tooltip="contains:dir:server/src/services->cluster_ts_10"];
+  "dir:server/src/services" -> "file:server/src/services/todoService.ts" [style=invis];
+  "dir:server/src" -> "dir:server/src/services" [tooltip="contains:dir:server/src->dir:server/src/services"];
+  "dir:server/src/store" -> "file:server/src/store/memoryStore.ts" [lhead=cluster_ts_11, tooltip="contains:dir:server/src/store->cluster_ts_11"];
+  "dir:server/src" -> "dir:server/src/store" [tooltip="contains:dir:server/src->dir:server/src/store"];
+  "dir:server" -> "dir:server/src" [tooltip="contains:dir:server->dir:server/src"];
+  "dir:server/test" -> "file:server/test/accessRules.test.ts" [style=invis];
+  "dir:server/test" -> "file:server/test/helpers.ts" [lhead=cluster_ts_12, tooltip="contains:dir:server/test->cluster_ts_12"];
+  "dir:server/test" -> "file:server/test/todos.test.ts" [style=invis];
+  "dir:server" -> "dir:server/test" [tooltip="contains:dir:server->dir:server/test"];
+  "repository" -> "dir:server" [tooltip="contains:repository->dir:server"];
+  "dir:shared" -> "file:shared/package.json" [tooltip="contains:dir:shared->file:shared/package.json"];
+  "dir:shared" -> "file:shared/tsconfig.json" [tooltip="contains:dir:shared->file:shared/tsconfig.json"];
+  "dir:shared/src" -> "file:shared/src/index.ts" [style=invis];
+  "dir:shared/src" -> "file:shared/src/stats.ts" [lhead=cluster_ts_13, tooltip="contains:dir:shared/src->cluster_ts_13"];
+  "dir:shared/src" -> "file:shared/src/types.ts" [style=invis];
+  "dir:shared" -> "dir:shared/src" [tooltip="contains:dir:shared->dir:shared/src"];
+  "dir:shared/test" -> "file:shared/test/stats.test.ts" [lhead=cluster_ts_14, tooltip="contains:dir:shared/test->cluster_ts_14"];
+  "dir:shared" -> "dir:shared/test" [tooltip="contains:dir:shared->dir:shared/test"];
+  "repository" -> "dir:shared" [tooltip="contains:repository->dir:shared"];
+}
