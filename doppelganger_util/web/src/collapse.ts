@@ -172,7 +172,7 @@ export function buildView(graph: Graph, options: { expanded: ReadonlySet<string>
   return { groups, frames, boxes, processes, parentOf, edges, inside };
 }
 
-/** Every group that could be expanded, for "Expand all". */
+/** Every group that could be expanded. The tests open them all to check no edge is lost. */
 export function allGroups(graph: Graph, showSetup: boolean): Set<string> {
   return new Set([...buildTree(graph, showSetup).keys()].filter((id) => id !== ROOT));
 }

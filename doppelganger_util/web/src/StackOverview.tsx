@@ -11,7 +11,7 @@ import {
   type Node,
 } from '@xyflow/react';
 import { useEffect, useMemo, useState } from 'react';
-import { allGroups, buildView, defaultExpanded, groupPath, ROOT, type View } from './collapse';
+import { buildView, defaultExpanded, groupPath, ROOT, type View } from './collapse';
 import { DetailPanel } from './DetailPanel';
 import { processDetail, processLabel } from './labels';
 import { layout, SIZES, type Layout } from './layout';
@@ -86,12 +86,6 @@ function Overview({ graph }: { graph: Graph }) {
             <input type="checkbox" checked={showSetup} onChange={(e) => setShowSetup(e.target.checked)} />
             Show setup code
           </label>
-          <button type="button" onClick={() => setExpanded(allGroups(graph, showSetup))}>
-            Expand all
-          </button>
-          <button type="button" onClick={() => setExpanded(defaultExpanded(graph))}>
-            Collapse all
-          </button>
           <Legend />
         </div>
         <div className="workspace">
