@@ -1,7 +1,7 @@
 ---
 type: spec
 status: active
-updated: 2026-10-11
+updated: 2026-10-24
 ---
 
 # Toy App Spec
@@ -14,6 +14,10 @@ hand?" Stack: React Native and Node ([[0002 Toy app stack is React Native and No
 **Built on 2026-10-11** in `examples/todo-app/`, as the multi-user todo app below. The "Where each
 feature lives" section maps every graph feature to the file that contains it. The "Open choices"
 table is kept as the record of what was weighed.
+
+**The graph-feature tables below predate [[0008 Graph schema v0]].** They name node and edge kinds
+(`contains`, `renders`, constraint nodes) that the schema no longer has. They still say where each
+part of the app lives. The graph the server must produce is in [[Graph and Feature Spec]].
 
 ## Design rules for a fixture
 
@@ -59,8 +63,9 @@ features:
    `computeStats`) to give the call graph some depth.
 5. **Tests.** Route tests, an access-rule test, and a unit test of the pure function.
 
-**Held back as extension tasks:** due dates, tags or filters, todos shared between users, and
-swapping the storage backend.
+**Held back as extension tasks:** due dates, tags or filters, and todos shared between users.
+Swapping the storage backend was held back too, but SQLite is now being added
+([[0011 The toy app stores data in SQLite]]).
 
 ## Where each feature lives
 
@@ -78,7 +83,7 @@ compared against.
 | Client state | `mobile/src/state/TodosContext.tsx`, read by both screens |
 | Navigation | `mobile/src/navigation/RootNavigator.tsx`, plus `navigate('Stats')` in `TodoListScreen` |
 | Middleware | `server/src/middleware/requireAuth.ts`, mounted in `todoRoutes.ts` |
-| **Access rule (constraint)** | Enforced in `findOwnedTodo` in `server/src/services/todoService.ts`. Verified by `server/test/accessRules.test.ts` |
+| **Access rule (constraint)** | Enforced in two places: `findOwnedTodo` in `server/src/services/todoService.ts` for toggle and delete, and `listTodosByOwner` in `server/src/store/memoryStore.ts` for listing. Verified by `server/test/accessRules.test.ts` |
 | Tests | `shared/test/stats.test.ts`, `server/test/todos.test.ts`, `server/test/accessRules.test.ts` |
 
 ## Open choices (settled in [[0003 Toy app setup]])
@@ -88,7 +93,7 @@ compared against.
 | React Native setup | Expo vs. bare | **Expo, with a web target** | The web build keeps Playwright usable for the eval harness |
 | Navigation | React Navigation vs. Expo Router | **React Navigation** | Explicit `navigate()` calls are visible edges. Expo Router's file-based routes are implied |
 | Server framework | Express vs. Fastify vs. plain `http` | **Express** | Explicit route registration. It is also the framework models write most reliably, which matters for decode |
-| Storage | In-memory vs. SQLite vs. JSON file | **In-memory behind a `store` module** | Smallest graph. Swapping in SQLite later is a ready-made extension task |
+| Storage | In-memory vs. SQLite vs. JSON file | **In-memory behind a `store` module** | Smallest graph. SQLite is now being added ([[0011 The toy app stores data in SQLite]]) |
 | Language | TypeScript vs. JavaScript | **TypeScript** | Shared types give the cross-boundary data edges |
 | Scope of the stack | Toy app only, or all ten eval tasks too | **Ask the group** | It decides whether the eval harness is web-based |
 

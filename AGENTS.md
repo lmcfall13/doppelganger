@@ -67,6 +67,8 @@ says, link to it instead. Duplicated facts drift apart.
    exist yet.
 3. **Update the status of any task you touched.**
 4. **If you made a choice someone could reasonably undo**, record it in `vault/Decisions/`.
+   When a decision stops being true, delete it and say in the replacing decision what it
+   replaced. Git history keeps the old text.
 
 ## Never commit
 

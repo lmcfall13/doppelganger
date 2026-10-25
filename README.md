@@ -10,9 +10,11 @@ project of Jerry Yin, Luke McFall, Urja Kohli and Tim Tan.
 |---|---|
 | `vault/` | The team's Obsidian vault: the task board, project state, decisions, logs, meetings and research. **Open this folder in Obsidian, not the repo root.** |
 | `AGENTS.md` | The operating guide for AI agents. Claude Code, Codex and Cursor all start here. |
+| `examples/todo-app/` | The toy app the first graph is built from: an Expo client, an Express server and shared types. See its `README.md`. |
+| `code-to-graph/` | A first folder-and-file graph of the toy app. Superseded by `vault/Decisions/0008 Graph schema v0.md`, and deleted when the new extractor lands. |
 
-The code layout (packages, the toy example app, the eval harness) gets added once the team picks
-a stack. See `vault/Project State.md`.
+What the graph is and how it is built: `vault/Specs/Graph and Feature Spec.md`. What is in
+progress: `vault/Project State.md`.
 
 ## Getting started
 
