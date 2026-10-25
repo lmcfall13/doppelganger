@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import type { LoginRequest } from '@todo/shared';
 import { login } from '../services/authService';
-import type { Store } from '../store/memoryStore';
+import type { Store } from '../store/store';
 
 export function authRoutes(store: Store): Router {
   const router = Router();

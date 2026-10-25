@@ -1,9 +1,10 @@
 import request from 'supertest';
 import { createApp } from '../src/app';
-import { createMemoryStore } from '../src/store/memoryStore';
+import { createSqliteStore } from '../src/store/sqliteStore';
 
+// Each call gets its own in-memory database, so every test starts empty.
 export function freshApp() {
-  return createApp(createMemoryStore());
+  return createApp(createSqliteStore(':memory:'));
 }
 
 export async function loginAs(app: ReturnType<typeof freshApp>, username: string) {

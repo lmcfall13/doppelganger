@@ -11,7 +11,7 @@ project of Jerry Yin, Luke McFall, Urja Kohli and Tim Tan.
 | `vault/` | The team's Obsidian vault: the task board, project state, decisions, logs, meetings and research. **Open this folder in Obsidian, not the repo root.** |
 | `AGENTS.md` | The operating guide for AI agents. Claude Code, Codex and Cursor all start here. |
 | `examples/todo-app/` | The toy app the first graph is built from: an Expo client, an Express server and shared types. See its `README.md`. |
-| `code-to-graph/` | A first folder-and-file graph of the toy app. Superseded by `vault/Decisions/0008 Graph schema v0.md`, and deleted when the new extractor lands. |
+| `doppelganger_util/` | The Doppelgänger tool: the graph extractor, the graph server and the Stack Overview page. See its `README.md`. |
 
 What the graph is and how it is built: `vault/Specs/Graph and Feature Spec.md`. What is in
 progress: `vault/Project State.md`.

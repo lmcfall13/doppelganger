@@ -19,7 +19,9 @@ could use the other's work.
 - **The backend comes first.** The process graph and features are built and tested on the toy
   app's server.
 - **The frontend is deferred.** It comes back as part 3 of a feature, its frontend mapping
-  ([[0009 Features are an entry plus its reachable set]]), not as graph levels.
+  ([[0009 Features are an entry plus its reachable set]]), not as graph levels. This means the
+  target app's frontend code. The tool's own page is not deferred
+  ([[0014 Stack Overview is a collapsible React Flow page]]).
 - **Decode is deferred.** There is no separate graph → code effort until the shared schema
   ([[0008 Graph schema v0]]) has been proven on the backend.
 - **This replaces the encode/decode split and decode's level decisions.** Those decisions were

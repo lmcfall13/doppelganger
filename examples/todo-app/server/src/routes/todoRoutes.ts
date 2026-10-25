@@ -2,7 +2,7 @@ import { Router } from 'express';
 import type { CreateTodoInput, UpdateTodoInput } from '@todo/shared';
 import { requireAuth } from '../middleware/requireAuth';
 import { createTodo, deleteTodo, listTodos, setTodoDone } from '../services/todoService';
-import type { Store } from '../store/memoryStore';
+import type { Store } from '../store/store';
 
 export function todoRoutes(store: Store): Router {
   const router = Router();

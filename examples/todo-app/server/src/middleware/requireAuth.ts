@@ -1,6 +1,6 @@
 import type { RequestHandler } from 'express';
 import { userIdForToken } from '../services/authService';
-import type { Store } from '../store/memoryStore';
+import type { Store } from '../store/store';
 
 // Reads "Authorization: Bearer <token>" and puts the caller's id on res.locals.userId.
 export function requireAuth(store: Store): RequestHandler {
