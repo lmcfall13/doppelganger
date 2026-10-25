@@ -2,6 +2,7 @@
   --canvas: #e9edf1;
   --surface: #ffffff;
   --frame: rgba(255, 255, 255, 0.5);
+  --frame-line: #9aa5b2;
   --ink: #17212b;
   --muted: #5a6675;
   --line: #c6ced8;
@@ -23,6 +24,7 @@
     --canvas: #161b21;
     --surface: #20262e;
     --frame: rgba(32, 38, 46, 0.55);
+    --frame-line: #5d6876;
     --ink: #e6ebf0;
     --muted: #98a3b0;
     --line: #3a434e;
@@ -483,7 +485,7 @@ button {
 .frame {
   width: 100%;
   height: 100%;
-  border: 1px solid var(--line);
+  border: 1.5px solid var(--frame-line);
   border-radius: 12px;
   background: var(--frame);
 }
