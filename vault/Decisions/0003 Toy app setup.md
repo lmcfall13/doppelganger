@@ -1,7 +1,7 @@
 ---
 type: decision
 status: accepted
-updated: 2026-10-11
+updated: 2026-10-24
 decided-by: luke
 ---
 
@@ -22,8 +22,9 @@ choice here was made for the same reason: **the toy app exists so we can build a
   use Expo Router, and `examples/todo-app/mobile/AGENTS.md` overrides that.
 - **Express** with explicit route registration. Coding models also write Express reliably, which
   matters for decode.
-- **In-memory storage behind a `Store` interface.** This is the smallest graph. Swapping in a
-  database is a ready-made extension task.
+- **Storage behind a `Store` interface.** It started as in-memory `Map`s, the smallest option.
+  SQLite replaces them as the running store, and the in-memory store stays for tests
+  ([[0011 The toy app stores data in SQLite]]).
 - **TypeScript in all three packages**, with a `shared/` package for types and `computeStats`.
   This gives the graph real cross-boundary data edges.
 - **Code first, graph second.** Luke chose on 2026-10-11 to build the app and then build the graph

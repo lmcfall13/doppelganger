@@ -1,7 +1,7 @@
 ---
 type: map
 status: active
-updated: 2026-10-20
+updated: 2026-10-24
 ---
 
 # Decisions
@@ -10,8 +10,9 @@ updated: 2026-10-20
 was deliberate before it "fixes" it. Make one from `Templates/Decision Template.md`, number it,
 and add it to the list below in the same edit.
 
-`status` is `proposed`, `accepted`, or `superseded`. When a decision is superseded, link to the
-one that replaced it. Never delete it.
+`status` is `proposed` or `accepted`. **When a decision stops being true, delete it.** The decision
+that replaces it says what it replaced. Git history keeps the old text. Numbers are never reused,
+so a gap in the list is a deleted decision.
 
 ## Decisions
 
@@ -20,15 +21,17 @@ one that replaced it. Never delete it.
 - [[0002 Toy app stack is React Native and Node]]: `accepted`. The toy app is a React Native
   client and a Node.js server.
 - [[0003 Toy app setup]]: `accepted`. Expo with a web target, React Navigation (not Expo
-  Router), Express, an in-memory store, TypeScript, and code before graph.
-- [[0004 Work splits into encode and decode pairs]]: `accepted`. Luke and Urja on decode
-  (graph → code), Tim and Jerry on encode (code → graph), the toy app as the shared baseline.
-- [[0005 Decode work does not read the toy app code]]: `accepted`. The graph → code side may use
-  the app's screens, never its code.
-- [[0006 Level 1 is app states and Level 2 is transition logic]]: `accepted`. For decode, Level 1
-  is the app's screens and Level 2 is the node graph between two of them.
-- [[0007 Level 2 nodes target screen elements]]: `accepted`. Nodes point at what the user sees,
-  for example `My todos › list`. Each element declares its state binding once, on its screen.
+  Router), Express, a `Store` interface, TypeScript, and code before graph.
+- [[0008 Graph schema v0]]: `accepted`. One node kind (`process`), one edge kind (`invokes`).
+  Containers are attributes. Collapse levels are repository → package → directory → owner →
+  process, and `file` is an attribute.
+- [[0009 Features are an entry plus its reachable set]]: `accepted`. Features, data and the graph
+  are separate layers. A feature's nodes are its entry plus everything reachable from it. Outcome
+  paths are agent-annotated.
+- [[0010 Backend first, frontend and decode deferred]]: `accepted`. Replaces the encode/decode
+  split (0004) and decode's levels (0005–0007), which were deleted.
+- [[0011 The toy app stores data in SQLite]]: `accepted`. `node:sqlite` behind the existing
+  `Store` interface, inside the server package, with literal SQL.
 
 ---
 
