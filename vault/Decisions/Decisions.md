@@ -34,6 +34,8 @@ so a gap in the list is a deleted decision.
   `Store` interface, inside the server package, with literal SQL.
 - [[0012 The tool is TypeScript-only, built on ts-morph]]: `accepted`. The extractor reads
   TypeScript and Express only, and writes `doppelganger_util/graph.json`, which is committed.
+- [[0013 The graph file is the source of truth, served and watched on port 4000]]: `accepted`.
+  Agents read `graph.json`. The graph server re-extracts on change and pushes it over SSE.
 
 ---
 
