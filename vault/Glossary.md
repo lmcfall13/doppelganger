@@ -15,20 +15,30 @@ pins each term down. Add terms as they come up. To change a definition, record t
 | Term | Meaning |
 |---|---|
 | **Shared engineering state** | The process graph, plus the features and data that point into it. Both the human and the agent read and edit it |
-| **Process graph** | The graph extracted from code. Its only nodes are processes and its only edges are `invokes`. It never holds features or data |
+| **Process graph** | The graph extracted from code. Its only nodes are processes and its only edges are `calls` and `next`. It never holds features or data. Written to `doppelganger_util/graph.json` |
 | **Process** | The one node kind. An executable unit that request data passes through: a named function, a route handler, a middleware closure, or a store method |
 | **Node** | A process. Nothing else is a node: not files, directories, types, tests, tables or features |
-| **Invokes** | The one edge kind. `A invokes B` means A hands control and data to B. `mode` is `call` (B returns to A) or `next` (a pipeline hand-off). `via` is `direct` or the interface the call went through |
+| **Calls** | An edge kind. A's code calls B, and B returns to A. A call through an interface goes to its one implementation |
+| **Next** | An edge kind. Express hands the request from A to B because of registration order. No line of code calls B |
 | **Collapse level** | One level of grouping, outermost first: repository → package → directory → owner → process. Collapsing merges the edges between groups into one edge with a count |
 | **Package** | A folder with its own `package.json`, listed in the root `package.json` `workspaces`. The unit that is built and run on its own |
-| **Owner** | The nearest enclosing class, or the factory function whose return value holds a process. Plain module functions have none |
-| **File** | An attribute of a process: where it is written, and whether it is exported. Not a collapse level |
+| **Owner** | The nearest enclosing class or function process. Module-level functions have none |
+| **File** | An attribute of a process: where it is written (`file` and `lines`). Not a collapse level |
 | **Role** | An attribute of a process, detected from a fixed table of framework patterns: `handler`, `middleware`, `implements <Interface>`, or `plain`. Shown as color |
-| **Phase** | `request` if a process is reachable from an HTTP entry, `setup` if it is reachable only from process start |
+| **Phase** | `request` if a process is a handler or middleware, or reachable from one. Otherwise `setup` if module-level code reaches it. Otherwise `unreached` |
 | **Entry** | A handler's HTTP method and full path, for example `PATCH /todos/:id` |
 | **Unresolved** | What the extractor emits for code outside its supported patterns, instead of guessing |
+| **Unreached** | A process nothing reaches: dead code, code only tests call, or code behind an unresolved call. Shown faded |
 | **Encode** | Code → graph. The extractor reads source and emits the process graph |
 | **Decode** | Graph → code. Deferred ([[0010 Backend first, frontend and decode deferred]]) |
+
+## The tool
+
+| Term | Meaning |
+|---|---|
+| **Graph server** | `doppelganger_util/server`. Watches the target package, re-extracts on change, rewrites `graph.json`, and serves the page on `http://localhost:4000` |
+| **Stack Overview** | The tab that shows the whole process graph, collapsible by level ([[0014 Stack Overview is a collapsible React Flow page]]) |
+| **Workstation** | The tab for working on one feature with an agent. Not designed yet |
 
 ## Features and data ([[0009 Features are an entry plus its reachable set]])
 
@@ -46,7 +56,7 @@ pins each term down. Add terms as they come up. To change a definition, record t
 
 | Term | Meaning |
 |---|---|
-| **Serialization** | How the graph is written down: on disk, or in the agent's context. Still open |
+| **Serialization** | How the graph is written down. On disk it is `doppelganger_util/graph.json` ([[0013 The graph file is the source of truth, served and watched on port 4000]]). How it is put in the agent's context is still open |
 | **Round trip** | Decode a graph G into code, then encode that code back into G′. The G vs. G′ diff measures graph–code fidelity |
 | **Toy app** | The multi-user todo app in `examples/todo-app/` (Expo client + Express server) that the first graph is built from. It is a test fixture, not the product |
 | **Reference graph** | A hand-drawn graph for a task, treated as ground truth |
