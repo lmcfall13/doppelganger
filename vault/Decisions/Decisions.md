@@ -36,6 +36,8 @@ so a gap in the list is a deleted decision.
   TypeScript and Express only, and writes `doppelganger_util/graph.json`, which is committed.
 - [[0013 The graph file is the source of truth, served and watched on port 4000]]: `accepted`.
   Agents read `graph.json`. The graph server re-extracts on change and pushes it over SSE.
+- [[0014 Stack Overview is a collapsible React Flow page]]: `accepted`. React Flow and ELK,
+  collapsing by the levels in 0008, colored by role. Workstation comes later.
 
 ---
 

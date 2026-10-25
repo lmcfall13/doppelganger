@@ -1,0 +1,610 @@
+:root {
+  --canvas: #e9edf1;
+  --surface: #ffffff;
+  --frame: rgba(255, 255, 255, 0.5);
+  --ink: #17212b;
+  --muted: #5a6675;
+  --line: #c6ced8;
+  --handler: #2563c9;
+  --middleware: #b7791f;
+  --implements: #0f8577;
+  --plain: #66727f;
+  --calls: #8592a3;
+  --next: #8a55d0;
+  --live: #1f9d55;
+  --focus: #2563c9;
+  --sans: 'IBM Plex Sans', system-ui, sans-serif;
+  --mono: 'IBM Plex Mono', ui-monospace, 'Cascadia Mono', Consolas, monospace;
+  color-scheme: light dark;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --canvas: #161b21;
+    --surface: #20262e;
+    --frame: rgba(32, 38, 46, 0.55);
+    --ink: #e6ebf0;
+    --muted: #98a3b0;
+    --line: #3a434e;
+    --handler: #6ea0f5;
+    --middleware: #e0a443;
+    --implements: #3cc2af;
+    --plain: #9aa5b1;
+    --live: #4cc283;
+    --focus: #6ea0f5;
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  background: var(--canvas);
+  color: var(--ink);
+  font: 15px/1.45 var(--sans);
+}
+
+code {
+  font-family: var(--mono);
+  font-size: 0.92em;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+}
+
+:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+/* Page frame */
+
+.app {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.topbar {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  padding: 0 20px;
+  height: 52px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--line);
+}
+
+.wordmark {
+  font-weight: 600;
+  font-size: 17px;
+  letter-spacing: -0.01em;
+}
+
+.tabs {
+  display: flex;
+  gap: 4px;
+  align-self: stretch;
+}
+
+.tab {
+  padding: 0 12px;
+  white-space: nowrap;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: none;
+  cursor: pointer;
+}
+
+.tab.is-current {
+  border-bottom-color: var(--ink);
+  font-weight: 500;
+}
+
+.tab:disabled {
+  color: var(--muted);
+  cursor: not-allowed;
+}
+
+.status {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.status-root {
+  margin-right: 8px;
+  color: var(--ink);
+}
+
+.status-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--muted);
+}
+
+.status-dot.is-live {
+  background: var(--live);
+}
+
+.status-time {
+  margin-left: 4px;
+}
+
+.main {
+  flex: 1;
+  min-height: 0;
+}
+
+.waiting {
+  max-width: 560px;
+  margin: 15vh auto 0;
+  padding: 0 16px;
+}
+
+.waiting h1 {
+  font-size: 22px;
+  font-weight: 600;
+  margin: 0 0 8px;
+}
+
+.waiting p {
+  color: var(--muted);
+  margin: 0;
+}
+
+/* Stack Overview */
+
+.overview {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 8px 20px;
+  border-bottom: 1px solid var(--line);
+  font-size: 14px;
+}
+
+.toolbar > button {
+  padding: 4px 12px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--surface);
+  cursor: pointer;
+}
+
+.toolbar > button:hover {
+  border-color: var(--muted);
+}
+
+.toggle {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-right: 8px;
+  cursor: pointer;
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin: 0 0 0 auto;
+  padding: 0;
+  list-style: none;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.legend li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.swatch {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  background: var(--plain);
+}
+
+.line {
+  display: inline-block;
+  width: 22px;
+  border-top: 2px solid var(--calls);
+}
+
+.line-next {
+  border-top: 2px dashed var(--next);
+}
+
+.workspace {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
+
+.canvas {
+  flex: 1;
+  min-width: 0;
+}
+
+.react-flow {
+  --xy-background-color: var(--canvas);
+  --xy-background-pattern-color: var(--line);
+}
+
+.react-flow__handle {
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* React Flow turns pointer events off on nodes that are not draggable or
+   selectable. The buttons inside take them back; frames let drags through to
+   pan the canvas. */
+.process-body,
+.box-body,
+.frame-toggle {
+  pointer-events: auto;
+}
+
+/* Role colors: the one thing every card, box and swatch shares. */
+
+.role-handler {
+  --role: var(--handler);
+  background-color: var(--handler);
+}
+.role-middleware {
+  --role: var(--middleware);
+  background-color: var(--middleware);
+}
+.role-implements {
+  --role: var(--implements);
+  background-color: var(--implements);
+}
+.role-plain {
+  --role: var(--plain);
+  background-color: var(--plain);
+}
+
+.role-text-handler {
+  color: var(--handler);
+}
+.role-text-middleware {
+  color: var(--middleware);
+}
+.role-text-implements {
+  color: var(--implements);
+}
+.role-text-plain {
+  color: var(--ink);
+}
+
+/* Process cards */
+
+.process {
+  width: 100%;
+  height: 100%;
+  border-radius: 6px;
+  padding-left: 6px;
+}
+
+.process-body {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  padding: 6px 12px;
+  border: 1px solid var(--line);
+  border-left: 0;
+  border-radius: 0 6px 6px 0;
+  background: var(--surface);
+  text-align: left;
+  cursor: pointer;
+}
+
+.process-name {
+  overflow: hidden;
+  font-family: var(--mono);
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.process-detail {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.process.phase-unreached {
+  opacity: 0.55;
+}
+
+.process.phase-unreached .process-body {
+  border-style: dashed;
+}
+
+.process.is-selected {
+  box-shadow: 0 0 0 2px var(--role);
+}
+
+/* Collapsed groups */
+
+.box {
+  width: 100%;
+  height: 100%;
+}
+
+.box-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+  height: 100%;
+  padding: 10px 14px;
+  border: 1.5px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  text-align: left;
+  cursor: pointer;
+}
+
+.box-body:hover {
+  border-color: var(--muted);
+}
+
+.box-title {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.box-name {
+  overflow: hidden;
+  font-family: var(--mono);
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.level {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.role-bar {
+  display: flex;
+  gap: 2px;
+  height: 6px;
+}
+
+.role-bar > span {
+  border-radius: 1px;
+}
+
+.box-detail {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+/* Expanded groups */
+
+.frame {
+  width: 100%;
+  height: 100%;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--frame);
+}
+
+.frame.level-app {
+  background: transparent;
+  border-style: dashed;
+}
+
+.frame.level-owner {
+  border-style: dashed;
+}
+
+.frame-header {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 12px 16px 0;
+}
+
+.frame-name {
+  font-family: var(--mono);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.frame-toggle {
+  width: 22px;
+  height: 22px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  background: var(--surface);
+  line-height: 1;
+  cursor: pointer;
+}
+
+/* Edges */
+
+.react-flow__edge.edge-calls .react-flow__edge-path {
+  stroke: var(--calls);
+  stroke-width: 1.6;
+}
+
+.react-flow__edge.edge-next .react-flow__edge-path {
+  stroke: var(--next);
+  stroke-width: 1.6;
+  stroke-dasharray: 6 4;
+}
+
+.react-flow__edge.is-active .react-flow__edge-path {
+  stroke-width: 3;
+}
+
+/* Edges sit above frames (zIndex 5), so their labels go above that. */
+.react-flow__edgelabel-renderer {
+  z-index: 10;
+}
+
+.edge-count {
+  position: absolute;
+  color: var(--ink);
+  padding: 0 4px;
+  border-radius: 4px;
+  background: var(--canvas);
+  font: 600 12px var(--mono);
+  pointer-events: none;
+}
+
+/* Details */
+
+.detail {
+  width: 340px;
+  flex-shrink: 0;
+  overflow-y: auto;
+  padding: 16px 20px 24px;
+  border-left: 1px solid var(--line);
+  background: var(--surface);
+}
+
+.detail-header {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.detail-header h2 {
+  flex: 1;
+  margin: 0;
+  font-family: var(--mono);
+  font-size: 16px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.close {
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 6px 16px;
+  margin: 16px 0;
+  font-size: 14px;
+}
+
+.facts dt {
+  color: var(--muted);
+}
+
+.facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.detail-section h3 {
+  margin: 16px 0 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.detail-section ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.link {
+  padding: 2px 0;
+  border: 0;
+  background: none;
+  font-family: var(--mono);
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.link:hover {
+  text-decoration: underline;
+}
+
+.unresolved {
+  font-size: 13px;
+  margin-bottom: 6px;
+}
+
+.node-id {
+  margin: 20px 0 0;
+  color: var(--muted);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 760px) {
+  .topbar {
+    gap: 12px;
+    padding: 0 16px;
+  }
+  .wordmark {
+    font-size: 15px;
+  }
+  .tab {
+    padding: 0 6px;
+  }
+  .status > span:not(.status-dot),
+  .status-root {
+    display: none;
+  }
+  .toolbar {
+    padding: 8px 16px;
+  }
+  .legend {
+    margin-left: 0;
+  }
+  .workspace {
+    flex-direction: column;
+  }
+  .detail {
+    width: auto;
+    max-height: 45vh;
+    border-left: 0;
+    border-top: 1px solid var(--line);
+  }
+}
