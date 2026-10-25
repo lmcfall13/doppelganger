@@ -11,7 +11,8 @@ import {
   type Node,
 } from '@xyflow/react';
 import { useEffect, useMemo, useState } from 'react';
-import { buildView, defaultExpanded, groupPath, ROOT, type View } from './collapse';
+import { buildView, expandedAt, groupPath, ROOT, type Gear, type View } from './collapse';
+import { DetailLever } from './DetailLever';
 import { DetailPanel } from './DetailPanel';
 import { processDetail, processLabel } from './labels';
 import { layout, SIZES, type Layout } from './layout';
@@ -29,14 +30,22 @@ export function StackOverview({ graph }: { graph: Graph }) {
 }
 
 function Overview({ graph }: { graph: Graph }) {
-  const [expanded, setExpanded] = useState<Set<string> | null>(null);
+  const [gear, setGear] = useState<Gear>('process');
+  // Groups clicked open or closed since the lever last moved. Moving it clears them.
+  const [opened, setOpened] = useState<ReadonlySet<string>>(new Set());
+  const [closed, setClosed] = useState<ReadonlySet<string>>(new Set());
   const [showSetup, setShowSetup] = useState(false);
   const [selected, setSelected] = useState<string | null>(null);
   const [placed, setPlaced] = useState<{ view: View; at: Layout } | null>(null);
   const { fitView } = useReactFlow();
 
-  // The expanded set is kept across live updates, so the page stays where you left it.
-  const open = useMemo(() => expanded ?? defaultExpanded(graph), [expanded, graph]);
+  // Kept across live updates, so the page stays where you left it.
+  const open = useMemo(() => {
+    const groups = expandedAt(graph, gear, showSetup);
+    for (const id of opened) groups.add(id);
+    for (const id of closed) groups.delete(id);
+    return groups;
+  }, [graph, gear, showSetup, opened, closed]);
   const view = useMemo(() => buildView(graph, { expanded: open, showSetup }), [graph, open, showSetup]);
   const current = selected && graph.nodes[selected] ? selected : null;
 
@@ -51,18 +60,15 @@ function Overview({ graph }: { graph: Graph }) {
   useEffect(() => {
     if (!placed) return;
     const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    requestAnimationFrame(() => fitView({ padding: 0.08, duration: still ? 0 : 250 }));
+    requestAnimationFrame(() => fitView({ padding: 0.08, maxZoom: 1, duration: still ? 0 : 250 }));
   }, [placed, fitView]);
 
   const actions = useMemo<Actions>(
     () => ({
       toggle(groupId) {
-        setExpanded((prev) => {
-          const next = new Set(prev ?? defaultExpanded(graph));
-          if (next.has(groupId)) next.delete(groupId);
-          else next.add(groupId);
-          return next;
-        });
+        const opening = !open.has(groupId);
+        setOpened((prev) => withOrWithout(prev, [groupId], opening));
+        setClosed((prev) => withOrWithout(prev, [groupId], !opening));
       },
       // Selecting a process opens every group around it, so it is on screen.
       select(id) {
@@ -70,11 +76,19 @@ function Overview({ graph }: { graph: Graph }) {
         if (!node) return;
         setSelected(id);
         if (node.phase === 'setup') setShowSetup(true);
-        setExpanded((prev) => new Set([...(prev ?? defaultExpanded(graph)), ...groupPath(node)]));
+        const path = [ROOT, ...groupPath(node)];
+        setOpened((prev) => withOrWithout(prev, path, true));
+        setClosed((prev) => withOrWithout(prev, path, false));
       },
     }),
-    [graph],
+    [graph, open],
   );
+
+  const changeGear = (next: Gear) => {
+    setGear(next);
+    setOpened(new Set());
+    setClosed(new Set());
+  };
 
   const flow = useMemo(() => (placed ? toFlow(graph, placed.view, placed.at, current) : null), [graph, placed, current]);
 
@@ -82,6 +96,7 @@ function Overview({ graph }: { graph: Graph }) {
     <ActionsContext.Provider value={actions}>
       <div className="overview">
         <div className="toolbar">
+          <DetailLever value={gear} onChange={changeGear} />
           <label className="toggle">
             <input type="checkbox" checked={showSetup} onChange={(e) => setShowSetup(e.target.checked)} />
             Show setup code
@@ -132,7 +147,7 @@ function toFlow(graph: Graph, view: View, at: Layout, selected: string | null) {
       ...base(id),
       type: 'frame',
       style: { width: p?.width, height: p?.height },
-      data: { group: view.groups.get(id)!, collapsible: id !== ROOT },
+      data: { group: view.groups.get(id)! },
     });
   }
   for (const id of view.boxes) {
@@ -164,6 +179,15 @@ function toFlow(graph: Graph, view: View, at: Layout, selected: string | null) {
     };
   });
   return { nodes, edges };
+}
+
+function withOrWithout(set: ReadonlySet<string>, ids: string[], add: boolean): ReadonlySet<string> {
+  const next = new Set(set);
+  for (const id of ids) {
+    if (add) next.add(id);
+    else next.delete(id);
+  }
+  return next;
 }
 
 function Legend() {

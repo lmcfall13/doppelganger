@@ -21,6 +21,7 @@ export const SIZES = {
 };
 
 const elk = new ELK();
+const CANVAS = '‹canvas›';
 
 // Layered left to right, so a request reads entry → middleware → handler →
 // service → store. Children and edges go in sorted, so the same view always
@@ -46,9 +47,11 @@ export async function layout(view: View): Promise<Layout> {
     return { id, layoutOptions: spacing, children: (children.get(id) ?? []).sort().map(build) };
   };
 
-  const root = build(ROOT);
+  // The app is a frame, or one box when the lever is at "app". Either sits on a bare canvas.
+  const root: ElkNode = { id: CANVAS, children: [build(ROOT)] };
   root.layoutOptions = {
     ...spacing,
+    'elk.padding': '[top=0,left=0,bottom=0,right=0]',
     'elk.algorithm': 'layered',
     'elk.direction': 'RIGHT',
     'elk.hierarchyHandling': 'INCLUDE_CHILDREN',
@@ -61,7 +64,9 @@ export async function layout(view: View): Promise<Layout> {
   const result = await elk.layout(root);
   const placed = new Map<string, Placed>();
   const collect = (node: ElkNode) => {
-    placed.set(node.id, { x: node.x ?? 0, y: node.y ?? 0, width: node.width ?? 0, height: node.height ?? 0 });
+    if (node.id !== CANVAS) {
+      placed.set(node.id, { x: node.x ?? 0, y: node.y ?? 0, width: node.width ?? 0, height: node.height ?? 0 });
+    }
     for (const child of node.children ?? []) collect(child);
   };
   collect(result);

@@ -185,6 +185,84 @@ button {
   font-size: 14px;
 }
 
+/* Detail lever */
+
+.lever {
+  --detent: 58px;
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(5, var(--detent));
+  margin-right: 16px;
+  padding-top: 6px;
+}
+
+.lever-track {
+  position: absolute;
+  top: 13px;
+  left: calc(var(--detent) / 2);
+  right: calc(var(--detent) / 2);
+  height: 2px;
+  background: var(--line);
+}
+
+.lever-knob {
+  position: absolute;
+  top: 1px;
+  width: 16px;
+  height: 22px;
+  border-radius: 4px;
+  background: var(--ink);
+  transform: translate(-50%, -50%);
+  transition: left 160ms ease-out;
+}
+
+/* Two grip lines, so the handle does not read as a "−" button. */
+.lever-knob::after {
+  content: '';
+  position: absolute;
+  left: 4px;
+  right: 4px;
+  top: 7px;
+  height: 1.5px;
+  border-radius: 1px;
+  background: var(--canvas);
+  box-shadow: 0 5px 0 var(--canvas);
+}
+
+.lever-detent {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 0 0 2px;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.lever-detent:hover {
+  color: var(--ink);
+}
+
+.lever-detent.is-current {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.lever-notch {
+  width: 2px;
+  height: 12px;
+  background: var(--muted);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lever-knob {
+    transition: none;
+  }
+}
+
 .toggle {
   display: flex;
   align-items: center;

@@ -12,7 +12,7 @@ export const ActionsContext = createContext<Actions>({ toggle: () => {}, select:
 
 export type ProcessFlowNode = Node<{ node: GraphNode; label: string; detail: string; selected: boolean }, 'process'>;
 export type BoxFlowNode = Node<{ group: Group; inside: number }, 'box'>;
-export type FrameFlowNode = Node<{ group: Group; collapsible: boolean }, 'frame'>;
+export type FrameFlowNode = Node<{ group: Group }, 'frame'>;
 
 const FAMILIES: RoleFamily[] = ['handler', 'middleware', 'implements', 'plain'];
 
@@ -72,11 +72,9 @@ export function FrameNode({ data }: NodeProps<FrameFlowNode>) {
   return (
     <div className={`frame level-${group.level}`}>
       <div className="frame-header">
-        {data.collapsible ? (
-          <button type="button" className="frame-toggle" onClick={() => toggle(group.id)} aria-label={`Close ${group.label}`}>
-            −
-          </button>
-        ) : null}
+        <button type="button" className="frame-toggle" onClick={() => toggle(group.id)} aria-label={`Close ${group.label}`}>
+          −
+        </button>
         <span className="frame-name">{group.label}</span>
         {group.level === 'app' ? null : <span className="level">{LEVEL_NAMES[group.level]}</span>}
       </div>

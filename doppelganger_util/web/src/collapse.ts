@@ -10,6 +10,10 @@ export type EdgeKind = 'calls' | 'next';
 
 export const ROOT = 'app';
 
+/** The detail lever's positions, least detail first. Each one opens every group above it. */
+export const GEARS = ['app', 'package', 'folder', 'owner', 'process'] as const;
+export type Gear = (typeof GEARS)[number];
+
 export interface Group {
   id: string;
   level: Level;
@@ -33,7 +37,7 @@ export interface ViewEdge {
 
 export interface View {
   groups: Map<string, Group>;
-  /** Expanded groups, parents before children. The app frame is always first. */
+  /** Expanded groups, parents before children. */
   frames: string[];
   /** Collapsed groups, each drawn as one box. */
   boxes: string[];
@@ -64,10 +68,6 @@ export function groupPath(node: GraphNode): string[] {
   const path = [`pkg:${node.package}`, `dir:${folder}`];
   if (node.owner) path.push(`own:${folder}#${node.owner}`);
   return path;
-}
-
-export function defaultExpanded(graph: Graph): Set<string> {
-  return new Set(graph.packages.map((pkg) => `pkg:${pkg}`));
 }
 
 export function isShown(node: GraphNode, showSetup: boolean): boolean {
@@ -147,7 +147,12 @@ export function buildView(graph: Graph, options: { expanded: ReadonlySet<string>
       unitOf.set(p, p);
     }
   };
-  visit(ROOT);
+  if (options.expanded.has(ROOT)) {
+    visit(ROOT);
+  } else {
+    boxes.push(ROOT);
+    claim(ROOT, ROOT);
+  }
 
   const merged = new Map<string, ViewEdge>();
   const inside = new Map<string, number>();
@@ -172,7 +177,9 @@ export function buildView(graph: Graph, options: { expanded: ReadonlySet<string>
   return { groups, frames, boxes, processes, parentOf, edges, inside };
 }
 
-/** Every group that could be expanded. The tests open them all to check no edge is lost. */
-export function allGroups(graph: Graph, showSetup: boolean): Set<string> {
-  return new Set([...buildTree(graph, showSetup).keys()].filter((id) => id !== ROOT));
+/** The groups open at a lever position: every group whose level is above it. */
+export function expandedAt(graph: Graph, gear: Gear, showSetup: boolean): Set<string> {
+  const depth = GEARS.indexOf(gear);
+  const open = [...buildTree(graph, showSetup).values()].filter((g) => GEARS.indexOf(g.level as Gear) < depth);
+  return new Set(open.map((g) => g.id));
 }

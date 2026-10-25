@@ -19,7 +19,8 @@ the page has to stay current while the code changes
 
 **Done when:**
 - `npm run dg` serves the Stack Overview on `http://localhost:4000`.
-- It opens at folder level, and groups open and close in place.
+- A five-detent detail lever (app → process) sets the level, starting at process, and single
+  groups still open and close in place.
 - A change to the toy server's code shows up on the page without a reload.
 - The server and collapse tests pass.
 
@@ -33,6 +34,9 @@ the page has to stay current while the code changes
     - dark mode and phone width
   - **Live update:** adding a function to `todoService.ts` showed it as `unreached` within about
     a second. Reverting it brought `graph.json` back to the committed version.
+- **2026-10-24:** Replaced Expand all and Collapse all with the detail lever. 8 collapse tests
+  cover every lever position. Checked in Edge: each detent, opening the app box at the app
+  detent, and the arrow, Home and End keys.
 
 ---
 

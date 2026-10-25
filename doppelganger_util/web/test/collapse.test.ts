@@ -1,14 +1,14 @@
 import { readFileSync } from 'node:fs';
 import type { Graph } from '@doppelganger/extractor/schema';
 import { describe, expect, it } from 'vitest';
-import { allGroups, buildView, defaultExpanded } from '../src/collapse';
+import { buildView, expandedAt } from '../src/collapse';
 
 const graph: Graph = JSON.parse(readFileSync(new URL('../../graph.json', import.meta.url), 'utf8'));
 
 const short = (id: string) => id.replace('dir:server/src/', '');
 
-describe('the default view of the committed graph', () => {
-  const view = buildView(graph, { expanded: defaultExpanded(graph), showSetup: false });
+describe('the lever at folder', () => {
+  const view = buildView(graph, { expanded: expandedAt(graph, 'folder', false), showSetup: false });
 
   it('shows the server package open, its folders closed, and setup hidden', () => {
     expect(view.frames).toEqual(['app', 'pkg:server']);
@@ -33,16 +33,42 @@ describe('the default view of the committed graph', () => {
   });
 });
 
-describe('expanding and the setup toggle', () => {
-  it('shows every process and keeps every edge when everything is expanded', () => {
-    const view = buildView(graph, { expanded: allGroups(graph, true), showSetup: true });
+describe('the other lever positions and single groups', () => {
+  it('starts at process: every request process on screen, nothing collapsed', () => {
+    const view = buildView(graph, { expanded: expandedAt(graph, 'process', false), showSetup: false });
+    expect(view.processes).toHaveLength(23);
+    expect(view.boxes).toEqual([]);
+  });
+
+  it('folds everything into one app box at app, and one package box at package', () => {
+    const app = buildView(graph, { expanded: expandedAt(graph, 'app', false), showSetup: false });
+    expect(app.frames).toEqual([]);
+    expect(app.boxes).toEqual(['app']);
+    expect(app.inside.get('app')).toBe(23);
+    const pkg = buildView(graph, { expanded: expandedAt(graph, 'package', false), showSetup: false });
+    expect(pkg.boxes).toEqual(['pkg:server']);
+  });
+
+  it('shows owners as boxes at owner, with owner-less processes as cards', () => {
+    const view = buildView(graph, { expanded: expandedAt(graph, 'owner', false), showSetup: false });
+    expect(view.boxes).toEqual([
+      'own:server/src/middleware#requireAuth',
+      'own:server/src/routes#authRoutes',
+      'own:server/src/routes#todoRoutes',
+      'own:server/src/store#createSqliteStore',
+    ]);
+    expect(view.processes).toHaveLength(9);
+  });
+
+  it('keeps every edge with everything open and setup shown', () => {
+    const view = buildView(graph, { expanded: expandedAt(graph, 'process', true), showSetup: true });
     expect(view.processes).toHaveLength(29);
     expect(view.boxes).toEqual([]);
     expect(view.edges.reduce((n, e) => n + e.count, 0)).toBe(28);
   });
 
   it('opens one folder while its neighbours stay closed', () => {
-    const expanded = new Set([...defaultExpanded(graph), 'dir:server/src/routes']);
+    const expanded = new Set([...expandedAt(graph, 'folder', false), 'dir:server/src/routes']);
     const view = buildView(graph, { expanded, showSetup: false });
     expect(view.frames).toContain('dir:server/src/routes');
     expect(view.boxes).toEqual([

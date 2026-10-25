@@ -21,7 +21,11 @@ care about. The tool's page has two tabs planned: **Stack Overview** (the full g
 - **Collapsing follows the collapse levels** in [[0008 Graph schema v0]]: app → package → folder →
   owner → process. A collapsed group is a box that shows how many processes it holds, a bar of
   their role colors, and how many edges run inside it. Edges between groups merge into one edge
-  with a count. It opens at folder level.
+  with a count.
+- **A five-detent detail lever, top left, sets every group at once,** like a plane's flap lever:
+  app, package, folder, owner, process, left to right. It starts at process, with everything
+  open. Clicking a group still opens or closes that group alone. Moving the lever resets
+  those clicks. There are no Expand all or Collapse all buttons: the lever's two ends do that.
 - **Color is role:** handler blue, middleware amber, implements teal, plain slate. `calls` edges are
   solid and `next` edges are dashed. Setup code is hidden behind a toggle. Unreached processes
   are faded with a dashed border.
