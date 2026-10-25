@@ -39,7 +39,7 @@ pins each term down. Add terms as they come up. To change a definition, record t
 | **Path** | One outcome's route through a feature's reachable set, for example "404, missing or not yours". Annotated by the agent. Not an HTTP route |
 | **Constraint** | A rule a feature must keep, mapped to the tests that verify it. Example: the access rule, verified by `server/test/accessRules.test.ts` |
 | **Data layer** | Payloads, exits (status codes), test payloads and storage collections. Attached to features and tests by node ID. Never a node |
-| **Storage collection** | Where data is stored: a table in SQLite, a `Map` in the in-memory store. Part of the data layer |
+| **Storage collection** | Where data is stored: a table in `server/src/store/schema.sql` (`users`, `todos`). Part of the data layer |
 | **Provenance** | Where something came from: *extracted* from code, written by an *agent*, or a *human* judgment. The process graph is always extracted |
 
 ## Evaluation and fixtures

@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { Todo } from '@todo/shared';
-import type { Store } from '../store/memoryStore';
+import type { Store } from '../store/store';
 
 // ACCESS RULE: a user can only read or change their own todos.
 // It is enforced here, in one place. findOwnedTodo returns undefined for a todo

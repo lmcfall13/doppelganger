@@ -46,8 +46,10 @@ Each one becomes a note in [[Decisions]] once it is made.
   [[0008 Graph schema v0]]. It is deleted when the new extractor lands.
 
 ### Toy app
-- **Built** (2026-10-11) in `examples/todo-app/`, with 8 tests. [[Build the toy app]] is in `review`.
-- **Next:** [[Add a SQLite store to the toy app]] ([[0011 The toy app stores data in SQLite]]).
+- **Built** (2026-10-11) in `examples/todo-app/`. [[Build the toy app]] is in `review`.
+- **SQLite store built** (2026-10-24): two tables (`users`, `todos`), and the login token is the
+  user id ([[0011 The toy app stores data in SQLite]]). 9 tests pass, including a restart test.
+  [[Add a SQLite store to the toy app]] is in `review`.
 
 ### Evaluation
 - [[Set up encode and decode evals]] is still open. Decode is deferred, so the encode side comes

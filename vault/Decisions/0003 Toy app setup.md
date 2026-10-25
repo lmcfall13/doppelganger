@@ -23,7 +23,7 @@ choice here was made for the same reason: **the toy app exists so we can build a
 - **Express** with explicit route registration. Coding models also write Express reliably, which
   matters for decode.
 - **Storage behind a `Store` interface.** It started as in-memory `Map`s, the smallest option.
-  SQLite replaces them as the running store, and the in-memory store stays for tests
+  SQLite has replaced them, and the tests use an in-memory SQLite database
   ([[0011 The toy app stores data in SQLite]]).
 - **TypeScript in all three packages**, with a `shared/` package for types and `computeStats`.
   This gives the graph real cross-boundary data edges.

@@ -22,3 +22,6 @@ vault/.trash/
 
 # Expo
 .expo/
+
+# Local SQLite databases (the toy app's server/todo.sqlite)
+*.sqlite

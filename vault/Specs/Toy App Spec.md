@@ -54,8 +54,8 @@ enforcing it and the test checking it. The proposal also asks for access-rule te
 The structure is familiar to everyone, so a hand-drawn graph is easy to check. The **must-have**
 features:
 
-1. **Stub login.** Enter a username and get a token. No real auth. This provides the middleware
-   and the access rule.
+1. **Stub login.** Enter a username and get a token, which is the user's id. No real auth. This
+   provides the middleware and the access rule.
 2. **Todo list screen.** Fetch the current user's todos. This exercises client → server, state,
    and `renders`.
 3. **Add, toggle and delete.** This gives three write routes, each going route → service → store.
@@ -64,7 +64,7 @@ features:
 5. **Tests.** Route tests, an access-rule test, and a unit test of the pure function.
 
 **Held back as extension tasks:** due dates, tags or filters, and todos shared between users.
-Swapping the storage backend was held back too, but SQLite is now being added
+Swapping the storage backend was held back too, but SQLite has been added
 ([[0011 The toy app stores data in SQLite]]).
 
 ## Where each feature lives
@@ -75,7 +75,8 @@ compared against.
 | Graph feature | Where it lives |
 |---|---|
 | Three subsystems | `mobile/`, `server/`, `shared/` |
-| Call chain | `server/src/routes/todoRoutes.ts` → `services/todoService.ts` → `store/memoryStore.ts` |
+| Call chain | `server/src/routes/todoRoutes.ts` → `services/todoService.ts` → `store/sqliteStore.ts` |
+| Storage | SQLite: `server/src/store/schema.sql` (`users`, `todos`) and `server/src/store/sqliteStore.ts` |
 | Component tree | `TodoListScreen` → `AddTodoForm`, `TodoItem`. `StatsScreen` → `StatRow` |
 | Client → server | `mobile/src/api/client.ts`, one function per route, matched to `server/src/routes/*` |
 | Shared types | `shared/src/types.ts`, imported by both sides |
@@ -83,7 +84,7 @@ compared against.
 | Client state | `mobile/src/state/TodosContext.tsx`, read by both screens |
 | Navigation | `mobile/src/navigation/RootNavigator.tsx`, plus `navigate('Stats')` in `TodoListScreen` |
 | Middleware | `server/src/middleware/requireAuth.ts`, mounted in `todoRoutes.ts` |
-| **Access rule (constraint)** | Enforced in two places: `findOwnedTodo` in `server/src/services/todoService.ts` for toggle and delete, and `listTodosByOwner` in `server/src/store/memoryStore.ts` for listing. Verified by `server/test/accessRules.test.ts` |
+| **Access rule (constraint)** | Enforced in two places: `findOwnedTodo` in `server/src/services/todoService.ts` for toggle and delete, and `listTodosByOwner` in `server/src/store/sqliteStore.ts` (`WHERE owner_id = ?`) for listing. Verified by `server/test/accessRules.test.ts` |
 | Tests | `shared/test/stats.test.ts`, `server/test/todos.test.ts`, `server/test/accessRules.test.ts` |
 
 ## Open choices (settled in [[0003 Toy app setup]])
@@ -93,7 +94,7 @@ compared against.
 | React Native setup | Expo vs. bare | **Expo, with a web target** | The web build keeps Playwright usable for the eval harness |
 | Navigation | React Navigation vs. Expo Router | **React Navigation** | Explicit `navigate()` calls are visible edges. Expo Router's file-based routes are implied |
 | Server framework | Express vs. Fastify vs. plain `http` | **Express** | Explicit route registration. It is also the framework models write most reliably, which matters for decode |
-| Storage | In-memory vs. SQLite vs. JSON file | **In-memory behind a `store` module** | Smallest graph. SQLite is now being added ([[0011 The toy app stores data in SQLite]]) |
+| Storage | In-memory vs. SQLite vs. JSON file | **In-memory behind a `store` module** | Smallest graph. Replaced by SQLite ([[0011 The toy app stores data in SQLite]]) |
 | Language | TypeScript vs. JavaScript | **TypeScript** | Shared types give the cross-boundary data edges |
 | Scope of the stack | Toy app only, or all ten eval tasks too | **Ask the group** | It decides whether the eval harness is web-based |
 

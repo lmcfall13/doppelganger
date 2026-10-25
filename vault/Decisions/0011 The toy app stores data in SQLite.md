@@ -9,38 +9,53 @@ decided-by: jerry
 
 ## Context
 
-The toy app has no database. Its storage is three in-memory `Map`s behind the `Store` interface
-(`server/src/store/memoryStore.ts`), and they are emptied when the server restarts. The feature data
-layer needs real storage collections, and the tests should check that data actually persists.
+The toy app had no database. Its storage was three in-memory `Map`s (users, sessions, todos)
+behind the `Store` interface, emptied whenever the server restarted. The feature data layer needs
+real storage collections, and the tests should check that data actually persists.
+
+The sessions map held a random token for each login. With no passwords, that added no security:
+anyone can log in as any username.
 
 ## Decision
 
-- **Add a SQLite store through Node's built-in `node:sqlite`.** There is no new dependency and no
-  database server. It needs Node 22.13 or later.
-- **`createSqliteStore(file)` in `server/src/store/sqliteStore.ts` implements the existing `Store`
-  interface.** Routes and services do not change. `server/src/index.ts` switches to it.
-- **The schema is three tables:** `users`, `sessions` and `todos`.
+- **SQLite through Node's built-in `node:sqlite`.** No new dependency, no database server, and no
+  native build (which matters on Windows ARM). Needs Node 22.13 or later.
+- **Two tables, `users` and `todos`,** in `server/src/store/schema.sql`. The store runs that file on
+  every start.
+- **No sessions. The login token is the user's id.** It says who is calling, not that they proved
+  it, which is all stub auth needs.
+- **`createSqliteStore(file)` in `server/src/store/sqliteStore.ts` is the only `Store`.** The server
+  uses `todo.sqlite` (or `DB_FILE`). The tests use `':memory:'`, a fresh database per test. The
+  in-memory `Map` store is deleted, and the `Store` interface lives in `server/src/store/store.ts`.
 - **Every store method runs one SQL statement, written as a literal string.** The extractor reads
   each statement's verb (read or write) and table from the literal. SQL built at runtime would be
   `unresolved`.
-- **The in-memory store stays,** for fast tests.
 - **It stays inside the `server` package.** It is not its own package and not a top-level group.
 
 ## Alternatives considered
 
+- **Keep a sessions table with random tokens.** Not taken. Without passwords it protects nothing.
+  Real auth would be its own task.
+- **Keep the in-memory store for tests.** Not taken. SQLite's `:memory:` mode is just as fast, the
+  tests then exercise the real SQL, and one implementation keeps interface dispatch in the graph to
+  one target.
 - **Its own package (`@todo/db`).** Not taken. SQLite runs inside the server process, and the
   database should not be a top-level group. The `store` directory already separates it.
 - **A typed query builder (Drizzle or Kysely).** Not taken for now. Tables would be TypeScript
   symbols, which is even easier to extract, but it adds a dependency to a test fixture.
-- **A JSON file.** Not taken. It has no tables to read, so the data layer would gain nothing.
+- **`better-sqlite3`.** Not taken. It is a native module, which often needs a C++ toolchain on
+  Windows ARM.
 
 ## Consequences
 
-- Tables become storage collections in the data layer ([[Graph and Feature Spec]]). They are read
-  by running the schema in an in-memory SQLite database and listing the tables and columns.
+- Tables are the storage collections in the data layer ([[Graph and Feature Spec]]). They are read
+  by running `schema.sql` in an in-memory SQLite database and listing the tables and columns.
+- The expected graph for the toy server is now 29 processes and 28 edges: the store has 8 methods
+  plus a `toTodo` helper.
+- Node prints an `ExperimentalWarning` for `node:sqlite` on start. It is harmless.
 - This uses up "swap the storage backend", which [[Toy App Spec]] had held back as an extension eval
   task.
-- Not built yet: [[Add a SQLite store to the toy app]].
+- Built in [[Add a SQLite store to the toy app]].
 
 ---
 

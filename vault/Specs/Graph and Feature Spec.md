@@ -31,7 +31,7 @@ owners), types, tests and storage are **not** nodes.
 
 **What becomes a process:**
 - Named function declarations and `const` arrow functions, at any depth.
-- Function-valued properties of an object literal (the 9 store methods).
+- Function-valued properties of an object literal (the 8 store methods).
 - Route handlers, named by their registration (`todoRoutes.patch('/:id')`).
 - Closures returned by a factory, named after the factory (`requireAuth›mw`).
 - Module-level code in an entry file, as one process (`server/src/index.ts‹module›`).
@@ -115,10 +115,10 @@ handlers, dynamic SQL) produces `unresolved`.
 
 ### Expected output for the toy server
 
-This is the expectations test. The extractor must produce exactly this. **29 nodes, 27 edges,
-0 unresolved.**
+This is the expectations test. The extractor must produce exactly this. **29 nodes, 28 edges,
+0 unresolved.** It reflects the SQLite store ([[0011 The toy app stores data in SQLite]]).
 
-**Request phase: 23 processes, 22 edges**
+**Request phase: 23 processes, 23 edges**
 
 | Directory | Owner | Processes | Role |
 |---|---|---|---|
@@ -126,27 +126,29 @@ This is the expectations test. The extractor must produce exactly this. **29 nod
 | routes | authRoutes | `POST /auth/login` | handler |
 | routes | todoRoutes | `GET /todos`, `POST /todos`, `PATCH /todos/:id`, `DELETE /todos/:id` | handler |
 | services | (none) | `login`, `userIdForToken`, `createUser`, `listTodos`, `createTodo`, `setTodoDone`, `deleteTodo`, `findOwnedTodo` | plain |
-| store | createMemoryStore | `findUserByUsername`, `insertUser`, `saveSession`, `findUserIdByToken`, `listTodosByOwner`, `findTodo`, `insertTodo`, `updateTodo`, `removeTodo` | implements Store |
+| store | createSqliteStore | `findUserByUsername`, `findUserById`, `insertUser`, `listTodosByOwner`, `findTodo`, `insertTodo`, `updateTodo`, `removeTodo` | implements Store |
+| store | (none) | `toTodo` | plain |
 
 ```
 next (4)   requireAuth›mw → GET /todos, POST /todos, PATCH /todos/:id, DELETE /todos/:id
-call (18)  requireAuth›mw → userIdForToken
-           userIdForToken → findUserIdByToken*
+call (19)  requireAuth›mw → userIdForToken
+           userIdForToken → findUserById*
            POST /auth/login → login
-           login → findUserByUsername*, createUser, saveSession*
+           login → findUserByUsername*, createUser
            createUser → insertUser*
            GET /todos → listTodos;           listTodos → listTodosByOwner*
            POST /todos → createTodo;         createTodo → insertTodo*
            PATCH /todos/:id → setTodoDone;   setTodoDone → findOwnedTodo, updateTodo*
            DELETE /todos/:id → deleteTodo;   deleteTodo → findOwnedTodo, removeTodo*
            findOwnedTodo → findTodo*
+           listTodosByOwner → toTodo;        findTodo → toTodo
            (* = via: Store)
 ```
 
 **Setup phase: 6 processes, 5 edges.** Hidden by default.
 
 ```
-server/src/index.ts‹module› → createMemoryStore, createApp
+server/src/index.ts‹module› → createSqliteStore, createApp
 createApp → authRoutes, todoRoutes
 todoRoutes → requireAuth
 ```
@@ -154,8 +156,8 @@ todoRoutes → requireAuth
 Collapsed to directories:
 
 ```
-middleware ─next×4→ routes ─×5→ services ─×9→ store
-middleware ─×1→ services                 (services → services ×3, internal)
+middleware ─next×4→ routes ─×5→ services ─×8→ store
+middleware ─×1→ services       (internal: services → services ×3, store → store ×2)
 ```
 
 ## Features
@@ -189,26 +191,28 @@ Example, Toggle todo (`PATCH /todos/:id`):
 
 | Path | Nodes |
 |---|---|
-| 401 not logged in | `requireAuth›mw` → `userIdForToken` → `findUserIdByToken` |
+| 401 not logged in | `requireAuth›mw` → `userIdForToken` → `findUserById` |
 | 400 bad input | `requireAuth›mw` ⇒ handler |
-| 404 missing or not yours | `requireAuth›mw` ⇒ handler → `setTodoDone` → `findOwnedTodo` → `findTodo` |
-| 200 toggled | the 404 path, then `setTodoDone` → `updateTodo` |
+| 404 missing or not yours | `requireAuth›mw` ⇒ handler → `setTodoDone` → `findOwnedTodo` → `findTodo` (→ `toTodo` if the row exists) |
+| 200 toggled | `requireAuth›mw` ⇒ handler → `setTodoDone` → `findOwnedTodo` → `findTodo` → `toTodo`, then `setTodoDone` → `updateTodo` |
 
-"Missing" and "not yours" take the same nodes. Only the data differs (`ownerId ≠ userId`). That is
-why the access rule shows up through its test's data, not through the graph.
+"Missing" and "not yours" differ only in whether `toTodo` runs. Whether the caller owns the todo is
+decided by data (`ownerId ≠ userId`), not by which nodes run. That is why the access rule shows up
+through its test's data, not through the graph.
 
 ### The toy server's features
 
 | Feature | Entry | Nodes | Collections |
 |---|---|---|---|
-| Log in | `POST /auth/login` | 6 | `users` read and write, `sessions` write |
-| List todos | `GET /todos` | 6 | `sessions` read, `todos` read |
-| Add todo | `POST /todos` | 6 | `sessions` read, `todos` write |
-| Toggle todo | `PATCH /todos/:id` | 8 | `sessions` read, `todos` read and write |
-| Delete todo | `DELETE /todos/:id` | 8 | `sessions` read, `todos` read and write |
+| Log in | `POST /auth/login` | 5 | `users` read and write |
+| List todos | `GET /todos` | 7 | `users` read, `todos` read |
+| Add todo | `POST /todos` | 6 | `users` read, `todos` write |
+| Toggle todo | `PATCH /todos/:id` | 9 | `users` read, `todos` read and write |
+| Delete todo | `DELETE /todos/:id` | 9 | `users` read, `todos` read and write |
 
 Together they cover all 23 request-phase processes. `requireAuth›mw`, `userIdForToken` and
-`findUserIdByToken` (the access check) are shared by the four todo features.
+`findUserById` (the access check) are shared by the four todo features, which is why they all read
+`users`.
 
 ## Data
 
@@ -219,10 +223,10 @@ Attached to features and tests, joined by node ID. Never a node.
 - **Exits.** The status codes each handler can answer with, read from `res.status(…)` calls.
 - **Test payloads.** The concrete inputs a test uses, for example Bob's token on Alice's todo.
 - **Storage collections.** Which collections a feature reads and writes. Derived: the feature's
-  node set contains store processes, and each one touches one collection. Today the collections are
-  the three `Map`s in `memoryStore.ts`. With SQLite ([[0011 The toy app stores data in SQLite]])
-  they are tables, read from the schema, and each statement's verb and table are read from the
-  literal SQL.
+  node set contains store processes, and each one runs one literal SQL statement on one table. The
+  collections are the tables in `server/src/store/schema.sql` (`users`, `todos`), read by running
+  that file in an in-memory SQLite database. Each statement's verb and table are read from its
+  literal ([[0011 The toy app stores data in SQLite]]).
 
 ## How we know it is right
 

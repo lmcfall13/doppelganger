@@ -48,7 +48,8 @@ The full schema, the role table and the expected output for the toy server are i
 
 ## Consequences
 
-- The toy server is 29 processes and 27 edges, small enough to check by hand.
+- The toy server is 29 processes and 28 edges (with the SQLite store), small enough to check by
+  hand.
 - `code-to-graph/structure_graph.py` is superseded. Delete it in the commit that adds the new
   extractor.
 - The [[Glossary]] defines Process, Invokes, Owner and Collapse level to match.

@@ -1,9 +1,9 @@
 ---
 type: task
-status: todo
-owner:
+status: review
+owner: jerry
 lane: graph
-week: 2026-W44
+week: 2026-W43
 due:
 blocked_by: []
 pr:
@@ -16,14 +16,20 @@ updated: 2026-10-24
 ([[0011 The toy app stores data in SQLite]]).
 
 **Done when:** `server/src/store/sqliteStore.ts` exports `createSqliteStore(file)`, which implements
-`Store` with one literal SQL statement per method over three tables (`users`, `sessions`, `todos`).
-`server/src/index.ts` uses it. The existing server tests pass against both the in-memory store and
-the SQLite store. Routes and services are unchanged.
+`Store` with one literal SQL statement per method over two tables (`users`, `todos`).
+`server/src/index.ts` uses a file and the tests use `':memory:'`. The existing server tests pass,
+and a new test shows data surviving a restart.
 
 ## Notes
 
-- **2026-10-24:** Created with decision 0011. Uses Node's built-in `node:sqlite`, so there is
-  nothing to install (Node 22.13 or later).
+- **2026-10-24:** Created with decision 0011.
+- **2026-10-24:** Done condition changed when 0011 was refined: no sessions table (the token is the
+  user id), and the in-memory store is deleted, so the tests run on in-memory SQLite.
+- **2026-10-24:** Built. `npm run todo:test` passes 9 tests (2 shared, 7 server, including the new
+  `server/test/persistence.test.ts`), and `npm run todo:typecheck` passes for all three packages.
+  Checked by hand with a real server: logged in, added a todo, restarted, and the todo and the
+  same token were still there. A second user saw an empty list, and a bad token got 401.
+  Waiting for a person to set `done`.
 
 ---
 
