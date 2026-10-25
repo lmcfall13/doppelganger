@@ -23,6 +23,9 @@ The graph never holds features or data. Features and data point *into* the graph
 
 ## The process graph
 
+It is extracted by `doppelganger_util/extractor` and written to `doppelganger_util/graph.json`
+([[0012 The tool is TypeScript-only, built on ts-morph]]).
+
 ### One node kind: `process`
 
 A **process** is an executable unit that request data passes through: a named function, a route
@@ -30,38 +33,45 @@ handler, a middleware closure, or a store method. Containers (packages, director
 owners), types, tests and storage are **not** nodes.
 
 **What becomes a process:**
-- Named function declarations and `const` arrow functions, at any depth.
+- Named function declarations, class methods and constructors, and `const` arrow functions, at
+  any depth.
 - Function-valued properties of an object literal (the 8 store methods).
-- Route handlers, named by their registration (`todoRoutes.patch('/:id')`).
-- Closures returned by a factory, named after the factory (`requireAuth›mw`).
-- Module-level code in an entry file, as one process (`server/src/index.ts‹module›`).
+- Inline functions passed to an Express route or `use()` call, named by the registration
+  (`todoRoutes.patch('/:id')`).
+- A closure returned by a function process, named after it with `›fn` (`requireAuth›fn`).
+- Module-level code that calls one of our processes, as one process per file
+  (`index.ts#‹module›`).
 
 Anonymous callbacks that are none of the above are not processes. Their calls count as calls from
 the nearest enclosing process.
 
-### One edge kind: `invokes`
+### Two edge kinds: `calls` and `next`
 
-`A invokes B` means A hands control and data to B. Two attributes:
+| Kind | Meaning | Found from | Example |
+|---|---|---|---|
+| `calls` | A's code calls B, and B returns to A | A call expression, resolved with the type checker | `setTodoDone → updateTodo` |
+| `next` | Express hands the request from A to B because of registration order. No line of code calls B | The registration calls, read in order | `requireAuth›fn → todoRoutes.patch('/:id')` |
 
-| Attribute | Values | Example |
-|---|---|---|
-| `mode` | `call`: B returns to A. `next`: a pipeline hand-off, and B answers the request itself | `setTodoDone → updateTodo` is `call`. `requireAuth›mw → PATCH /todos/:id` is `next` |
-| `via` | `direct`, or the interface the call went through | `findOwnedTodo → findTodo` is `via: Store` |
-
-Calls to code outside the repo (Express, `node:crypto`) are not edges. A call the extractor cannot
-resolve to a process becomes an `unresolved` marker. It is never guessed.
+A call through an interface (`store.findTodo(id)` where `store: Store`) becomes a `calls` edge to
+the one process that implements that member. With zero, or two or more, implementations it is
+`unresolved`. Calls to code outside the package are not edges: outside the repo (Express,
+`node:crypto`) they are dropped, and inside the repo (another workspace package) they are
+`unresolved`. A process handed to other code as a value (`setTimeout(fn)`) is `unresolved`,
+because whether it runs is not knowable. Nothing is ever guessed.
 
 ### Node attributes
 
 | Attribute | Rule | Example |
 |---|---|---|
-| `id` | File path plus qualified name, or plus the route registration | `server/src/routes/todoRoutes.ts#todoRoutes.patch('/:id')` |
-| `file`, `lines` | Where the process is written. A location, **not** a collapse level | `server/src/routes/todoRoutes.ts`, 24–36 |
-| `exported` | Whether code in other files can call it | `findOwnedTodo` is not |
-| `owner` | The nearest enclosing class, or the factory function whose return value holds the process. Empty for plain module functions | `todoRoutes` |
+| `id` | File path (relative to the app root), `#`, and the qualified name | `server/src/routes/todoRoutes.ts#todoRoutes.patch('/:id')` |
+| `package`, `file`, `lines` | Where the process is written. A location, **not** a collapse level | `server`, `server/src/routes/todoRoutes.ts`, 24–36 |
+| `owner` | The nearest enclosing class or function process. Empty for module-level functions | `todoRoutes` |
 | `role` | From the role table below. Shown as the node's **color** | `handler` |
-| `phase` | `request` if reachable from an HTTP entry, `setup` if reachable only from process start | `request` |
+| `phase` | `request` if it is a handler or middleware, or reachable from one. Otherwise `setup` if reachable from module-level code. Otherwise `unreached` | `request` |
 | `entry` | Handlers only: method plus the full path | `PATCH /todos/:id` |
+
+`unreached` means nothing reaches the process: dead code, code only tests call, or code behind an
+`unresolved` call. A view shows it faded, so missing edges stay visible.
 
 ### Role table
 
@@ -70,9 +80,9 @@ per framework. A process that matches no row is `plain`.
 
 | Role | Rule (Express) |
 |---|---|
-| `handler` | The last function argument of `.get/.post/.put/.patch/.delete(path, …)` on a value typed as Express `Router` or `Express` |
-| `middleware` | A function passed to `.use(…)`, or a non-final function argument of a verb call. A factory call (`requireAuth(store)`) resolves to the closure it returns |
-| `implements <I>` | A function-valued property of an object literal whose contextual type is a repo interface `I` |
+| `handler` | The last function argument of `.get/.post/.put/.patch/.delete(path, …)`, where the method is declared by Express's types |
+| `middleware` | A function passed to `.use(…)`, or a non-final function argument of a route call. A factory call (`requireAuth(store)`) resolves to the closure it returns |
+| `implements <I>` | A function-valued property of an object literal whose contextual type is a repo interface `I`, or a method of a class that `implements I` |
 | `plain` | Everything else. "Service" cannot be detected, so it is what is left over |
 
 ### Collapse levels
@@ -81,48 +91,48 @@ Outermost first: **repository → package → directory → owner → process.**
 
 | Level | Defined by |
 |---|---|
-| repository | The repo root |
-| package | The root `package.json` `workspaces`. One folder with its own `package.json` |
-| directory | The folder path. A folder with one subfolder and no processes of its own is skipped (`src/`) |
+| repository | The app root |
+| package | The `package` attribute: one folder with its own `package.json` |
+| directory | The folder path inside the package (`src/routes`). Flat: folders are not nested inside each other |
 | owner | The `owner` attribute. Processes without one sit directly under their directory |
 | process | The node |
 
 Collapsing a level groups processes by that attribute and merges the edges between groups into one
 edge with a count. A group can be expanded while its neighbors stay collapsed. Groups are views
 over the node-level graph, so no edge is lost. `file`, `role` and `phase` are not levels, but a
-view can color or group by them.
+view can color or filter by them.
 
 Architecture names like "API" or "database" are not written in the code. In the toy app the
 directories (`routes/`, `middleware/`, `services/`, `store/`) already play that part.
 
 ### How extraction stays deterministic
 
-Built on the TypeScript compiler API (proposed: ts-morph, open decision 1 in [[Project State]]).
-Same code in, byte-identical graph out, sorted by ID.
+Same code in, byte-identical `graph.json` out: keys sorted, one node or edge source per line.
 
 The extractor reads the **setup phase** to produce facts about the **request phase**:
 
 1. **Full paths.** `app.use('/todos', todoRoutes(store))` in `app.ts` plus `router.patch('/:id', …)`
    in `todoRoutes.ts` gives `PATCH /todos/:id`.
-2. **The middleware chain.** A `router.use(m)` before the verb registrations on the same router
-   gives a `next` edge from `m` to each of those handlers.
-3. **Interface dispatch.** A call that resolves to a `Store` member is followed to every object
-   literal typed as `Store`, and recorded with `via: Store`.
+2. **The middleware chain.** The app's middleware before the mount, then the router's middleware
+   before the route, then inline middleware. Consecutive items get `next` edges.
+3. **Interface dispatch.** A call that resolves to a `Store` member is followed to the one process
+   that implements it.
 
-**Supported patterns:** Express routers with literal paths, factories that return a closure or an
-object literal, interface dispatch through object literals. Anything else (computed paths, spread
-handlers, dynamic SQL) produces `unresolved`.
+**Supported patterns:** Express routers held in variables with literal paths, factories that
+return a router, a closure or an object literal, and interface dispatch with one implementation.
+Anything else (computed paths, `app[method](…)`, routers mounted twice, two implementations)
+produces `unresolved`. The test case is `doppelganger_util/extractor/test/fixtures/unsupported/`.
 
 ### Expected output for the toy server
 
-This is the expectations test. The extractor must produce exactly this. **29 nodes, 28 edges,
-0 unresolved.** It reflects the SQLite store ([[0011 The toy app stores data in SQLite]]).
+This is the expectations test (`doppelganger_util/extractor/test/extract.test.ts`). **29 nodes,
+24 `calls`, 4 `next`, 0 unresolved.**
 
 **Request phase: 23 processes, 23 edges**
 
 | Directory | Owner | Processes | Role |
 |---|---|---|---|
-| middleware | requireAuth | `requireAuth›mw` | middleware |
+| middleware | requireAuth | `requireAuth›fn` | middleware |
 | routes | authRoutes | `POST /auth/login` | handler |
 | routes | todoRoutes | `GET /todos`, `POST /todos`, `PATCH /todos/:id`, `DELETE /todos/:id` | handler |
 | services | (none) | `login`, `userIdForToken`, `createUser`, `listTodos`, `createTodo`, `setTodoDone`, `deleteTodo`, `findOwnedTodo` | plain |
@@ -130,25 +140,24 @@ This is the expectations test. The extractor must produce exactly this. **29 nod
 | store | (none) | `toTodo` | plain |
 
 ```
-next (4)   requireAuth›mw → GET /todos, POST /todos, PATCH /todos/:id, DELETE /todos/:id
-call (19)  requireAuth›mw → userIdForToken
-           userIdForToken → findUserById*
-           POST /auth/login → login
-           login → findUserByUsername*, createUser
-           createUser → insertUser*
-           GET /todos → listTodos;           listTodos → listTodosByOwner*
-           POST /todos → createTodo;         createTodo → insertTodo*
-           PATCH /todos/:id → setTodoDone;   setTodoDone → findOwnedTodo, updateTodo*
-           DELETE /todos/:id → deleteTodo;   deleteTodo → findOwnedTodo, removeTodo*
-           findOwnedTodo → findTodo*
-           listTodosByOwner → toTodo;        findTodo → toTodo
-           (* = via: Store)
+next (4)    requireAuth›fn → GET /todos, POST /todos, PATCH /todos/:id, DELETE /todos/:id
+calls (19)  requireAuth›fn → userIdForToken
+            userIdForToken → findUserById
+            POST /auth/login → login
+            login → findUserByUsername, createUser
+            createUser → insertUser
+            GET /todos → listTodos;           listTodos → listTodosByOwner
+            POST /todos → createTodo;         createTodo → insertTodo
+            PATCH /todos/:id → setTodoDone;   setTodoDone → findOwnedTodo, updateTodo
+            DELETE /todos/:id → deleteTodo;   deleteTodo → findOwnedTodo, removeTodo
+            findOwnedTodo → findTodo
+            listTodosByOwner → toTodo;        findTodo → toTodo
 ```
 
-**Setup phase: 6 processes, 5 edges.** Hidden by default.
+**Setup phase: 6 processes, 5 `calls`.** Hidden by default.
 
 ```
-server/src/index.ts‹module› → createSqliteStore, createApp
+index.ts#‹module› → createSqliteStore, createApp
 createApp → authRoutes, todoRoutes
 todoRoutes → requireAuth
 ```
@@ -174,7 +183,7 @@ A feature has four parts.
 ### Graph mapping: entry plus reachable set
 
 A feature names its **entry** route or routes. Its node set is the entry, the middleware that hands
-off into it, and **every process reachable from there along `invokes`**. That is the union of the
+off into it, and **every process reachable from there along `calls` and `next`**. That is the union of the
 paths for every possible input: success and failure together. It is deterministic. It can include
 a route no real input takes, which is the safe direction.
 
@@ -184,17 +193,17 @@ A **path** is one outcome's route through the feature's nodes, for example "404,
 yours". The agent finds the paths and annotates each one with a label, so a view can highlight
 each path separately. The format is not designed yet. Two checks are deterministic:
 
-1. Every path starts at the entry and follows real `invokes` edges inside the feature's node set.
+1. Every path starts at the entry and follows real `calls` and `next` edges inside the feature's node set.
 2. Together, the paths cover every node in the set. An uncovered node is flagged.
 
 Example, Toggle todo (`PATCH /todos/:id`):
 
 | Path | Nodes |
 |---|---|
-| 401 not logged in | `requireAuth›mw` → `userIdForToken` → `findUserById` |
-| 400 bad input | `requireAuth›mw` ⇒ handler |
-| 404 missing or not yours | `requireAuth›mw` ⇒ handler → `setTodoDone` → `findOwnedTodo` → `findTodo` (→ `toTodo` if the row exists) |
-| 200 toggled | `requireAuth›mw` ⇒ handler → `setTodoDone` → `findOwnedTodo` → `findTodo` → `toTodo`, then `setTodoDone` → `updateTodo` |
+| 401 not logged in | `requireAuth›fn` → `userIdForToken` → `findUserById` |
+| 400 bad input | `requireAuth›fn` ⇒ handler |
+| 404 missing or not yours | `requireAuth›fn` ⇒ handler → `setTodoDone` → `findOwnedTodo` → `findTodo` (→ `toTodo` if the row exists) |
+| 200 toggled | `requireAuth›fn` ⇒ handler → `setTodoDone` → `findOwnedTodo` → `findTodo` → `toTodo`, then `setTodoDone` → `updateTodo` |
 
 "Missing" and "not yours" differ only in whether `toTodo` runs. Whether the caller owns the todo is
 decided by data (`ownerId ≠ userId`), not by which nodes run. That is why the access rule shows up
@@ -210,7 +219,7 @@ through its test's data, not through the graph.
 | Toggle todo | `PATCH /todos/:id` | 9 | `users` read, `todos` read and write |
 | Delete todo | `DELETE /todos/:id` | 9 | `users` read, `todos` read and write |
 
-Together they cover all 23 request-phase processes. `requireAuth›mw`, `userIdForToken` and
+Together they cover all 23 request-phase processes. `requireAuth›fn`, `userIdForToken` and
 `findUserById` (the access check) are shared by the four todo features, which is why they all read
 `users`.
 
@@ -232,18 +241,17 @@ Attached to features and tests, joined by node ID. Never a node.
 
 1. **The expectations test.** The extractor's output equals the expected output above.
 2. **The determinism test.** Two runs give byte-identical output.
-3. **Path checks.** Every agent-annotated path passes the two checks above.
+3. **The freshness test.** The committed `doppelganger_util/graph.json` equals a fresh run.
+4. **Path checks.** Every agent-annotated path passes the two checks above.
 
 ## Open questions
 
 | # | Question |
 |---|---|
-| 1 | Tool stack: TypeScript and ts-morph is proposed, and lives where (`packages/graph`?) |
-| 2 | The graph's file format on disk, and how it is shown to the agent |
-| 3 | Who owns a feature's description: agent-written, human-approved, or both |
-| 4 | The tag that links a test to a constraint |
-| 5 | The path annotation format |
-| 6 | How features are grouped: by shared nodes, by entry, by collection |
+| 1 | Who owns a feature's description: agent-written, human-approved, or both |
+| 2 | The tag that links a test to a constraint |
+| 3 | The path annotation format |
+| 4 | How features are grouped: by shared nodes, by entry, by collection |
 
 ---
 

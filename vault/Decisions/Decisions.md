@@ -22,9 +22,9 @@ so a gap in the list is a deleted decision.
   client and a Node.js server.
 - [[0003 Toy app setup]]: `accepted`. Expo with a web target, React Navigation (not Expo
   Router), Express, a `Store` interface, TypeScript, and code before graph.
-- [[0008 Graph schema v0]]: `accepted`. One node kind (`process`), one edge kind (`invokes`).
-  Containers are attributes. Collapse levels are repository → package → directory → owner →
-  process, and `file` is an attribute.
+- [[0008 Graph schema v0]]: `accepted`. One node kind (`process`), two edge kinds (`calls`,
+  `next`). Containers are attributes. Collapse levels are repository → package → directory →
+  owner → process, and `file` is an attribute.
 - [[0009 Features are an entry plus its reachable set]]: `accepted`. Features, data and the graph
   are separate layers. A feature's nodes are its entry plus everything reachable from it. Outcome
   paths are agent-annotated.
@@ -32,6 +32,8 @@ so a gap in the list is a deleted decision.
   split (0004) and decode's levels (0005–0007), which were deleted.
 - [[0011 The toy app stores data in SQLite]]: `accepted`. `node:sqlite` behind the existing
   `Store` interface, inside the server package, with literal SQL.
+- [[0012 The tool is TypeScript-only, built on ts-morph]]: `accepted`. The extractor reads
+  TypeScript and Express only, and writes `doppelganger_util/graph.json`, which is committed.
 
 ---
 
