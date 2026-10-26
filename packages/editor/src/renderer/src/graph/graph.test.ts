@@ -59,19 +59,31 @@ describe('lanes', () => {
     }
   })
 
-  it('bulges around a node that sticks out, and pushes the lane below aside there only', () => {
+  it('cuts a bulge out of the lane below, and moves nothing else', () => {
+    const plain = laneShapes([box('app', 0, 0), box('server', 2000, 750)])
     const shapes = laneShapes([box('app', 0, 0), box('app', 1000, 700), box('server', 2000, 750)])
     const bulge = sliceAt(shapes, 'app', 1100)
+    const cut = sliceAt(shapes, 'server', 1100)
     expect(bulge.bottom).toBeGreaterThanOrEqual(700 + 160)
-    expect(sliceAt(shapes, 'server', 1100).top).toBeGreaterThan(bulge.bottom)
-    // Away from the bulge, the server lane keeps its usual top.
-    expect(sliceAt(shapes, 'server', 2100).top).toBeLessThan(bulge.bottom)
-    expect(shapes.find((s) => s.section === 'app')!.path).toMatch(/^M.*Z$/)
+    // The server lane loses the top of that slice and keeps its bottom edge.
+    expect(cut.top).toBeGreaterThan(bulge.bottom)
+    expect(cut.bottom).toBe(sliceAt(plain, 'server', 1100).bottom)
+    // Away from the bulge it is unchanged, and the database lane does not move at all.
+    expect(sliceAt(shapes, 'server', 2100).top).toBe(sliceAt(plain, 'server', 2100).top)
+    expect(shapes.find((s) => s.section === 'database')!.path).toBe(plain.find((s) => s.section === 'database')!.path)
   })
 
-  it('makes the lane above step back when a node reaches up into it', () => {
+  it('splits a lane in two where a bulge cuts all the way through it', () => {
+    const shapes = laneShapes([box('app', 0, 0), box('app', 1000, 900)])
+    const server = shapes.find((s) => s.section === 'server')!
+    expect(server.path.match(/M/g)).toHaveLength(2)
+    expect(sectionAt(shapes, { x: 1100, y: 950 })).toBe('app')
+  })
+
+  it('cuts the lane above when a node reaches up into it', () => {
     const shapes = laneShapes([box('app', 0, 0), box('server', 1000, 400)])
     expect(sliceAt(shapes, 'app', 1100).bottom).toBeLessThan(sliceAt(shapes, 'server', 1100).top)
+    expect(sliceAt(shapes, 'app', 1100).top).toBe(0)
   })
 
   it('pulls a node dropped outside its lane into it', () => {
