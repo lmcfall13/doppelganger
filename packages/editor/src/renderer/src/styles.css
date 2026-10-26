@@ -218,23 +218,28 @@ button:disabled {
   pointer-events: none;
 }
 
-.lane {
+.lanes {
   position: absolute;
   left: 0;
   top: 0;
-  box-sizing: border-box;
-  border-radius: 18px;
-  background: color-mix(in srgb, var(--section) 5%, transparent);
-  border: 1.5px solid color-mix(in srgb, var(--section) 22%, transparent);
+  overflow: visible;
+}
+
+.lane {
+  fill: color-mix(in srgb, var(--section) 5%, transparent);
+  stroke: color-mix(in srgb, var(--section) 30%, transparent);
+  stroke-width: 1.5;
+  stroke-linejoin: round;
 }
 
 .lane__label {
   position: absolute;
-  top: 14px;
-  left: 18px;
+  left: 0;
+  top: 0;
   display: flex;
   align-items: baseline;
   gap: 10px;
+  white-space: nowrap;
   color: var(--section);
 }
 

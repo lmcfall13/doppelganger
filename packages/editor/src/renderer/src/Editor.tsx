@@ -18,7 +18,7 @@ import { Wire } from './edges/Wire'
 import { catalog, createNode } from './graph/catalog'
 import { ModeContext, TraceContext } from './graph/context'
 import { fromFile, type GraphFile, toFile } from './graph/file'
-import { intoLane, laneBounds, sectionAt } from './graph/layout'
+import { boxesOf, intoLane, laneShapes, sectionAt, shapesBounds } from './graph/layout'
 import { canConnect, pinAt, wireFor, withWire } from './graph/rules'
 import { scaffoldFrom } from './graph/scaffold'
 import type { GraphEdge, GraphMode, GraphNode, NodeDefId } from './graph/schema'
@@ -49,8 +49,14 @@ export function Editor({ onModeChange }: { onModeChange: (mode: GraphMode) => vo
   const width = useStore((s) => s.width)
   const height = useStore((s) => s.height)
   useEffect(() => {
-    if (measured && width && height) fitBounds(laneBounds(), { padding: 0.04 })
-  }, [measured, width, height, fitBounds])
+    if (measured && width && height) fitBounds(shapesBounds(laneShapes(boxesOf(getNodes()))), { padding: 0.04 })
+  }, [measured, width, height, fitBounds, getNodes])
+
+  // The lanes as they are drawn now, optionally leaving one node out (the one being moved).
+  const shapesNow = useCallback(
+    (without?: string) => laneShapes(boxesOf(getNodes().filter((n) => n.id !== without))),
+    [getNodes],
+  )
 
   const trace = useMemo(() => traceStart && traceFrom(nodes, edges, traceStart), [traceStart, nodes, edges])
   const traceValue = useMemo(() => ({ trace, startTrace: setTraceStart }), [trace])
@@ -72,7 +78,10 @@ export function Editor({ onModeChange }: { onModeChange: (mode: GraphMode) => vo
 
       const { clientX, clientY } = 'changedTouches' in event ? event.changedTouches[0] : event
       const fromOutput = state.fromHandle.type === 'source'
-      const { node, handle } = scaffoldFrom(pin, fromOutput, screenToFlowPosition({ x: clientX, y: clientY }))
+      const shapes = shapesNow()
+      const { node, handle } = scaffoldFrom(pin, fromOutput, screenToFlowPosition({ x: clientX, y: clientY }), (p) =>
+        sectionAt(shapes, p),
+      )
       const from = { node: state.fromNode.id, handle: state.fromHandle.id ?? null }
       const c: Connection = fromOutput
         ? { source: from.node, sourceHandle: from.handle, target: node.id, targetHandle: handle }
@@ -81,16 +90,17 @@ export function Editor({ onModeChange }: { onModeChange: (mode: GraphMode) => vo
       setNodes((ns) => [...ns, node])
       setEdges((eds) => withWire(eds, wireFor([...getNodes(), node], c)))
     },
-    [getNodes, screenToFlowPosition, setNodes, setEdges],
+    [getNodes, screenToFlowPosition, setNodes, setEdges, shapesNow],
   )
 
   // A catalog node belongs to one section, so it lands in that lane wherever it is dropped.
   const place = useCallback(
     (defId: NodeDefId, at: { x: number; y: number }) => {
-      const section = catalog[defId].section ?? sectionAt(at)
-      setNodes((ns) => [...ns, createNode(defId, intoLane(section, at), section)])
+      const shapes = shapesNow()
+      const section = catalog[defId].section ?? sectionAt(shapes, at)
+      setNodes((ns) => [...ns, createNode(defId, intoLane(shapes, section, at), section)])
     },
-    [setNodes],
+    [setNodes, shapesNow],
   )
 
   const onDrop = (event: DragEvent) => {
@@ -114,10 +124,11 @@ export function Editor({ onModeChange }: { onModeChange: (mode: GraphMode) => vo
         x: node.position.x + (node.measured?.width ?? 0) / 2,
         y: node.position.y + (node.measured?.height ?? 0) / 2,
       }
-      const section = sectionAt(center)
+      // Leave the node out, or its own lane, which wraps it, would always win.
+      const section = sectionAt(shapesNow(node.id), center)
       if (section !== node.data.section) updateNodeData(node.id, { section })
     },
-    [updateNodeData],
+    [updateNodeData, shapesNow],
   )
 
   const open = async () => {

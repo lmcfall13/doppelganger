@@ -44,7 +44,10 @@ Engine Blueprints for a tool about building apps. Luke asked on 2026-10-26 for t
 ## Consequences
 
 - An agent reading the graph gets where each piece runs, not only what it does.
-- Lanes are fixed boxes for now. A graph that outgrows them needs lanes that resize.
+- **Lanes follow their nodes** (Luke, 2026-10-26). A lane is a stepped shape with only 90° corners,
+  recomputed on every change, that wraps every node in its section. Where a node sticks out, its
+  lane bulges around it and the next lane steps aside. The spacing constants are in
+  `packages/editor/src/renderer/src/graph/layout.ts`.
 - Revisit 0007 if a screen element needs a pin that its kind does not give.
 
 ---

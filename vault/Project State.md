@@ -47,14 +47,14 @@ first, using the toy app as the shared baseline. **Full-team check-in: Tue Oct 2
 ### Decode: graph → code (Luke, Urja)
 - **Graph editor v2 runs** (2026-10-26) in `packages/editor`: `npm run editor` from the repo root
   opens the Electron app ([[0008 Graph editor is Electron React and React Flow]]). The graph is
-  split into stacked **App, Server and Database** lanes, screens sit on the graph, and clicking a
+  split into stacked **App, Server and Database** lanes that reshape to wrap their nodes, screens sit on the graph, and clicking a
   screen element traces its flow
   ([[0009 The graph is split into App Server and Database sections]]). **Every logic node comes
   from a catalog** with fixed pins, settings shown as badges (POST, insert, 201) and a color per
   family. A palette places them, and a Node library view shows them all
   ([[0010 Nodes come from a catalog with fixed pins]]).
 - **Not built yet:** any agent call (no node has code under it), the mode doing more than
-  relabeling scaffolds, lanes that resize, and offering catalog nodes when a wire is dropped.
+  relabeling scaffolds, and offering catalog nodes when a wire is dropped.
 - **Levels named (2026-10-20):** Level 1 = app states (screens), Level 2 = transition logic
   between them ([[0006 Level 1 is app states and Level 2 is transition logic]]).
 - **Next:** design the catalog's nodes one at a time, then

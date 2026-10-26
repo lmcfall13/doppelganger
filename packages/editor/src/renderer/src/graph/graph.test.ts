@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import { catalog, createNode, pinsFor } from './catalog'
 import { fromFile, toFile } from './file'
-import { intoLane, sectionAt } from './layout'
+import { type Box, boxesOf, intoLane, laneShapes, sectionAt } from './layout'
 import { canConnect, handleIds, wireFor, withWire } from './rules'
 import type { NodeDefId } from './schema'
 import { seedFile } from './seed'
@@ -39,16 +39,45 @@ describe('catalog', () => {
     expect(createNode('custom', { x: 0, y: 0 }, 'database').data.section).toBe('database')
   })
 
-  it('pulls a node dropped outside its lane into it', () => {
-    expect(sectionAt(intoLane('database', { x: 300, y: 100 }))).toBe('database')
-    expect(intoLane('app', { x: 300, y: 100 })).toEqual({ x: 300, y: 100 })
-  })
-
   it('drops wires to pins a setting removed', () => {
     const def: NodeDefId = 'request'
     const valid = handleIds(catalog[def].pins({ method: 'GET' }))
     expect(valid.has('in:payload')).toBe(false)
     expect(valid.has('in:query')).toBe(true)
+  })
+})
+
+describe('lanes', () => {
+  const box = (section: Box['section'], x: number, y: number): Box => ({ section, x, y, width: 270, height: 160 })
+  const sliceAt = (shapes: ReturnType<typeof laneShapes>, section: Box['section'], x: number) =>
+    shapes.find((s) => s.section === section)!.slices.find((s) => x >= s.x0 && x < s.x1)!
+
+  it('wraps every seed node in its own lane', () => {
+    const shapes = laneShapes(boxesOf(seed.nodes))
+    for (const b of boxesOf(seed.nodes)) {
+      expect(sectionAt(shapes, { x: b.x + b.width / 2, y: b.y + b.height / 2 })).toBe(b.section)
+    }
+  })
+
+  it('bulges around a node that sticks out, and pushes the lane below aside there only', () => {
+    const shapes = laneShapes([box('app', 0, 0), box('app', 1000, 700), box('server', 2000, 750)])
+    const bulge = sliceAt(shapes, 'app', 1100)
+    expect(bulge.bottom).toBeGreaterThanOrEqual(700 + 160)
+    expect(sliceAt(shapes, 'server', 1100).top).toBeGreaterThan(bulge.bottom)
+    // Away from the bulge, the server lane keeps its usual top.
+    expect(sliceAt(shapes, 'server', 2100).top).toBeLessThan(bulge.bottom)
+    expect(shapes.find((s) => s.section === 'app')!.path).toMatch(/^M.*Z$/)
+  })
+
+  it('makes the lane above step back when a node reaches up into it', () => {
+    const shapes = laneShapes([box('app', 0, 0), box('server', 1000, 400)])
+    expect(sliceAt(shapes, 'app', 1100).bottom).toBeLessThan(sliceAt(shapes, 'server', 1100).top)
+  })
+
+  it('pulls a node dropped outside its lane into it', () => {
+    const shapes = laneShapes(boxesOf(seed.nodes))
+    expect(sectionAt(shapes, intoLane(shapes, 'database', { x: 300, y: 100 }))).toBe('database')
+    expect(intoLane(shapes, 'app', { x: 300, y: 100 })).toEqual({ x: 300, y: 100 })
   })
 })
 

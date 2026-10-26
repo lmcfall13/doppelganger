@@ -2,7 +2,7 @@ import { Background, BackgroundVariant, Controls, ReactFlow, useNodesState, useR
 import { useEffect } from 'react'
 
 import { createNode } from './graph/catalog'
-import { laneBounds, lanes } from './graph/layout'
+import { boxesOf, homeBands, laneShapes, shapesBounds } from './graph/layout'
 import type { GraphNode, NodeDefId, Section } from './graph/schema'
 import { Lanes } from './Lanes'
 import { IntentNode } from './nodes/IntentNode'
@@ -31,9 +31,9 @@ const shelf: Record<Section, [NodeDefId, Record<string, string>?][]> = {
   ],
 }
 
-const libraryNodes: GraphNode[] = lanes.flatMap((lane) =>
-  shelf[lane.section].map(([def, config], i) =>
-    createNode(def, { x: i * 320, y: lane.y + 60 }, lane.section, {
+const libraryNodes: GraphNode[] = (Object.keys(shelf) as Section[]).flatMap((section) =>
+  shelf[section].map(([def, config], i) =>
+    createNode(def, { x: i * 320, y: homeBands[section].top + 60 }, section, {
       status: 'implemented',
       config,
       ...(def === 'table' && { fields: [{ name: 'name', type: 'string' }, { name: 'created', type: 'string' }] }),
@@ -47,11 +47,11 @@ const libraryNodes: GraphNode[] = lanes.flatMap((lane) =>
  */
 export function Library() {
   const [nodes, , onNodesChange] = useNodesState<GraphNode>(libraryNodes)
-  const { fitBounds } = useReactFlow()
+  const { fitBounds, getNodes } = useReactFlow<GraphNode>()
   const width = useStore((s) => s.width)
   useEffect(() => {
-    if (width) fitBounds({ ...laneBounds(), width: 2700 }, { padding: 0.04 })
-  }, [width, fitBounds])
+    if (width) fitBounds(shapesBounds(laneShapes(boxesOf(getNodes()))), { padding: 0.04 })
+  }, [width, fitBounds, getNodes])
 
   return (
     <section className="pane">
