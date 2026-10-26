@@ -1,28 +1,54 @@
-import type { Connection, Edge } from '@xyflow/react'
+import { type Connection, type Edge, MarkerType } from '@xyflow/react'
 
-import type { DataType, GraphEdge, IntentFlowNode, WireData } from './schema'
+import type { DataPin, DataType, ExecPin, GraphEdge, GraphNode, WireData } from './schema'
 import { EXEC_IN } from './schema'
-import { dataTypeColor, execColor } from './theme'
+import { flowColor } from './theme'
 
-export type Pin = { wire: 'exec' } | { wire: 'data'; type: DataType }
+export type Pins = { execIn: boolean; execOut: ExecPin[]; inputs: DataPin[]; outputs: DataPin[] }
+
+/**
+ * Every pin a node has. A screen's pins come from its elements: a button starts a flow, an
+ * input gives its text, and a list can be read and set. The screen itself is where a flow
+ * ends up, so it takes an exec input.
+ */
+export function pinsOf(node: GraphNode): Pins {
+  if (node.type === 'intent') {
+    const { execIn, execOut, inputs, outputs } = node.data
+    return { execIn: !!execIn, execOut, inputs, outputs }
+  }
+  const pins: Pins = { execIn: true, execOut: [], inputs: [], outputs: [] }
+  for (const el of node.data.elements) {
+    if (el.kind === 'button') pins.execOut.push({ id: el.id, label: el.label })
+    if (el.kind === 'input') pins.outputs.push({ id: el.id, label: el.label, type: 'string' })
+    if (el.kind === 'list') {
+      pins.inputs.push({ id: el.id, label: el.label, type: 'list' })
+      pins.outputs.push({ id: el.id, label: el.label, type: 'list' })
+    }
+  }
+  return pins
+}
+
+export type Pin = { wire: 'exec'; label?: string } | { wire: 'data'; type: DataType }
 
 /** Looks up the pin a handle id points at. Null if the node or pin does not exist. */
-export function pinAt(nodes: IntentFlowNode[], nodeId: string, handleId: string | null | undefined): Pin | null {
+export function pinAt(nodes: GraphNode[], nodeId: string, handleId: string | null | undefined): Pin | null {
   const node = nodes.find((n) => n.id === nodeId)
   if (!node || !handleId) return null
+  const pins = pinsOf(node)
+  if (handleId === EXEC_IN) return pins.execIn ? { wire: 'exec' } : null
   const [side, pinId] = handleId.split(':')
-  const { data } = node
-  if (handleId === EXEC_IN) return data.execIn ? { wire: 'exec' } : null
-  if (side === 'exec-out') return data.execOut.some((p) => p.id === pinId) ? { wire: 'exec' } : null
-  const pins = side === 'in' ? data.inputs : side === 'out' ? data.outputs : []
-  const pin = pins.find((p) => p.id === pinId)
+  if (side === 'exec-out') {
+    const pin = pins.execOut.find((p) => p.id === pinId)
+    return pin ? { wire: 'exec', label: pin.label } : null
+  }
+  const pin = (side === 'in' ? pins.inputs : side === 'out' ? pins.outputs : []).find((p) => p.id === pinId)
   return pin ? { wire: 'data', type: pin.type } : null
 }
 
 const typesMatch = (a: DataType, b: DataType) => a === b || a === 'any' || b === 'any'
 
 /** Exec connects only to exec, and data only to data of a matching type. */
-export function canConnect(nodes: IntentFlowNode[], c: Connection | Edge): boolean {
+export function canConnect(nodes: GraphNode[], c: Connection | Edge): boolean {
   if (c.source === c.target) return false
   const from = pinAt(nodes, c.source, c.sourceHandle)
   const to = pinAt(nodes, c.target, c.targetHandle)
@@ -30,28 +56,26 @@ export function canConnect(nodes: IntentFlowNode[], c: Connection | Edge): boole
   return from.wire === 'exec' || (to.wire === 'data' && typesMatch(from.type, to.type))
 }
 
-/** Builds a wire, styled from its pins. Assumes canConnect passed. */
-export function wireFor(nodes: IntentFlowNode[], c: Connection): GraphEdge {
+/** Builds a wire from its pins. Assumes canConnect passed. Its look is drawn in edges/Wire.tsx. */
+export function wireFor(nodes: GraphNode[], c: Connection): GraphEdge {
   const from = pinAt(nodes, c.source, c.sourceHandle)
   const data: WireData = from?.wire === 'data' ? { wire: 'data', type: from.type } : { wire: 'exec' }
   return {
     id: `${c.source}.${c.sourceHandle}->${c.target}.${c.targetHandle}`,
+    type: 'wire',
     source: c.source,
     sourceHandle: c.sourceHandle,
     target: c.target,
     targetHandle: c.targetHandle,
     data,
-    style:
-      data.wire === 'exec'
-        ? { stroke: execColor, strokeWidth: 3.5 }
-        : { stroke: dataTypeColor[data.type], strokeWidth: 2 },
+    markerEnd: data.wire === 'exec' ? { type: MarkerType.ArrowClosed, color: flowColor, width: 16, height: 16 } : undefined,
   }
 }
 
 /**
- * Blueprints' fan-out rules: an exec output runs one thing next, and a data input reads one
- * value. Exec inputs and data outputs take any number of wires. A new wire replaces the old
- * one on a single-wire pin.
+ * Fan-out rules: an exec output runs one thing next, and a data input reads one value. Exec
+ * inputs and data outputs take any number of wires. A new wire replaces the old one on a
+ * single-wire pin.
  */
 export function withWire(edges: GraphEdge[], wire: GraphEdge): GraphEdge[] {
   const replaced = (e: GraphEdge) =>

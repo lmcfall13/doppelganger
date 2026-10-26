@@ -1,0 +1,51 @@
+---
+type: decision
+status: accepted
+updated: 2026-10-26
+decided-by: luke
+---
+
+# 0009 The graph is split into App Server and Database sections
+
+## Context
+
+Editor v0 ([[0008 Graph editor is Electron React and React Flow]]) looked too much like Unreal
+Engine Blueprints for a tool about building apps. Luke asked on 2026-10-26 for three changes:
+
+- A visual style made for app development.
+- **The app's screens on the graph, as in Figma:** click a button and see what it runs, from the
+  press, through the app's logic, to the server.
+- **Defined sections for the app, the server and the database.**
+
+## Decision
+
+- **Every node has a section: `app`, `server` or `database`.** Each section is a lane on the
+  canvas, and a node's lane is its section. Dragging a node to another lane moves it there. Decode
+  will use the section to decide where a node's code goes.
+- **Screens are nodes** (Level 1, [[0006 Level 1 is app states and Level 2 is transition logic]]).
+  A screen's interactive elements carry its pins: a button starts a flow, a field gives its text,
+  and a list can be read and set. A flow that ends on a screen state comes in at the screen's top
+  pin. This replaces 0007's separate element nodes: a wire now leaves the element itself.
+- **Clicking a screen element traces its flow.** The path lights up, everything else fades, and a
+  panel lists the steps in order, marking each hop between sections.
+- **Light, Figma-like cards** in place of the dark Blueprints look. Flow pins stay larger than data
+  pins and sit at the top of a card. Flow wires are right-angled with arrowheads, data wires are
+  curves in their type's color, and a wire that crosses sections is dashed.
+
+## Alternatives considered
+
+- **The lanes' direction is still open.** Rows (stacked swimlanes) and Columns (side by side) are
+  both built, with a side-by-side view to compare them (`graph/layout.ts`). In Rows, time runs to
+  the right and a call dips down a lane per hop. In Columns, a reply has to run back left into
+  the App. Luke wants left-to-right direction to hold. Pick one after looking at both.
+- **Sections as a tag with no lanes.** Not taken, because Luke asked for visibly defined sections.
+
+## Consequences
+
+- An agent reading the graph gets where each piece runs, not only what it does.
+- Lanes are fixed boxes for now. A graph that outgrows them needs lanes that resize.
+- Revisit 0007 if a screen element needs a pin that its kind does not give.
+
+---
+
+**Parent:** [[Decisions]]

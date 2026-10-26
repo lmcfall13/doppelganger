@@ -1,12 +1,13 @@
 :root {
-  --canvas: #1d1e21;
-  --panel: #26282c;
-  --node: #2b2d31ee;
-  --line: #3a3d42;
-  --text: #e8e8e8;
-  --muted: #9a9ea6;
-  --accent: #e8a33a;
-  font: 13px/1.35 system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --canvas: #f5f5f3;
+  --surface: #ffffff;
+  --border: #e4e4e0;
+  --border-strong: #cfcfca;
+  --text: #1c1c1a;
+  --muted: #74746e;
+  --accent: #2563eb;
+  --flow: #334155;
+  font: 13px/1.35 Inter, system-ui, -apple-system, 'Segoe UI', sans-serif;
   color: var(--text);
 }
 
@@ -18,214 +19,71 @@ body,
   background: var(--canvas);
 }
 
-.editor {
+button {
+  font: inherit;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
+  padding: 3px 10px;
+  cursor: pointer;
+}
+
+button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+/* Shell */
+
+.app {
   display: flex;
   flex-direction: column;
   height: 100%;
 }
 
-.editor .react-flow {
-  flex: 1;
-  --xy-background-color: var(--canvas);
-}
-
-/* Toolbar */
-
-.toolbar {
+.topbar {
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 8px 12px;
-  background: var(--panel);
-  border-bottom: 1px solid var(--line);
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 8px 14px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
 }
 
-.toolbar__file {
-  color: var(--muted);
+.topbar__hint {
   margin-right: auto;
+  color: var(--muted);
 }
 
-.toolbar button {
-  font: inherit;
-  color: var(--text);
-  background: #34373c;
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  padding: 4px 10px;
-  cursor: pointer;
-}
-
-.toolbar button:disabled {
-  opacity: 0.45;
-  cursor: default;
-}
-
-.toolbar__mode {
+.segmented {
   display: flex;
 }
 
-.toolbar__mode button {
+.segmented button {
   border-radius: 0;
+  margin-left: -1px;
 }
 
-.toolbar__mode button:first-child {
+.segmented button:first-child {
   border-radius: 6px 0 0 6px;
+  margin-left: 0;
 }
 
-.toolbar__mode button:last-child {
+.segmented button:last-child {
   border-radius: 0 6px 6px 0;
 }
 
-.toolbar__mode button[aria-checked='true'] {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: #1d1e21;
+.segmented button[aria-checked='true'] {
+  background: var(--text);
+  border-color: var(--text);
+  color: #fff;
 }
-
-/* Nodes */
-
-.intent-node {
-  min-width: 220px;
-  background: var(--node);
-  border: 1.5px solid #00000080;
-  border-radius: 8px;
-  box-shadow: 0 4px 14px #0006;
-  overflow: hidden;
-}
-
-.intent-node.is-selected {
-  border-color: var(--accent);
-}
-
-.intent-node__header {
-  display: flex;
-  flex-direction: column;
-  padding: 6px 10px 7px;
-  background: linear-gradient(90deg, var(--kind), color-mix(in srgb, var(--kind) 35%, transparent));
-}
-
-.intent-node__kind {
-  font-size: 10px;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  opacity: 0.75;
-}
-
-.intent-node__header input {
-  font: inherit;
-  color: inherit;
-  background: transparent;
-  border: 1px solid transparent;
-  border-radius: 4px;
-  padding: 0 3px;
-  margin-left: -4px;
-  field-sizing: content;
-  min-width: 8ch;
-}
-
-.intent-node__header input:focus {
-  outline: none;
-  border-color: #fff6;
-  background: #0003;
-}
-
-.intent-node__title {
-  font-weight: 600;
-  font-size: 14px;
-}
-
-.intent-node__intent {
-  font-size: 12px;
-  opacity: 0.85;
-}
-
-.intent-node__pins {
-  padding: 6px 0;
-}
-
-.pin-row {
-  display: flex;
-  justify-content: space-between;
-  gap: 18px;
-  min-height: 26px;
-}
-
-/* Scaffold: placed, but no code under it yet. */
-
-.intent-node--scaffold {
-  background: #2b2d3199;
-  border: 1.5px dashed #9a9ea6aa;
-}
-
-.intent-node--scaffold.is-selected {
-  border-color: var(--accent);
-}
-
-.intent-node--scaffold .intent-node__header {
-  background: linear-gradient(
-    90deg,
-    color-mix(in srgb, var(--kind) 55%, transparent),
-    color-mix(in srgb, var(--kind) 15%, transparent)
-  );
-}
-
-.intent-node__scaffold {
-  padding: 4px 10px 6px;
-  font-size: 11px;
-  color: var(--muted);
-  border-top: 1px dashed #9a9ea655;
-}
-
-/* Pins sit inside the node, in the flow of each row, not on its border. */
-
-.pin-cell {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 0 10px;
-}
-
-.pin-cell--out {
-  flex-direction: row-reverse;
-}
-
-.pin-label {
-  color: #d4d6da;
-  font-size: 12px;
-  white-space: nowrap;
-}
-
-.react-flow__handle.pin {
-  position: relative;
-  inset: auto;
-  transform: none;
-  min-width: 0;
-  min-height: 0;
-  width: auto;
-  height: auto;
-  display: flex;
-  background: transparent;
-  border: none;
-  border-radius: 0;
-}
-
-.react-flow__handle.pin svg {
-  pointer-events: none;
-}
-
-.react-flow__handle.pin:hover svg {
-  filter: brightness(1.4) drop-shadow(0 0 3px #fff8);
-}
-
-/* Legend */
 
 .legend {
   display: flex;
   gap: 10px;
-  padding: 6px 10px;
-  background: var(--panel);
-  border: 1px solid var(--line);
-  border-radius: 6px;
   color: var(--muted);
   font-size: 11px;
 }
@@ -237,7 +95,526 @@ body,
 }
 
 .legend i {
-  width: 9px;
-  height: 9px;
+  width: 8px;
+  height: 8px;
   border-radius: 50%;
+}
+
+.panes {
+  flex: 1;
+  display: flex;
+  min-height: 0;
+}
+
+.pane {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.pane + .pane {
+  border-left: 1px solid var(--border-strong);
+}
+
+.pane__bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+}
+
+.pane__file {
+  margin-right: auto;
+  color: var(--muted);
+}
+
+.pane .react-flow {
+  flex: 1;
+  --xy-background-color: var(--canvas);
+}
+
+/* Sections: lanes under the graph */
+
+.react-flow__viewport-portal {
+  z-index: -1;
+  pointer-events: none;
+}
+
+.lane {
+  position: absolute;
+  left: 0;
+  top: 0;
+  box-sizing: border-box;
+  border-radius: 18px;
+  background: color-mix(in srgb, var(--section) 5%, transparent);
+  border: 1.5px solid color-mix(in srgb, var(--section) 22%, transparent);
+}
+
+.lane__label {
+  position: absolute;
+  top: 14px;
+  left: 18px;
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  color: var(--section);
+}
+
+.lane__label strong {
+  font-size: 22px;
+  letter-spacing: -0.01em;
+}
+
+.lane__label span {
+  font-size: 14px;
+  opacity: 0.7;
+}
+
+/* Logic cards */
+
+.card,
+.screen {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  box-shadow: 0 1px 2px #0000000d, 0 4px 14px #0000000a;
+  transition: opacity 0.15s;
+}
+
+.card {
+  min-width: 230px;
+}
+
+.card.is-selected,
+.screen.is-selected {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 25%, transparent);
+}
+
+.card__top,
+.screen__top {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 10px 14px 4px;
+}
+
+.card__chip {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  color: var(--kind, var(--accent));
+  background: color-mix(in srgb, var(--kind, var(--accent)) 12%, transparent);
+}
+
+.card__kind {
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--muted);
+}
+
+.card__text {
+  display: flex;
+  flex-direction: column;
+  padding: 2px 14px 8px;
+}
+
+.card__text input {
+  font: inherit;
+  color: inherit;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  padding: 0 3px;
+  margin-left: -4px;
+  field-sizing: content;
+  min-width: 8ch;
+}
+
+.card__text input:focus {
+  outline: none;
+  border-color: var(--border-strong);
+  background: var(--canvas);
+}
+
+.card__title {
+  font-weight: 600;
+  font-size: 14px;
+}
+
+.card__intent {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.card__pins {
+  padding: 4px 0 8px;
+  border-top: 1px solid var(--border);
+}
+
+.pin-row {
+  position: relative;
+  display: flex;
+  justify-content: space-between;
+  gap: 18px;
+  min-height: 24px;
+  align-items: center;
+}
+
+.pin-row__in,
+.pin-row__out {
+  display: flex;
+  align-items: center;
+  padding: 0 14px;
+}
+
+.pin-label {
+  font-size: 12px;
+  color: #4a4a45;
+  white-space: nowrap;
+}
+
+.card__fields {
+  list-style: none;
+  margin: 0;
+  padding: 6px 14px 10px;
+  border-top: 1px solid var(--border);
+  font-size: 12px;
+}
+
+.card__fields li {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 2px 0;
+}
+
+.card__type {
+  color: var(--muted);
+  font-family: ui-monospace, Menlo, monospace;
+  font-size: 11px;
+}
+
+/* Scaffold: placed, but no code under it yet. */
+
+.card--scaffold {
+  border: 1.5px dashed var(--border-strong);
+  background: repeating-linear-gradient(-45deg, #fff, #fff 8px, #fafaf8 8px, #fafaf8 16px);
+  box-shadow: none;
+}
+
+.card__scaffold {
+  padding: 5px 14px 7px;
+  font-size: 11px;
+  color: var(--muted);
+  border-top: 1px dashed var(--border-strong);
+}
+
+/* Pins */
+
+.react-flow__handle.pin {
+  box-sizing: border-box;
+  min-width: 0;
+  min-height: 0;
+  border-radius: 50%;
+}
+
+.react-flow__handle.pin--data {
+  width: 11px;
+  height: 11px;
+  background: var(--surface);
+  border: 2px solid var(--pin);
+}
+
+.react-flow__handle.pin--data.is-wired {
+  background: var(--pin);
+}
+
+/* Flow pins are bigger than data pins and carry a chevron for direction. */
+.react-flow__handle.pin--flow {
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 6px;
+  background: var(--surface);
+  border: 2px solid var(--flow);
+  color: var(--flow);
+}
+
+.react-flow__handle.pin--flow.is-wired {
+  background: var(--flow);
+  color: #fff;
+}
+
+.react-flow__handle.pin svg {
+  pointer-events: none;
+}
+
+.react-flow__handle.pin:hover {
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 22%, transparent);
+}
+
+/* Flow pins in a top row sit on the card's edge, at that row. */
+.card__top > .react-flow__handle,
+.screen__top > .react-flow__handle {
+  top: 50%;
+}
+
+/* Wires */
+
+.hop {
+  position: absolute;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--surface);
+  border: 1px dashed var(--border-strong);
+  color: var(--muted);
+  font-size: 11px;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+/* Screens */
+
+.screen {
+  width: 250px;
+}
+
+.screen__title {
+  font-weight: 600;
+  font-size: 14px;
+}
+
+.screen__state {
+  margin-left: auto;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--canvas);
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.phone {
+  --inset: 25px; /* from an element's edge to the screen card's edge, where its pins sit */
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 8px 12px 12px;
+  padding: 12px;
+  min-height: 330px;
+  border: 1px solid var(--border-strong);
+  border-radius: 22px;
+  background: #fcfcfb;
+  overflow: visible;
+}
+
+.el {
+  position: relative;
+}
+
+.el > .react-flow__handle-left {
+  left: calc(-1 * var(--inset));
+}
+
+.el > .react-flow__handle-right {
+  right: calc(-1 * var(--inset));
+}
+
+.el--heading {
+  text-align: center;
+  font-weight: 600;
+  padding: 4px 0 8px;
+  border-bottom: 1px solid var(--border);
+}
+
+.el--text {
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.is-traceable {
+  cursor: pointer;
+  border-radius: 8px;
+  outline: 2px solid transparent;
+  outline-offset: 3px;
+  transition: outline-color 0.15s;
+}
+
+.is-traceable:hover {
+  outline-color: color-mix(in srgb, var(--accent) 35%, transparent);
+}
+
+.is-traceable.is-tracing {
+  outline-color: var(--accent);
+}
+
+.phone__field {
+  display: block;
+  padding: 7px 9px;
+  border: 1px solid var(--border-strong);
+  border-radius: 7px;
+  background: #fff;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.phone__button {
+  display: block;
+  padding: 6px;
+  border-radius: 7px;
+  background: var(--accent);
+  color: #fff;
+  font-weight: 600;
+  font-size: 12px;
+  text-align: center;
+}
+
+.phone__row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 2px;
+  font-size: 12px;
+  border-bottom: 1px solid var(--border);
+}
+
+.phone__check {
+  width: 11px;
+  height: 11px;
+  border: 1.5px solid var(--border-strong);
+  border-radius: 3px;
+}
+
+.phone__overlay {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  border-radius: 22px;
+  background: #1c1c1a40;
+}
+
+.phone__dialog {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 60%;
+  padding: 14px;
+  border-radius: 12px;
+  background: #fff;
+  text-align: center;
+  box-shadow: 0 8px 24px #0003;
+}
+
+/* Tracing a flow: the path is lit, what feeds it is half-lit, everything else fades. */
+
+.is-lit {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 30%, transparent), 0 6px 18px #0000001a;
+}
+
+.is-context {
+  opacity: 0.7;
+}
+
+.is-dim {
+  opacity: 0.18;
+}
+
+.trace {
+  width: 290px;
+  max-height: calc(100% - 40px);
+  overflow: auto;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  box-shadow: 0 8px 28px #0000001f;
+}
+
+.trace__head {
+  display: flex;
+  align-items: start;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 12px 14px 8px;
+  border-bottom: 1px solid var(--border);
+}
+
+.trace__head button {
+  border: none;
+  padding: 0 4px;
+  font-size: 16px;
+  line-height: 1;
+  color: var(--muted);
+}
+
+.trace__empty {
+  margin: 0;
+  padding: 12px 14px;
+  color: var(--muted);
+}
+
+.trace__steps {
+  list-style: none;
+  margin: 0;
+  padding: 6px;
+}
+
+.trace__step {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  padding: 6px 8px;
+  border: none;
+  border-radius: 7px;
+  text-align: left;
+}
+
+.trace__step:hover {
+  background: var(--canvas);
+}
+
+.trace__n {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--canvas);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.trace__name {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+
+.trace__name em {
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.trace__section {
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.trace__hop {
+  margin: 2px 8px 2px 18px;
+  padding: 3px 0 3px 18px;
+  border-left: 1.5px dashed var(--border-strong);
+  color: var(--muted);
+  font-size: 11px;
 }

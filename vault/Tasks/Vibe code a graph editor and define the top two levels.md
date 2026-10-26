@@ -55,6 +55,11 @@ updated: 2026-10-26
   day: the Figma is a mockup, not the spec. Execution wires get their own, larger, Blueprints-style
   connector. Scaffold nodes and prototype vs. production are core features.
 
+- **2026-10-26 (later):** Level 1 is drawn: screens are nodes on the same canvas as Level 2, in an
+  App lane above Server and Database lanes
+  ([[0009 The graph is split into App Server and Database sections]]). Clicking a screen's button
+  traces what it runs. **Left for done:** Luke reviews it and picks Rows or Columns.
+
 ---
 
 **Parent:** [[Tasks]]

@@ -45,17 +45,19 @@ first, using the toy app as the shared baseline. **Full-team check-in: Tue Oct 2
   [[Encoder Spec]] is Luke's earlier brainstorm, with five open decisions. It is a starting point.
 
 ### Decode: graph → code (Luke, Urja)
-- **Graph editor v0 runs** (2026-10-26) in `packages/editor`: `npm run editor` from the repo root
-  opens the Electron app ([[0008 Graph editor is Electron React and React Flow]]). It has typed,
-  color-coded data pins, Blueprints-style exec pins in each node's top rows, scaffold nodes (shown
-  dashed), a prototype/production toggle, and dragging a wire onto empty canvas places a wired
-  scaffold. Wires check their types. Graphs save and open as JSON. The seed is the Level 2
-  add-a-to-do graph.
-- **Not built yet:** Level 1 screens on the canvas, any agent call (no node has code under it),
-  and the mode doing more than relabeling scaffolds.
+- **Graph editor v1 runs** (2026-10-26) in `packages/editor`: `npm run editor` from the repo root
+  opens the Electron app ([[0008 Graph editor is Electron React and React Flow]]). The graph is
+  split into **App, Server and Database** lanes, **screens sit on the graph**, and clicking a
+  button or field on a screen traces its flow across the lanes, with numbered steps
+  ([[0009 The graph is split into App Server and Database sections]]). It also has typed pins,
+  scaffold nodes, a prototype/production toggle, drag-to-create, type-checked wires, and saving
+  and opening JSON. The seed is the full add-a-to-do round trip.
+- **Open now: Rows or Columns.** Both layouts are built, with a side-by-side view. Luke picks one.
+- **Not built yet:** any agent call (no node has code under it), the mode doing more than
+  relabeling scaffolds, and lanes that resize.
 - **Levels named (2026-10-20):** Level 1 = app states (screens), Level 2 = transition logic
   between them ([[0006 Level 1 is app states and Level 2 is transition logic]]).
-- **Next:** [[Vibe code a graph editor and define the top two levels]] (Level 1 is still to draw),
+- **Next:** [[Vibe code a graph editor and define the top two levels]],
   [[Explore how users build a graph]], [[Review startup interfaces for graph editors]].
 - **Open design questions:** the palette, whether the user ever types natural language beyond
   a node's intent line, and who the user is. The Figma file *CS329 Designs* is a mockup, not the

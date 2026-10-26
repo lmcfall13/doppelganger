@@ -31,6 +31,8 @@ one that replaced it. Never delete it.
   for example `My todos › list`. Each element declares its state binding once, on its screen.
 - [[0008 Graph editor is Electron React and React Flow]]: `accepted`. The decode editor is a
   desktop app in `packages/editor`, with typed pins, Blueprints-style exec pins and scaffold nodes.
+- [[0009 The graph is split into App Server and Database sections]]: `accepted`. Every node has a
+  section, shown as a lane. Screens sit on the graph, and clicking an element traces its flow.
 
 ---
 
