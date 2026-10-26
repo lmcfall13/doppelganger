@@ -1,16 +1,14 @@
-import type { Layout } from './layout'
 import { wireFor } from './rules'
 import type { GraphEdge, GraphMode, GraphNode, IntentNodeData, ScreenNodeData } from './schema'
 
 /*
  * The on-disk format. It keeps only what the graph means and where things sit: no colors,
- * no selection, no wire styling. Styling is derived again on load, so a palette change never
- * touches a file.
+ * no selection, no wire styling. A catalog node stores its definition and settings, not its
+ * pins, so its pins always match the catalog.
  */
 export type GraphFile = {
-  version: 1
+  version: 2
   mode: GraphMode
-  layout: Layout
   nodes: (
     | { id: string; type: 'intent'; position: { x: number; y: number }; data: IntentNodeData }
     | { id: string; type: 'screen'; position: { x: number; y: number }; data: ScreenNodeData }
@@ -18,11 +16,10 @@ export type GraphFile = {
   edges: { source: string; sourceHandle: string; target: string; targetHandle: string }[]
 }
 
-export function toFile(mode: GraphMode, layout: Layout, nodes: GraphNode[], edges: GraphEdge[]): string {
+export function toFile(mode: GraphMode, nodes: GraphNode[], edges: GraphEdge[]): string {
   const file: GraphFile = {
-    version: 1,
+    version: 2,
     mode,
-    layout,
     nodes: nodes.map(({ id, type, position, data }) => ({ id, type, position, data }) as GraphFile['nodes'][number]),
     edges: edges.map((e) => ({
       source: e.source,
@@ -34,8 +31,8 @@ export function toFile(mode: GraphMode, layout: Layout, nodes: GraphNode[], edge
   return JSON.stringify(file, null, 2) + '\n'
 }
 
-export function fromFile(file: GraphFile): { mode: GraphMode; layout: Layout; nodes: GraphNode[]; edges: GraphEdge[] } {
-  if (file.version !== 1) throw new Error(`Unsupported graph version: ${String(file.version)}`)
+export function fromFile(file: GraphFile): { mode: GraphMode; nodes: GraphNode[]; edges: GraphEdge[] } {
+  if (file.version !== 2) throw new Error(`Unsupported graph version: ${String(file.version)}`)
   const nodes = file.nodes as GraphNode[]
-  return { mode: file.mode, layout: file.layout, nodes, edges: file.edges.map((e) => wireFor(nodes, e)) }
+  return { mode: file.mode, nodes, edges: file.edges.map((e) => wireFor(nodes, e)) }
 }

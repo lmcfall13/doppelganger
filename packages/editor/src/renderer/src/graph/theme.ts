@@ -1,4 +1,5 @@
-import type { DataType, NodeKind, Section } from './schema'
+import type { Family } from './catalog'
+import type { DataType, Section } from './schema'
 
 // Placeholder palette. The colors are open (Luke, 2026-10-26), so change them here and
 // nowhere else.
@@ -9,31 +10,39 @@ export const dataTypeColor: Record<DataType, string> = {
   boolean: '#dc2626',
   json: '#2563eb',
   list: '#d97706',
+  table: '#0d9488',
   any: '#9ca3af',
 }
 
-export const nodeKindColor: Record<NodeKind, string> = {
-  logic: '#475569',
-  request: '#2563eb',
-  route: '#7c3aed',
-  reply: '#7c3aed',
-  branch: '#64748b',
+/** One color per family of functionality, so a node's job reads before its title. */
+export const familyColor: Record<Family, string> = {
+  network: '#2563eb',
   wait: '#d97706',
-  ui: '#db2777',
-  query: '#059669',
-  table: '#059669',
+  control: '#7c3aed',
+  screen: '#db2777',
+  data: '#059669',
+  custom: '#475569',
 }
 
-export const nodeKindLabel: Record<NodeKind, string> = {
-  logic: 'Logic',
-  request: 'Call server',
-  route: 'Server route',
-  reply: 'Reply',
-  branch: 'Branch',
-  wait: 'Wait',
-  ui: 'Update screen',
-  query: 'Query',
-  table: 'Table',
+/**
+ * Badge colors for settings with options. Methods follow the colors API tools such as
+ * Postman use, so they read at a glance to anyone who has used one.
+ */
+export const optionColor: Record<string, string> = {
+  GET: '#16a34a',
+  POST: '#d97706',
+  PUT: '#2563eb',
+  PATCH: '#7c3aed',
+  DELETE: '#dc2626',
+  find: '#2563eb',
+  insert: '#16a34a',
+  update: '#d97706',
+  delete: '#dc2626',
+  '200': '#16a34a',
+  '201': '#16a34a',
+  '400': '#dc2626',
+  '404': '#dc2626',
+  '500': '#dc2626',
 }
 
 export const sectionColor: Record<Section, string> = {

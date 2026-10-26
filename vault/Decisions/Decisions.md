@@ -33,6 +33,8 @@ one that replaced it. Never delete it.
   desktop app in `packages/editor`, with typed pins, Blueprints-style exec pins and scaffold nodes.
 - [[0009 The graph is split into App Server and Database sections]]: `accepted`. Every node has a
   section, shown as a lane. Screens sit on the graph, and clicking an element traces its flow.
+- [[0010 Nodes come from a catalog with fixed pins]]: `accepted`. Every logic node is a catalog
+  definition with fixed pins, settings such as a request's method, and a family color.
 
 ---
 

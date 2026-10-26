@@ -100,10 +100,26 @@ button:disabled {
   border-radius: 50%;
 }
 
-.panes {
+.views {
   flex: 1;
   display: flex;
   min-height: 0;
+}
+
+.view {
+  flex: 1;
+  display: flex;
+  min-width: 0;
+}
+
+.view[hidden] {
+  display: none;
+}
+
+.workspace {
+  flex: 1;
+  display: flex;
+  min-width: 0;
 }
 
 .pane {
@@ -113,8 +129,67 @@ button:disabled {
   min-width: 0;
 }
 
-.pane + .pane {
-  border-left: 1px solid var(--border-strong);
+/* Palette */
+
+.palette {
+  flex: none;
+  width: 236px;
+  overflow-y: auto;
+  padding: 10px;
+  background: var(--surface);
+  border-right: 1px solid var(--border);
+}
+
+.palette h3 {
+  margin: 12px 6px 6px;
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.palette__item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 7px 8px;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  background: transparent;
+  text-align: left;
+  cursor: grab;
+}
+
+.palette__item:hover {
+  border-color: var(--border);
+  background: var(--canvas);
+}
+
+.palette__icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  color: #fff;
+  background: var(--kind);
+}
+
+.palette__text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.palette__text strong {
+  font-size: 13px;
+}
+
+.palette__text small {
+  color: var(--muted);
+  font-size: 11px;
 }
 
 .pane__bar {
@@ -179,13 +254,14 @@ button:disabled {
 .screen {
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: 14px;
   box-shadow: 0 1px 2px #0000000d, 0 4px 14px #0000000a;
   transition: opacity 0.15s;
 }
 
 .card {
-  min-width: 230px;
+  width: 270px;
+  border-top: 4px solid var(--kind);
 }
 
 .card.is-selected,
@@ -194,38 +270,80 @@ button:disabled {
   box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 25%, transparent);
 }
 
-.card__top,
+.card.is-selected {
+  border-top-color: var(--kind);
+}
+
+/* The header says what kind of node this is before what it is called. */
+.card__head,
 .screen__top {
   position: relative;
   display: flex;
   align-items: center;
-  gap: 7px;
-  padding: 10px 14px 4px;
+  gap: 10px;
+  padding: 12px 16px 6px;
 }
 
-.card__chip {
+.card__head {
+  background: linear-gradient(color-mix(in srgb, var(--kind) 9%, transparent), transparent);
+  border-radius: 10px 10px 0 0;
+}
+
+.card__icon {
   display: grid;
   place-items: center;
-  width: 22px;
-  height: 22px;
-  border-radius: 6px;
-  color: var(--kind, var(--accent));
-  background: color-mix(in srgb, var(--kind, var(--accent)) 12%, transparent);
+  flex: none;
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  color: #fff;
+  background: var(--kind, var(--accent));
+  box-shadow: 0 2px 6px color-mix(in srgb, var(--kind, var(--accent)) 35%, transparent);
+}
+
+.card__heading {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.card__kindrow {
+  display: flex;
+  align-items: center;
+  gap: 6px;
 }
 
 .card__kind {
   font-size: 11px;
-  font-weight: 500;
-  color: var(--muted);
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--kind);
 }
 
-.card__text {
-  display: flex;
-  flex-direction: column;
-  padding: 2px 14px 8px;
+/* A setting with options, such as a request's method, drawn as a colored badge. */
+.badge {
+  appearance: none;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: #fff;
+  background: var(--badge);
+  border: none;
+  border-radius: 5px;
+  padding: 1px 7px;
+  field-sizing: content;
+  cursor: pointer;
 }
 
-.card__text input {
+.badge:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.card input {
   font: inherit;
   color: inherit;
   background: transparent;
@@ -233,28 +351,53 @@ button:disabled {
   border-radius: 4px;
   padding: 0 3px;
   margin-left: -4px;
-  field-sizing: content;
-  min-width: 8ch;
 }
 
-.card__text input:focus {
+.card input:focus {
   outline: none;
   border-color: var(--border-strong);
   background: var(--canvas);
 }
 
-.card__title {
-  font-weight: 600;
-  font-size: 14px;
+.card .card__title {
+  font-weight: 700;
+  font-size: 16px;
+  letter-spacing: -0.01em;
+  width: 100%;
 }
 
-.card__intent {
+.card .card__intent {
+  display: block;
+  box-sizing: border-box;
+  width: calc(100% - 28px);
+  margin: 0 12px 10px;
   color: var(--muted);
   font-size: 12px;
 }
 
+.card__setting {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 16px 10px;
+  padding: 5px 8px;
+  border-radius: 7px;
+  background: var(--canvas);
+  font-size: 12px;
+}
+
+.card__setting span {
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.card__setting input {
+  flex: 1;
+  min-width: 0;
+}
+
 .card__pins {
-  padding: 4px 0 8px;
+  padding: 6px 0 8px;
   border-top: 1px solid var(--border);
 }
 
@@ -263,7 +406,7 @@ button:disabled {
   display: flex;
   justify-content: space-between;
   gap: 18px;
-  min-height: 24px;
+  min-height: 26px;
   align-items: center;
 }
 
@@ -271,7 +414,7 @@ button:disabled {
 .pin-row__out {
   display: flex;
   align-items: center;
-  padding: 0 14px;
+  padding: 0 16px;
 }
 
 .pin-label {
@@ -283,7 +426,7 @@ button:disabled {
 .card__fields {
   list-style: none;
   margin: 0;
-  padding: 6px 14px 10px;
+  padding: 6px 16px 10px;
   border-top: 1px solid var(--border);
   font-size: 12px;
 }
@@ -305,6 +448,7 @@ button:disabled {
 
 .card--scaffold {
   border: 1.5px dashed var(--border-strong);
+  border-top: 4px dashed var(--kind);
   background: repeating-linear-gradient(-45deg, #fff, #fff 8px, #fafaf8 8px, #fafaf8 16px);
   box-shadow: none;
 }
@@ -362,7 +506,7 @@ button:disabled {
 }
 
 /* Flow pins in a top row sit on the card's edge, at that row. */
-.card__top > .react-flow__handle,
+.card__head > .react-flow__handle,
 .screen__top > .react-flow__handle {
   top: 50%;
 }
@@ -385,11 +529,12 @@ button:disabled {
 
 .screen {
   width: 250px;
+  --kind: #0f172a;
 }
 
 .screen__title {
-  font-weight: 600;
-  font-size: 14px;
+  font-weight: 700;
+  font-size: 16px;
 }
 
 .screen__state {
@@ -407,7 +552,7 @@ button:disabled {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  margin: 8px 12px 12px;
+  margin: 6px 12px 12px;
   padding: 12px;
   min-height: 330px;
   border: 1px solid var(--border-strong);

@@ -60,6 +60,10 @@ updated: 2026-10-26
   ([[0009 The graph is split into App Server and Database sections]]). Clicking a screen's button
   traces what it runs. **Left for done:** Luke reviews it and picks Rows or Columns.
 
+- **2026-10-26 (evening):** Rows chosen over Columns. Logic nodes now come from a catalog with
+  fixed pins ([[0010 Nodes come from a catalog with fixed pins]]). **Left for done:** Luke
+  reviews it.
+
 ---
 
 **Parent:** [[Tasks]]

@@ -51,7 +51,7 @@ export function TracePanel({ trace, nodes, onFocus, onClose }: Props) {
                   <span className="trace__n">{i + 1}</span>
                   <span className="trace__name">
                     {name(s.nodeId)}
-                    {s.branch && <em>{s.branch === 'else' ? 'otherwise' : `if ${s.branch}`}</em>}
+                    {s.branch && <em>on {s.branch}</em>}
                   </span>
                   {to && (
                     <span className="trace__section" style={{ color: sectionColor[to] }}>

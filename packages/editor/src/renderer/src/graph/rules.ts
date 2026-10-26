@@ -1,10 +1,9 @@
 import { type Connection, type Edge, MarkerType } from '@xyflow/react'
 
-import type { DataPin, DataType, ExecPin, GraphEdge, GraphNode, WireData } from './schema'
-import { EXEC_IN } from './schema'
+import { pinsFor } from './catalog'
+import type { DataType, GraphEdge, GraphNode, Pins, WireData } from './schema'
+import { dataInHandle, dataOutHandle, EXEC_IN, execOutHandle } from './schema'
 import { flowColor } from './theme'
-
-export type Pins = { execIn: boolean; execOut: ExecPin[]; inputs: DataPin[]; outputs: DataPin[] }
 
 /**
  * Every pin a node has. A screen's pins come from its elements: a button starts a flow, an
@@ -12,10 +11,7 @@ export type Pins = { execIn: boolean; execOut: ExecPin[]; inputs: DataPin[]; out
  * ends up, so it takes an exec input.
  */
 export function pinsOf(node: GraphNode): Pins {
-  if (node.type === 'intent') {
-    const { execIn, execOut, inputs, outputs } = node.data
-    return { execIn: !!execIn, execOut, inputs, outputs }
-  }
+  if (node.type === 'intent') return pinsFor(node.data)
   const pins: Pins = { execIn: true, execOut: [], inputs: [], outputs: [] }
   for (const el of node.data.elements) {
     if (el.kind === 'button') pins.execOut.push({ id: el.id, label: el.label })
@@ -45,7 +41,9 @@ export function pinAt(nodes: GraphNode[], nodeId: string, handleId: string | nul
   return pin ? { wire: 'data', type: pin.type } : null
 }
 
-const typesMatch = (a: DataType, b: DataType) => a === b || a === 'any' || b === 'any'
+/** Same type, or either side is any. A JSON input takes any value but a table. */
+const typesMatch = (from: DataType, to: DataType) =>
+  from === to || from === 'any' || to === 'any' || (to === 'json' && from !== 'table')
 
 /** Exec connects only to exec, and data only to data of a matching type. */
 export function canConnect(nodes: GraphNode[], c: Connection | Edge): boolean {
@@ -82,4 +80,14 @@ export function withWire(edges: GraphEdge[], wire: GraphEdge): GraphEdge[] {
     (wire.data?.wire === 'exec' && e.source === wire.source && e.sourceHandle === wire.sourceHandle) ||
     (wire.data?.wire === 'data' && e.target === wire.target && e.targetHandle === wire.targetHandle)
   return [...edges.filter((e) => !replaced(e)), wire]
+}
+
+/** Every handle id a node's pins give it, for dropping wires whose pin went away. */
+export function handleIds(pins: Pins): Set<string> {
+  return new Set([
+    ...(pins.execIn ? [EXEC_IN] : []),
+    ...pins.execOut.map((p) => execOutHandle(p.id)),
+    ...pins.inputs.map((p) => dataInHandle(p.id)),
+    ...pins.outputs.map((p) => dataOutHandle(p.id)),
+  ])
 }

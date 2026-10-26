@@ -28,16 +28,17 @@ Engine Blueprints for a tool about building apps. Luke asked on 2026-10-26 for t
   pin. This replaces 0007's separate element nodes: a wire now leaves the element itself.
 - **Clicking a screen element traces its flow.** The path lights up, everything else fades, and a
   panel lists the steps in order, marking each hop between sections.
+- **The lanes are stacked rows**, App over Server over Database, and flow runs left to right.
 - **Light, Figma-like cards** in place of the dark Blueprints look. Flow pins stay larger than data
   pins and sit at the top of a card. Flow wires are right-angled with arrowheads, data wires are
   curves in their type's color, and a wire that crosses sections is dashed.
 
 ## Alternatives considered
 
-- **The lanes' direction is still open.** Rows (stacked swimlanes) and Columns (side by side) are
-  both built, with a side-by-side view to compare them (`graph/layout.ts`). In Rows, time runs to
-  the right and a call dips down a lane per hop. In Columns, a reply has to run back left into
-  the App. Luke wants left-to-right direction to hold. Pick one after looking at both.
+- **Columns (sections side by side).** Built and compared against Rows on 2026-10-26, then
+  dropped. A reply has to run back left into the App, which breaks left-to-right flow. **Rows won**
+  (Luke): stacked lanes add hierarchy, and the gap a call leaves in the App lane while the server
+  works shows the app waiting, so what is going on reads faster.
 - **Sections as a tag with no lanes.** Not taken, because Luke asked for visibly defined sections.
 
 ## Consequences

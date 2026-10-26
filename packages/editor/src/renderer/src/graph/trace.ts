@@ -1,3 +1,4 @@
+import { pinsFor } from './catalog'
 import { pinAt } from './rules'
 import type { GraphEdge, GraphNode } from './schema'
 
@@ -50,7 +51,7 @@ export function traceFrom(nodes: GraphNode[], edges: GraphEdge[], start: TraceSt
 /** The label of the branch an exec wire leaves from. A screen's button is not a branch. */
 function branchTaken(nodes: GraphNode[], e: GraphEdge): string | undefined {
   const source = nodes.find((n) => n.id === e.source)
-  if (source?.type !== 'intent' || source.data.execOut.length < 2) return undefined
+  if (source?.type !== 'intent' || pinsFor(source.data).execOut.length < 2) return undefined
   const pin = pinAt(nodes, e.source, e.sourceHandle)
   return pin?.wire === 'exec' ? pin.label : undefined
 }

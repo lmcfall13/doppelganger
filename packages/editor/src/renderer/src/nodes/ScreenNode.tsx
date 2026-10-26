@@ -22,8 +22,8 @@ export function ScreenNode({ id, data, selected }: NodeProps<ScreenFlowNode>) {
     <div className={['screen', selected && 'is-selected', traceLook(trace, id)].filter(Boolean).join(' ')}>
       <div className="screen__top">
         <FlowPin side="in" handleId={EXEC_IN} />
-        <span className="card__chip">
-          <Icon name="screen" />
+        <span className="card__icon">
+          <Icon name="screen" size={20} />
         </span>
         <span className="screen__title">{data.title}</span>
         {data.state && <span className="screen__state">{data.state}</span>}

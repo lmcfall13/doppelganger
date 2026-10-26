@@ -1,14 +1,14 @@
 import { ViewportPortal } from '@xyflow/react'
 import type { CSSProperties } from 'react'
 
-import { type Layout, lanes } from './graph/layout'
+import { lanes } from './graph/layout'
 import { sectionColor, sectionHint, sectionLabel } from './graph/theme'
 
 /** The App, Server and Database sections, drawn under the graph. */
-export function Lanes({ layout }: { layout: Layout }) {
+export function Lanes() {
   return (
     <ViewportPortal>
-      {lanes[layout].map((l) => (
+      {lanes.map((l) => (
         <div
           key={l.section}
           className="lane"

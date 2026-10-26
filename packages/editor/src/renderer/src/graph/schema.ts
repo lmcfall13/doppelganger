@@ -1,7 +1,7 @@
 import type { Edge, Node } from '@xyflow/react'
 
 /*
- * Graph schema v1 for the decode editor. It lives here until the team settles the shared
+ * Graph schema v2 for the decode editor. It lives here until the team settles the shared
  * schema (open decision 3 in vault/Project State.md); then it moves to packages/schema.
  */
 
@@ -9,19 +9,7 @@ import type { Edge, Node } from '@xyflow/react'
 export type Section = 'app' | 'server' | 'database'
 
 /** What a data pin carries. A pin's color comes from this (theme.ts). */
-export type DataType = 'string' | 'number' | 'boolean' | 'json' | 'list' | 'any'
-
-/** What a logic node does, in app-development terms. Its icon and color come from this. */
-export type NodeKind =
-  | 'logic' // a step of plain logic
-  | 'request' // the app calls the server
-  | 'route' // the server receives a call
-  | 'reply' // the server answers the app
-  | 'branch' // choose a path
-  | 'wait' // wait for something to finish
-  | 'ui' // change what a screen shows
-  | 'query' // read or write the database
-  | 'table' // a database table
+export type DataType = 'string' | 'number' | 'boolean' | 'json' | 'list' | 'table' | 'any'
 
 /**
  * Whether code exists under a node. Users place scaffold nodes before any code exists.
@@ -38,19 +26,34 @@ export type ExecPin = { id: string; label?: string }
 /** Data flow: a typed value passed between nodes. */
 export type DataPin = { id: string; label: string; type: DataType }
 
+export type Pins = { execIn: boolean; execOut: ExecPin[]; inputs: DataPin[]; outputs: DataPin[] }
+
+/** Which entry in the node catalog (catalog.ts) a node is. Its pins come from there. */
+export type NodeDefId =
+  | 'request'
+  | 'await'
+  | 'check-status'
+  | 'if'
+  | 'add-to-list'
+  | 'show-message'
+  | 'route'
+  | 'validate'
+  | 'reply'
+  | 'query'
+  | 'table'
+  | 'custom'
+
 export type IntentNodeData = {
-  kind: NodeKind
+  def: NodeDefId
   section: Section
   title: string
   /** What the node should do, in plain language. The agent builds from this. */
   intent: string
   status: NodeStatus
-  /** Absent on nodes nothing runs into, such as a table. */
-  execIn?: ExecPin
-  /** A branch has several. */
-  execOut: ExecPin[]
-  inputs: DataPin[]
-  outputs: DataPin[]
+  /** The definition's settings, such as a request's method. They can change its pins. */
+  config: Record<string, string>
+  /** A custom node's own pins. Every other node's pins come from its definition. */
+  pins?: Pins
   /** A table's columns. */
   fields?: { name: string; type: DataType }[]
 }

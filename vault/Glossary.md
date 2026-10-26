@@ -23,6 +23,7 @@ pins each term down. Add terms as they come up. To change a definition, record t
 | **Data pin** | A pin that carries one typed value. Its color is its type. A data input reads one wire, and a data output can feed many |
 | **Section** | Where a node's code runs: App, Server or Database. Each is a lane on the canvas, and a node's lane is its section ([[0009 The graph is split into App Server and Database sections]]) |
 | **Trace** | The path a flow takes from where it starts, such as a button on a screen, through every node it runs, in order |
+| **Node catalog** | The fixed set of node kinds a user can place (Call server, Query, Reply and more). Each one sets its pins, its settings and its color ([[0010 Nodes come from a catalog with fixed pins]]) |
 | **Scaffold node** | A node the user has placed but that has no code under it yet. Shown dashed. Who fills it depends on the mode |
 | **Prototype mode / Production mode** | Who writes the code under scaffold nodes. In prototype mode the agent does, so the user can move fast. In production mode the user does, with the agent assisting |
 | **Serialization** | How the graph is written down: on disk (JSON in git), or in the agent's context (JSON, outline, or Mermaid, still to be tested). This is separate from encode and decode |

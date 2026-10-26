@@ -2,12 +2,12 @@ import { ReactFlowProvider } from '@xyflow/react'
 import { useState } from 'react'
 
 import { ModeContext } from './graph/context'
-import type { Layout } from './graph/layout'
 import type { DataType, GraphMode } from './graph/schema'
 import { dataTypeColor } from './graph/theme'
 import { Editor } from './Editor'
+import { Library } from './Library'
 
-type View = Layout | 'both'
+type View = 'graph' | 'library'
 
 function Segmented<T extends string>(props: { label: string; value: T; options: [T, string][]; onChange: (v: T) => void }) {
   return (
@@ -23,8 +23,7 @@ function Segmented<T extends string>(props: { label: string; value: T; options: 
 
 export function App() {
   const [mode, setMode] = useState<GraphMode>('prototype')
-  const [view, setView] = useState<View>('both')
-  const panes: Layout[] = view === 'both' ? ['rows', 'columns'] : [view]
+  const [view, setView] = useState<View>('graph')
 
   return (
     <ModeContext.Provider value={mode}>
@@ -32,12 +31,11 @@ export function App() {
         <header className="topbar">
           <strong className="topbar__name">Doppelgänger</strong>
           <Segmented
-            label="Layout"
+            label="View"
             value={view}
             options={[
-              ['rows', 'Rows'],
-              ['columns', 'Columns'],
-              ['both', 'Side by side'],
+              ['graph', 'Graph'],
+              ['library', 'Node library'],
             ]}
             onChange={setView}
           />
@@ -60,12 +58,18 @@ export function App() {
             ))}
           </div>
         </header>
-        <main className="panes">
-          {panes.map((layout) => (
-            <ReactFlowProvider key={layout}>
-              <Editor initialLayout={layout} onModeChange={setMode} />
+        {/* Both stay mounted, so switching to the library keeps the graph's edits. */}
+        <main className="views">
+          <div className="view" hidden={view !== 'graph'}>
+            <ReactFlowProvider>
+              <Editor onModeChange={setMode} />
             </ReactFlowProvider>
-          ))}
+          </div>
+          <div className="view" hidden={view !== 'library'}>
+            <ReactFlowProvider>
+              <Library />
+            </ReactFlowProvider>
+          </div>
         </main>
       </div>
     </ModeContext.Provider>
