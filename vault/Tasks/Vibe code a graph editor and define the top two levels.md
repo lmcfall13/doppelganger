@@ -7,7 +7,7 @@ week: 2026-W42
 due:
 blocked_by: []
 pr:
-updated: 2026-10-20
+updated: 2026-10-26
 ---
 
 # Vibe code a graph editor and define the top two levels
@@ -47,6 +47,13 @@ updated: 2026-10-20
   Request and Await in one node). Second, a **state node**, `Current state`, gray like the app-state
   panels. It brings the current screen in as an input (`list view`), and Add to list now has a `list`
   input, so it has something to add to. A transition reads as (current state + event) → next state.
+
+- **2026-10-26:** **The editor runs.** It is in `packages/editor` (run `npm run editor`), and the
+  stack is in [[0008 Graph editor is Electron React and React Flow]]. A node's fields are written
+  down in `packages/editor/src/renderer/src/graph/schema.ts`. Level 2 (add a to-do) is the seed
+  graph. **Left for done:** drawing Level 1, the screens, in the editor. Luke's direction the same
+  day: the Figma is a mockup, not the spec. Execution wires get their own, larger, Blueprints-style
+  connector. Scaffold nodes and prototype vs. production are core features.
 
 ---
 

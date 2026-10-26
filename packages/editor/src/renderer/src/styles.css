@@ -1,0 +1,243 @@
+:root {
+  --canvas: #1d1e21;
+  --panel: #26282c;
+  --node: #2b2d31ee;
+  --line: #3a3d42;
+  --text: #e8e8e8;
+  --muted: #9a9ea6;
+  --accent: #e8a33a;
+  font: 13px/1.35 system-ui, -apple-system, 'Segoe UI', sans-serif;
+  color: var(--text);
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+  background: var(--canvas);
+}
+
+.editor {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.editor .react-flow {
+  flex: 1;
+  --xy-background-color: var(--canvas);
+}
+
+/* Toolbar */
+
+.toolbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  background: var(--panel);
+  border-bottom: 1px solid var(--line);
+}
+
+.toolbar__file {
+  color: var(--muted);
+  margin-right: auto;
+}
+
+.toolbar button {
+  font: inherit;
+  color: var(--text);
+  background: #34373c;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 4px 10px;
+  cursor: pointer;
+}
+
+.toolbar button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.toolbar__mode {
+  display: flex;
+}
+
+.toolbar__mode button {
+  border-radius: 0;
+}
+
+.toolbar__mode button:first-child {
+  border-radius: 6px 0 0 6px;
+}
+
+.toolbar__mode button:last-child {
+  border-radius: 0 6px 6px 0;
+}
+
+.toolbar__mode button[aria-checked='true'] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #1d1e21;
+}
+
+/* Nodes */
+
+.intent-node {
+  min-width: 220px;
+  background: var(--node);
+  border: 1.5px solid #00000080;
+  border-radius: 8px;
+  box-shadow: 0 4px 14px #0006;
+  overflow: hidden;
+}
+
+.intent-node.is-selected {
+  border-color: var(--accent);
+}
+
+.intent-node__header {
+  display: flex;
+  flex-direction: column;
+  padding: 6px 10px 7px;
+  background: linear-gradient(90deg, var(--kind), color-mix(in srgb, var(--kind) 35%, transparent));
+}
+
+.intent-node__kind {
+  font-size: 10px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  opacity: 0.75;
+}
+
+.intent-node__header input {
+  font: inherit;
+  color: inherit;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  padding: 0 3px;
+  margin-left: -4px;
+  field-sizing: content;
+  min-width: 8ch;
+}
+
+.intent-node__header input:focus {
+  outline: none;
+  border-color: #fff6;
+  background: #0003;
+}
+
+.intent-node__title {
+  font-weight: 600;
+  font-size: 14px;
+}
+
+.intent-node__intent {
+  font-size: 12px;
+  opacity: 0.85;
+}
+
+.intent-node__pins {
+  padding: 6px 0;
+}
+
+.pin-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 18px;
+  min-height: 26px;
+}
+
+/* Scaffold: placed, but no code under it yet. */
+
+.intent-node--scaffold {
+  background: #2b2d3199;
+  border: 1.5px dashed #9a9ea6aa;
+}
+
+.intent-node--scaffold.is-selected {
+  border-color: var(--accent);
+}
+
+.intent-node--scaffold .intent-node__header {
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--kind) 55%, transparent),
+    color-mix(in srgb, var(--kind) 15%, transparent)
+  );
+}
+
+.intent-node__scaffold {
+  padding: 4px 10px 6px;
+  font-size: 11px;
+  color: var(--muted);
+  border-top: 1px dashed #9a9ea655;
+}
+
+/* Pins sit inside the node, in the flow of each row, not on its border. */
+
+.pin-cell {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 10px;
+}
+
+.pin-cell--out {
+  flex-direction: row-reverse;
+}
+
+.pin-label {
+  color: #d4d6da;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.react-flow__handle.pin {
+  position: relative;
+  inset: auto;
+  transform: none;
+  min-width: 0;
+  min-height: 0;
+  width: auto;
+  height: auto;
+  display: flex;
+  background: transparent;
+  border: none;
+  border-radius: 0;
+}
+
+.react-flow__handle.pin svg {
+  pointer-events: none;
+}
+
+.react-flow__handle.pin:hover svg {
+  filter: brightness(1.4) drop-shadow(0 0 3px #fff8);
+}
+
+/* Legend */
+
+.legend {
+  display: flex;
+  gap: 10px;
+  padding: 6px 10px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.legend span {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.legend i {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+}

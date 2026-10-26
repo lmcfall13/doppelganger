@@ -1,7 +1,7 @@
 ---
 type: state
 status: active
-updated: 2026-10-20
+updated: 2026-10-26
 ---
 
 # Project State
@@ -24,7 +24,7 @@ These block the code skeleton. Each one becomes a note in [[Decisions]] once it 
 
 | # | Decision | Proposed |
 |---|---|---|
-| 1 | Stack for the Doppelgänger tool | TypeScript monorepo, so the front end, extractor and tests share one schema type |
+| 1 | Stack for the Doppelgänger tool | **Editor decided:** Electron + React + React Flow, in TypeScript ([[0008 Graph editor is Electron React and React Flow]]). **Open:** whether encode uses TypeScript too, so everything can share one schema type |
 | 2 | Stack for the target apps | **Toy app decided:** React Native + Node ([[0002 Toy app stack is React Native and Node]]). **Open:** whether the ten eval tasks use the same stack, plus the details in [[Toy App Spec]] |
 | 3 | Graph granularity in v0 (**next up**) | Repository → file → function/component. No statements yet |
 | 4 | Where the repo is hosted, and who owns it | **Decided:** `lmcfall13/doppelganger` (private). **Open:** adding teammates as collaborators |
@@ -45,20 +45,27 @@ first, using the toy app as the shared baseline. **Full-team check-in: Tue Oct 2
   [[Encoder Spec]] is Luke's earlier brainstorm, with five open decisions. It is a starting point.
 
 ### Decode: graph → code (Luke, Urja)
-- **Next:** [[Vibe code a graph editor and define the top two levels]],
-  [[Explore how users build a graph]], [[Review startup interfaces for graph editors]].
+- **Graph editor v0 runs** (2026-10-26) in `packages/editor`: `npm run editor` from the repo root
+  opens the Electron app ([[0008 Graph editor is Electron React and React Flow]]). It has typed,
+  color-coded data pins, Blueprints-style exec pins in each node's top rows, scaffold nodes (shown
+  dashed), a prototype/production toggle, and dragging a wire onto empty canvas places a wired
+  scaffold. Wires check their types. Graphs save and open as JSON. The seed is the Level 2
+  add-a-to-do graph.
+- **Not built yet:** Level 1 screens on the canvas, any agent call (no node has code under it),
+  and the mode doing more than relabeling scaffolds.
 - **Levels named (2026-10-20):** Level 1 = app states (screens), Level 2 = transition logic
   between them ([[0006 Level 1 is app states and Level 2 is transition logic]]).
-- **Open design questions:** what fields a node carries, whether
-  the user ever types natural language (Luke wants a visual editor, not a chat box), and who the
-  user is.
-- **Graph editor mockups** started 2026-10-20 (Luke) in the Figma file *CS329 Designs*. They are
-  bare-bones: the to-do screen beside a graph for saving a new to-do. **Decode does not read the toy
-  app code** ([[0005 Decode work does not read the toy app code]]).
+- **Next:** [[Vibe code a graph editor and define the top two levels]] (Level 1 is still to draw),
+  [[Explore how users build a graph]], [[Review startup interfaces for graph editors]].
+- **Open design questions:** the palette, whether the user ever types natural language beyond
+  a node's intent line, and who the user is. The Figma file *CS329 Designs* is a mockup, not the
+  spec. **Decode does not read the toy app code**
+  ([[0005 Decode work does not read the toy app code]]).
 
 ## Blocked
 
-- The Doppelgänger tool's own code (schema, encode, decode) is blocked on open decisions 1 and 3.
+- The shared schema (`packages/schema`) and encode are blocked on open decision 3. The editor keeps
+  its own schema until then.
 
 ---
 

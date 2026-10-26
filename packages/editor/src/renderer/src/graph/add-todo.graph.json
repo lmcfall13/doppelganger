@@ -1,0 +1,125 @@
+{
+  "version": 0,
+  "mode": "prototype",
+  "nodes": [
+    {
+      "id": "add-pressed",
+      "position": { "x": 0, "y": 0 },
+      "data": {
+        "kind": "event",
+        "title": "Add pressed",
+        "intent": "The user taps Add on My todos",
+        "status": "implemented",
+        "execOut": [{ "id": "then" }],
+        "inputs": [],
+        "outputs": [{ "id": "text", "label": "to-do text", "type": "string" }]
+      }
+    },
+    {
+      "id": "send-to-server",
+      "position": { "x": 330, "y": 0 },
+      "data": {
+        "kind": "action",
+        "title": "Send to-do to server",
+        "intent": "Package the text and post it",
+        "status": "implemented",
+        "execIn": { "id": "run" },
+        "execOut": [{ "id": "then" }],
+        "inputs": [{ "id": "text", "label": "to-do text", "type": "string" }],
+        "outputs": [{ "id": "request", "label": "request", "type": "json" }]
+      }
+    },
+    {
+      "id": "wait-for-reply",
+      "position": { "x": 660, "y": 0 },
+      "data": {
+        "kind": "async",
+        "title": "Wait for reply",
+        "intent": "Until the server answers",
+        "status": "scaffold",
+        "execIn": { "id": "run" },
+        "execOut": [{ "id": "then" }],
+        "inputs": [{ "id": "request", "label": "request", "type": "json" }],
+        "outputs": [
+          { "id": "reply", "label": "saved to-do", "type": "json" },
+          { "id": "status", "label": "status", "type": "number" }
+        ]
+      }
+    },
+    {
+      "id": "check-result",
+      "position": { "x": 990, "y": 0 },
+      "data": {
+        "kind": "flow",
+        "title": "Check result",
+        "intent": "Branch on the status code",
+        "status": "scaffold",
+        "execIn": { "id": "run" },
+        "execOut": [
+          { "id": "ok", "label": "200–299" },
+          { "id": "not-found", "label": "404" },
+          { "id": "else", "label": "else" }
+        ],
+        "inputs": [{ "id": "status", "label": "status", "type": "number" }],
+        "outputs": []
+      }
+    },
+    {
+      "id": "my-todos-list",
+      "position": { "x": 990, "y": 300 },
+      "data": {
+        "kind": "element",
+        "title": "My todos › list",
+        "intent": "The list on screen, bound to: to-dos",
+        "status": "implemented",
+        "execOut": [],
+        "inputs": [],
+        "outputs": [{ "id": "list", "label": "list", "type": "list" }]
+      }
+    },
+    {
+      "id": "add-to-list",
+      "position": { "x": 1340, "y": -40 },
+      "data": {
+        "kind": "action",
+        "title": "Add to list",
+        "intent": "Put the new to-do in the list view",
+        "status": "scaffold",
+        "execIn": { "id": "run" },
+        "execOut": [{ "id": "then" }],
+        "inputs": [
+          { "id": "todo", "label": "to-do", "type": "json" },
+          { "id": "list", "label": "list", "type": "list" }
+        ],
+        "outputs": []
+      }
+    },
+    {
+      "id": "show-error",
+      "position": { "x": 1340, "y": 220 },
+      "data": {
+        "kind": "action",
+        "title": "Show error",
+        "intent": "Pop up an error message",
+        "status": "scaffold",
+        "execIn": { "id": "run" },
+        "execOut": [],
+        "inputs": [],
+        "outputs": []
+      }
+    }
+  ],
+  "edges": [
+    { "source": "add-pressed", "sourceHandle": "exec-out:then", "target": "send-to-server", "targetHandle": "exec-in" },
+    { "source": "send-to-server", "sourceHandle": "exec-out:then", "target": "wait-for-reply", "targetHandle": "exec-in" },
+    { "source": "wait-for-reply", "sourceHandle": "exec-out:then", "target": "check-result", "targetHandle": "exec-in" },
+    { "source": "check-result", "sourceHandle": "exec-out:ok", "target": "add-to-list", "targetHandle": "exec-in" },
+    { "source": "check-result", "sourceHandle": "exec-out:not-found", "target": "show-error", "targetHandle": "exec-in" },
+    { "source": "check-result", "sourceHandle": "exec-out:else", "target": "show-error", "targetHandle": "exec-in" },
+    { "source": "add-pressed", "sourceHandle": "out:text", "target": "send-to-server", "targetHandle": "in:text" },
+    { "source": "send-to-server", "sourceHandle": "out:request", "target": "wait-for-reply", "targetHandle": "in:request" },
+    { "source": "wait-for-reply", "sourceHandle": "out:status", "target": "check-result", "targetHandle": "in:status" },
+    { "source": "wait-for-reply", "sourceHandle": "out:reply", "target": "add-to-list", "targetHandle": "in:todo" },
+    { "source": "my-todos-list", "sourceHandle": "out:list", "target": "add-to-list", "targetHandle": "in:list" }
+  ]
+}

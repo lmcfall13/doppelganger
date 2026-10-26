@@ -2,13 +2,16 @@
   "name": "doppelganger",
   "private": true,
   "workspaces": [
-    "examples/todo-app/*"
+    "examples/todo-app/*",
+    "packages/*"
   ],
   "scripts": {
+    "editor": "npm run dev -w @doppelganger/editor",
     "todo:server": "npm run dev -w @todo/server",
     "todo:web": "npm run web -w @todo/mobile",
     "todo:test": "npm test -w @todo/shared -w @todo/server",
-    "todo:typecheck": "npm run typecheck -w @todo/shared -w @todo/server -w @todo/mobile"
+    "todo:typecheck": "npm run typecheck -w @todo/shared -w @todo/server -w @todo/mobile",
+    "editor:typecheck": "npm run typecheck -w @doppelganger/editor"
   },
   "devDependencies": {
     "typescript": "~6.0.3",

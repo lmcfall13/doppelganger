@@ -1,7 +1,7 @@
 ---
 type: map
 status: active
-updated: 2026-10-20
+updated: 2026-10-26
 ---
 
 # Decisions
@@ -29,6 +29,8 @@ one that replaced it. Never delete it.
   is the app's screens and Level 2 is the node graph between two of them.
 - [[0007 Level 2 nodes target screen elements]]: `accepted`. Nodes point at what the user sees,
   for example `My todos › list`. Each element declares its state binding once, on its screen.
+- [[0008 Graph editor is Electron React and React Flow]]: `accepted`. The decode editor is a
+  desktop app in `packages/editor`, with typed pins, Blueprints-style exec pins and scaffold nodes.
 
 ---
 
