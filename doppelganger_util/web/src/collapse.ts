@@ -5,7 +5,7 @@ import type { Graph, GraphNode, Role } from '@doppelganger/extractor/schema';
 // graph: collapsing one merges the edges in and out of it, and none are lost.
 
 export type Level = 'app' | 'package' | 'folder' | 'owner';
-export type RoleFamily = 'handler' | 'middleware' | 'implements' | 'plain';
+export type RoleFamily = 'handler' | 'middleware' | 'api' | 'implements' | 'plain';
 export type EdgeKind = 'calls' | 'next';
 
 export const ROOT = 'app';
@@ -86,7 +86,7 @@ export function buildTree(graph: Graph, showSetup: boolean): Map<string, Group> 
       groups: [],
       processes: [],
       total: 0,
-      roles: { handler: 0, middleware: 0, implements: 0, plain: 0 },
+      roles: { handler: 0, middleware: 0, api: 0, implements: 0, plain: 0 },
     });
     if (parent) groups.get(parent)!.groups.push(id);
   };

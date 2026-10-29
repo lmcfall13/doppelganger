@@ -23,11 +23,15 @@ export interface ExtractOptions {
   root: string;
   /** Package folders under root to extract, each with its own tsconfig.json. */
   packages: string[];
+  /** For a library: the files whose exports are its public API, relative to root. */
+  api?: string[];
 }
 
 export function extract(options: ExtractOptions): Graph {
   const appRoot = path.resolve(options.repoRoot, options.root);
   const ids = new Set<string>();
+  const api = new Set(options.api ?? []);
+  const apiFound = new Set<string>();
   const graph: Graph = {
     root: options.root.split(path.sep).join('/'),
     packages: [...options.packages],
@@ -38,7 +42,8 @@ export function extract(options: ExtractOptions): Graph {
   };
 
   for (const pkg of options.packages) {
-    const found = new PackageExtractor(appRoot, pkg, ids).run();
+    const found = new PackageExtractor(appRoot, pkg, ids, api).run();
+    for (const file of found.apiFiles) apiFound.add(file);
     for (const proc of found.procs) {
       const node: GraphNode = {
         package: pkg,
@@ -57,6 +62,9 @@ export function extract(options: ExtractOptions): Graph {
       graph.unresolved[id] = [...items].sort((a, b) => a.line - b.line || compare(a.code, b.code));
     }
   }
+
+  const missing = [...api].filter((file) => !apiFound.has(file));
+  if (missing.length > 0) throw new Error(`API files not found in any package: ${missing.join(', ')}`);
 
   assignPhases(graph);
   return graph;
@@ -99,6 +107,7 @@ class PackageExtractor {
   readonly calls = new Map<string, Set<string>>();
   readonly next = new Map<string, Set<string>>();
   readonly unresolved = new Map<string, Unresolved[]>();
+  readonly apiFiles: string[] = [];
 
   private readonly byNode = new Map<ts.Node, Proc>();
   private readonly modules = new Map<SourceFile, Proc>();
@@ -110,6 +119,7 @@ class PackageExtractor {
     private readonly appRoot: string,
     private readonly pkg: string,
     private readonly ids: Set<string>,
+    private readonly api: Set<string>,
   ) {
     const project = new Project({ tsConfigFilePath: path.join(appRoot, pkg, 'tsconfig.json') });
     this.checker = project.getTypeChecker().compilerObject;
@@ -124,6 +134,7 @@ class PackageExtractor {
     this.findProcesses();
     this.findCalls();
     this.readRoutes();
+    this.readExports();
     return this;
   }
 
@@ -456,6 +467,64 @@ class PackageExtractor {
     return router;
   }
 
+  // Pass 4: for a library, what its API files export. An exported function, a
+  // public method of an exported class, or a function property of an exported
+  // object becomes an entry, named by how a caller reaches it.
+  private readExports() {
+    const found = new Map<Proc, string[]>();
+    for (const sf of this.files) {
+      if (!this.api.has(this.relative(sf))) continue;
+      this.apiFiles.push(this.relative(sf));
+      this.exportsOf(sf, '', new Set(), found);
+    }
+    for (const [proc, names] of found) {
+      // Exported under several names: the shortest, then the first by code point.
+      proc.entry ??= names.sort((a, b) => a.length - b.length || compare(a, b))[0];
+      if (proc.role === 'plain') proc.role = 'api';
+    }
+  }
+
+  private exportsOf(module: SourceFile, prefix: string, seen: Set<SourceFile>, found: Map<Proc, string[]>) {
+    if (seen.has(module) || isExternal(module.compilerNode)) return;
+    seen.add(module);
+    for (const [name, declarations] of module.getExportedDeclarations()) {
+      const exported = `${prefix}${name}`;
+      for (const declaration of declarations) {
+        // A namespace export: `import * as plugins from …; export { plugins }`.
+        if (Node.isSourceFile(declaration)) {
+          this.exportsOf(declaration, `${exported}.`, seen, found);
+          continue;
+        }
+        for (const [proc, member] of this.exportedProcs(declaration)) {
+          const entry = member === undefined ? exported : member === 'constructor' ? `new ${exported}` : `${exported}.${member}`;
+          found.set(proc, [...(found.get(proc) ?? []), entry]);
+        }
+      }
+    }
+  }
+
+  /** The processes an exported value makes callable, with the member a caller reaches each by. */
+  private exportedProcs(declaration: Node, depth = 0): [Proc, string?][] {
+    const value = Node.isVariableDeclaration(declaration) ? declaration.getInitializer() : declaration;
+    if (!value) return [];
+    const proc = this.byNode.get(value.compilerNode);
+    if (proc) return [[proc]];
+    if (Node.isIdentifier(value) && depth < 5) {
+      const target = resolvedDeclaration(value);
+      return target ? this.exportedProcs(target, depth + 1) : [];
+    }
+    const members: Node[] =
+      Node.isClassDeclaration(value) || Node.isClassExpression(value)
+        ? value.getMembers().filter(isPublic)
+        : Node.isObjectLiteralExpression(value)
+          ? value.getProperties().map((p) => (Node.isPropertyAssignment(p) ? p.getInitializerOrThrow() : p))
+          : [];
+    return members.flatMap((m): [Proc, string?][] => {
+      const member = this.byNode.get(m.compilerNode);
+      return member ? [[member, Node.isConstructorDeclaration(m) ? 'constructor' : memberKey(m)]] : [];
+    });
+  }
+
   private enclosingProc(node: Node): Proc {
     for (let up = node.getParent(); up; up = up.getParent()) {
       const proc = this.byNode.get(up.compilerNode);
@@ -508,8 +577,8 @@ class PackageExtractor {
   }
 }
 
-// Pass 4: `request` if a handler or middleware reaches it, `setup` if only
-// module-level code does, `unreached` otherwise.
+// Pass 5: `request` if a handler, middleware or API entry reaches it, `setup`
+// if only module-level code does, `unreached` otherwise.
 function assignPhases(graph: Graph) {
   const out = new Map<string, string[]>();
   for (const edges of [graph.calls, graph.next]) {
@@ -529,7 +598,9 @@ function assignPhases(graph: Graph) {
     return seen;
   };
   const ids = Object.keys(graph.nodes);
-  const request = reach(ids.filter((id) => ['handler', 'middleware'].includes(graph.nodes[id].role)));
+  const request = reach(
+    ids.filter((id) => ['handler', 'middleware', 'api'].includes(graph.nodes[id].role) || graph.nodes[id].entry),
+  );
   const setup = reach(ids.filter((id) => id.endsWith('#‹module›')));
   for (const id of ids) {
     const phase: Phase = request.has(id) ? 'request' : setup.has(id) ? 'setup' : 'unreached';
@@ -565,6 +636,20 @@ function resolvedDeclaration(id: Node): Node | undefined {
 
 function memberName(member: Node): string | undefined {
   return Node.isMethodSignature(member) || Node.isPropertySignature(member) ? member.getName() : undefined;
+}
+
+/** Not `private`, `protected` or `#private`. In JavaScript, JSDoc `@private` and `@protected` count. */
+function isPublic(member: Node): boolean {
+  const flags = ts.getCombinedModifierFlags(member.compilerNode as ts.Declaration);
+  const name = (member.compilerNode as ts.ClassElement).name;
+  return !(flags & (ts.ModifierFlags.Private | ts.ModifierFlags.Protected)) && !(name && ts.isPrivateIdentifier(name));
+}
+
+/** The property name a class or object member is reached by. */
+function memberKey(member: Node): string {
+  const holder = Node.isPropertyAssignment(member.getParent()) ? member.getParentOrThrow() : member;
+  const name = (holder.compilerNode as ts.ClassElement | ts.ObjectLiteralElement).name;
+  return name ? name.getText() : '?';
 }
 
 function isFunctionLike(node: Node): boolean {

@@ -1,6 +1,6 @@
 import { existsSync, watch } from 'node:fs';
 
-const RELEVANT = /\.(ts|tsx)$|(^|[\\/])(package|tsconfig)\.json$/;
+const RELEVANT = /\.(ts|tsx|js|jsx)$|(^|[\\/])(package|tsconfig)\.json$/;
 
 // Calls onChange once a burst of source changes under any of the folders has
 // settled. node_modules and non-source files (such as todo.sqlite) are ignored.

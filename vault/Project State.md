@@ -1,7 +1,7 @@
 ---
 type: state
 status: active
-updated: 2026-10-24
+updated: 2026-10-26
 ---
 
 # Project State
@@ -45,6 +45,11 @@ Each one becomes a note in [[Decisions]] once it is made.
 ### Process graph and features (backend)
 - **Built** (2026-10-24): the extractor ([[Build the process graph extractor]]) and the Stack
   Overview ([[Build the Stack Overview]]), both in `review`. See `doppelganger_util/README.md`.
+- **Library targets** (2026-10-26, not committed): what a library's API files export are
+  entries ([[0015 Library entries are what its API files export]], `proposed`). chart.js is graphed
+  locally through the gitignored `target.local.json`, and the committed target stays the toy
+  server. On chart.js, 757 of 1,151 processes are in `request` and 366 are still `unreached`.
+  [[Extract library entries for chart.js]] is `doing`.
 - **Next:** [[Define the feature annotation format]], then the Workstation tab, which is not
   designed yet.
 

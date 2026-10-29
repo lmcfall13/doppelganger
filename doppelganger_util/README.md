@@ -23,7 +23,12 @@ npm run dg:test        # extractor, server and page tests
 npm run dg:typecheck   # all three packages
 ```
 
-The server re-extracts within about a second of a change to `examples/todo-app/server/`, rewrites
+To graph another app on your machine only, such as chart.js, put its target in
+`doppelganger_util/target.local.json` (the format is in `extractor/src/config.ts`). Its graph goes
+to `graph.local.json`. Both files are gitignored, so `graph.json` stays the toy server's.
+
+The server re-extracts within about a second of a change to the target (by default
+`examples/todo-app/server/`), rewrites
 `graph.json`, and the page updates by itself. Commit `graph.json` with the code change that
 caused it: the extractor tests fail if the committed file is stale.
 

@@ -14,7 +14,7 @@ export type ProcessFlowNode = Node<{ node: GraphNode; label: string; detail: str
 export type BoxFlowNode = Node<{ group: Group; inside: number }, 'box'>;
 export type FrameFlowNode = Node<{ group: Group }, 'frame'>;
 
-const FAMILIES: RoleFamily[] = ['handler', 'middleware', 'implements', 'plain'];
+const FAMILIES: RoleFamily[] = ['handler', 'middleware', 'api', 'implements', 'plain'];
 
 const LEVEL_NAMES = { app: 'app', package: 'package', folder: 'folder', owner: 'owner' };
 

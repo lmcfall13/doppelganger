@@ -1,9 +1,10 @@
-import { readFileSync } from 'node:fs';
-import type { Graph } from '@doppelganger/extractor/schema';
+import { extract, repoRoot } from '@doppelganger/extractor';
 import { describe, expect, it } from 'vitest';
 import { buildView, expandedAt } from '../src/collapse';
 
-const graph: Graph = JSON.parse(readFileSync(new URL('../../graph.json', import.meta.url), 'utf8'));
+// The toy server, extracted here rather than read from graph.json, which holds
+// whichever app config.ts points at.
+const graph = extract({ repoRoot, root: 'examples/todo-app', packages: ['server'] });
 
 const short = (id: string) => id.replace('dir:server/src/', '');
 

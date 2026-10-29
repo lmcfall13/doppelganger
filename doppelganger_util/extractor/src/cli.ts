@@ -4,7 +4,7 @@ import { graphFile, repoRoot, target } from './config';
 import { extract } from './extract';
 import { toJson } from './serialize';
 
-// Writes doppelganger_util/graph.json for the toy app's server.
+// Writes the graph for the target in config.ts.
 const graph = extract({ repoRoot, ...target });
 writeFileSync(graphFile, toJson(graph));
 

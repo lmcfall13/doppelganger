@@ -1,7 +1,7 @@
 ---
 type: spec
 status: active
-updated: 2026-10-24
+updated: 2026-10-26
 ---
 
 # Graph and Feature Spec
@@ -67,8 +67,8 @@ because whether it runs is not knowable. Nothing is ever guessed.
 | `package`, `file`, `lines` | Where the process is written. A location, **not** a collapse level | `server`, `server/src/routes/todoRoutes.ts`, 24–36 |
 | `owner` | The nearest enclosing class or function process. Empty for module-level functions | `todoRoutes` |
 | `role` | From the role table below. Shown as the node's **color** | `handler` |
-| `phase` | `request` if it is a handler or middleware, or reachable from one. Otherwise `setup` if reachable from module-level code. Otherwise `unreached` | `request` |
-| `entry` | Handlers only: method plus the full path | `PATCH /todos/:id` |
+| `phase` | `request` if it is a handler, middleware or API entry, or reachable from one. Otherwise `setup` if reachable from module-level code. Otherwise `unreached` | `request` |
+| `entry` | Handlers: method plus the full path. API entries: how a caller reaches the export ([[0015 Library entries are what its API files export]]) | `PATCH /todos/:id`, `Chart.update` |
 
 `unreached` means nothing reaches the process: dead code, code only tests call, or code behind an
 `unresolved` call. A view shows it faded, so missing edges stay visible.
@@ -82,6 +82,7 @@ per framework. A process that matches no row is `plain`.
 |---|---|
 | `handler` | The last function argument of `.get/.post/.put/.patch/.delete(path, …)`, where the method is declared by Express's types |
 | `middleware` | A function passed to `.use(…)`, or a non-final function argument of a route call. A factory call (`requireAuth(store)`) resolves to the closure it returns |
+| `api` | Libraries only: an exported function, a public method of an exported class, or a function property of an exported object, exported from one of the target's API files. Replaces `plain` only. The rules are in [[0015 Library entries are what its API files export]] |
 | `implements <I>` | A function-valued property of an object literal whose contextual type is a repo interface `I`, or a method of a class that `implements I` |
 | `plain` | Everything else. "Service" cannot be detected, so it is what is left over |
 
@@ -117,6 +118,10 @@ The extractor reads the **setup phase** to produce facts about the **request pha
    before the route, then inline middleware. Consecutive items get `next` edges.
 3. **Interface dispatch.** A call that resolves to a `Store` member is followed to the one process
    that implements it.
+
+**Library targets** name their API files in `doppelganger_util/extractor/src/config.ts`, and
+what those files export becomes the entries ([[0015 Library entries are what its API files export]]).
+The test case is `doppelganger_util/extractor/test/fixtures/library/`.
 
 **Supported patterns:** Express routers held in variables with literal paths, factories that
 return a router, a closure or an object literal, and interface dispatch with one implementation.

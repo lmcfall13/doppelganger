@@ -8,6 +8,7 @@
   --line: #c6ced8;
   --handler: #2563c9;
   --middleware: #b7791f;
+  --api: #c2417a;
   --implements: #0f8577;
   --plain: #66727f;
   --calls: #8592a3;
@@ -30,6 +31,7 @@
     --line: #3a434e;
     --handler: #6ea0f5;
     --middleware: #e0a443;
+    --api: #ef86b4;
     --implements: #3cc2af;
     --plain: #9aa5b1;
     --live: #4cc283;
@@ -348,6 +350,10 @@ button {
   --role: var(--middleware);
   background-color: var(--middleware);
 }
+.role-api {
+  --role: var(--api);
+  background-color: var(--api);
+}
 .role-implements {
   --role: var(--implements);
   background-color: var(--implements);
@@ -362,6 +368,9 @@ button {
 }
 .role-text-middleware {
   color: var(--middleware);
+}
+.role-text-api {
+  color: var(--api);
 }
 .role-text-implements {
   color: var(--implements);

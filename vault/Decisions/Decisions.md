@@ -1,7 +1,7 @@
 ---
 type: map
 status: active
-updated: 2026-10-24
+updated: 2026-10-26
 ---
 
 # Decisions
@@ -38,6 +38,8 @@ so a gap in the list is a deleted decision.
   Agents read `graph.json`. The graph server re-extracts on change and pushes it over SSE.
 - [[0014 Stack Overview is a collapsible React Flow page]]: `accepted`. React Flow and ELK,
   collapsing by the levels in 0008, colored by role. Workstation comes later.
+- [[0015 Library entries are what its API files export]]: `proposed`. For a library target, what
+  its API files export are entries with role `api`, and `request` means reachable from an entry.
 
 ---
 

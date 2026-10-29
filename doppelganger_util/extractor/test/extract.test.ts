@@ -3,6 +3,8 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { extract, graphFile, repoRoot, target, toJson, type Graph } from '../src';
 
 // The expected graph for the toy server: vault/Specs/Graph and Feature Spec.md.
+// Fixed here, not read from config.ts, so it holds whichever app the graph is built from.
+const toyServer = { repoRoot, root: 'examples/todo-app', packages: ['server'] };
 const routes = 'server/src/routes/todoRoutes.ts#todoRoutes';
 const auth = 'server/src/services/authService.ts#';
 const todos = 'server/src/services/todoService.ts#';
@@ -85,7 +87,7 @@ describe('the toy server', () => {
   let json: string;
 
   beforeAll(() => {
-    graph = extract({ repoRoot, ...target });
+    graph = extract(toyServer);
     json = toJson(graph);
   }, 120_000);
 
@@ -120,12 +122,15 @@ describe('the toy server', () => {
   });
 
   it('gives byte-identical output on a second run', () => {
-    expect(toJson(extract({ repoRoot, ...target }))).toBe(json);
+    expect(toJson(extract(toyServer))).toBe(json);
   }, 120_000);
+});
 
-  it('matches the committed graph.json (run `npm run dg:graph` if this fails)', () => {
+describe('the committed graph', () => {
+  it('matches a fresh run of the target in config.ts (run `npm run dg:graph` if this fails)', () => {
+    const json = toJson(extract({ repoRoot, ...target }));
     expect(readFileSync(graphFile, 'utf8').replace(/\r\n/g, '\n')).toBe(json);
-  });
+  }, 120_000);
 });
 
 describe('code outside the supported patterns', () => {
@@ -164,4 +169,55 @@ describe('code outside the supported patterns', () => {
     expect(graph.calls[`${file}#app.get('/count')`]).toEqual([`${file}#count`, 'unsupported/src/store.ts#memoryStore']);
     expect(graph.nodes['unsupported/src/store.ts#memoryStore.size']).toMatchObject({ role: 'implements Store' });
   });
+});
+
+describe('a library', () => {
+  const chart = 'library/src/chart.ts#';
+  const legend = 'library/src/plugins/legend.js#';
+  let graph: Graph;
+
+  beforeAll(() => {
+    graph = extract({
+      repoRoot,
+      root: 'doppelganger_util/extractor/test/fixtures',
+      packages: ['library'],
+      api: ['library/src/index.ts'],
+    });
+  }, 120_000);
+
+  const entries = () =>
+    Object.fromEntries(Object.entries(graph.nodes).flatMap(([id, n]) => (n.entry ? [[id, n.entry]] : [])));
+
+  it('makes every exported function, public method and exported object hook an entry', () => {
+    expect(entries()).toEqual({
+      [`${chart}Chart.constructor`]: 'new Chart',
+      [`${chart}Chart.register`]: 'Chart.register',
+      [`${chart}Chart.resize`]: 'Chart.resize',
+      [`${chart}Chart.update`]: 'Chart.update',
+      [`${chart}createChart`]: 'createChart',
+      'library/src/helpers.ts#clamp': 'helpers.clamp',
+      'library/src/helpers.ts#round': 'helpers.round',
+      [`${legend}LegendBox.fit`]: 'LegendBox.fit',
+      [`${legend}afterUpdate`]: 'Legend.afterUpdate',
+      [`${legend}beforeDraw`]: 'Legend.beforeDraw',
+    });
+    for (const id of Object.keys(entries())) expect(graph.nodes[id].role).toBe('api');
+  });
+
+  it('keeps private, #private and JSDoc @private members out, but reaches them through calls', () => {
+    for (const id of [`${chart}Chart.layout`, `${chart}Chart.#reset`, `${legend}LegendBox.measure`, `${legend}draw`]) {
+      expect(graph.nodes[id]).toMatchObject({ role: 'plain', phase: 'request' });
+      expect(graph.nodes[id].entry).toBeUndefined();
+    }
+  });
+
+  it('leaves code nothing exported reaches as unreached', () => {
+    expect(graph.nodes[`${chart}neverExported`].phase).toBe('unreached');
+  });
+
+  it('fails loudly on an API file that is not in any package', () => {
+    expect(() =>
+      extract({ repoRoot, root: 'doppelganger_util/extractor/test/fixtures', packages: ['library'], api: ['library/src/nope.ts'] }),
+    ).toThrow('API files not found in any package: library/src/nope.ts');
+  }, 120_000);
 });

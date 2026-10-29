@@ -25,3 +25,7 @@ vault/.trash/
 
 # Local SQLite databases (the toy app's server/todo.sqlite)
 *.sqlite
+
+# Local graph target and its graph (doppelganger_util/extractor/src/config.ts)
+doppelganger_util/target.local.json
+doppelganger_util/graph.local.json

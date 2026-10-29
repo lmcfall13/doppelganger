@@ -1,7 +1,7 @@
 ---
 type: note
 status: active
-updated: 2026-10-24
+updated: 2026-10-26
 ---
 
 # Glossary
@@ -24,9 +24,9 @@ pins each term down. Add terms as they come up. To change a definition, record t
 | **Package** | A folder with its own `package.json`, listed in the root `package.json` `workspaces`. The unit that is built and run on its own |
 | **Owner** | The nearest enclosing class or function process. Module-level functions have none |
 | **File** | An attribute of a process: where it is written (`file` and `lines`). Not a collapse level |
-| **Role** | An attribute of a process, detected from a fixed table of framework patterns: `handler`, `middleware`, `implements <Interface>`, or `plain`. Shown as color |
-| **Phase** | `request` if a process is a handler or middleware, or reachable from one. Otherwise `setup` if module-level code reaches it. Otherwise `unreached` |
-| **Entry** | A handler's HTTP method and full path, for example `PATCH /todos/:id` |
+| **Role** | An attribute of a process, detected from a fixed table of framework patterns: `handler`, `middleware`, `api`, `implements <Interface>`, or `plain`. Shown as color |
+| **Phase** | `request` if a process is a handler, middleware or entry, or reachable from one. Otherwise `setup` if module-level code reaches it. Otherwise `unreached` |
+| **Entry** | Where a caller comes in. For a handler, its HTTP method and full path (`PATCH /todos/:id`). For a library, how a caller reaches an export (`Chart.update`), [[0015 Library entries are what its API files export]] |
 | **Unresolved** | What the extractor emits for code outside its supported patterns, instead of guessing |
 | **Unreached** | A process nothing reaches: dead code, code only tests call, or code behind an unresolved call. Shown faded |
 | **Encode** | Code → graph. The extractor reads source and emits the process graph |

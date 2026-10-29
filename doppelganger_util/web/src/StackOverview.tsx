@@ -200,6 +200,9 @@ function Legend() {
         <span className="swatch role-middleware" /> middleware
       </li>
       <li>
+        <span className="swatch role-api" /> library API
+      </li>
+      <li>
         <span className="swatch role-implements" /> implements an interface
       </li>
       <li>
