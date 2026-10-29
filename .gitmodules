@@ -1,0 +1,3 @@
+[submodule "chart.js"]
+	path = chart.js
+	url = https://github.com/chartjs/chart.js.git
