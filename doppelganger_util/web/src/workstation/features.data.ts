@@ -55,8 +55,8 @@ export const DEVICE_ACTIONS: DeviceAction[] = [
 ];
 
 export const TESTS: TestCase[] = [
-  { id: 'login_ok', node: LOGIN, name: 'Valid credentials sign in', request: { body: { username: 'luke', password: 'cs329m' } }, expect: 200 },
-  { id: 'login_bad', node: LOGIN, name: 'Wrong password gets a generic 401', request: { body: { username: 'luke', password: 'hunter2' } }, expect: 401 },
+  { id: 'login_ok', node: LOGIN, name: 'Valid credentials sign in', request: { body: { username: 'urja', password: 'urja04' } }, expect: 200 },
+  { id: 'login_bad', node: LOGIN, name: 'Wrong password gets a generic 401', request: { body: { username: 'urja', password: 'hunter2' } }, expect: 401 },
   { id: 'login_inject', node: LOGIN, name: 'SQL injection in the username', request: { body: { username: "' OR 1=1 --", password: 'x' } }, expect: 401 },
   { id: 'list_ok', node: LIST, name: 'Returns only my to-dos', request: { auth: true }, expect: 200 },
   { id: 'list_noauth', node: LIST, name: 'Missing token is refused', request: { auth: false }, expect: 401 },

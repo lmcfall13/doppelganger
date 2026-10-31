@@ -30,11 +30,15 @@ animation, tests and constraints, on its own static graph file.
   graph nodes.
 - **Layout is its own column layout** (`workstation/layout.ts`), not ELK, behind one function so
   it can be swapped.
-- **The Composer** ("What do you want to build today?" and the build animation,
-  `workstation/composer/`) **opens the Workstation tab, not the page.** The page still opens on
-  Stack Overview. The Composer shows the first time the Workstation tab is opened, until the user
-  clicks Open Workstation. Its counts come from the live graph and `features.data.ts`. It does not
-  build anything: the app it shows is always the toy app.
+- **The Composer is the page's first screen** ("What do you want to build today?" and the build
+  animation, `workstation/composer/`). The top bar and both tabs stay visible on it, and no tab is
+  selected. Clicking either tab, or "Open the current project", skips it. After the build, Open
+  Workstation lands on the Workstation tab. It shows again on every page load. Its counts come from
+  the live graph and `features.data.ts`. It does not build anything: the app it shows is always
+  the toy app.
+- **The Composer uses the page's tokens** from `styles.css` (IBM Plex, `--ink`, `--line` and so
+  on), not the Workstation's own palette, so the first screen matches the top bar and Stack
+  Overview.
 
 ## Alternatives considered
 
@@ -42,12 +46,17 @@ animation, tests and constraints, on its own static graph file.
   committed graph is checked by a test.
 - **Share Stack Overview's components and `styles.css`.** Not taken yet. Editing those files would
   collide with other branches working on Stack Overview.
-- **Show the Composer before any tab.** Not taken. Everyone who opens the page to see Stack
-  Overview would have to click through it.
+- **Show the Composer only inside the Workstation tab.** Tried first, then dropped: the Composer is
+  meant to be the tool's front door, not a step inside one tab.
+- **Hide the tabs until the Composer is done.** Not taken. Anyone who opens the page for Stack
+  Overview would have no way past it.
 
 ## Consequences
 
 - The tab updates live when the toy server changes, with no extra work.
+- **The page no longer opens on Stack Overview.** That changes what everyone sees first on
+  `http://localhost:4000`, so this decision stays `proposed` until the team agrees. Undoing it is
+  one line in `App.tsx`: start `tab` at `'stack'` instead of `null`.
 - Constraints and tests use a provisional format. Revisit when
   [[Define the feature annotation format]] is done.
 - Revisit the mock backend when the phone pane should call `examples/todo-app/server` itself.

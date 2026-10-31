@@ -80,27 +80,27 @@ export function ListSkeleton({ rows = 3 }: { rows?: number }) {
 export function LoginScreen() {
   return (
     <div className="ws-ap-view ws-ap-login">
-      <div className="ws-ap-logo" data-wire>
+      <div className="ws-ap-logo">
         <Icon.logo />
       </div>
       <h1 className="ws-ap-h1">My todos</h1>
       <p className="ws-ap-sub">Sign in to keep your list in sync.</p>
       <div className="ws-ap-field">
         <label>Username</label>
-        <div className="ws-ap-input ws-fake" data-wire>
-          luke
+        <div className="ws-ap-input ws-fake">
+          urja
         </div>
       </div>
       <div className="ws-ap-field">
         <label>Password</label>
-        <div className="ws-ap-input ws-fake" data-wire>
+        <div className="ws-ap-input ws-fake">
           ••••••
         </div>
       </div>
-      <div className="ws-ap-btn ws-fake" data-wire>
+      <div className="ws-ap-btn ws-fake">
         Log in
       </div>
-      <div className="ws-ap-link ws-fake" data-wire>
+      <div className="ws-ap-link ws-fake">
         Create account
       </div>
     </div>
@@ -119,28 +119,28 @@ export function ListScreen() {
       <div className="ws-ap-head">
         <div>
           <h1 className="ws-ap-h1">My todos</h1>
-          <div className="ws-ap-who">Signed in as luke</div>
+          <div className="ws-ap-who">Signed in as urja</div>
         </div>
-        <span className="ws-ap-iconbtn" data-wire>
+        <span className="ws-ap-iconbtn">
           <Icon.refresh />
         </span>
       </div>
       <div className="ws-ap-compose">
-        <div className="ws-ap-input ws-fake ws-muted-fake" data-wire>
+        <div className="ws-ap-input ws-fake ws-muted-fake">
           What needs doing?
         </div>
-        <span className="ws-ap-add ws-fake" data-wire>
+        <span className="ws-ap-add ws-fake">
           Add
         </span>
       </div>
       <ul className="ws-ap-list">
         {TODOS.map(t => (
           <li key={t.text} className={`ws-ap-item${t.done ? ' ws-done' : ''}`}>
-            <span className="ws-ap-check" data-wire>
+            <span className="ws-ap-check">
               <Icon.check />
             </span>
             <span className="ws-ap-text">{t.text}</span>
-            <span className="ws-ap-del" data-wire>
+            <span className="ws-ap-del">
               <Icon.trash />
             </span>
           </li>
@@ -158,15 +158,15 @@ export function EmptyScreen() {
           <h1 className="ws-ap-h1">My todos</h1>
           <div className="ws-ap-who">Signed in as mo</div>
         </div>
-        <span className="ws-ap-iconbtn" data-wire>
+        <span className="ws-ap-iconbtn">
           <Icon.refresh />
         </span>
       </div>
       <div className="ws-ap-compose">
-        <div className="ws-ap-input ws-fake" data-wire>
+        <div className="ws-ap-input ws-fake">
           Water the plants
         </div>
-        <span className="ws-ap-add ws-fake" data-wire>
+        <span className="ws-ap-add ws-fake">
           Add
         </span>
       </div>
@@ -174,7 +174,7 @@ export function EmptyScreen() {
         <li className="ws-ap-empty">Nothing here yet. Add your first to-do above.</li>
       </ul>
       <div className="ws-ap-foot">
-        <span className="ws-ap-link ws-fake" data-wire>
+        <span className="ws-ap-link ws-fake">
           Log out
         </span>
       </div>

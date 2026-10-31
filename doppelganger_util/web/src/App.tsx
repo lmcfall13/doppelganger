@@ -8,8 +8,8 @@ type Tab = 'stack' | 'workstation';
 
 export function App() {
   const { graph, connection, updatedAt } = useGraph();
-  const [tab, setTab] = useState<Tab>('stack');
-  const [composed, setComposed] = useState(false);
+  // No tab yet: the page opens on the Composer. Either tab skips it.
+  const [tab, setTab] = useState<Tab | null>(null);
   return (
     <div className="app">
       <header className="topbar">
@@ -25,14 +25,14 @@ export function App() {
         <Status connection={connection} updatedAt={updatedAt} root={graph?.root} />
       </header>
       <main className="main">
-        {!graph ? (
+        {tab === null ? (
+          <Composer graph={graph} onDone={() => setTab('workstation')} onOpenExisting={() => setTab('stack')} />
+        ) : !graph ? (
           <Waiting connection={connection} />
         ) : tab === 'stack' ? (
           <StackOverview graph={graph} />
-        ) : composed ? (
-          <Workstation graph={graph} />
         ) : (
-          <Composer graph={graph} onDone={() => setComposed(true)} />
+          <Workstation graph={graph} />
         )}
       </main>
     </div>

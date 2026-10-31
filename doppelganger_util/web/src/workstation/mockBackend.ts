@@ -35,16 +35,17 @@ export const DEMO_TOKEN = 'tk_9f3a2c21';
 
 const seed = (): Db => ({
   users: [
+    { id: 'u_urja', username: 'urja', password: 'urja04' },
     { id: 'u_luke', username: 'luke', password: 'cs329m' },
     { id: 'u_mo', username: 'mo', password: 'pa55' },
   ],
   todos: [
-    { id: 't_1', owner: 'u_luke', text: 'Buy milk', done: false },
-    { id: 't_2', owner: 'u_luke', text: 'Read the SWE-bench paper', done: true },
-    { id: 't_3', owner: 'u_luke', text: 'Send code-graph examples', done: false },
+    { id: 't_1', owner: 'u_urja', text: 'Buy milk', done: false },
+    { id: 't_2', owner: 'u_urja', text: 'Read the SWE-bench paper', done: true },
+    { id: 't_3', owner: 'u_urja', text: 'Send code-graph examples', done: false },
     { id: 't_99', owner: 'u_mo', text: 'Water the plants', done: false },
   ],
-  tokens: { [DEMO_TOKEN]: 'u_luke' },
+  tokens: { [DEMO_TOKEN]: 'u_urja' },
   next: 4,
 });
 
@@ -70,7 +71,7 @@ export function createMockServer(): MockServer {
   const db = seed();
 
   const issueToken = (userId: string) => {
-    const token = userId === 'u_luke' ? DEMO_TOKEN : `tk_${userId.slice(2, 10).padEnd(8, '0')}`;
+    const token = userId === 'u_urja' ? DEMO_TOKEN : `tk_${userId.slice(2, 10).padEnd(8, '0')}`;
     db.tokens[token] = userId;
     return token;
   };

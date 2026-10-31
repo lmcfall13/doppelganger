@@ -26,7 +26,7 @@ export function TodoApp({ call, onLogout, onStatus }: Props) {
   const [token, setToken] = useState<string | null>(null);
   const [user, setUser] = useState<string | null>(null);
   const [todos, setTodos] = useState<Todo[]>([]);
-  const [form, setForm] = useState({ username: 'luke', password: 'cs329m', title: '' });
+  const [form, setForm] = useState({ username: 'urja', password: 'urja04', title: '' });
   const [err, setErr] = useState('');
   const [pending, setPending] = useState<string | null>(null);
   const [flash, setFlash] = useState<string | null>(null);
@@ -152,7 +152,7 @@ export function TodoApp({ call, onLogout, onStatus }: Props) {
         <div className="ws-ap-err" role="alert">
           {err}
         </div>
-        <p className="ws-ap-hint">Demo account: luke and cs329m</p>
+        <p className="ws-ap-hint">Demo account: urja and urja04</p>
       </div>
     );
   }
