@@ -1,0 +1,51 @@
+---
+type: decision
+status: proposed
+updated: 2026-10-31
+decided-by: urja
+---
+
+# 0016 Workstation is a self-contained tab over the live graph
+
+## Context
+
+[[0014 Stack Overview is a collapsible React Flow page]] left the Workstation tab disabled until
+it was designed. Urja built a Workstation prototype separately, with a phone app pane, trace
+animation, tests and constraints, on its own static graph file.
+
+## Decision
+
+- **The Workstation is the second tab of `doppelganger_util/web`.** `App.tsx` passes it the same
+  graph `useGraph` gives Stack Overview. It never reads a graph file of its own.
+- **Its code stays in `doppelganger_util/web/src/workstation/`.** Its CSS classes start with
+  `ws-` and sit under one `.ws-root` element, so it shares no styles with Stack Overview.
+- **A feature is computed from the graph** ([[0009 Features are an entry plus its reachable set]]):
+  `featureNodes` in `workstation/feature.ts`. A trace only steps along real `calls` and `next`
+  edges.
+- **The phone pane is linked to the graph by entry strings** (`PATCH /todos/:id`), matched against
+  a handler's `entry`. It needs no frontend nodes, so it does not depend on the deferred frontend
+  mapping ([[0010 Backend first, frontend and decode deferred]]).
+- **Requests are answered by `workstation/mockBackend.ts`** for now, not the toy server.
+- **Constraints and tests are data keyed by node ID** in `workstation/features.data.ts`, never
+  graph nodes.
+- **Layout is its own column layout** (`workstation/layout.ts`), not ELK, behind one function so
+  it can be swapped.
+
+## Alternatives considered
+
+- **Keep the prototype's own `graph.json`.** Not taken. Two graph files drift apart, and the
+  committed graph is checked by a test.
+- **Share Stack Overview's components and `styles.css`.** Not taken yet. Editing those files would
+  collide with other branches working on Stack Overview.
+
+## Consequences
+
+- The tab updates live when the toy server changes, with no extra work.
+- Constraints and tests use a provisional format. Revisit when
+  [[Define the feature annotation format]] is done.
+- Revisit the mock backend when the phone pane should call `examples/todo-app/server` itself.
+- Revisit the separate layout and styles once the two tabs should look the same.
+
+---
+
+**Parent:** [[Decisions]]
