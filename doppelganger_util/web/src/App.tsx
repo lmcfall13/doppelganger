@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { StackOverview } from './StackOverview';
 import { useGraph, type Connection } from './useGraph';
+import { Composer } from './workstation/composer/Composer';
 import { Workstation } from './workstation/Workstation';
 
 type Tab = 'stack' | 'workstation';
@@ -8,6 +9,7 @@ type Tab = 'stack' | 'workstation';
 export function App() {
   const { graph, connection, updatedAt } = useGraph();
   const [tab, setTab] = useState<Tab>('stack');
+  const [composed, setComposed] = useState(false);
   return (
     <div className="app">
       <header className="topbar">
@@ -27,8 +29,10 @@ export function App() {
           <Waiting connection={connection} />
         ) : tab === 'stack' ? (
           <StackOverview graph={graph} />
-        ) : (
+        ) : composed ? (
           <Workstation graph={graph} />
+        ) : (
+          <Composer graph={graph} onDone={() => setComposed(true)} />
         )}
       </main>
     </div>

@@ -41,7 +41,7 @@ export function PhoneFrame({ children, overlay, screenClassName, ...stageProps }
   );
 }
 
-function StatusBar() {
+export function StatusBar() {
   return (
     <div className="ws-sbar">
       <span>9:41</span>

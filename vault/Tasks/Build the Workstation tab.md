@@ -23,6 +23,8 @@ the same live graph through `useGraph`, and `npm run dg:test` and `npm run dg:ty
 - Met in commit `1cdb02f` on branch `urja/workstation`. The code is in
   `doppelganger_util/web/src/workstation/` and the tests are in `doppelganger_util/web/test/workstation/`.
 - Design: [[0016 Workstation is a self-contained tab over the live graph]].
+- The Composer first screen is in `doppelganger_util/web/src/workstation/composer/` and opens the
+  Workstation tab.
 - The phone pane still runs on `mockBackend.ts`, not the toy server.
 - Constraints and tests live in `features.data.ts` until [[Define the feature annotation format]]
   settles their format.

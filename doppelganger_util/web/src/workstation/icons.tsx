@@ -78,6 +78,17 @@ export const Icon = {
       <path d="M15 4h-1.5A2.5 2.5 0 0 0 11 6.5V18a2.5 2.5 0 0 1-2.5 2.5H7M7.5 10.5h7" />
     </svg>
   ),
+  sparkle: () => (
+    <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor">
+      <path d="M12 2.5l2.1 6.4 6.4 2.1-6.4 2.1-2.1 6.4-2.1-6.4-6.4-2.1 6.4-2.1z" />
+      <path d="M19 15.5l.9 2.6 2.6.9-2.6.9-.9 2.6-.9-2.6-2.6-.9 2.6-.9z" opacity=".6" />
+    </svg>
+  ),
+  arrowUp: () => (
+    <svg width="16" height="16" viewBox="0 0 24 24" {...stroke} strokeWidth={2.4}>
+      <path d="M12 19V5M6 11l6-6 6 6" />
+    </svg>
+  ),
   fit: () => (
     <svg width="14" height="14" viewBox="0 0 24 24" {...stroke} strokeWidth={2}>
       <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" />

@@ -30,6 +30,11 @@ animation, tests and constraints, on its own static graph file.
   graph nodes.
 - **Layout is its own column layout** (`workstation/layout.ts`), not ELK, behind one function so
   it can be swapped.
+- **The Composer** ("What do you want to build today?" and the build animation,
+  `workstation/composer/`) **opens the Workstation tab, not the page.** The page still opens on
+  Stack Overview. The Composer shows the first time the Workstation tab is opened, until the user
+  clicks Open Workstation. Its counts come from the live graph and `features.data.ts`. It does not
+  build anything: the app it shows is always the toy app.
 
 ## Alternatives considered
 
@@ -37,6 +42,8 @@ animation, tests and constraints, on its own static graph file.
   committed graph is checked by a test.
 - **Share Stack Overview's components and `styles.css`.** Not taken yet. Editing those files would
   collide with other branches working on Stack Overview.
+- **Show the Composer before any tab.** Not taken. Everyone who opens the page to see Stack
+  Overview would have to click through it.
 
 ## Consequences
 
