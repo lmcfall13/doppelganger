@@ -1,24 +1,50 @@
+import { useState, type ReactNode } from 'react';
 import { StackOverview } from './StackOverview';
 import { useGraph, type Connection } from './useGraph';
+import { Workstation } from './workstation/Workstation';
+
+type Tab = 'stack' | 'workstation';
 
 export function App() {
   const { graph, connection, updatedAt } = useGraph();
+  const [tab, setTab] = useState<Tab>('stack');
   return (
     <div className="app">
       <header className="topbar">
         <span className="wordmark">Doppelgänger</span>
         <nav className="tabs" aria-label="Views">
-          <button type="button" className="tab is-current" aria-current="page">
+          <TabButton current={tab === 'stack'} onClick={() => setTab('stack')}>
             Stack Overview
-          </button>
-          <button type="button" className="tab" disabled title="Not built yet">
+          </TabButton>
+          <TabButton current={tab === 'workstation'} onClick={() => setTab('workstation')}>
             Workstation
-          </button>
+          </TabButton>
         </nav>
         <Status connection={connection} updatedAt={updatedAt} root={graph?.root} />
       </header>
-      <main className="main">{graph ? <StackOverview graph={graph} /> : <Waiting connection={connection} />}</main>
+      <main className="main">
+        {!graph ? (
+          <Waiting connection={connection} />
+        ) : tab === 'stack' ? (
+          <StackOverview graph={graph} />
+        ) : (
+          <Workstation graph={graph} />
+        )}
+      </main>
     </div>
+  );
+}
+
+function TabButton(props: { current: boolean; onClick: () => void; children: ReactNode }) {
+  return (
+    <button
+      type="button"
+      className={`tab${props.current ? ' is-current' : ''}`}
+      aria-current={props.current ? 'page' : undefined}
+      onClick={props.onClick}
+    >
+      {props.children}
+    </button>
   );
 }
 
