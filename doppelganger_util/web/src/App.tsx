@@ -53,8 +53,8 @@ export function App() {
               type="button"
               className={`pane-toggle chat-toggle${chatOpen ? ' is-on' : ''}`}
               aria-pressed={chatOpen}
-              aria-label={chatOpen ? 'Close chat' : 'Edit with chat'}
-              data-tip={chatOpen ? 'Close chat' : 'Edit with chat'}
+              aria-label={chatOpen ? 'Close agent' : 'Open agent'}
+              data-tip={chatOpen ? 'Close agent' : 'Open agent'}
               onClick={() => setChatOpen(o => !o)}
             >
               <Icon.chat />

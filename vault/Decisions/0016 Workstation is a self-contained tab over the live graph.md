@@ -47,8 +47,8 @@ animation, tests and constraints, on its own static graph file.
   stay mounted, so the phone keeps its signed-in state. The graph refits whenever its canvas
   changes size, and the feature bar drops its label when the canvas is narrow. Path only sits next
   to the zoom controls, not in the feature bar, so the features keep one row.
-- **Editing by chat opens as a side panel** (`workstation/chat/`), from a chat icon left of Exit
-  on both tabs. It pushes the page over rather than covering it. It is not connected to an agent
+- **The agent opens as a side panel** (`workstation/chat/`), from an icon left of Exit on both
+  tabs. The UI calls it the agent, not chat, because it makes edits rather than just talking. It pushes the page over rather than covering it. It is not connected to an agent
   yet: every message gets the same reply saying nothing changed.
 
 ## Alternatives considered

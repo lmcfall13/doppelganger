@@ -11,7 +11,7 @@ interface Message {
 const SUGGESTIONS = ['Add a due date to each to-do', 'Hide finished to-dos', 'Rename "My todos" to "Tasks"'];
 
 // Nothing is wired to an agent yet, so every request gets the same honest reply.
-const REPLY = "Noted. Editing from chat isn't connected yet, so nothing changed. Once it is, the plan and the code it touches will show up here and light up on the graph.";
+const REPLY = "Noted. The agent isn't connected yet, so nothing changed. Once it is, the plan and the code it touches will show up here and light up on the graph.";
 
 export function ChatPanel({ onClose }: { onClose: () => void }) {
   const [messages, setMessages] = useState<Message[]>([]);
@@ -52,10 +52,10 @@ export function ChatPanel({ onClose }: { onClose: () => void }) {
   };
 
   return (
-    <aside className="ws-chat" aria-label="Edit with chat">
+    <aside className="ws-chat" aria-label="Agent">
       <header className="ws-chat-head">
-        <span>Edit with chat</span>
-        <button type="button" className="ws-chat-icon" onClick={onClose} aria-label="Close chat">
+        <span>Agent</span>
+        <button type="button" className="ws-chat-icon" onClick={onClose} aria-label="Close agent">
           <Icon.close />
         </button>
       </header>
