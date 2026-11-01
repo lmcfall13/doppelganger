@@ -23,6 +23,11 @@ export function App() {
           </TabButton>
         </nav>
         {/* {tab !== null ? <Status connection={connection} updatedAt={updatedAt} root={graph?.root} /> : null} */}
+        {tab !== null ? (
+          <button type="button" className="exit" onClick={() => setTab(null)}>
+            Exit
+          </button>
+        ) : null}
       </header>
       <main className="main">
         {tab === null ? (
