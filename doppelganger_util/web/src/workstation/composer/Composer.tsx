@@ -221,7 +221,7 @@ function BuildStage({ graph, prompt, onDone }: { graph: Graph | null; prompt: st
         <div className="ws-stage-head">
           <span className="ws-eyebrow">{done ? 'Built' : 'Building'}</span>
           {!done && (
-            <button type="button" className="ws-skip" onClick={() => setT(END)}>
+            <button type="button" className="ws-skip" onClick={() => onDone(prompt)}>
               Skip
             </button>
           )}

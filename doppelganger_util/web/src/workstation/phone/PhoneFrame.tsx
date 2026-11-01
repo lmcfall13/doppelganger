@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef, useState, type HTMLAttributes, type ReactNode 
 
 const PHONE_W = 352;
 const PHONE_H = 728;
+const MAX_SCALE = 0.85;
 
 interface Props extends HTMLAttributes<HTMLDivElement> {
   screenClassName?: string;
@@ -18,7 +19,7 @@ export function PhoneFrame({ children, overlay, screenClassName, ...stageProps }
     if (!el) return;
     const fit = () => {
       const r = el.getBoundingClientRect();
-      if (r.height) setScale(Math.min(1, (r.height - 28) / PHONE_H, (r.width - 40) / PHONE_W));
+      if (r.height) setScale(Math.min(MAX_SCALE, (r.height - 56) / PHONE_H, (r.width - 64) / PHONE_W));
     };
     fit();
     const ro = new ResizeObserver(fit);
