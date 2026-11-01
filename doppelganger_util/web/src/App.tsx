@@ -81,7 +81,11 @@ export function App() {
           ) : tab === 'stack' ? (
             <StackOverview graph={graph} />
           ) : (
-            <Workstation graph={graph} layout={layout} />
+            <Workstation
+              graph={graph}
+              layout={layout}
+              onCloseDock={isLast('dock') ? undefined : () => toggle('dock')}
+            />
           )}
         </main>
         {tab !== null && chatOpen ? <ChatPanel onClose={() => setChatOpen(false)} /> : null}

@@ -35,10 +35,16 @@ export interface WorkstationLayout {
   dock: boolean;
 }
 
-export function Workstation({ graph, layout }: { graph: Graph; layout: WorkstationLayout }) {
+interface WorkstationProps {
+  graph: Graph;
+  layout: WorkstationLayout;
+  onCloseDock?: () => void;
+}
+
+export function Workstation(props: WorkstationProps) {
   return (
     <ReactFlowProvider>
-      <WorkstationView graph={graph} layout={layout} />
+      <WorkstationView {...props} />
     </ReactFlowProvider>
   );
 }
@@ -46,7 +52,7 @@ export function Workstation({ graph, layout }: { graph: Graph; layout: Workstati
 const masked = (body?: Record<string, unknown>) =>
   body && 'password' in body ? { ...body, password: '•'.repeat(Math.max(4, Math.min(10, String(body.password ?? '').length))) } : body;
 
-function WorkstationView({ graph, layout }: { graph: Graph; layout: WorkstationLayout }) {
+function WorkstationView({ graph, layout, onCloseDock }: WorkstationProps) {
   const rf = useReactFlow();
   const runner = useTraceRunner<TraceMeta>(graph, { fitPadding: FIT_PAD_FOCUS });
   const { run, reset, mark, fit } = runner;
@@ -399,6 +405,7 @@ function WorkstationView({ graph, layout }: { graph: Graph; layout: WorkstationL
           isTestTrace={!!trace.meta?.test}
           busy={busy}
           onRunAll={runAll}
+          onClose={onCloseDock}
         >
           {dockTab === 'trace' && <TraceTab graph={graph} trace={trace} onOpenNode={setSelectedNode} />}
           {dockTab === 'tests' && (

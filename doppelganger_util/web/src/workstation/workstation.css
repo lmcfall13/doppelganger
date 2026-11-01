@@ -346,6 +346,10 @@ from {
 .ws-root.ws-no-graph.ws-no-dock {
   grid-template-columns: minmax(0, 1fr);
 }
+.ws-root.ws-no-graph:not(.ws-no-app):not(.ws-no-dock) {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr) 256px;
+}
 .ws-root .ws-toolbar {
   position: absolute;
   top: 14px;
@@ -1055,6 +1059,23 @@ from {
 .ws-root .ws-count.ws-bad {
   background: var(--ws-fault-soft);
   color: var(--ws-fault);
+}
+.ws-root .ws-dock-close {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 24px;
+  height: 24px;
+  margin-right: -4px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--ws-ink-3);
+  cursor: pointer;
+}
+.ws-root .ws-dock-close:hover {
+  background: var(--ws-track);
+  color: var(--ws-ink);
 }
 .ws-root .ws-dock-ctx {
   margin-left: auto;
