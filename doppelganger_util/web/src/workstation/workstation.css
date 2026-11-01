@@ -290,20 +290,6 @@ from {
   font-size: 12px;
   color: var(--ws-ink-2);
 }
-.ws-root .ws-pane-foot .ws-st {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-}
-.ws-root .ws-pane-foot .ws-st i {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--ws-ink-4);
-}
-.ws-root .ws-pane-foot .ws-st.ws-on i {
-  background: var(--ws-pass);
-}
 .ws-root .ws-link-btn {
   background: none;
   border: 0;

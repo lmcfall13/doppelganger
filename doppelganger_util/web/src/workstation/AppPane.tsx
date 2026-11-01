@@ -80,10 +80,7 @@ export function AppPane({ mode, onMode, busy, appKey, call, targetName, onInspec
       </PhoneFrame>
 
       <div className="ws-pane-foot">
-        <span className={`ws-st${status.startsWith('Signed in') ? ' ws-on' : ''}`}>
-          <i />
-          {status}
-        </span>
+        <span className="ws-st">{status}</span>
         <button className="ws-link-btn" onClick={onReset} disabled={busy}>
           Reset app
         </button>
