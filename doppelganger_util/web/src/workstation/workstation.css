@@ -252,10 +252,8 @@ from {
   background: radial-gradient(120% 70% at 50% 60%, var(--ws-surface) 0%, var(--ws-surface-2) 70%);
 }
 .ws-root .ws-eyebrow {
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  font-size: 12.5px;
+  font-weight: 500;
   color: var(--ws-ink-3);
 }
 .ws-root .ws-pane-head {
@@ -379,10 +377,8 @@ from {
   scrollbar-width: none;
 }
 .ws-root .ws-featbar .ws-lead {
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  font-size: 12.5px;
+  font-weight: 500;
   color: var(--ws-ink-3);
   padding: 0 10px 0 10px;
   flex: none;
@@ -616,10 +612,8 @@ to {
 .ws-root .ws-frame-label em {
   font-style: normal;
   color: var(--ws-ink-3);
-  font-size: 10px;
-  font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  font-size: 12.5px;
+  font-weight: 500;
 }
 .ws-root .ws-frame.ws-outer .ws-frame-label {
   top: 14px;
@@ -922,10 +916,8 @@ from {
 }
 .ws-root .ws-ins-sec h4 {
   margin: 0 0 10px;
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  font-size: 12.5px;
+  font-weight: 500;
   color: var(--ws-ink-3);
 }
 .ws-root .ws-kv {
