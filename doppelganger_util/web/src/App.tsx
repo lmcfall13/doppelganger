@@ -8,20 +8,22 @@ type Tab = 'stack' | 'workstation';
 
 export function App() {
   const { graph, connection, updatedAt } = useGraph();
-  // No tab yet: the page opens on the Composer. Either tab skips it.
+  // No tab yet: the page opens on the Composer, and the tabs appear once it hands off.
   const [tab, setTab] = useState<Tab | null>(null);
   return (
     <div className="app">
       <header className="topbar">
         <span className="wordmark">Doppelgänger</span>
-        <nav className="tabs" aria-label="Views">
-          <TabButton current={tab === 'stack'} onClick={() => setTab('stack')}>
-            Stack Overview
-          </TabButton>
-          <TabButton current={tab === 'workstation'} onClick={() => setTab('workstation')}>
-            Workstation
-          </TabButton>
-        </nav>
+        {tab !== null ? (
+          <nav className="tabs" aria-label="Views">
+            <TabButton current={tab === 'stack'} onClick={() => setTab('stack')}>
+              Stack Overview
+            </TabButton>
+            <TabButton current={tab === 'workstation'} onClick={() => setTab('workstation')}>
+              Workstation
+            </TabButton>
+          </nav>
+        ) : null}
         {/* {tab !== null ? <Status connection={connection} updatedAt={updatedAt} root={graph?.root} /> : null} */}
         {tab !== null ? (
           <button type="button" className="exit" onClick={() => setTab(null)}>

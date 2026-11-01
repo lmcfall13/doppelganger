@@ -31,9 +31,9 @@ animation, tests and constraints, on its own static graph file.
 - **Layout is its own column layout** (`workstation/layout.ts`), not ELK, behind one function so
   it can be swapped.
 - **The Composer is the page's first screen** ("What do you want to build today?" and the build
-  animation, `workstation/composer/`). The top bar and both tabs stay visible on it, and no tab is
-  selected. Clicking either tab, or "Open the current project", skips it. After the build, Open
-  Workstation lands on the Workstation tab. It shows again on every page load. Its counts come from
+  animation, `workstation/composer/`). The top bar shows only the wordmark on it; the tabs and Exit
+  appear once a tab is open. "Open the current project" skips to Stack Overview, Skip during the
+  build and Open Workstation after it land on the Workstation tab, and Exit comes back. It shows again on every page load. Its counts come from
   the live graph and `features.data.ts`. It does not build anything: the app it shows is always
   the toy app.
 - **The Composer has its own quiet palette**: warm paper (`#f7f6f2`) and ink (`#141413`) in light
