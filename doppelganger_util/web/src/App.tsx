@@ -51,12 +51,13 @@ export function App() {
             ) : null}
             <button
               type="button"
-              className={`chat-toggle${chatOpen ? ' is-on' : ''}`}
+              className={`pane-toggle chat-toggle${chatOpen ? ' is-on' : ''}`}
               aria-pressed={chatOpen}
+              aria-label={chatOpen ? 'Close chat' : 'Edit with chat'}
+              data-tip={chatOpen ? 'Close chat' : 'Edit with chat'}
               onClick={() => setChatOpen(o => !o)}
             >
               <Icon.chat />
-              Chat
             </button>
             <button
               type="button"
@@ -110,7 +111,7 @@ function PaneToggle(props: { on: boolean; last: boolean; label: string; onClick:
       className={`pane-toggle${props.on ? ' is-on' : ''}`}
       aria-pressed={props.on}
       aria-label={title}
-      title={props.last ? `The ${props.label} is the only pane open` : title}
+      data-tip={props.last ? `The ${props.label} is the only pane open` : title}
       disabled={props.last}
       onClick={props.onClick}
     >
