@@ -334,11 +334,17 @@ from {
   grid-template-columns: minmax(0, 1fr);
 }
 .ws-root.ws-no-app .ws-app-pane,
-.ws-root.ws-no-dock .ws-dock {
+.ws-root.ws-no-graph .ws-canvas,
+.ws-root.ws-no-dock .ws-dock,
+.ws-root.ws-no-graph.ws-no-dock .ws-graph-pane {
   display: none;
 }
-.ws-root.ws-no-dock .ws-graph-pane {
+.ws-root.ws-no-dock .ws-graph-pane,
+.ws-root.ws-no-graph .ws-graph-pane {
   grid-template-rows: minmax(0, 1fr);
+}
+.ws-root.ws-no-graph.ws-no-dock {
+  grid-template-columns: minmax(0, 1fr);
 }
 .ws-root .ws-toolbar {
   position: absolute;
@@ -368,9 +374,18 @@ from {
   padding: 4px;
   max-width: 100%;
   min-width: 0;
-  overflow-x: auto;
+  flex-wrap: wrap;
   white-space: nowrap;
-  scrollbar-width: none;
+}
+@container (max-width: 860px) {
+  .ws-root .ws-featbar .ws-lead,
+  .ws-root .ws-featbar .ws-vsep {
+    display: none;
+  }
+  .ws-root .ws-featbar .ws-chip {
+    gap: 6px;
+    padding: 0 9px;
+  }
 }
 .ws-root .ws-featbar .ws-lead {
   font-size: 12.5px;
@@ -485,6 +500,7 @@ from {
 /* ---------- Canvas (React Flow) ---------- */
 .ws-root .ws-canvas {
   position: relative;
+  container-type: inline-size;
   min-height: 0;
   overflow: hidden;
   background: var(--ws-canvas);

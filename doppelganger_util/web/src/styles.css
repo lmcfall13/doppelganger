@@ -146,6 +146,12 @@ button {
   color: var(--ink);
 }
 
+.pane-toggle:disabled {
+  opacity: 0.35;
+  cursor: default;
+  background: none;
+}
+
 .chat-toggle {
   display: inline-flex;
   align-items: center;

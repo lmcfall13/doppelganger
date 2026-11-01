@@ -89,6 +89,14 @@ export const Icon = {
       <path d="M9.5 4.5v15" />
     </svg>
   ),
+  graph: () => (
+    <svg width="16" height="16" viewBox="0 0 24 24" {...stroke} strokeWidth={1.8}>
+      <rect x="3" y="9.5" width="5" height="5" rx="1.2" />
+      <rect x="16" y="4" width="5" height="5" rx="1.2" />
+      <rect x="16" y="15" width="5" height="5" rx="1.2" />
+      <path d="M8 12h4m0 0V6.5h4M12 12v5.5h4" />
+    </svg>
+  ),
   panelBottom: () => (
     <svg width="16" height="16" viewBox="0 0 24 24" {...stroke} strokeWidth={1.8}>
       <rect x="3.5" y="4.5" width="17" height="15" rx="2.5" />

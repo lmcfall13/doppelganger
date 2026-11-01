@@ -31,6 +31,7 @@ import './workstation.css';
 
 export interface WorkstationLayout {
   app: boolean;
+  graph: boolean;
   dock: boolean;
 }
 
@@ -150,16 +151,31 @@ function WorkstationView({ graph, layout }: { graph: Graph; layout: WorkstationL
 
   const fitAll = useCallback(() => rf.fitView({ duration: 500, padding: FIT_PAD }), [rf]);
 
-  // Opening or closing a pane resizes the canvas; refit once the grid has settled.
-  const laidOut = useRef(false);
+  // Panes, the chat panel and the window all resize the canvas; refit once it settles.
+  const graphPaneRef = useRef<HTMLElement>(null);
+  const refit = useRef<() => void>(() => {});
+  refit.current = () => (featureSet?.size ? fit([...featureSet]) : fitAll());
   useEffect(() => {
-    if (!laidOut.current) {
-      laidOut.current = true;
-      return;
-    }
-    const t = setTimeout(() => (featureSet?.size ? fit([...featureSet]) : fitAll()), 60);
-    return () => clearTimeout(t);
-  }, [layout.app, layout.dock]);
+    const canvas = graphPaneRef.current?.querySelector('.ws-canvas');
+    if (!canvas) return;
+    let last = '';
+    let t = 0;
+    const ro = new ResizeObserver(([entry]) => {
+      const { width, height } = entry.contentRect;
+      const size = `${Math.round(width)}x${Math.round(height)}`;
+      if (!width || !height || size === last) return;
+      const first = !last;
+      last = size;
+      if (first) return;
+      clearTimeout(t);
+      t = window.setTimeout(() => refit.current(), 120);
+    });
+    ro.observe(canvas);
+    return () => {
+      ro.disconnect();
+      clearTimeout(t);
+    };
+  }, []);
 
   const showDeviceOnly = useCallback(
     (fid: string) => {
@@ -305,7 +321,9 @@ function WorkstationView({ graph, layout }: { graph: Graph; layout: WorkstationL
   const broken = scopeCons.filter(c => constraintStatus(c, results) === 'fail').length;
 
   return (
-    <div className={`ws-root${layout.app ? '' : ' ws-no-app'}${layout.dock ? '' : ' ws-no-dock'}`}>
+    <div
+      className={`ws-root${layout.app ? '' : ' ws-no-app'}${layout.graph ? '' : ' ws-no-graph'}${layout.dock ? '' : ' ws-no-dock'}`}
+    >
       <FlowDefs />
       <AppPane
         mode={mode}
@@ -323,7 +341,7 @@ function WorkstationView({ graph, layout }: { graph: Graph; layout: WorkstationL
         onReset={resetApp}
       />
 
-      <section className="ws-graph-pane">
+      <section className="ws-graph-pane" ref={graphPaneRef}>
         <GraphCanvas
           nodes={shownNodes}
           edges={shownEdges}

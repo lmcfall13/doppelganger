@@ -41,9 +41,10 @@ animation, tests and constraints, on its own static graph file.
   set in Instrument Serif, loaded next to IBM Plex in `doppelganger_util/web/index.html`. The top
   bar's live status is commented out in `App.tsx` on every screen. A plainer version on
   `styles.css` tokens and a rainbow-glow version were both tried and dropped.
-- **Panes can be closed, as in an editor.** On the Workstation tab, two top bar toggles hide the
-  phone preview and the bottom panel. Hidden panes stay mounted, so the phone keeps its signed-in
-  state, and the graph refits to the new space.
+- **Panes can be closed, as in an editor.** On the Workstation tab, three top bar toggles hide the
+  phone preview, the graph and the bottom panel; the last open one can't be closed. Hidden panes
+  stay mounted, so the phone keeps its signed-in state. The graph refits whenever its canvas
+  changes size, and the feature bar wraps and drops its label when the canvas is narrow.
 - **Editing by chat opens as a side panel** (`workstation/chat/`), from a Chat button left of Exit
   on both tabs. It pushes the page over rather than covering it. It is not connected to an agent
   yet: every message gets the same reply saying nothing changed.

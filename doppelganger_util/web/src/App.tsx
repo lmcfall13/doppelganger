@@ -13,8 +13,11 @@ export function App() {
   // No tab yet: the page opens on the Composer, and the tabs appear once it hands off.
   const [tab, setTab] = useState<Tab | null>(null);
   const [chatOpen, setChatOpen] = useState(false);
-  const [layout, setLayout] = useState<WorkstationLayout>({ app: true, dock: true });
+  const [layout, setLayout] = useState<WorkstationLayout>({ app: true, graph: true, dock: true });
   const toggle = (pane: keyof WorkstationLayout) => setLayout(l => ({ ...l, [pane]: !l[pane] }));
+  // The last open pane can't be closed, or the Workstation would be empty.
+  const isLast = (pane: keyof WorkstationLayout) =>
+    layout[pane] && Object.values(layout).filter(Boolean).length === 1;
 
   return (
     <div className="app">
@@ -35,10 +38,13 @@ export function App() {
           <div className="topbar-actions">
             {tab === 'workstation' ? (
               <>
-                <PaneToggle on={layout.app} label="app preview" onClick={() => toggle('app')}>
+                <PaneToggle on={layout.app} last={isLast('app')} label="app preview" onClick={() => toggle('app')}>
                   <Icon.panelLeft />
                 </PaneToggle>
-                <PaneToggle on={layout.dock} label="bottom panel" onClick={() => toggle('dock')}>
+                <PaneToggle on={layout.graph} last={isLast('graph')} label="graph" onClick={() => toggle('graph')}>
+                  <Icon.graph />
+                </PaneToggle>
+                <PaneToggle on={layout.dock} last={isLast('dock')} label="bottom panel" onClick={() => toggle('dock')}>
                   <Icon.panelBottom />
                 </PaneToggle>
               </>
@@ -96,7 +102,7 @@ function TabButton(props: { current: boolean; onClick: () => void; children: Rea
   );
 }
 
-function PaneToggle(props: { on: boolean; label: string; onClick: () => void; children: ReactNode }) {
+function PaneToggle(props: { on: boolean; last: boolean; label: string; onClick: () => void; children: ReactNode }) {
   const title = `${props.on ? 'Hide' : 'Show'} ${props.label}`;
   return (
     <button
@@ -104,7 +110,8 @@ function PaneToggle(props: { on: boolean; label: string; onClick: () => void; ch
       className={`pane-toggle${props.on ? ' is-on' : ''}`}
       aria-pressed={props.on}
       aria-label={title}
-      title={title}
+      title={props.last ? `The ${props.label} is the only pane open` : title}
+      disabled={props.last}
       onClick={props.onClick}
     >
       {props.children}
