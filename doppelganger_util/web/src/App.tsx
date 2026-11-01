@@ -1,8 +1,10 @@
 import { useState, type ReactNode } from 'react';
 import { StackOverview } from './StackOverview';
 import { useGraph, type Connection } from './useGraph';
+import { ChatPanel } from './workstation/chat/ChatPanel';
 import { Composer } from './workstation/composer/Composer';
-import { Workstation } from './workstation/Workstation';
+import { Icon } from './workstation/icons';
+import { Workstation, type WorkstationLayout } from './workstation/Workstation';
 
 type Tab = 'stack' | 'workstation';
 
@@ -10,6 +12,10 @@ export function App() {
   const { graph, connection, updatedAt } = useGraph();
   // No tab yet: the page opens on the Composer, and the tabs appear once it hands off.
   const [tab, setTab] = useState<Tab | null>(null);
+  const [chatOpen, setChatOpen] = useState(false);
+  const [layout, setLayout] = useState<WorkstationLayout>({ app: true, dock: true });
+  const toggle = (pane: keyof WorkstationLayout) => setLayout(l => ({ ...l, [pane]: !l[pane] }));
+
   return (
     <div className="app">
       <header className="topbar">
@@ -26,22 +32,53 @@ export function App() {
         ) : null}
         {/* {tab !== null ? <Status connection={connection} updatedAt={updatedAt} root={graph?.root} /> : null} */}
         {tab !== null ? (
-          <button type="button" className="exit" onClick={() => setTab(null)}>
-            Exit
-          </button>
+          <div className="topbar-actions">
+            {tab === 'workstation' ? (
+              <>
+                <PaneToggle on={layout.app} label="app preview" onClick={() => toggle('app')}>
+                  <Icon.panelLeft />
+                </PaneToggle>
+                <PaneToggle on={layout.dock} label="bottom panel" onClick={() => toggle('dock')}>
+                  <Icon.panelBottom />
+                </PaneToggle>
+              </>
+            ) : null}
+            <button
+              type="button"
+              className={`chat-toggle${chatOpen ? ' is-on' : ''}`}
+              aria-pressed={chatOpen}
+              onClick={() => setChatOpen(o => !o)}
+            >
+              <Icon.chat />
+              Chat
+            </button>
+            <button
+              type="button"
+              className="exit"
+              onClick={() => {
+                setChatOpen(false);
+                setTab(null);
+              }}
+            >
+              Exit
+            </button>
+          </div>
         ) : null}
       </header>
-      <main className="main">
-        {tab === null ? (
-          <Composer graph={graph} onDone={() => setTab('workstation')} onOpenExisting={() => setTab('stack')} />
-        ) : !graph ? (
-          <Waiting connection={connection} />
-        ) : tab === 'stack' ? (
-          <StackOverview graph={graph} />
-        ) : (
-          <Workstation graph={graph} />
-        )}
-      </main>
+      <div className="app-body">
+        <main className="main">
+          {tab === null ? (
+            <Composer graph={graph} onDone={() => setTab('workstation')} onOpenExisting={() => setTab('stack')} />
+          ) : !graph ? (
+            <Waiting connection={connection} />
+          ) : tab === 'stack' ? (
+            <StackOverview graph={graph} />
+          ) : (
+            <Workstation graph={graph} layout={layout} />
+          )}
+        </main>
+        {tab !== null && chatOpen ? <ChatPanel onClose={() => setChatOpen(false)} /> : null}
+      </div>
     </div>
   );
 }
@@ -52,6 +89,22 @@ function TabButton(props: { current: boolean; onClick: () => void; children: Rea
       type="button"
       className={`tab${props.current ? ' is-current' : ''}`}
       aria-current={props.current ? 'page' : undefined}
+      onClick={props.onClick}
+    >
+      {props.children}
+    </button>
+  );
+}
+
+function PaneToggle(props: { on: boolean; label: string; onClick: () => void; children: ReactNode }) {
+  const title = `${props.on ? 'Hide' : 'Show'} ${props.label}`;
+  return (
+    <button
+      type="button"
+      className={`pane-toggle${props.on ? ' is-on' : ''}`}
+      aria-pressed={props.on}
+      aria-label={title}
+      title={title}
       onClick={props.onClick}
     >
       {props.children}

@@ -29,10 +29,15 @@ import {
 } from './types';
 import './workstation.css';
 
-export function Workstation({ graph }: { graph: Graph }) {
+export interface WorkstationLayout {
+  app: boolean;
+  dock: boolean;
+}
+
+export function Workstation({ graph, layout }: { graph: Graph; layout: WorkstationLayout }) {
   return (
     <ReactFlowProvider>
-      <WorkstationView graph={graph} />
+      <WorkstationView graph={graph} layout={layout} />
     </ReactFlowProvider>
   );
 }
@@ -40,7 +45,7 @@ export function Workstation({ graph }: { graph: Graph }) {
 const masked = (body?: Record<string, unknown>) =>
   body && 'password' in body ? { ...body, password: '•'.repeat(Math.max(4, Math.min(10, String(body.password ?? '').length))) } : body;
 
-function WorkstationView({ graph }: { graph: Graph }) {
+function WorkstationView({ graph, layout }: { graph: Graph; layout: WorkstationLayout }) {
   const rf = useReactFlow();
   const runner = useTraceRunner<TraceMeta>(graph, { fitPadding: FIT_PAD_FOCUS });
   const { run, reset, mark, fit } = runner;
@@ -144,6 +149,17 @@ function WorkstationView({ graph }: { graph: Graph }) {
   }, [featureSet, shownEdges, trace.steps, trace.litEdges]);
 
   const fitAll = useCallback(() => rf.fitView({ duration: 500, padding: FIT_PAD }), [rf]);
+
+  // Opening or closing a pane resizes the canvas; refit once the grid has settled.
+  const laidOut = useRef(false);
+  useEffect(() => {
+    if (!laidOut.current) {
+      laidOut.current = true;
+      return;
+    }
+    const t = setTimeout(() => (featureSet?.size ? fit([...featureSet]) : fitAll()), 60);
+    return () => clearTimeout(t);
+  }, [layout.app, layout.dock]);
 
   const showDeviceOnly = useCallback(
     (fid: string) => {
@@ -289,7 +305,7 @@ function WorkstationView({ graph }: { graph: Graph }) {
   const broken = scopeCons.filter(c => constraintStatus(c, results) === 'fail').length;
 
   return (
-    <div className="ws-root">
+    <div className={`ws-root${layout.app ? '' : ' ws-no-app'}${layout.dock ? '' : ' ws-no-dock'}`}>
       <FlowDefs />
       <AppPane
         mode={mode}

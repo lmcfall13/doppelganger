@@ -83,6 +83,23 @@ export const Icon = {
       <path d="M12 19V5M6 11l6-6 6 6" />
     </svg>
   ),
+  panelLeft: () => (
+    <svg width="16" height="16" viewBox="0 0 24 24" {...stroke} strokeWidth={1.8}>
+      <rect x="3.5" y="4.5" width="17" height="15" rx="2.5" />
+      <path d="M9.5 4.5v15" />
+    </svg>
+  ),
+  panelBottom: () => (
+    <svg width="16" height="16" viewBox="0 0 24 24" {...stroke} strokeWidth={1.8}>
+      <rect x="3.5" y="4.5" width="17" height="15" rx="2.5" />
+      <path d="M3.5 14.5h17" />
+    </svg>
+  ),
+  chat: () => (
+    <svg width="15" height="15" viewBox="0 0 24 24" {...stroke} strokeWidth={1.9}>
+      <path d="M20 12a7.5 7.5 0 0 1-11 6.6L4.5 20l1.4-4.2A7.5 7.5 0 1 1 20 12z" />
+    </svg>
+  ),
   fit: () => (
     <svg width="14" height="14" viewBox="0 0 24 24" {...stroke} strokeWidth={2}>
       <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" />

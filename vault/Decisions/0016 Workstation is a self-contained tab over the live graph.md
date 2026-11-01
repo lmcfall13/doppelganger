@@ -39,8 +39,14 @@ animation, tests and constraints, on its own static graph file.
 - **The Composer has its own quiet palette**: warm paper (`#f7f6f2`) and ink (`#141413`) in light
   mode, near-black and off-white in dark mode, no accent colour. The headline and build titles are
   set in Instrument Serif, loaded next to IBM Plex in `doppelganger_util/web/index.html`. The top
-  bar's live status is hidden on the Composer and shown on both tabs. A plainer version on
+  bar's live status is commented out in `App.tsx` on every screen. A plainer version on
   `styles.css` tokens and a rainbow-glow version were both tried and dropped.
+- **Panes can be closed, as in an editor.** On the Workstation tab, two top bar toggles hide the
+  phone preview and the bottom panel. Hidden panes stay mounted, so the phone keeps its signed-in
+  state, and the graph refits to the new space.
+- **Editing by chat opens as a side panel** (`workstation/chat/`), from a Chat button left of Exit
+  on both tabs. It pushes the page over rather than covering it. It is not connected to an agent
+  yet: every message gets the same reply saying nothing changed.
 
 ## Alternatives considered
 
@@ -50,8 +56,9 @@ animation, tests and constraints, on its own static graph file.
   collide with other branches working on Stack Overview.
 - **Show the Composer only inside the Workstation tab.** Tried first, then dropped: the Composer is
   meant to be the tool's front door, not a step inside one tab.
-- **Hide the tabs until the Composer is done.** Not taken. Anyone who opens the page for Stack
-  Overview would have no way past it.
+- **Keep the tabs visible on the Composer.** Tried, then dropped: the first screen should be just
+  the prompt. "Open the current project" still gets to Stack Overview in one click.
+- **Chat as an overlay or a modal.** Not taken. It would cover the graph the edit is about.
 
 ## Consequences
 
@@ -63,6 +70,8 @@ animation, tests and constraints, on its own static graph file.
   [[Define the feature annotation format]] is done.
 - Revisit the mock backend when the phone pane should call `examples/todo-app/server` itself.
 - Revisit the separate layout and styles once the two tabs should look the same.
+- The chat panel needs a backend before it does anything; the reply text in `ChatPanel.tsx` is
+  the placeholder to replace.
 
 ---
 

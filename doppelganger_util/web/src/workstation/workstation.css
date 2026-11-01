@@ -330,6 +330,16 @@ from {
   min-width: 0;
   min-height: 0;
 }
+.ws-root.ws-no-app {
+  grid-template-columns: minmax(0, 1fr);
+}
+.ws-root.ws-no-app .ws-app-pane,
+.ws-root.ws-no-dock .ws-dock {
+  display: none;
+}
+.ws-root.ws-no-dock .ws-graph-pane {
+  grid-template-rows: minmax(0, 1fr);
+}
 .ws-root .ws-toolbar {
   position: absolute;
   top: 14px;
