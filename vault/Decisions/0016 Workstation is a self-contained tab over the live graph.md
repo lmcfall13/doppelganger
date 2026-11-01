@@ -36,9 +36,9 @@ animation, tests and constraints, on its own static graph file.
   Workstation lands on the Workstation tab. It shows again on every page load. Its counts come from
   the live graph and `features.data.ts`. It does not build anything: the app it shows is always
   the toy app.
-- **The Composer uses the page's tokens** from `styles.css` (IBM Plex, `--ink`, `--line` and so
-  on), not the Workstation's own palette, so the first screen matches the top bar and Stack
-  Overview.
+- **The Composer keeps the Workstation's own look** (`workstation.css` tokens, soft background
+  glow, gradient headline, animated prompt border). A plainer version on the page's `styles.css`
+  tokens was tried and dropped: it lost the product feel the first screen is for.
 
 ## Alternatives considered
 
