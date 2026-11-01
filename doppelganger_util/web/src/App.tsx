@@ -22,7 +22,7 @@ export function App() {
             Workstation
           </TabButton>
         </nav>
-        {tab !== null ? <Status connection={connection} updatedAt={updatedAt} root={graph?.root} /> : null}
+        {/* {tab !== null ? <Status connection={connection} updatedAt={updatedAt} root={graph?.root} /> : null} */}
       </header>
       <main className="main">
         {tab === null ? (
