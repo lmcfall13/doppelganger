@@ -42,7 +42,9 @@ animation, tests and constraints, on its own static graph file.
   bar's live status is commented out in `App.tsx` on every screen. A plainer version on
   `styles.css` tokens and a rainbow-glow version were both tried and dropped.
 - **Panes can be closed, as in an editor.** On the Workstation tab, three top bar toggles hide the
-  phone preview, the graph and the bottom panel; the last open one can't be closed. The bottom
+  phone preview, the graph and the bottom panel; the last open one can't be closed. They and the
+  agent have Cursor's shortcuts where a browser allows them (⌘B, ⌘J, ⌘I; ⌘E for the graph,
+  since ⌥⌘J opens Chrome's console), shown in each tooltip. The bottom
   panel also has its own ×, and with the graph closed it runs along the bottom under the phone. Hidden panes
   stay mounted, so the phone keeps its signed-in state. The graph refits whenever its canvas
   changes size, and the feature bar drops its label when the canvas is narrow. Path only sits next

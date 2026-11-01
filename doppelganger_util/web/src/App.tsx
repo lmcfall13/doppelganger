@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { StackOverview } from './StackOverview';
 import { useGraph, type Connection } from './useGraph';
 import { ChatPanel } from './workstation/chat/ChatPanel';
@@ -19,6 +19,25 @@ export function App() {
   const isLast = (pane: keyof WorkstationLayout) =>
     layout[pane] && Object.values(layout).filter(Boolean).length === 1;
 
+  useEffect(() => {
+    if (tab === null) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (!(IS_MAC ? e.metaKey : e.ctrlKey) || e.shiftKey || e.altKey) return;
+      const key = e.key.toLowerCase();
+      if (key === KEYS.agent) setChatOpen(o => !o);
+      else if (tab !== 'workstation') return;
+      else if (key === KEYS.app) toggleUnlessLast('app');
+      else if (key === KEYS.graph) toggleUnlessLast('graph');
+      else if (key === KEYS.dock) toggleUnlessLast('dock');
+      else return;
+      e.preventDefault();
+    };
+    const toggleUnlessLast = (pane: keyof WorkstationLayout) =>
+      setLayout(l => (l[pane] && Object.values(l).filter(Boolean).length === 1 ? l : { ...l, [pane]: !l[pane] }));
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [tab]);
+
   return (
     <div className="app">
       <header className="topbar">
@@ -38,13 +57,13 @@ export function App() {
           <div className="topbar-actions">
             {tab === 'workstation' ? (
               <>
-                <PaneToggle on={layout.app} last={isLast('app')} label="app preview" onClick={() => toggle('app')}>
+                <PaneToggle on={layout.app} last={isLast('app')} label="app preview" keyName={KEYS.app} onClick={() => toggle('app')}>
                   <Icon.panelLeft />
                 </PaneToggle>
-                <PaneToggle on={layout.graph} last={isLast('graph')} label="graph" onClick={() => toggle('graph')}>
+                <PaneToggle on={layout.graph} last={isLast('graph')} label="graph" keyName={KEYS.graph} onClick={() => toggle('graph')}>
                   <Icon.graph />
                 </PaneToggle>
-                <PaneToggle on={layout.dock} last={isLast('dock')} label="bottom panel" onClick={() => toggle('dock')}>
+                <PaneToggle on={layout.dock} last={isLast('dock')} label="bottom panel" keyName={KEYS.dock} onClick={() => toggle('dock')}>
                   <Icon.panelBottom />
                 </PaneToggle>
               </>
@@ -53,11 +72,12 @@ export function App() {
               type="button"
               className={`pane-toggle chat-toggle${chatOpen ? ' is-on' : ''}`}
               aria-pressed={chatOpen}
-              aria-label={chatOpen ? 'Close agent' : 'Open agent'}
-              data-tip={chatOpen ? 'Close agent' : 'Open agent'}
+              aria-label="Toggle agent"
+              aria-keyshortcuts={ariaKeys(KEYS.agent)}
               onClick={() => setChatOpen(o => !o)}
             >
               <Icon.chat />
+              <Tip label="Toggle agent" keyName={KEYS.agent} />
             </button>
             <button
               type="button"
@@ -107,19 +127,44 @@ function TabButton(props: { current: boolean; onClick: () => void; children: Rea
   );
 }
 
-function PaneToggle(props: { on: boolean; last: boolean; label: string; onClick: () => void; children: ReactNode }) {
-  const title = `${props.on ? 'Hide' : 'Show'} ${props.label}`;
+const IS_MAC = typeof navigator !== 'undefined' && /mac|iphone|ipad/i.test(navigator.platform);
+// Cursor's keys where the browser lets a page take them; ⌥⌘J would open Chrome's console.
+const KEYS = { app: 'b', graph: 'e', dock: 'j', agent: 'i' } as const;
+const ariaKeys = (key: string) => `${IS_MAC ? 'Meta' : 'Control'}+${key.toUpperCase()}`;
+
+function Tip({ label, keyName }: { label: string; keyName?: string }) {
+  return (
+    <span className="tip" role="tooltip">
+      {label}
+      {keyName ? <kbd>{IS_MAC ? `⌘${keyName.toUpperCase()}` : `Ctrl+${keyName.toUpperCase()}`}</kbd> : null}
+    </span>
+  );
+}
+
+function PaneToggle(props: {
+  on: boolean;
+  last: boolean;
+  label: string;
+  keyName: string;
+  onClick: () => void;
+  children: ReactNode;
+}) {
   return (
     <button
       type="button"
       className={`pane-toggle${props.on ? ' is-on' : ''}`}
       aria-pressed={props.on}
-      aria-label={title}
-      data-tip={props.last ? `The ${props.label} is the only pane open` : title}
-      disabled={props.last}
-      onClick={props.onClick}
+      aria-label={`Toggle ${props.label}`}
+      aria-keyshortcuts={ariaKeys(props.keyName)}
+      aria-disabled={props.last}
+      onClick={props.last ? undefined : props.onClick}
     >
       {props.children}
+      {props.last ? (
+        <Tip label={`The ${props.label} is the only pane open`} />
+      ) : (
+        <Tip label={`Toggle ${props.label}`} keyName={props.keyName} />
+      )}
     </button>
   );
 }
