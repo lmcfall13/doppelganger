@@ -382,8 +382,7 @@ from {
   white-space: nowrap;
 }
 @container (max-width: 860px) {
-  .ws-root .ws-featbar .ws-lead,
-  .ws-root .ws-featbar .ws-vsep {
+  .ws-root .ws-featbar .ws-lead {
     display: none;
   }
   .ws-root .ws-featbar .ws-chip {
@@ -818,6 +817,15 @@ to {
 }
 .ws-root .ws-canvas .react-flow__panel {
   margin: 14px;
+}
+.ws-root .ws-corner {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+}
+.ws-root .ws-path-toggle {
+  height: 36px;
+  padding: 0 12px 0 8px;
 }
 .ws-root .ws-ctrls {
   display: flex;

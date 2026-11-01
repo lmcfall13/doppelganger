@@ -26,6 +26,7 @@ interface Props {
   edges: CanvasEdge[];
   highlight: { nodes: Set<string>; edges: Set<string> } | null;
   pathOnly: boolean;
+  onPathOnly: (on: boolean) => void;
   marks: Record<string, NodeMark>;
   current: string | null;
   pulse: number;
@@ -44,6 +45,7 @@ export function GraphCanvas({
   edges: codeEdges,
   highlight,
   pathOnly,
+  onPathOnly,
   marks,
   current,
   pulse,
@@ -184,16 +186,22 @@ export function GraphCanvas({
               <circle ref={dotRef} r={4.4} className="ws-trace-dot" filter="url(#ws-glow)" />
             </svg>
           </ViewportPortal>
-          <Panel position="bottom-left" className="ws-ctrls ws-glass">
-            <button onClick={() => rf.zoomIn({ duration: 250 })} aria-label="Zoom in">
-              <Icon.plus />
-            </button>
-            <button onClick={() => rf.zoomOut({ duration: 250 })} aria-label="Zoom out">
-              <Icon.minus />
-            </button>
-            <button onClick={() => fitCurrent()} aria-label="Fit to view">
-              <Icon.fit />
-            </button>
+          <Panel position="bottom-left" className="ws-corner">
+            <div className="ws-ctrls ws-glass">
+              <button onClick={() => rf.zoomIn({ duration: 250 })} aria-label="Zoom in">
+                <Icon.plus />
+              </button>
+              <button onClick={() => rf.zoomOut({ duration: 250 })} aria-label="Zoom out">
+                <Icon.minus />
+              </button>
+              <button onClick={() => fitCurrent()} aria-label="Fit to view">
+                <Icon.fit />
+              </button>
+            </div>
+            <label className="ws-switch ws-path-toggle ws-glass">
+              <input type="checkbox" checked={pathOnly} onChange={e => onPathOnly(e.target.checked)} />
+              Path only
+            </label>
           </Panel>
           <Panel position="bottom-center" className="ws-canvas-hint">
             Drag to pan, scroll to zoom

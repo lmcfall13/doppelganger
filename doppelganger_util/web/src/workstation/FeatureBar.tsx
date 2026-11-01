@@ -4,12 +4,10 @@ interface Props {
   features: Feature[];
   selected: string | null;
   status: (f: Feature) => FeatureStatus;
-  pathOnly: boolean;
   onSelect: (featureId: string) => void;
-  onPathOnly: (on: boolean) => void;
 }
 
-export function FeatureBar({ features, selected, status, pathOnly, onSelect, onPathOnly }: Props) {
+export function FeatureBar({ features, selected, status, onSelect }: Props) {
   return (
     <div className="ws-featbar ws-glass">
       <span className="ws-lead">Features</span>
@@ -22,11 +20,6 @@ export function FeatureBar({ features, selected, status, pathOnly, onSelect, onP
           </button>
         );
       })}
-      <span className="ws-vsep" />
-      <label className="ws-switch">
-        <input type="checkbox" checked={pathOnly} onChange={e => onPathOnly(e.target.checked)} />
-        Path only
-      </label>
     </div>
   );
 }

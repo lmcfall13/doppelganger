@@ -353,6 +353,10 @@ function WorkstationView({ graph, layout, onCloseDock }: WorkstationProps) {
           edges={shownEdges}
           highlight={highlight}
           pathOnly={pathOnly}
+          onPathOnly={on => {
+            setPathOnly(on);
+            if (featureSet?.size) fit([...featureSet]);
+          }}
           marks={trace.marks}
           current={trace.current}
           pulse={trace.pulse}
@@ -367,12 +371,7 @@ function WorkstationView({ graph, layout, onCloseDock }: WorkstationProps) {
               features={features}
               selected={featureId}
               status={f => featureStatus(f, tests, results)}
-              pathOnly={pathOnly}
               onSelect={toggleChip}
-              onPathOnly={on => {
-                setPathOnly(on);
-                if (featureSet?.size) fit([...featureSet]);
-              }}
             />
           }
         >
