@@ -4,16 +4,43 @@
  * under `.ws-root`, tokens and shared keyframes from workstation.css.
  */
 
-@property --ws-spin {
-  syntax: '<angle>';
-  inherits: false;
-  initial-value: 0deg;
-}
-
 /* `.ws-root` carries the tokens; the Workstation's two-pane grid does not apply here. */
 .ws-root.ws-composer {
   display: block;
   padding: 0;
+  /* A quieter palette than the Workstation's: warm paper and ink, one accent (ink itself). */
+  --ws-bg: #f7f6f2;
+  --ws-surface: #ffffff;
+  --ws-surface-2: #fbfaf7;
+  --ws-surface-3: #f1f0eb;
+  --ws-track: rgba(20, 20, 19, 0.06);
+  --ws-ink: #141413;
+  --ws-ink-2: #3d3d3a;
+  --ws-ink-3: #75746f;
+  --ws-ink-4: #a9a8a2;
+  --ws-line: rgba(20, 20, 19, 0.08);
+  --ws-line-2: rgba(20, 20, 19, 0.14);
+  --ws-signal: #141413;
+  --ws-shadow-sm: 0 0 0 1px rgba(20, 20, 19, 0.06), 0 1px 2px rgba(20, 20, 19, 0.04);
+  --ws-serif: 'Instrument Serif', 'Iowan Old Style', Georgia, serif;
+  background: var(--ws-bg);
+}
+@media (prefers-color-scheme: dark) {
+  .ws-root.ws-composer {
+    --ws-bg: #0b0b0c;
+    --ws-surface: #151516;
+    --ws-surface-2: #111112;
+    --ws-surface-3: #1c1c1e;
+    --ws-track: rgba(255, 255, 255, 0.08);
+    --ws-ink: #f4f3ef;
+    --ws-ink-2: #c9c8c3;
+    --ws-ink-3: #8f8e89;
+    --ws-ink-4: #5f5e5a;
+    --ws-line: rgba(255, 255, 255, 0.08);
+    --ws-line-2: rgba(255, 255, 255, 0.14);
+    --ws-signal: #f4f3ef;
+    --ws-shadow-sm: 0 0 0 1px rgba(255, 255, 255, 0.07);
+  }
 }
 
 /* ---------- Prompt ---------- */
@@ -25,113 +52,49 @@
   padding: 0 24px 9vh;
   overflow: hidden;
 }
-.ws-root .ws-aurora {
-  position: absolute;
-  left: 50%;
-  top: 46%;
-  width: 980px;
-  height: 560px;
-  transform: translate(-50%, -50%);
-  background:
-    radial-gradient(closest-side at 30% 45%, rgba(0, 113, 227, 0.16), transparent),
-    radial-gradient(closest-side at 62% 40%, rgba(168, 85, 247, 0.13), transparent),
-    radial-gradient(closest-side at 50% 70%, rgba(255, 149, 0, 0.1), transparent);
-  filter: blur(40px);
-  pointer-events: none;
-  animation: ws-drift 14s ease-in-out infinite alternate;
-}
-@keyframes ws-drift {
-  to {
-    transform: translate(-48%, -52%) scale(1.06);
-  }
-}
 .ws-root .ws-compose-inner {
   position: relative;
-  z-index: 1;
-  width: min(740px, 100%);
+  width: min(760px, 100%);
   display: flex;
   flex-direction: column;
   align-items: center;
   text-align: center;
   animation: ws-viewIn 0.7s var(--ws-ease);
 }
-.ws-root .ws-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  height: 28px;
-  padding: 0 12px;
-  border-radius: 999px;
-  font-size: 12.5px;
-  font-weight: 500;
-  color: var(--ws-signal-ink);
-  background: var(--ws-signal-soft);
-}
 .ws-root .ws-hero {
-  margin: 22px 0 0;
-  font-size: clamp(36px, 5vw, 56px);
-  font-weight: 600;
-  letter-spacing: -0.045em;
-  line-height: 1.04;
-  background: linear-gradient(180deg, var(--ws-ink) 30%, color-mix(in srgb, var(--ws-ink) 62%, transparent));
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-  padding-bottom: 4px;
+  margin: 0;
+  font-family: var(--ws-serif);
+  font-size: clamp(48px, 6.4vw, 80px);
+  font-weight: 400;
+  line-height: 1;
+  letter-spacing: -0.02em;
+  color: var(--ws-ink);
+  text-wrap: balance;
 }
 .ws-root .ws-lede {
-  margin: 16px 0 0;
-  max-width: 52ch;
-  font-size: 16px;
-  line-height: 1.55;
+  margin: 20px 0 0;
+  max-width: 50ch;
+  font-size: 17px;
+  line-height: 1.5;
   color: var(--ws-ink-3);
-  letter-spacing: -0.012em;
+  letter-spacing: -0.01em;
 }
 
 .ws-root .ws-prompt-box {
   position: relative;
   width: 100%;
-  margin-top: 40px;
-  padding: 22px 22px 14px 24px;
+  margin-top: 44px;
+  padding: 20px 20px 14px 22px;
   background: var(--ws-surface);
-  border-radius: 26px;
-  box-shadow: var(--ws-shadow-lg);
+  border: 1px solid var(--ws-line-2);
+  border-radius: 20px;
+  box-shadow: 0 1px 2px rgba(20, 20, 19, 0.04), 0 16px 40px -24px rgba(20, 20, 19, 0.18);
   text-align: left;
-  transition: box-shadow 0.4s var(--ws-ease), transform 0.4s var(--ws-ease);
+  transition: border-color 0.25s var(--ws-ease), box-shadow 0.25s var(--ws-ease);
 }
-.ws-root .ws-prompt-box::before,
-.ws-root .ws-prompt-box::after {
-  content: '';
-  position: absolute;
-  border-radius: inherit;
-  background: conic-gradient(from var(--ws-spin), #0a84ff, #a855f7, #ff5f6d, #ffb340, #34c759, #0a84ff);
-  opacity: 0;
-  transition: opacity 0.6s var(--ws-ease);
-  pointer-events: none;
-  animation: ws-spin-hue 6s linear infinite;
-}
-.ws-root .ws-prompt-box::before {
-  inset: 0;
-  padding: 1.5px;
-  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
-  -webkit-mask-composite: xor;
-  mask-composite: exclude;
-}
-.ws-root .ws-prompt-box::after {
-  inset: 14px;
-  z-index: -1;
-  filter: blur(30px);
-}
-.ws-root .ws-prompt-box:focus-within::before {
-  opacity: 0.9;
-}
-.ws-root .ws-prompt-box:focus-within::after {
-  opacity: 0.32;
-}
-@keyframes ws-spin-hue {
-  to {
-    --ws-spin: 360deg;
-  }
+.ws-root .ws-prompt-box:focus-within {
+  border-color: color-mix(in srgb, var(--ws-ink) 38%, transparent);
+  box-shadow: 0 0 0 4px var(--ws-track), 0 16px 40px -24px rgba(20, 20, 19, 0.22);
 }
 .ws-root .ws-prompt-box textarea {
   display: block;
@@ -239,18 +202,17 @@
   height: 34px;
   padding: 0 15px;
   border-radius: 999px;
-  border: 0;
-  background: color-mix(in srgb, var(--ws-surface) 70%, transparent);
-  box-shadow: var(--ws-shadow-sm);
+  border: 1px solid var(--ws-line-2);
+  background: transparent;
   font-size: 13px;
   color: var(--ws-ink-2);
   cursor: pointer;
-  transition: color 0.15s, background 0.15s, transform 0.2s var(--ws-ease);
+  transition: color 0.15s, background 0.15s, border-color 0.15s;
 }
 .ws-root .ws-suggest button:hover {
   color: var(--ws-ink);
   background: var(--ws-surface);
-  transform: translateY(-1px);
+  border-color: color-mix(in srgb, var(--ws-ink) 30%, transparent);
 }
 
 /* ---------- Build ---------- */
@@ -274,10 +236,11 @@
 }
 .ws-root .ws-asked p {
   margin: 10px 0 0;
-  font-size: 18px;
-  font-weight: 500;
-  line-height: 1.4;
-  letter-spacing: -0.022em;
+  font-family: var(--ws-serif);
+  font-size: 26px;
+  font-weight: 400;
+  line-height: 1.15;
+  letter-spacing: -0.01em;
   display: -webkit-box;
   -webkit-line-clamp: 4;
   -webkit-box-orient: vertical;
@@ -376,9 +339,11 @@
   transform: none;
 }
 .ws-root .ws-ready-title {
-  font-size: 22px;
-  font-weight: 600;
-  letter-spacing: -0.03em;
+  font-family: var(--ws-serif);
+  font-size: 32px;
+  font-weight: 400;
+  line-height: 1.1;
+  letter-spacing: -0.01em;
 }
 .ws-root .ws-ready p {
   margin: 6px 0 18px;

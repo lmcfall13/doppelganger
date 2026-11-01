@@ -36,9 +36,11 @@ animation, tests and constraints, on its own static graph file.
   Workstation lands on the Workstation tab. It shows again on every page load. Its counts come from
   the live graph and `features.data.ts`. It does not build anything: the app it shows is always
   the toy app.
-- **The Composer keeps the Workstation's own look** (`workstation.css` tokens, soft background
-  glow, gradient headline, animated prompt border). A plainer version on the page's `styles.css`
-  tokens was tried and dropped: it lost the product feel the first screen is for.
+- **The Composer has its own quiet palette**: warm paper (`#f7f6f2`) and ink (`#141413`) in light
+  mode, near-black and off-white in dark mode, no accent colour. The headline and build titles are
+  set in Instrument Serif, loaded next to IBM Plex in `doppelganger_util/web/index.html`. The top
+  bar's live status is hidden on the Composer and shown on both tabs. A plainer version on
+  `styles.css` tokens and a rainbow-glow version were both tried and dropped.
 
 ## Alternatives considered
 

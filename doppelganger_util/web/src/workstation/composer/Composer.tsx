@@ -63,11 +63,7 @@ function PromptStage({ root, onSubmit, onOpenExisting }: { root?: string; onSubm
 
   return (
     <div className="ws-compose">
-      <div className="ws-aurora" aria-hidden="true" />
       <div className="ws-compose-inner">
-        <span className="ws-badge">
-          <Icon.sparkle /> New project
-        </span>
         <h1 className="ws-hero">What do you want to build today?</h1>
         <p className="ws-lede">
           Describe it in plain words. Doppelgänger builds the app, maps every function behind it, and lets you watch each request run.
