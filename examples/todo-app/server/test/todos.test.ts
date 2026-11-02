@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { freshApp, loginAs } from './helpers';
 
 describe('todo routes', () => {
-  it('logs in, creates, lists, toggles and deletes a todo', async () => {
+  it('T005 logs in, creates, lists, toggles and deletes a todo', async () => {
     const app = freshApp();
     const { auth } = await loginAs(app, 'luke');
 
@@ -25,12 +25,12 @@ describe('todo routes', () => {
     expect((await request(app).get('/todos').set('Authorization', auth)).body).toHaveLength(0);
   });
 
-  it('rejects requests without a token', async () => {
+  it('T006 rejects requests without a token', async () => {
     const res = await request(freshApp()).get('/todos');
     expect(res.status).toBe(401);
   });
 
-  it('rejects a todo with an empty title', async () => {
+  it('T007 rejects a todo with an empty title', async () => {
     const app = freshApp();
     const { auth } = await loginAs(app, 'luke');
     const res = await request(app).post('/todos').set('Authorization', auth).send({ title: '  ' });

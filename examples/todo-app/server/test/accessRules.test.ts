@@ -18,17 +18,17 @@ describe('access rule: users only see and change their own todos', () => {
     aliceTodoId = res.body.id;
   });
 
-  it("does not list another user's todos", async () => {
+  it("T001 does not list another user's todos", async () => {
     const res = await request(app).get('/todos').set('Authorization', bob);
     expect(res.body).toEqual([]);
   });
 
-  it("cannot toggle another user's todo", async () => {
+  it("T002 cannot toggle another user's todo", async () => {
     const res = await request(app).patch(`/todos/${aliceTodoId}`).set('Authorization', bob).send({ done: true });
     expect(res.status).toBe(404);
   });
 
-  it("cannot delete another user's todo", async () => {
+  it("T003 cannot delete another user's todo", async () => {
     const res = await request(app).delete(`/todos/${aliceTodoId}`).set('Authorization', bob);
     expect(res.status).toBe(404);
     expect((await request(app).get('/todos').set('Authorization', alice)).body).toHaveLength(1);

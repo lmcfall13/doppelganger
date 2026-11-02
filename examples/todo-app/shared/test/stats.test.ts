@@ -7,11 +7,11 @@ function todo(done: boolean): Todo {
 }
 
 describe('computeStats', () => {
-  it('returns zeros for an empty list', () => {
+  it('T008 returns zeros for an empty list', () => {
     expect(computeStats([])).toEqual({ total: 0, done: 0, open: 0, percentDone: 0 });
   });
 
-  it('counts done and open todos and rounds the percentage', () => {
+  it('T009 counts done and open todos and rounds the percentage', () => {
     expect(computeStats([todo(true), todo(false), todo(false)])).toEqual({
       total: 3,
       done: 1,

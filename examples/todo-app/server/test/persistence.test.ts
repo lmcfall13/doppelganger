@@ -9,7 +9,7 @@ import { loginAs } from './helpers';
 
 // Two apps on the same database file stand in for a server restart.
 describe('sqlite store', () => {
-  it('keeps users and todos across a restart', async () => {
+  it('T004 keeps users and todos across a restart', async () => {
     const file = join(mkdtempSync(join(tmpdir(), 'todo-')), 'todo.sqlite');
 
     const before = createApp(createSqliteStore(file));
