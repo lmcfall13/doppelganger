@@ -1,3 +1,94 @@
 {
-  "features": {}
+  "features": {
+    "mobile/src/components/AddTodoForm.tsx#AddTodoForm/Button[Add]/onPress": {
+      "description": "Add a to-do with the button",
+      "routes": [
+        "POST /todos"
+      ],
+      "tests": [
+        "T004",
+        "T005",
+        "T007"
+      ],
+      "layout": {}
+    },
+    "mobile/src/components/AddTodoForm.tsx#AddTodoForm/TextInput[New todo]/onSubmitEditing": {
+      "description": "Add a to-do with Enter",
+      "routes": [
+        "POST /todos"
+      ],
+      "tests": [
+        "T004",
+        "T005",
+        "T007"
+      ],
+      "layout": {}
+    },
+    "mobile/src/components/TodoItem.tsx#TodoItem/Pressable[Delete]/onPress": {
+      "description": "Delete a to-do",
+      "routes": [
+        "DELETE /todos/:id"
+      ],
+      "tests": [
+        "T003",
+        "T005"
+      ],
+      "layout": {}
+    },
+    "mobile/src/components/TodoItem.tsx#TodoItem/Pressable[onToggle]/onPress": {
+      "description": "Mark a to-do done",
+      "routes": [
+        "PATCH /todos/:id"
+      ],
+      "tests": [
+        "T002",
+        "T004",
+        "T005"
+      ],
+      "layout": {}
+    },
+    "mobile/src/screens/LoginScreen.tsx#LoginScreen/Button[Log in]/onPress": {
+      "description": "Log in with the button",
+      "routes": [
+        "POST /auth/login",
+        "GET /todos"
+      ],
+      "tests": [
+        "T001",
+        "T004",
+        "T005",
+        "T006"
+      ],
+      "layout": {}
+    },
+    "mobile/src/screens/LoginScreen.tsx#LoginScreen/TextInput[Username]/onSubmitEditing": {
+      "description": "Log in with Enter",
+      "routes": [
+        "POST /auth/login",
+        "GET /todos"
+      ],
+      "tests": [
+        "T001",
+        "T004",
+        "T005",
+        "T006"
+      ],
+      "layout": {}
+    },
+    "mobile/src/screens/TodoListScreen.tsx#TodoListScreen/Button[Log out]/onPress": {
+      "description": "Log out",
+      "routes": [],
+      "tests": [],
+      "layout": {}
+    },
+    "mobile/src/screens/TodoListScreen.tsx#TodoListScreen/Button[Stats]/onPress": {
+      "description": "Open stats",
+      "routes": [],
+      "tests": [
+        "T008",
+        "T009"
+      ],
+      "layout": {}
+    }
+  }
 }
