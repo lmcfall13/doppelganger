@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { Graph } from '@doppelganger/extractor/schema';
-import { fileRef, folderOf, nodeLabel, roleFamily } from './feature';
+import { fileRef, nodeLabel } from './labels';
+import { folderOf, roleFamily } from '../collapse';
 import type { Constraint, TestCase } from './features.data';
 import { Icon } from './icons';
 import { constraintStatus, type Feature, type TestResult } from './types';

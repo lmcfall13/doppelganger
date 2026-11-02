@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useReactFlow, type FitViewOptions } from '@xyflow/react';
 import type { Graph } from '@doppelganger/extractor/schema';
-import { featureNodes } from './feature';
+import { featureNodes } from '@doppelganger/extractor/queries';
 import { hopBetween, hopEdge, type Hop } from './trace';
 import type { TraceEvent, TraceReply, TraceResult, TraceSource } from './types';
 

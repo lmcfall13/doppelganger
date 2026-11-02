@@ -1,5 +1,5 @@
 import type { Graph } from '@doppelganger/extractor/schema';
-import { nodeLabel } from '../feature';
+import { nodeLabel } from '../labels';
 import type { TestCase } from '../features.data';
 import { Icon } from '../icons';
 import { testPayload, type Feature, type TestResult } from '../types';

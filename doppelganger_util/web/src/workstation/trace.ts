@@ -1,5 +1,6 @@
 import type { Graph } from '@doppelganger/extractor/schema';
-import { featureNodes, nodeLabel } from './feature';
+import { featureNodes } from '@doppelganger/extractor/queries';
+import { nodeLabel } from './labels';
 
 /** One request's path through the code: node IDs in the order the request visits them. */
 export interface Trace {

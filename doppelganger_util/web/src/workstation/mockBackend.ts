@@ -1,5 +1,6 @@
 import type { Graph } from '@doppelganger/extractor/schema';
-import { findEntryNode, matchEntry, nodeLabel } from './feature';
+import { findEntryNode, matchEntry } from '@doppelganger/extractor/queries';
+import { nodeLabel } from './labels';
 import { buildTrace, type TraceBranch } from './trace';
 import type { ApiRequest, Backend, TraceReply, TraceResult } from './types';
 

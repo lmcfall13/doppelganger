@@ -1,5 +1,6 @@
 import type { Graph, GraphNode } from '@doppelganger/extractor/schema';
-import { folderOf, nodeLabel } from '../feature';
+import { nodeLabel } from '../labels';
+import { folderOf } from '../../collapse';
 import type { Positions } from '../layout';
 import { edgeId, type EdgeKind } from '../trace';
 

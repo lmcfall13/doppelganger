@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { entryNodes, featureNodes, nodeLabel, parseEntry } from '../../src/workstation/feature';
+import { featureNodes, parseEntry } from '@doppelganger/extractor/queries';
+import { entryNodes, nodeLabel } from '../../src/workstation/labels';
 import { TESTS } from '../../src/workstation/features.data';
 import { createMockBackend } from '../../src/workstation/mockBackend';
 import { buildTrace, hopBetween, type Trace } from '../../src/workstation/trace';

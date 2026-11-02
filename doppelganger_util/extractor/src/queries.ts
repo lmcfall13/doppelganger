@@ -1,4 +1,7 @@
-import type { Graph, GraphNode, Role } from '@doppelganger/extractor/schema';
+import type { Graph } from './schema';
+
+// Pure questions about a graph. Only type imports, so the page can use this
+// module without bundling ts-morph.
 
 /**
  * Every node a request to `entryId` can touch: the handler, everything it
@@ -25,6 +28,17 @@ export function featureNodes(graph: Graph, entryId: string): Set<string> {
   return out;
 }
 
+/** A feature's subgraph: everything reached from each route it calls. Unknown routes add nothing. */
+export function featureSubgraph(graph: Graph, routes: readonly string[]): Set<string> {
+  const out = new Set<string>();
+  for (const route of routes) {
+    const id = Object.keys(graph.nodes).find((node) => graph.nodes[node].entry === route);
+    if (!id) continue;
+    for (const node of featureNodes(graph, id)) out.add(node);
+  }
+  return out;
+}
+
 /** Nodes that hand the request on to `id` along `next`, directly or through other middleware. */
 export function handsInto(graph: Graph, id: string): string[] {
   const out: string[] = [];
@@ -40,32 +54,6 @@ export function handsInto(graph: Graph, id: string): string[] {
     }
   }
   return out;
-}
-
-/** `handler`, `middleware`, `implements` or `plain`: the suffix of the node's `role-*` class. */
-export type RoleFamily = 'handler' | 'middleware' | 'implements' | 'plain';
-
-export function roleFamily(role: Role): RoleFamily {
-  return role.startsWith('implements ') ? 'implements' : (role as RoleFamily);
-}
-
-/** What to call a node on screen: the route for handlers, otherwise the function name. */
-export function nodeLabel(id: string, node: GraphNode | undefined): string {
-  if (node?.entry) return node.entry;
-  let name = id.slice(id.indexOf('#') + 1);
-  if (node?.owner && name.startsWith(`${node.owner}.`)) name = name.slice(node.owner.length + 1);
-  return name.replace(/›.*$/, '') || name;
-}
-
-/** The node's folder inside its package, e.g. `src/routes`. */
-export function folderOf(node: GraphNode): string {
-  const dir = node.file.split('/').slice(0, -1).join('/');
-  return dir.startsWith(`${node.package}/`) ? dir.slice(node.package.length + 1) : dir;
-}
-
-export function fileRef(node: GraphNode): string {
-  const [a, b] = node.lines;
-  return b && b !== a ? `${node.file}:${a}–${b}` : `${node.file}:${a}`;
 }
 
 export function parseEntry(entry: string): { method: string; path: string } {
@@ -99,23 +87,4 @@ export function findEntryNode(graph: Graph, method: string, path: string): { id:
     if (params) return { id, params };
   }
   return null;
-}
-
-const METHOD_ORDER = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'];
-
-/** Handler nodes, grouped by path and then ordered GET, POST, PUT, PATCH, DELETE. */
-export function entryNodes(graph: Graph): string[] {
-  const key = (id: string) => {
-    const { method, path } = parseEntry(graph.nodes[id].entry!);
-    const base = path.replace(/\/:[^/]+/g, '');
-    const rank = METHOD_ORDER.indexOf(method);
-    return [base, rank < 0 ? METHOD_ORDER.length : rank, path] as const;
-  };
-  return Object.keys(graph.nodes)
-    .filter(id => graph.nodes[id].entry)
-    .sort((a, b) => {
-      const [ab, am, ap] = key(a);
-      const [bb, bm, bp] = key(b);
-      return ab.localeCompare(bb) || am - bm || ap.localeCompare(bp);
-    });
 }

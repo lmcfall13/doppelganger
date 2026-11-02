@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ReactFlowProvider, useReactFlow } from '@xyflow/react';
 import type { Graph } from '@doppelganger/extractor/schema';
-import { entryNodes, featureNodes, fileRef, findEntryNode, nodeLabel, parseEntry } from './feature';
+import { featureNodes, findEntryNode, parseEntry } from '@doppelganger/extractor/queries';
+import { entryNodes, fileRef, nodeLabel } from './labels';
 import { CONSTRAINTS, DEVICE_ACTIONS, FEATURE_COPY, TESTS, type TestCase } from './features.data';
 import { createMockBackend } from './mockBackend';
 import { collect, useTraceRunner, type NodeMark } from './useTraceRunner';

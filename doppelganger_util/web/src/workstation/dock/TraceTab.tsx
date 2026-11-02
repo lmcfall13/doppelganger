@@ -1,6 +1,7 @@
 import { Fragment, useEffect, useRef } from 'react';
 import type { Graph } from '@doppelganger/extractor/schema';
-import { folderOf, nodeLabel } from '../feature';
+import { nodeLabel } from '../labels';
+import { folderOf } from '../../collapse';
 import type { Hop } from '../trace';
 import type { TraceState } from '../useTraceRunner';
 import type { TraceMeta } from '../types';

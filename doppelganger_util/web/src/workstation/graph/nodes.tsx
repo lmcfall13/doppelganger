@@ -1,7 +1,7 @@
 import { memo, type ComponentType } from 'react';
 import { Handle, Position, type Node, type NodeProps } from '@xyflow/react';
 import type { GraphNode } from '@doppelganger/extractor/schema';
-import { roleFamily, type RoleFamily } from '../feature';
+import { roleFamily, type RoleFamily } from '../../collapse';
 import type { NodeMark } from '../useTraceRunner';
 import type { ConstraintStatus } from '../types';
 import { Icon } from '../icons';

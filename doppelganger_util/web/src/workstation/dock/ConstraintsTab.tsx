@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { Graph } from '@doppelganger/extractor/schema';
-import { nodeLabel } from '../feature';
+import { nodeLabel } from '../labels';
 import type { Constraint, TestCase } from '../features.data';
 import { Icon } from '../icons';
 import { featureOrder } from '../trace';
