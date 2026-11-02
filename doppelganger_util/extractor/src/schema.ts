@@ -52,3 +52,29 @@ export interface Interaction {
   /** Expressions kept out of the name because they are data, such as `todo.title`. */
   data: string[];
 }
+
+// Features live in doppelganger_util/features.json, one record per interaction.
+
+/** T followed by three digits, written at the start of a test's name in the mini-app. */
+export type TestId = string;
+
+export interface Feature {
+  description: string;
+  /** Route entries such as `DELETE /todos/:id`. A placeholder until the routes experiment settles it. */
+  routes: string[];
+  tests: TestId[];
+  /** How the graph looks for this feature: node ID to position. Empty until drag and drop. */
+  layout: Record<string, { x: number; y: number }>;
+}
+
+export interface FeatureFile {
+  features: Record<FeatureKey, Feature>;
+}
+
+/** What the page receives: a saved record merged with what the source says today. */
+export interface FeatureView extends Feature {
+  key: FeatureKey;
+  /** current: parsed and saved. new: parsed, no record yet. stale: saved, no longer in the source. */
+  status: 'current' | 'new' | 'stale';
+  interaction: Interaction | null;
+}
