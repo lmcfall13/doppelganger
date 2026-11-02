@@ -1,3 +1,4 @@
+import { realpathSync } from 'node:fs';
 import path from 'node:path';
 import { Node, Project, SyntaxKind } from 'ts-morph';
 import type { TestInfo, TestList } from './schema';
@@ -18,7 +19,8 @@ const NUMBERED = /^(T\d{3}) (.+)$/;
 const TEST_CALLS = new Set(['it', 'test', 'it.only', 'it.skip', 'test.only', 'test.skip']);
 
 export function findNumberedTests(options: TestOptions): TestList {
-  const appRoot = path.resolve(options.repoRoot, options.root);
+  // The file search is case-sensitive, and a shell can spell a folder in another case.
+  const appRoot = realpathSync.native(path.resolve(options.repoRoot, options.root));
   const project = new Project({ skipAddingFilesFromTsConfig: true, compilerOptions: { allowJs: false } });
   const tests: TestInfo[] = [];
   const unnumbered: TestList['unnumbered'] = [];

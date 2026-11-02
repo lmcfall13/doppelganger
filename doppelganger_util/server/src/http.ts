@@ -74,7 +74,7 @@ function serveStatic(webDir: string, pathname: string, res: ServerResponse) {
   const index = path.join(webDir, 'index.html');
   if (!existsSync(index)) {
     res.writeHead(503, { 'content-type': 'text/plain; charset=utf-8' });
-    res.end('The Stack Overview page is not built yet. Run `npm run dg:build`, or use `npm run dg`.');
+    res.end('The page is not built yet. Run `npm run dg:build`, or use `npm run dg`.');
     return;
   }
   const requested = path.join(webDir, path.normalize(decodeURIComponent(pathname)));

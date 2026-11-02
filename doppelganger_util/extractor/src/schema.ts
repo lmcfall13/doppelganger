@@ -116,3 +116,12 @@ export interface DatabaseDump {
   missing: boolean;
   tables: DatabaseTable[];
 }
+
+/** One request from the app to its server, as the proxy saw it. Held in memory only. */
+export interface RecordedRequest {
+  method: string;
+  path: string;
+  /** The route it matched, such as `PATCH /todos/:id`. */
+  entry: string | null;
+  at: string;
+}

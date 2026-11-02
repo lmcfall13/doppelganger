@@ -1,5 +1,5 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import type { DatabaseDump, Feature, Graph } from '@doppelganger/extractor/schema';
+import type { DatabaseDump, Feature, Graph, RecordedRequest } from '@doppelganger/extractor/schema';
 import type { FeatureService } from './featureView';
 import { TestRunBusy, UnknownTests, type TestRunner } from './miniAppTests';
 
@@ -11,18 +11,27 @@ import { TestRunBusy, UnknownTests, type TestRunner } from './miniAppTests';
 // GET   /api/tests           the mini-app's numbered tests
 // POST  /api/tests/run       run some by number; the results are returned, not stored
 // GET   /api/database        the mini-app's database, read-only
+// GET   /api/requests        what the app recently asked its server: method and path only
+// DELETE /api/requests       forget those
 
 export interface ApiOptions {
   features: FeatureService;
   graph: () => Graph;
   tests: TestRunner;
   database: () => DatabaseDump;
+  requests: { log(): RecordedRequest[]; clear(): void };
   /** Ports the page may be served from, besides this server's own. */
   pagePorts?: number[];
 }
 
 const MAX_BODY = 1024 * 1024;
 const LOCAL_NAMES = new Set(['localhost', '127.0.0.1']);
+
+// Any web page can send requests to localhost. A page that rebinds its own
+// domain to this machine arrives with a Host other than these names.
+export function isLocalHost(req: IncomingMessage): boolean {
+  return LOCAL_NAMES.has((req.headers.host ?? '').replace(/:\d+$/, ''));
+}
 
 class ApiError extends Error {
   constructor(
@@ -88,19 +97,28 @@ export function createApi(options: ApiOptions) {
       return;
     }
 
+    if (pathname === '/api/requests' && method === 'GET') {
+      send(res, 200, options.requests.log());
+      return;
+    }
+
+    if (pathname === '/api/requests' && method === 'DELETE') {
+      checkOrigin(req);
+      options.requests.clear();
+      send(res, 200, []);
+      return;
+    }
+
     throw new ApiError(404, `Nothing at ${method} ${pathname}`);
   }
 
-  // Any web page can send requests to localhost. A page that rebinds its own
-  // domain to this machine arrives with a Host other than these names.
   function checkHost(req: IncomingMessage) {
-    const name = (req.headers.host ?? '').replace(/:\d+$/, '');
-    if (!LOCAL_NAMES.has(name)) throw new ApiError(403, 'This server only answers to localhost');
+    if (!isLocalHost(req)) throw new ApiError(403, 'This server only answers to localhost');
   }
 
   // Browsers send Origin on a cross-site write, and it can't be faked from a
   // page. Requests with no Origin come from tools on this machine.
-  function checkWrite(req: IncomingMessage) {
+  function checkOrigin(req: IncomingMessage) {
     const origin = req.headers.origin;
     if (origin) {
       const url = safeUrl(origin);
@@ -109,6 +127,10 @@ export function createApi(options: ApiOptions) {
         throw new ApiError(403, `Writes from ${origin} are not allowed`);
       }
     }
+  }
+
+  function checkWrite(req: IncomingMessage) {
+    checkOrigin(req);
     if (!/^application\/json\b/.test(req.headers['content-type'] ?? '')) {
       throw new ApiError(415, 'Send application/json');
     }

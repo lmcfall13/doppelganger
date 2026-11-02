@@ -1,0 +1,123 @@
+import { execFileSync, spawn, type ChildProcess } from 'node:child_process';
+import { connect } from 'node:net';
+import path from 'node:path';
+
+// Starts the real todo app next to the graph server, so `npm run dg` is the one
+// command. Nothing here changes the app: its server gets its usual settings, and
+// the client is pointed at our proxy through its existing EXPO_PUBLIC_API_URL.
+
+export interface MiniAppOptions {
+  repoRoot: string;
+  /** The app's folder, relative to repoRoot. */
+  root: string;
+  serverPort: number;
+  clientPort: number;
+  /** Relative to root. */
+  dbFile: string;
+  client: string;
+  /** Where the client should send its requests. */
+  apiUrl: string;
+  log?: (message: string) => void;
+}
+
+export async function startMiniApp(options: MiniAppOptions): Promise<() => void> {
+  const log = options.log ?? console.log;
+  const appRoot = path.join(options.repoRoot, options.root);
+  const modules = path.join(options.repoRoot, 'node_modules');
+  const children: ChildProcess[] = [];
+
+  if (await isAnswering(options.serverPort)) {
+    log(`the mini-app's server is already on port ${options.serverPort}, using it`);
+  } else {
+    children.push(
+      run('todo server', [path.join(modules, 'tsx', 'dist', 'cli.mjs'), 'watch', 'src/index.ts'], {
+        cwd: path.join(appRoot, 'server'),
+        env: { PORT: String(options.serverPort), DB_FILE: path.join(appRoot, options.dbFile) },
+        log,
+      }),
+    );
+  }
+
+  if (await isAnswering(options.clientPort)) {
+    log(`the mini-app is already on port ${options.clientPort}, using it. Its requests may not reach the proxy.`);
+  } else {
+    children.push(
+      run('todo app', [path.join(modules, 'expo', 'bin', 'cli'), 'start', '--port', String(options.clientPort), '--offline'], {
+        cwd: path.join(appRoot, options.client),
+        env: { EXPO_PUBLIC_API_URL: options.apiUrl, BROWSER: 'none', PORT: undefined },
+        log,
+      }),
+    );
+  }
+
+  let stopped = false;
+  const stop = () => {
+    if (stopped) return;
+    stopped = true;
+    for (const child of children) killTree(child);
+  };
+  process.once('exit', stop);
+  for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP'] as const) {
+    process.once(signal, () => {
+      stop();
+      process.exit(0);
+    });
+  }
+  return stop;
+}
+
+function run(
+  name: string,
+  args: string[],
+  options: { cwd: string; env: Record<string, string | undefined>; log: (message: string) => void },
+): ChildProcess {
+  const child = spawn(process.execPath, args, {
+    cwd: options.cwd,
+    env: { ...process.env, ...options.env },
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  const forward = (chunk: Buffer) => {
+    for (const line of chunk.toString().split(/\r?\n/)) {
+      if (line.trim()) options.log(`[${name}] ${line}`);
+    }
+  };
+  child.stdout?.on('data', forward);
+  child.stderr?.on('data', forward);
+  child.on('error', (error) => options.log(`[${name}] could not start: ${error.message}`));
+  child.on('exit', (code) => {
+    if (code) options.log(`[${name}] stopped with code ${code}`);
+  });
+  return child;
+}
+
+// These commands start children of their own, so the whole tree has to go.
+function killTree(child: ChildProcess) {
+  if (child.pid === undefined || child.exitCode !== null) return;
+  try {
+    if (process.platform === 'win32') {
+      execFileSync('taskkill', ['/pid', String(child.pid), '/t', '/f'], { stdio: 'ignore' });
+    } else {
+      child.kill('SIGTERM');
+    }
+  } catch {
+    // Already gone.
+  }
+}
+
+function isAnswering(port: number): Promise<boolean> {
+  const tryHost = (host: string) =>
+    new Promise<boolean>((resolve) => {
+      const socket = connect({ host, port });
+      socket.setTimeout(500);
+      socket.once('connect', () => {
+        socket.destroy();
+        resolve(true);
+      });
+      socket.once('timeout', () => {
+        socket.destroy();
+        resolve(false);
+      });
+      socket.once('error', () => resolve(false));
+    });
+  return Promise.all([tryHost('127.0.0.1'), tryHost('::1')]).then((answers) => answers.some(Boolean));
+}

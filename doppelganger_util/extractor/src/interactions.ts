@@ -1,3 +1,4 @@
+import { realpathSync } from 'node:fs';
 import path from 'node:path';
 import { Node, Project, SyntaxKind, type JsxAttribute, type JsxOpeningElement, type JsxSelfClosingElement } from 'ts-morph';
 import type { Interaction } from './schema';
@@ -38,7 +39,8 @@ const NAMING_ATTRIBUTES = ['title', 'accessibilityLabel', 'aria-label', 'placeho
 type Element = JsxOpeningElement | JsxSelfClosingElement;
 
 export function extractInteractions(options: InteractionOptions): Interaction[] {
-  const appRoot = path.resolve(options.repoRoot, options.root);
+  // The file search is case-sensitive, and a shell can spell a folder in another case.
+  const appRoot = realpathSync.native(path.resolve(options.repoRoot, options.root));
   const clientRoot = path.join(appRoot, options.client);
   const project = new Project({
     tsConfigFilePath: path.join(clientRoot, 'tsconfig.json'),

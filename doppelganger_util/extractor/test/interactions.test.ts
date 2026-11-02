@@ -22,6 +22,11 @@ describe('the real todo app', () => {
     ]);
   });
 
+  it.runIf(process.platform === 'win32')('finds them however the path to the repo is capitalized', () => {
+    const lower = extractInteractions({ repoRoot: repoRoot.toLowerCase(), root: miniApp.root, client: miniApp.client });
+    expect(lower.map((interaction) => interaction.key)).toEqual(interactions.map((interaction) => interaction.key));
+  });
+
   it("keeps a todo's title out of the delete button's key", () => {
     const remove = interactions.find((interaction) => interaction.name === 'Delete');
     expect(remove?.data).toEqual(['todo.title']);

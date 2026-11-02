@@ -134,7 +134,9 @@ describe('the API', () => {
       },
     };
     const database = () => ({ file: 'x', missing: true, tables: [] });
-    const handle = createApi({ features, graph: () => graph, tests, database, pagePorts: [4001] });
+    const log = [{ method: 'GET', path: '/todos', entry: 'GET /todos', at: 'now' }];
+    const requests = { log: () => [...log], clear: () => void log.splice(0) };
+    const handle = createApi({ features, graph: () => graph, tests, database, requests, pagePorts: [4001] });
     const server = createHttpServer(service, path.dirname(file), { handle, features });
     await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
     cleanup.push(() => {
@@ -229,6 +231,14 @@ describe('the API', () => {
     const { base } = await start();
     expect((await (await fetch(`${base}/api/tests`)).json()).tests[0].id).toBe('T001');
     expect((await (await fetch(`${base}/api/database`)).json()).missing).toBe(true);
+  });
+
+  it('shows and clears recorded requests', async () => {
+    const { base } = await start();
+    expect((await (await fetch(`${base}/api/requests`)).json())[0].entry).toBe('GET /todos');
+    expect((await fetch(`${base}/api/requests`, { method: 'DELETE', headers: { origin: 'https://evil.example' } })).status).toBe(403);
+    expect((await fetch(`${base}/api/requests`, { method: 'DELETE' })).status).toBe(200);
+    expect(await (await fetch(`${base}/api/requests`)).json()).toEqual([]);
   });
 
   it('rejects a test run from another origin', async () => {

@@ -15,6 +15,11 @@ describe('the real mini-app', () => {
     expect(list.duplicates).toEqual([]);
   });
 
+  it.runIf(process.platform === 'win32')('finds them however the path to the repo is capitalized', () => {
+    const lower = findNumberedTests({ repoRoot: repoRoot.toLowerCase(), root: miniApp.root, packages: miniApp.testPackages });
+    expect(lower.tests).toEqual(list.tests);
+  });
+
   it('knows which package and file each test lives in', () => {
     expect(list.tests[6]).toMatchObject({
       id: 'T007',
