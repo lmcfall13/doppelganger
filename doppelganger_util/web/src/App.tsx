@@ -2,7 +2,6 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { StackOverview } from './StackOverview';
 import { useGraph, type Connection } from './useGraph';
 import { ChatPanel } from './workstation/chat/ChatPanel';
-import { Composer } from './workstation/composer/Composer';
 import { Icon } from './workstation/icons';
 import { Workstation, type WorkstationLayout } from './workstation/Workstation';
 
@@ -10,8 +9,7 @@ type Tab = 'stack' | 'workstation';
 
 export function App() {
   const { graph, connection, updatedAt } = useGraph();
-  // No tab yet: the page opens on the Composer, and the tabs appear once it hands off.
-  const [tab, setTab] = useState<Tab | null>(null);
+  const [tab, setTab] = useState<Tab>('stack');
   const [chatOpen, setChatOpen] = useState(false);
   const [layout, setLayout] = useState<WorkstationLayout>({ app: true, graph: true, dock: true });
   const toggle = (pane: keyof WorkstationLayout) => setLayout(l => ({ ...l, [pane]: !l[pane] }));
@@ -20,7 +18,6 @@ export function App() {
     layout[pane] && Object.values(layout).filter(Boolean).length === 1;
 
   useEffect(() => {
-    if (tab === null) return;
     const onKey = (e: KeyboardEvent) => {
       if (!(IS_MAC ? e.metaKey : e.ctrlKey) || e.shiftKey || e.altKey) return;
       const key = e.key.toLowerCase();
@@ -42,61 +39,45 @@ export function App() {
     <div className="app">
       <header className="topbar">
         <span className="wordmark">Doppelgänger</span>
-        {tab !== null ? (
-          <nav className="tabs" aria-label="Views">
-            <TabButton current={tab === 'stack'} onClick={() => setTab('stack')}>
-              Stack Overview
-            </TabButton>
-            <TabButton current={tab === 'workstation'} onClick={() => setTab('workstation')}>
-              Workstation
-            </TabButton>
-          </nav>
-        ) : null}
-        {/* {tab !== null ? <Status connection={connection} updatedAt={updatedAt} root={graph?.root} /> : null} */}
-        {tab !== null ? (
-          <div className="topbar-actions">
-            {tab === 'workstation' ? (
-              <>
-                <PaneToggle on={layout.app} last={isLast('app')} label="app preview" keyName={KEYS.app} onClick={() => toggle('app')}>
-                  <Icon.panelLeft />
-                </PaneToggle>
-                <PaneToggle on={layout.graph} last={isLast('graph')} label="graph" keyName={KEYS.graph} onClick={() => toggle('graph')}>
-                  <Icon.graph />
-                </PaneToggle>
-                <PaneToggle on={layout.dock} last={isLast('dock')} label="bottom panel" keyName={KEYS.dock} onClick={() => toggle('dock')}>
-                  <Icon.panelBottom />
-                </PaneToggle>
-              </>
-            ) : null}
-            <button
-              type="button"
-              className={`pane-toggle chat-toggle${chatOpen ? ' is-on' : ''}`}
-              aria-pressed={chatOpen}
-              aria-label="Toggle agent"
-              aria-keyshortcuts={ariaKeys(KEYS.agent)}
-              onClick={() => setChatOpen(o => !o)}
-            >
-              <Icon.chat />
-              <Tip label="Toggle agent" keyName={KEYS.agent} />
-            </button>
-            <button
-              type="button"
-              className="exit"
-              onClick={() => {
-                setChatOpen(false);
-                setTab(null);
-              }}
-            >
-              Exit
-            </button>
-          </div>
-        ) : null}
+        <nav className="tabs" aria-label="Views">
+          <TabButton current={tab === 'stack'} onClick={() => setTab('stack')}>
+            Stack Overview
+          </TabButton>
+          <TabButton current={tab === 'workstation'} onClick={() => setTab('workstation')}>
+            Workstation
+          </TabButton>
+        </nav>
+        <Status connection={connection} updatedAt={updatedAt} root={graph?.root} />
+        <div className="topbar-actions">
+          {tab === 'workstation' ? (
+            <>
+              <PaneToggle on={layout.app} last={isLast('app')} label="app preview" keyName={KEYS.app} onClick={() => toggle('app')}>
+                <Icon.panelLeft />
+              </PaneToggle>
+              <PaneToggle on={layout.graph} last={isLast('graph')} label="graph" keyName={KEYS.graph} onClick={() => toggle('graph')}>
+                <Icon.graph />
+              </PaneToggle>
+              <PaneToggle on={layout.dock} last={isLast('dock')} label="bottom panel" keyName={KEYS.dock} onClick={() => toggle('dock')}>
+                <Icon.panelBottom />
+              </PaneToggle>
+            </>
+          ) : null}
+          <button
+            type="button"
+            className={`pane-toggle chat-toggle${chatOpen ? ' is-on' : ''}`}
+            aria-pressed={chatOpen}
+            aria-label="Toggle agent"
+            aria-keyshortcuts={ariaKeys(KEYS.agent)}
+            onClick={() => setChatOpen(o => !o)}
+          >
+            <Icon.chat />
+            <Tip label="Toggle agent" keyName={KEYS.agent} />
+          </button>
+        </div>
       </header>
       <div className="app-body">
         <main className="main">
-          {tab === null ? (
-            <Composer graph={graph} onDone={() => setTab('workstation')} onOpenExisting={() => setTab('stack')} />
-          ) : !graph ? (
+          {!graph ? (
             <Waiting connection={connection} />
           ) : tab === 'stack' ? (
             <StackOverview graph={graph} />
@@ -108,7 +89,7 @@ export function App() {
             />
           )}
         </main>
-        {tab !== null && chatOpen ? <ChatPanel onClose={() => setChatOpen(false)} /> : null}
+        {chatOpen ? <ChatPanel onClose={() => setChatOpen(false)} /> : null}
       </div>
     </div>
   );

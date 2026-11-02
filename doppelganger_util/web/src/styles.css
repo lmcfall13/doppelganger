@@ -126,6 +126,11 @@ button {
   gap: 6px;
 }
 
+/* The live status takes the free space, so the actions sit right beside it. */
+.status + .topbar-actions {
+  margin-left: 16px;
+}
+
 .pane-toggle {
   display: grid;
   place-items: center;
