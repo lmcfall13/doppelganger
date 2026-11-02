@@ -1,0 +1,323 @@
+import { Node, SyntaxKind, type CallExpression, type Expression, type Project } from 'ts-morph';
+import { loadClient, scanInteractions, type InteractionOptions } from './interactions';
+import { findEntryNode } from './queries';
+import type { Graph, InteractionRoutes, RouteProblem } from './schema';
+
+// Finds which server routes an interaction can reach, from the source alone.
+// From the element's handler it follows calls, props passed by a parent, values
+// shared through a context, and state: setting state runs the effects that depend
+// on it. It stops at a request written as request('METHOD', path).
+//
+// Variables are tracked by what they refer to, never by name. Anything it can't read
+// comes back in `unresolved`, and is never guessed. When a value can't be determined,
+// the route counts: a subgraph is everything an interaction can reach.
+
+export interface RouteOptions extends InteractionOptions {
+  /** The process graph. A route has to match a handler's `entry`. */
+  graph: Graph;
+}
+
+const VERBS = /^(GET|POST|PUT|PATCH|DELETE)$/;
+
+export function findRoutes(options: RouteOptions): InteractionRoutes[] {
+  const { project, appRoot } = loadClient(options);
+  const finder = new RouteFinder(project, appRoot, options.graph);
+  return scanInteractions(project, appRoot).map(({ interaction, attribute }) => {
+    const initializer = attribute.getInitializer();
+    const handler = initializer && Node.isJsxExpression(initializer) ? initializer.getExpression() : undefined;
+    const found = handler ? finder.from(handler) : { routes: [], unresolved: [] };
+    return { ...interaction, ...found };
+  });
+}
+
+class RouteFinder {
+  // A variable's reference to everything that depends on it.
+  private readonly hooks = new Map<Node, CallExpression[]>();
+  // A context's member, such as AuthState.signIn, to the value its provider gives it.
+  private readonly memberValues = new Map<Node, Node>();
+  // A variable placed in a provider's value to the member it becomes.
+  private readonly exposedAs = new Map<Node, Node>();
+  // A context's member to the variables that read it: const { token } = useAuth().
+  private readonly consumers = new Map<Node, Node[]>();
+  // A component to the places it is rendered.
+  private readonly renders = new Map<Node, Node[]>();
+
+  private routes = new Set<string>();
+  private unresolved = new Map<string, RouteProblem>();
+  private seen = new Set<string>();
+  private readonly nulls = new Set<Node>();
+
+  constructor(
+    private readonly project: Project,
+    private readonly appRoot: string,
+    private readonly graph: Graph,
+  ) {
+    for (const sourceFile of project.getSourceFiles()) {
+      for (const call of sourceFile.getDescendantsOfKind(SyntaxKind.CallExpression)) this.indexHook(call);
+      for (const attribute of sourceFile.getDescendantsOfKind(SyntaxKind.JsxAttribute)) this.indexProvider(attribute);
+      for (const binding of sourceFile.getDescendantsOfKind(SyntaxKind.BindingElement)) this.indexConsumer(binding);
+      for (const element of [
+        ...sourceFile.getDescendantsOfKind(SyntaxKind.JsxSelfClosingElement),
+        ...sourceFile.getDescendantsOfKind(SyntaxKind.JsxOpeningElement),
+      ]) {
+        const component = declarationOf(element.getTagNameNode());
+        if (component) this.renders.set(component, [...(this.renders.get(component) ?? []), element]);
+      }
+    }
+  }
+
+  from(handler: Expression) {
+    this.routes = new Set();
+    this.unresolved = new Map();
+    this.seen = new Set();
+    this.nulls.clear();
+    this.value(handler);
+    return { routes: [...this.routes].sort(), unresolved: [...this.unresolved.values()] };
+  }
+
+  private indexHook(call: CallExpression) {
+    if (!/^(React\.)?(useEffect|useLayoutEffect|useCallback|useMemo)$/.test(call.getExpression().getText())) return;
+    const deps = call.getArguments()[1];
+    if (!deps || !Node.isArrayLiteralExpression(deps)) return;
+    for (const dep of deps.getElements()) {
+      const variable = declarationOf(dep);
+      if (variable) this.hooks.set(variable, [...(this.hooks.get(variable) ?? []), call]);
+    }
+  }
+
+  private indexProvider(attribute: Node) {
+    if (!Node.isJsxAttribute(attribute) || attribute.getNameNode().getText() !== 'value') return;
+    const initializer = attribute.getInitializer();
+    const object = initializer && Node.isJsxExpression(initializer) ? initializer.getExpression() : undefined;
+    if (!object || !Node.isObjectLiteralExpression(object)) return;
+    const type = object.getContextualType()?.getNonNullableType();
+    if (!type) return;
+    for (const property of object.getProperties()) {
+      if (!Node.isShorthandPropertyAssignment(property) && !Node.isPropertyAssignment(property)) continue;
+      const member = type.getProperty(property.getName())?.getDeclarations()[0];
+      if (!member) continue;
+      if (Node.isShorthandPropertyAssignment(property)) {
+        const local = property.getValueSymbol()?.getDeclarations()[0];
+        if (!local) continue;
+        this.memberValues.set(member, local);
+        this.exposedAs.set(local, member);
+      } else {
+        const initial = property.getInitializer();
+        if (!initial) continue;
+        this.memberValues.set(member, initial);
+        const local = declarationOf(initial);
+        if (local) this.exposedAs.set(local, member);
+      }
+    }
+  }
+
+  private indexConsumer(binding: Node) {
+    if (!Node.isBindingElement(binding)) return;
+    const pattern = binding.getParent();
+    if (!Node.isObjectBindingPattern(pattern)) return;
+    const owner = pattern.getParent();
+    if (!Node.isVariableDeclaration(owner)) return;
+    const name = binding.getPropertyNameNode()?.getText() ?? binding.getName();
+    const member = owner.getInitializer()?.getType().getNonNullableType().getProperty(name)?.getDeclarations()[0];
+    if (member) this.consumers.set(member, [...(this.consumers.get(member) ?? []), binding]);
+  }
+
+  /** Follows a function, or anything holding one. */
+  private value(node: Node | undefined) {
+    if (!node) return;
+    if (Node.isArrowFunction(node) || Node.isFunctionExpression(node) || Node.isFunctionDeclaration(node) || Node.isMethodDeclaration(node)) {
+      this.walk(node);
+    } else if (Node.isCallExpression(node)) {
+      // useCallback(fn, deps), and calls in general.
+      this.walk(node);
+    } else if (Node.isVariableDeclaration(node)) {
+      this.value(node.getInitializer());
+    } else if (Node.isBindingElement(node)) {
+      this.binding(node);
+    } else if (Node.isMethodSignature(node) || Node.isPropertySignature(node)) {
+      this.value(this.memberValues.get(node));
+    } else if (Node.isIdentifier(node) || Node.isPropertyAccessExpression(node)) {
+      this.reference(node);
+    }
+  }
+
+  private reference(node: Node) {
+    // props.onSave: a prop, passed by whoever renders this component.
+    if (Node.isPropertyAccessExpression(node)) {
+      const object = declarationOf(node.getExpression());
+      if (object && Node.isParameterDeclaration(object)) {
+        this.prop(object.getParent(), node.getName());
+        return;
+      }
+    }
+    const declaration = declarationOf(Node.isPropertyAccessExpression(node) ? node.getNameNode() : node);
+    if (declaration && !declaration.getSourceFile().isInNodeModules()) this.value(declaration);
+  }
+
+  private binding(binding: Node) {
+    if (!Node.isBindingElement(binding)) return;
+    const pattern = binding.getParent();
+    if (!Node.isObjectBindingPattern(pattern)) return;
+    const name = binding.getPropertyNameNode()?.getText() ?? binding.getName();
+    const owner = pattern.getParent();
+    if (Node.isParameterDeclaration(owner)) {
+      this.prop(owner.getParent(), name);
+    } else if (Node.isVariableDeclaration(owner)) {
+      // const { signIn } = useAuth(): whatever the provider gives that member.
+      const member = owner.getInitializer()?.getType().getNonNullableType().getProperty(name)?.getDeclarations()[0];
+      if (member) this.value(this.memberValues.get(member));
+    }
+  }
+
+  private prop(fn: Node, name: string) {
+    const component = Node.isArrowFunction(fn) || Node.isFunctionExpression(fn) ? fn.getParent() : fn;
+    for (const element of this.renders.get(component) ?? []) {
+      if (!Node.isJsxOpeningElement(element) && !Node.isJsxSelfClosingElement(element)) continue;
+      const attribute = element.getAttribute(name);
+      if (!attribute || !Node.isJsxAttribute(attribute)) continue;
+      const initializer = attribute.getInitializer();
+      if (initializer && Node.isJsxExpression(initializer)) this.value(initializer.getExpression());
+    }
+  }
+
+  private walk(node: Node) {
+    const known = [...this.nulls].map((item) => item.getPos()).sort().join(',');
+    const visit = `${node.getSourceFile().getFilePath()}:${node.getPos()}:${known}`;
+    if (this.seen.has(visit)) return;
+    this.seen.add(visit);
+
+    const calls = node.getDescendantsOfKind(SyntaxKind.CallExpression);
+    if (Node.isCallExpression(node)) calls.unshift(node);
+    for (const call of calls) {
+      if (this.neverRuns(call)) continue;
+      if (this.request(call)) continue;
+      if (this.setter(call)) continue;
+      this.reference(call.getExpression());
+      // A function handed over by name, such as setTimeout(save).
+      for (const argument of call.getArguments()) {
+        if (Node.isIdentifier(argument) && argument.getType().getCallSignatures().length > 0) this.reference(argument);
+      }
+    }
+  }
+
+  /** Reads request('METHOD', path). Returns true if this call is a request of any kind. */
+  private request(call: CallExpression): boolean {
+    const callee = call.getExpression().getText();
+    if (callee === 'fetch' || /^axios(\.|$)/.test(callee)) {
+      this.problem(call, 'A direct request the route finder cannot read yet');
+      return true;
+    }
+    const [method, path] = call.getArguments();
+    if (!method || !path || !Node.isStringLiteral(method) || !VERBS.test(method.getLiteralText())) return false;
+
+    let concrete: string | undefined;
+    if (Node.isStringLiteral(path) || Node.isNoSubstitutionTemplateLiteral(path)) {
+      concrete = path.getLiteralText();
+    } else if (Node.isTemplateExpression(path)) {
+      // `/todos/${id}`: the id is data, so any segment stands in for it.
+      concrete = path.getHead().getLiteralText() + path.getTemplateSpans().map((span) => `x${span.getLiteral().getLiteralText()}`).join('');
+    }
+    if (concrete === undefined) {
+      this.problem(call, 'The path is not written in the code');
+      return true;
+    }
+    const found = findEntryNode(this.graph, method.getLiteralText(), concrete);
+    const entry = found && this.graph.nodes[found.id].entry;
+    if (entry) this.routes.add(entry);
+    else this.problem(call, `No handler serves ${method.getLiteralText()} ${concrete}`);
+    return true;
+  }
+
+  /** setToken(value): runs what depends on that state. Returns true if this call is a setter. */
+  private setter(call: CallExpression): boolean {
+    const callee = call.getExpression();
+    if (!Node.isIdentifier(callee)) return false;
+    const declaration = callee.getSymbol()?.getDeclarations()[0];
+    if (!declaration || !Node.isBindingElement(declaration)) return false;
+    const pattern = declaration.getParent();
+    if (!Node.isArrayBindingPattern(pattern)) return false;
+    const owner = pattern.getParent();
+    const source = Node.isVariableDeclaration(owner) ? owner.getInitializer() : undefined;
+    if (!source || !Node.isCallExpression(source) || !/(^|\.)useState$/.test(source.getExpression().getText())) return false;
+    const elements = pattern.getElements();
+    if (elements[1] !== declaration || !Node.isBindingElement(elements[0])) return false;
+
+    const argument = call.getArguments()[0];
+    const isNull = !!argument && (argument.getKind() === SyntaxKind.NullKeyword || argument.getText() === 'undefined');
+
+    // Where this state flows: into a context and out to its readers, and through
+    // useCallback or useMemo into whatever they produce.
+    const flow = new Set<Node>([elements[0]]);
+    const effects = new Set<CallExpression>();
+    for (const variable of flow) {
+      const member = this.exposedAs.get(variable);
+      for (const reader of member ? (this.consumers.get(member) ?? []) : []) flow.add(reader);
+      for (const hook of this.hooks.get(variable) ?? []) {
+        const holder = hook.getParent();
+        if (/useEffect|useLayoutEffect/.test(hook.getExpression().getText())) effects.add(hook);
+        else if (Node.isVariableDeclaration(holder)) flow.add(holder);
+      }
+    }
+
+    const before = [...this.nulls];
+    for (const variable of flow) {
+      if (isNull) this.nulls.add(variable);
+      else this.nulls.delete(variable);
+    }
+    for (const effect of effects) this.value(effect.getArguments()[0]);
+    this.nulls.clear();
+    for (const variable of before) this.nulls.add(variable);
+    return true;
+  }
+
+  /** True when a variable known to be null keeps this call from running. */
+  private neverRuns(call: CallExpression): boolean {
+    if (this.nulls.size === 0) return false;
+    const isKnownNull = (node: Node) => Node.isIdentifier(node) && this.isNull(node);
+    const isNotKnownNull = (node: Node) => Node.isPrefixUnaryExpression(node) && node.getOperatorToken() === SyntaxKind.ExclamationToken && isKnownNull(node.getOperand());
+
+    let inner: Node = call;
+    for (const ancestor of call.getAncestors()) {
+      if (Node.isConditionalExpression(ancestor)) {
+        if (isKnownNull(ancestor.getCondition()) && ancestor.getWhenTrue() === inner) return true;
+        if (isNotKnownNull(ancestor.getCondition()) && ancestor.getWhenFalse() === inner) return true;
+      } else if (Node.isIfStatement(ancestor)) {
+        if (isKnownNull(ancestor.getExpression()) && ancestor.getThenStatement() === inner) return true;
+        if (isNotKnownNull(ancestor.getExpression()) && ancestor.getElseStatement() === inner) return true;
+      } else if (Node.isBinaryExpression(ancestor)) {
+        if (ancestor.getOperatorToken().getKind() === SyntaxKind.AmpersandAmpersandToken && isKnownNull(ancestor.getLeft()) && ancestor.getRight() === inner) return true;
+      } else if (Node.isBlock(ancestor)) {
+        // if (!token) return; earlier in the same block.
+        for (const statement of ancestor.getStatements()) {
+          if (statement === inner) break;
+          if (Node.isIfStatement(statement) && isNotKnownNull(statement.getExpression()) && returns(statement.getThenStatement())) return true;
+        }
+      }
+      inner = ancestor;
+    }
+    return false;
+  }
+
+  private isNull(node: Node): boolean {
+    const variable = declarationOf(node);
+    return !!variable && this.nulls.has(variable);
+  }
+
+  private problem(call: CallExpression, why: string) {
+    const file = call.getSourceFile().getFilePath().slice(this.appRoot.replace(/\\/g, '/').length + 1);
+    const line = call.getStartLineNumber();
+    this.unresolved.set(`${file}:${line}:${why}`, { file, line, code: call.getText(), why });
+  }
+}
+
+function returns(statement: Node): boolean {
+  if (Node.isReturnStatement(statement)) return true;
+  return Node.isBlock(statement) && statement.getStatements().length === 1 && Node.isReturnStatement(statement.getStatements()[0]);
+}
+
+/** What a name refers to, following imports. */
+function declarationOf(node: Node): Node | undefined {
+  const symbol = node.getSymbol();
+  const target = symbol?.isAlias() ? symbol.getAliasedSymbol() : symbol;
+  return (target ?? symbol)?.getDeclarations()[0];
+}

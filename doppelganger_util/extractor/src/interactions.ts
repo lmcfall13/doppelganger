@@ -39,6 +39,12 @@ const NAMING_ATTRIBUTES = ['title', 'accessibilityLabel', 'aria-label', 'placeho
 type Element = JsxOpeningElement | JsxSelfClosingElement;
 
 export function extractInteractions(options: InteractionOptions): Interaction[] {
+  const { project, appRoot } = loadClient(options);
+  return scanInteractions(project, appRoot).map(({ interaction }) => interaction);
+}
+
+/** Loads the client's source, including the .ts files its components call. */
+export function loadClient(options: InteractionOptions): { project: Project; appRoot: string } {
   // The file search is case-sensitive, and a shell can spell a folder in another case.
   const appRoot = realpathSync.native(path.resolve(options.repoRoot, options.root));
   const clientRoot = path.join(appRoot, options.client);
@@ -46,9 +52,13 @@ export function extractInteractions(options: InteractionOptions): Interaction[] 
     tsConfigFilePath: path.join(clientRoot, 'tsconfig.json'),
     skipAddingFilesFromTsConfig: true,
   });
-  project.addSourceFilesAtPaths([`${posix(clientRoot)}/*.tsx`, `${posix(clientRoot)}/src/**/*.tsx`]);
+  project.addSourceFilesAtPaths([`${posix(clientRoot)}/*.tsx`, `${posix(clientRoot)}/src/**/*.{ts,tsx}`]);
+  return { project, appRoot };
+}
 
-  const found: Interaction[] = [];
+/** Every interaction, with the attribute that holds its handler. */
+export function scanInteractions(project: Project, appRoot: string): { interaction: Interaction; attribute: JsxAttribute }[] {
+  const found: { interaction: Interaction; attribute: JsxAttribute }[] = [];
   const positions = new Map<string, number>();
   const sourceFiles = project.getSourceFiles().sort((a, b) => a.getFilePath().localeCompare(b.getFilePath()));
 
@@ -70,26 +80,29 @@ export function extractInteractions(options: InteractionOptions): Interaction[] 
 
       const { name, data } = nameOf(owner, attribute, position);
       found.push({
-        key: `${file}#${component}/${element}[${name}]/${event}`,
-        file,
-        line: attribute.getStartLineNumber(),
-        component,
-        element,
-        name,
-        event,
-        data,
+        attribute,
+        interaction: {
+          key: `${file}#${component}/${element}[${name}]/${event}`,
+          file,
+          line: attribute.getStartLineNumber(),
+          component,
+          element,
+          name,
+          event,
+          data,
+        },
       });
     }
   }
 
   // Two elements that read the same get ~2, as graph IDs do, in source order.
   const seen = new Map<string, number>();
-  for (const interaction of found) {
+  for (const { interaction } of found) {
     const count = (seen.get(interaction.key) ?? 0) + 1;
     seen.set(interaction.key, count);
     if (count > 1) interaction.key += `~${count}`;
   }
-  return found.sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
+  return found.sort((a, b) => (a.interaction.key < b.interaction.key ? -1 : a.interaction.key > b.interaction.key ? 1 : 0));
 }
 
 function posix(file: string): string {

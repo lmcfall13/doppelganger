@@ -3,7 +3,7 @@ import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import type { Graph, Interaction } from '@doppelganger/extractor/schema';
+import type { InteractionRoutes } from '@doppelganger/extractor/schema';
 import { createApi } from '../src/api';
 import { createFeatureStore } from '../src/featureStore';
 import { buildFeatureView, createFeatureService } from '../src/featureView';
@@ -18,7 +18,9 @@ afterEach(() => {
 
 const tempFile = () => path.join(mkdtempSync(path.join(tmpdir(), 'dg-features-')), 'features.json');
 
-const interaction = (key: string): Interaction => ({
+const interaction = (key: string, routes: string[] = []): InteractionRoutes => ({
+  routes,
+  unresolved: [],
   key,
   file: 'mobile/src/A.tsx',
   line: 1,
@@ -28,17 +30,6 @@ const interaction = (key: string): Interaction => ({
   event: 'onPress',
   data: [],
 });
-
-const graph: Graph = {
-  root: 'app',
-  packages: ['server'],
-  nodes: {
-    'a#h': { package: 'server', file: 'a', lines: [1, 2], owner: null, role: 'handler', phase: 'request', entry: 'GET /todos' },
-  },
-  calls: {},
-  next: {},
-  unresolved: {},
-};
 
 describe('the feature store', () => {
   it('creates a record with defaults and writes sorted, stable text', () => {
@@ -52,8 +43,8 @@ describe('the feature store', () => {
     expect(readFileSync(file, 'utf8')).toBe(`${JSON.stringify(
       {
         features: {
-          a: { description: '', routes: [], tests: ['T001'], layout: { y: { x: 3, y: 4 }, z: { x: 1, y: 2 } } },
-          b: { description: 'B', routes: [], tests: [], layout: {} },
+          a: { description: '', tests: ['T001'], layout: { y: { x: 3, y: 4 }, z: { x: 1, y: 2 } } },
+          b: { description: 'B', tests: [], layout: {} },
         },
       },
       null,
@@ -66,10 +57,10 @@ describe('the feature store', () => {
     const store = createFeatureStore(tempFile());
     store.update('a', { description: 'A', tests: ['T001'] });
     store.update('b', { description: 'B' });
-    store.update('a', { routes: ['GET /todos'] });
+    store.update('a', { layout: { n: { x: 1, y: 2 } } });
     expect(store.read().features).toEqual({
-      a: { description: 'A', routes: ['GET /todos'], tests: ['T001'], layout: {} },
-      b: { description: 'B', routes: [], tests: [], layout: {} },
+      a: { description: 'A', tests: ['T001'], layout: { n: { x: 1, y: 2 } } },
+      b: { description: 'B', tests: [], layout: {} },
     });
   });
 });
@@ -78,8 +69,8 @@ describe('the feature view', () => {
   it('marks each feature current, new or stale, and keeps stale records', () => {
     const view = buildFeatureView([interaction('saved'), interaction('fresh')], {
       features: {
-        saved: { description: 'Saved', routes: [], tests: [], layout: {} },
-        gone: { description: 'Gone', routes: [], tests: ['T001'], layout: {} },
+        saved: { description: 'Saved', tests: [], layout: {} },
+        gone: { description: 'Gone', tests: ['T001'], layout: {} },
       },
     });
     expect(view.map((feature) => [feature.key, feature.status, feature.description])).toEqual([
@@ -89,6 +80,21 @@ describe('the feature view', () => {
     ]);
     expect(view[1].interaction).toBeNull();
     expect(view[1].tests).toEqual(['T001']);
+  });
+
+  it('computes routes from the source, and never reads or writes them in the file', () => {
+    const file = tempFile();
+    writeFileSync(file, JSON.stringify({ features: { a: { description: 'A', routes: ['GET /old'], tests: [], layout: {} } } }));
+    const store = createFeatureStore(file);
+    const service = createFeatureService({ interactions: () => [interaction('a', ['GET /new'])], store });
+    expect(service.view()[0].routes).toEqual(['GET /new']);
+    service.update('a', { description: 'Changed' });
+    expect(readFileSync(file, 'utf8')).not.toContain('routes');
+  });
+
+  it('gives a stale feature no routes', () => {
+    const view = buildFeatureView([], { features: { gone: { description: '', tests: [], layout: {} } } });
+    expect(view[0]).toMatchObject({ status: 'stale', routes: [], unresolved: [] });
   });
 
   it('tells subscribers only when the view changes', () => {
@@ -122,7 +128,7 @@ describe('the API', () => {
   async function start() {
     const file = tempFile();
     writeFileSync(file, '{"features":{}}');
-    const features = createFeatureService({ interactions: () => [interaction('m/A.tsx#A/Button[Go]/onPress')], store: createFeatureStore(file) });
+    const features = createFeatureService({ interactions: () => [interaction('m/A.tsx#A/Button[Go]/onPress', ['GET /todos'])], store: createFeatureStore(file) });
     const outFile = path.join(path.dirname(file), 'graph.json');
     const service = createGraphService({ build: () => '{}\n', outFile, log: () => {} });
     const tests = {
@@ -134,9 +140,7 @@ describe('the API', () => {
       },
     };
     const database = () => ({ file: 'x', missing: true, tables: [] });
-    const log = [{ method: 'GET', path: '/todos', entry: 'GET /todos', at: 'now' }];
-    const requests = { log: () => [...log], clear: () => void log.splice(0) };
-    const handle = createApi({ features, graph: () => graph, tests, database, requests, pagePorts: [4001] });
+    const handle = createApi({ features, tests, database, pagePorts: [4001] });
     const server = createHttpServer(service, path.dirname(file), { handle, features });
     await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
     cleanup.push(() => {
@@ -158,7 +162,7 @@ describe('the API', () => {
     const res = await fetch(`${base}/api/features/${key}`, {
       method: 'PATCH',
       headers: json,
-      body: JSON.stringify({ description: 'Go', routes: ['GET /todos'], tests: ['T001'] }),
+      body: JSON.stringify({ description: 'Go', tests: ['T001'] }),
     });
     expect(res.status).toBe(200);
     expect(await res.json()).toMatchObject({ status: 'current', description: 'Go', routes: ['GET /todos'], tests: ['T001'] });
@@ -167,7 +171,7 @@ describe('the API', () => {
 
   it.each([
     ['an unknown test', { tests: ['T999'] }, 400],
-    ['a route no handler serves', { routes: ['GET /nope'] }, 400],
+    ['routes, which are computed and never stored', { routes: ['GET /todos'] }, 400],
     ['an unknown field', { owner: 'x' }, 400],
     ['a bad layout', { layout: { a: { x: 'no' } } }, 400],
   ])('rejects %s', async (_name, body, status) => {
@@ -231,14 +235,6 @@ describe('the API', () => {
     const { base } = await start();
     expect((await (await fetch(`${base}/api/tests`)).json()).tests[0].id).toBe('T001');
     expect((await (await fetch(`${base}/api/database`)).json()).missing).toBe(true);
-  });
-
-  it('shows and clears recorded requests', async () => {
-    const { base } = await start();
-    expect((await (await fetch(`${base}/api/requests`)).json())[0].entry).toBe('GET /todos');
-    expect((await fetch(`${base}/api/requests`, { method: 'DELETE', headers: { origin: 'https://evil.example' } })).status).toBe(403);
-    expect((await fetch(`${base}/api/requests`, { method: 'DELETE' })).status).toBe(200);
-    expect(await (await fetch(`${base}/api/requests`)).json()).toEqual([]);
   });
 
   it('rejects a test run from another origin', async () => {

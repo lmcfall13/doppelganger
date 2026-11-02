@@ -4,18 +4,18 @@ The Doppelgänger tool: the interface a person and an agent use to work on the m
 (`examples/todo-app`). It keeps three things separate:
 
 - **The dependency graph:** generated from the mini-app's server code.
-- **Features:** keyed by an interaction, such as pressing the delete button. A feature's subgraph
-  is computed from the routes that interaction calls.
+- **Features:** keyed by an interaction, such as pressing the delete button. The route finder reads
+  from the code which routes an interaction can reach, and those give its subgraph. Neither is stored.
 - **Data:** characterized by the mini-app's own tests and stored in its own database. Doppelgänger
   reads and runs them, and never holds them.
 
 | Folder or file | What it is |
 |---|---|
-| `extractor/` | Reads TypeScript with ts-morph: the graph, the interactions and the numbered tests |
+| `extractor/` | Reads TypeScript with ts-morph: the graph, the interactions, their routes and the numbered tests |
 | `server/` | Serves the page and the API on `http://localhost:4000`, and starts the mini-app |
 | `web/` | The page: Stack Overview and Workstation |
 | `graph.json` | The toy server's process graph. Committed, and checked by a test |
-| `features.json` | One record per interaction: description, routes, test numbers and layout |
+| `features.json` | One record per interaction: description, test numbers and layout |
 
 What the graph contains: `vault/Specs/Graph and Feature Spec.md`. Why it is built this way:
 decisions 0012–0014 in `vault/Decisions/`.
@@ -38,8 +38,11 @@ force-killed, the mini-app can be left running: the next start finds it on its p
 The server re-extracts within about a second of a change to `examples/todo-app/server/`, rewrites
 `graph.json`, and the page updates by itself. Commit `graph.json` with the code change that
 caused it: the extractor tests fail if the committed file is stale. Changes to
-`examples/todo-app/mobile/` update the list of interactions the same way. A saved feature whose
-interaction is gone is marked stale and kept.
+`examples/todo-app/mobile/` update the interactions and their routes the same way. A saved feature
+whose interaction is gone is marked stale and kept.
+
+The route finder reads requests written as `request('METHOD', path)`. A request it can't read, such
+as a direct `fetch`, is reported as unresolved and never guessed.
 
 Working on the page itself? Run `npm run dg:server` and `npm run dg:web` in two terminals, and open
 `http://localhost:4001` for hot reload.
@@ -49,12 +52,9 @@ Working on the page itself? Run `npm run dg:server` and `npm run dg:web` in two 
 | Request | What it does |
 |---|---|
 | `GET /api/features` | Every feature, marked `current`, `new` or `stale` |
-| `PATCH /api/features/:key` | Change a feature's description, routes, tests or layout |
+| `PATCH /api/features/:key` | Change a feature's description, tests or layout |
 | `GET /api/tests` | The mini-app's numbered tests |
 | `POST /api/tests/run` | Run some by number, with `{ "ids": ["T001"] }`. Results are returned, not stored |
 | `GET /api/database` | The mini-app's database, read-only |
-| `GET`, `DELETE /api/requests` | What the app recently asked its server: method and path only, in memory |
-
-The mini-app's client reaches its server through `/app-api/*`, which is how those requests are seen.
 
 A test joins in when its name starts with a permanent number: `it('T007 rejects a todo ...')`.

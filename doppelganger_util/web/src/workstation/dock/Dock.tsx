@@ -25,7 +25,7 @@ const TABS: { id: DockTab; label: string }[] = [
 /** Why a selected feature lights up nothing on the graph, if it doesn't. */
 function featureNote(feature: FeatureView): string {
   if (feature.status === 'stale') return "This interaction is no longer in the app's code.";
-  if (feature.status === 'new') return 'New interaction: no description, routes or tests yet.';
+  if (feature.unresolved.length) return `${feature.unresolved.length} request${feature.unresolved.length === 1 ? '' : 's'} could not be read: ${feature.unresolved[0].why}`;
   return feature.routes.length ? '' : "This feature doesn't reach the server.";
 }
 

@@ -13,7 +13,6 @@ export default defineConfig({
       '/events': 'http://127.0.0.1:4000',
       '/graph.json': 'http://127.0.0.1:4000',
       '/api': 'http://127.0.0.1:4000',
-      '/app-api': 'http://127.0.0.1:4000',
     },
   },
   // ELK's bundled build is most of the 1.8 MB, and the page is only served locally.

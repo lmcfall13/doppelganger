@@ -1,5 +1,5 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import type { DatabaseDump, Feature, Graph, RecordedRequest } from '@doppelganger/extractor/schema';
+import type { DatabaseDump, Feature } from '@doppelganger/extractor/schema';
 import type { FeatureService } from './featureView';
 import { TestRunBusy, UnknownTests, type TestRunner } from './miniAppTests';
 
@@ -7,19 +7,15 @@ import { TestRunBusy, UnknownTests, type TestRunner } from './miniAppTests';
 // now, and the agent's tools will wrap it later.
 //
 // GET   /api/features        every feature, merged with what the source says today
-// PATCH /api/features/:key   change a feature's description, routes, tests or layout
+// PATCH /api/features/:key   change a feature's description, tests or layout
 // GET   /api/tests           the mini-app's numbered tests
 // POST  /api/tests/run       run some by number; the results are returned, not stored
 // GET   /api/database        the mini-app's database, read-only
-// GET   /api/requests        what the app recently asked its server: method and path only
-// DELETE /api/requests       forget those
 
 export interface ApiOptions {
   features: FeatureService;
-  graph: () => Graph;
   tests: TestRunner;
   database: () => DatabaseDump;
-  requests: { log(): RecordedRequest[]; clear(): void };
   /** Ports the page may be served from, besides this server's own. */
   pagePorts?: number[];
 }
@@ -97,18 +93,6 @@ export function createApi(options: ApiOptions) {
       return;
     }
 
-    if (pathname === '/api/requests' && method === 'GET') {
-      send(res, 200, options.requests.log());
-      return;
-    }
-
-    if (pathname === '/api/requests' && method === 'DELETE') {
-      checkOrigin(req);
-      options.requests.clear();
-      send(res, 200, []);
-      return;
-    }
-
     throw new ApiError(404, `Nothing at ${method} ${pathname}`);
   }
 
@@ -143,11 +127,6 @@ export function createApi(options: ApiOptions) {
       if (field === 'description') {
         if (typeof value !== 'string') throw new ApiError(400, 'description must be a string');
         patch.description = value;
-      } else if (field === 'routes') {
-        patch.routes = stringList(value, field);
-        const entries = new Set(Object.values(options.graph().nodes).map((node) => node.entry));
-        const unknown = patch.routes.filter((route) => !entries.has(route));
-        if (unknown.length) throw new ApiError(400, `No handler serves ${unknown.join(', ')}`);
       } else if (field === 'tests') {
         patch.tests = stringList(value, field);
         const known = new Set(options.tests.list().tests.map((test) => test.id));

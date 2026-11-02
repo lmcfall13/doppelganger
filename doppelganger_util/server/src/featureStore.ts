@@ -10,7 +10,7 @@ export interface FeatureStore {
 }
 
 export function emptyFeature(): Feature {
-  return { description: '', routes: [], tests: [], layout: {} };
+  return { description: '', tests: [], layout: {} };
 }
 
 export function createFeatureStore(file: string): FeatureStore {
@@ -38,10 +38,10 @@ export function createFeatureStore(file: string): FeatureStore {
 export function serializeFeatures(data: FeatureFile): string {
   const features: FeatureFile['features'] = {};
   for (const key of sorted(Object.keys(data.features))) {
-    const { description, routes, tests, layout } = data.features[key];
+    const { description, tests, layout } = data.features[key];
     const positions: Feature['layout'] = {};
     for (const node of sorted(Object.keys(layout))) positions[node] = { x: layout[node].x, y: layout[node].y };
-    features[key] = { description, routes, tests, layout: positions };
+    features[key] = { description, tests, layout: positions };
   }
   return `${JSON.stringify({ features }, null, 2)}\n`;
 }

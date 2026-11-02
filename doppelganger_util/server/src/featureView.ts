@@ -1,21 +1,25 @@
-import type { Feature, FeatureFile, FeatureKey, FeatureView, Interaction } from '@doppelganger/extractor/schema';
+import type { Feature, FeatureFile, FeatureKey, FeatureView, InteractionRoutes } from '@doppelganger/extractor/schema';
 import { emptyFeature, type FeatureStore } from './featureStore';
 
 /** Merges what the source says today with what is saved. A saved record is never dropped. */
-export function buildFeatureView(interactions: Interaction[], file: FeatureFile): FeatureView[] {
+export function buildFeatureView(interactions: InteractionRoutes[], file: FeatureFile): FeatureView[] {
   const parsed = new Map(interactions.map((interaction) => [interaction.key, interaction]));
   const keys = [...new Set([...parsed.keys(), ...Object.keys(file.features)])];
   return keys
     .sort((a, b) => (a < b ? -1 : a > b ? 1 : 0))
     .map((key) => {
-      const interaction = parsed.get(key) ?? null;
-      const saved = file.features[key];
+      const found = parsed.get(key);
+      const saved = { ...emptyFeature(), ...file.features[key] };
+      const interaction = found ? { key: found.key, file: found.file, line: found.line, component: found.component, element: found.element, name: found.name, event: found.event, data: found.data } : null;
       return {
         key,
-        status: !interaction ? 'stale' : saved ? 'current' : 'new',
+        status: !found ? 'stale' : file.features[key] ? 'current' : 'new',
         interaction,
-        ...emptyFeature(),
-        ...saved,
+        description: saved.description,
+        tests: saved.tests,
+        layout: saved.layout,
+        routes: found?.routes ?? [],
+        unresolved: found?.unresolved ?? [],
       };
     });
 }
@@ -32,13 +36,13 @@ export interface FeatureService {
 }
 
 export function createFeatureService(options: {
-  interactions: () => Interaction[];
+  interactions: () => InteractionRoutes[];
   store: FeatureStore;
   log?: (message: string) => void;
 }): FeatureService {
   const log = options.log ?? console.log;
   const listeners = new Set<(json: string) => void>();
-  let interactions: Interaction[] = [];
+  let interactions: InteractionRoutes[] = [];
   let text = '';
 
   function view() {

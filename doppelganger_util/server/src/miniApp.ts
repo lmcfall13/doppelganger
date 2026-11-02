@@ -3,8 +3,7 @@ import { connect } from 'node:net';
 import path from 'node:path';
 
 // Starts the real todo app next to the graph server, so `npm run dg` is the one
-// command. Nothing here changes the app: its server gets its usual settings, and
-// the client is pointed at our proxy through its existing EXPO_PUBLIC_API_URL.
+// command. Nothing here changes the app: both parts run with their usual settings.
 
 export interface MiniAppOptions {
   repoRoot: string;
@@ -15,8 +14,6 @@ export interface MiniAppOptions {
   /** Relative to root. */
   dbFile: string;
   client: string;
-  /** Where the client should send its requests. */
-  apiUrl: string;
   log?: (message: string) => void;
 }
 
@@ -39,12 +36,12 @@ export async function startMiniApp(options: MiniAppOptions): Promise<() => void>
   }
 
   if (await isAnswering(options.clientPort)) {
-    log(`the mini-app is already on port ${options.clientPort}, using it. Its requests may not reach the proxy.`);
+    log(`the mini-app is already on port ${options.clientPort}, using it`);
   } else {
     children.push(
       run('todo app', [path.join(modules, 'expo', 'bin', 'cli'), 'start', '--port', String(options.clientPort), '--offline'], {
         cwd: path.join(appRoot, options.client),
-        env: { EXPO_PUBLIC_API_URL: options.apiUrl, BROWSER: 'none', PORT: undefined },
+        env: { BROWSER: 'none', PORT: undefined },
         log,
       }),
     );

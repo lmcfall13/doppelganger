@@ -9,6 +9,7 @@ const feature = (patch: Partial<FeatureView> = {}): FeatureView => ({
   interaction: { key: 'k', file: 'm/A.tsx', line: 1, component: 'A', element: 'Button', name: 'Go', event: 'onPress', data: [] },
   description: '',
   routes: [],
+  unresolved: [],
   tests: ['T001', 'T002'],
   layout: {},
   ...patch,

@@ -53,6 +53,17 @@ export interface Interaction {
   data: string[];
 }
 
+/** A request the route finder reached but could not read. It is reported, never guessed. */
+export interface RouteProblem extends Unresolved {
+  file: string;
+}
+
+/** An interaction and the routes it can reach, such as `DELETE /todos/:id`. */
+export interface InteractionRoutes extends Interaction {
+  routes: string[];
+  unresolved: RouteProblem[];
+}
+
 // Features live in doppelganger_util/features.json, one record per interaction.
 
 /** T followed by three digits, written at the start of a test's name in the mini-app. */
@@ -60,8 +71,6 @@ export type TestId = string;
 
 export interface Feature {
   description: string;
-  /** Route entries such as `DELETE /todos/:id`. A placeholder until the routes experiment settles it. */
-  routes: string[];
   tests: TestId[];
   /** How the graph looks for this feature: node ID to position. Empty until drag and drop. */
   layout: Record<string, { x: number; y: number }>;
@@ -74,6 +83,9 @@ export interface FeatureFile {
 /** What the page receives: a saved record merged with what the source says today. */
 export interface FeatureView extends Feature {
   key: FeatureKey;
+  /** Computed from the source each time, never stored. Empty when stale. */
+  routes: string[];
+  unresolved: RouteProblem[];
   /** current: parsed and saved. new: parsed, no record yet. stale: saved, no longer in the source. */
   status: 'current' | 'new' | 'stale';
   interaction: Interaction | null;
@@ -115,13 +127,4 @@ export interface DatabaseDump {
   file: string;
   missing: boolean;
   tables: DatabaseTable[];
-}
-
-/** One request from the app to its server, as the proxy saw it. Held in memory only. */
-export interface RecordedRequest {
-  method: string;
-  path: string;
-  /** The route it matched, such as `PATCH /todos/:id`. */
-  entry: string | null;
-  at: string;
 }

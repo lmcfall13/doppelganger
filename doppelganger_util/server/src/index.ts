@@ -1,9 +1,9 @@
 import path from 'node:path';
 import {
   extract,
-  extractInteractions,
   featuresFile,
   findNumberedTests,
+  findRoutes,
   graphFile,
   miniApp,
   repoRoot,
@@ -19,7 +19,6 @@ import { createGraphService } from './graphService';
 import { createHttpServer } from './http';
 import { startMiniApp } from './miniApp';
 import { createTestRunner } from './miniAppTests';
-import { createRequestProxy } from './proxy';
 import { watchFolders } from './watch';
 
 const port = Number(process.env.PORT ?? 4000);
@@ -45,12 +44,14 @@ function currentGraph(): Graph {
   return parsed.graph;
 }
 
-console.log("reading the app's interactions...");
+console.log("reading the app's interactions and their routes...");
 const features = createFeatureService({
-  interactions: () => extractInteractions({ repoRoot, root: miniApp.root, client: miniApp.client }),
+  interactions: () => findRoutes({ repoRoot, root: miniApp.root, client: miniApp.client, graph: currentGraph() }),
   store: createFeatureStore(featuresFile),
 });
 watchFolders([clientDir], () => features.refresh());
+// A route only counts if a handler serves it, so a graph change can change them.
+service.subscribe(() => features.refresh());
 
 const tests = createTestRunner({
   appRoot,
@@ -58,19 +59,16 @@ const tests = createTestRunner({
   list: () => findNumberedTests({ repoRoot, root: miniApp.root, packages: miniApp.testPackages }),
 });
 
-const proxy = createRequestProxy({ port: miniApp.serverPort, graph: currentGraph });
 const api = createApi({
   features,
-  graph: currentGraph,
   tests,
   database: () => readDatabase(path.join(appRoot, miniApp.dbFile)),
-  requests: proxy,
   pagePorts: [4001],
 });
 
 // Local only: the page and the graph are for this machine.
 createHttpServer(service, webDir, {
-  handle: (req, res, pathname) => proxy.handle(req, res, pathname) || api(req, res, pathname),
+  handle: api,
   features,
 }).listen(port, '127.0.0.1', () => {
   console.log(`Doppelganger on http://localhost:${port}`);
@@ -87,6 +85,5 @@ if (process.env.DG_NO_APP) {
     serverPort: miniApp.serverPort,
     clientPort: miniApp.clientPort,
     dbFile: miniApp.dbFile,
-    apiUrl: `http://localhost:${port}/app-api`,
   });
 }
