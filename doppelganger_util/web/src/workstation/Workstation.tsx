@@ -1,33 +1,18 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ReactFlowProvider, useReactFlow } from '@xyflow/react';
-import type { Graph } from '@doppelganger/extractor/schema';
-import { featureNodes, findEntryNode, parseEntry } from '@doppelganger/extractor/queries';
-import { entryNodes, fileRef, nodeLabel } from './labels';
-import { CONSTRAINTS, DEVICE_ACTIONS, FEATURE_COPY, TESTS, type TestCase } from './features.data';
-import { createMockBackend } from './mockBackend';
-import { collect, useTraceRunner, type NodeMark } from './useTraceRunner';
-import type { CallApi } from './phone/TodoApp';
+import { featureSubgraph } from '@doppelganger/extractor/queries';
+import type { FeatureKey, Graph, TestId, TestList, TestResult } from '@doppelganger/extractor/schema';
+import { useFeatures } from '../useFeatures';
 import { AppPane } from './AppPane';
 import { FeatureBar } from './FeatureBar';
 import { GraphCanvas } from './graph/GraphCanvas';
 import { FIT_PAD, FIT_PAD_FOCUS, FlowDefs } from './graph/FlowDefs';
 import { canvasEdges, canvasNodes } from './graph/model';
 import { Inspector } from './Inspector';
+import { DatabaseTab } from './dock/DatabaseTab';
 import { Dock } from './dock/Dock';
-import { TraceTab } from './dock/TraceTab';
 import { TestsTab } from './dock/TestsTab';
-import { ConstraintsTab } from './dock/ConstraintsTab';
-import {
-  constraintStatus,
-  featureStatus,
-  fillPath,
-  type ConstraintStatus,
-  type DockTab,
-  type Feature,
-  type InteractionMode,
-  type TestResult,
-  type TraceMeta,
-} from './types';
+import { featureStatus, type DockTab, type TestState } from './types';
 import './workstation.css';
 
 export interface WorkstationLayout {
@@ -50,303 +35,165 @@ export function Workstation(props: WorkstationProps) {
   );
 }
 
-const masked = (body?: Record<string, unknown>) =>
-  body && 'password' in body ? { ...body, password: '•'.repeat(Math.max(4, Math.min(10, String(body.password ?? '').length))) } : body;
-
 function WorkstationView({ graph, layout, onCloseDock }: WorkstationProps) {
   const rf = useReactFlow();
-  const runner = useTraceRunner<TraceMeta>(graph, { fitPadding: FIT_PAD_FOCUS });
-  const { run, reset, mark, fit } = runner;
-  const trace = runner.state;
+  const features = useFeatures();
 
-  const graphRef = useRef(graph);
-  graphRef.current = graph;
-  const backendRef = useRef<ReturnType<typeof createMockBackend> | null>(null);
-  const backend = () => (backendRef.current ??= createMockBackend(() => graphRef.current));
-
-  const [appKey, setAppKey] = useState(0);
-  const [featureId, setFeatureId] = useState<string | null>(null);
+  const [featureKey, setFeatureKey] = useState<FeatureKey | null>(null);
   const [pathOnly, setPathOnly] = useState(false);
-  const [mode, setMode] = useState<InteractionMode>('run');
-  const [dockTab, setDockTab] = useState<DockTab>('trace');
+  const [dockTab, setDockTab] = useState<DockTab>('tests');
   const [selectedNode, setSelectedNode] = useState<string | null>(null);
-  const [busy, setBusyState] = useState(false);
-  const busyRef = useRef(false);
-  const [allConstraints, setConstraints] = useState(CONSTRAINTS);
-  const [results, setResults] = useState<Record<string, TestResult>>({});
-  const [failNodes, setFailNodes] = useState<Record<string, string>>({});
+  const [testList, setTestList] = useState<TestList | null>(null);
+  // Results last only as long as this page: they are never stored.
+  const [results, setResults] = useState<Record<TestId, TestResult | undefined>>({});
+  const [running, setRunning] = useState<TestId[]>([]);
   const [toast, setToast] = useState({ text: '', id: 0, show: false });
 
-  const setBusy = (b: boolean) => {
-    busyRef.current = b;
-    setBusyState(b);
-  };
-
-  const notify = useCallback((text: string) => setToast(t => ({ text, id: t.id + 1, show: true })), []);
+  const notify = useCallback((text: string) => setToast((t) => ({ text, id: t.id + 1, show: true })), []);
 
   useEffect(() => {
     if (!toast.show) return;
-    const t = setTimeout(() => setToast(s => ({ ...s, show: false })), 2400);
-    return () => clearTimeout(t);
+    const timer = setTimeout(() => setToast((t) => ({ ...t, show: false })), 2400);
+    return () => clearTimeout(timer);
   }, [toast.id, toast.show]);
 
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setSelectedNode(null);
+    const onKey = (event: KeyboardEvent) => event.key === 'Escape' && setSelectedNode(null);
     addEventListener('keydown', onKey);
     return () => removeEventListener('keydown', onKey);
   }, []);
 
-  const shownNodes = useMemo(() => canvasNodes(graph), [graph]);
-  const shownEdges = useMemo(() => canvasEdges(graph, new Set(shownNodes.map(n => n.id))), [graph, shownNodes]);
+  const loadTests = useCallback(() => {
+    fetch('/api/tests')
+      .then((res) => res.json() as Promise<TestList>)
+      .then(setTestList, () => notify("Could not read the app's tests"));
+  }, [notify]);
 
-  const features = useMemo<Feature[]>(
-    () => [
-      ...entryNodes(graph).map(id => ({
-        id,
-        node: id,
-        name: FEATURE_COPY[id]?.name ?? graph.nodes[id].entry!,
-        description: FEATURE_COPY[id]?.description ?? fileRef(graph.nodes[id]),
-      })),
-      ...DEVICE_ACTIONS.map(a => ({ ...a, node: null })),
-    ],
-    [graph],
-  );
-  const featureSets = useMemo(
-    () => new Map(features.filter(f => f.node).map(f => [f.id, featureNodes(graph, f.node!)])),
+  useEffect(loadTests, [loadTests]);
+
+  const shownNodes = useMemo(() => canvasNodes(graph), [graph]);
+  const shownEdges = useMemo(() => canvasEdges(graph, new Set(shownNodes.map((node) => node.id))), [graph, shownNodes]);
+
+  const subgraphs = useMemo(
+    () => new Map(features.map((feature) => [feature.key, featureSubgraph(graph, feature.routes)])),
     [graph, features],
   );
-  const tests = useMemo(() => TESTS.filter(t => graph.nodes[t.node]?.entry), [graph]);
-  const constraints = useMemo(() => allConstraints.filter(c => graph.nodes[c.node]), [allConstraints, graph]);
 
-  // The graph is live: drop selections that no longer exist.
+  const feature = features.find((item) => item.key === featureKey);
+  const featureSet = feature ? subgraphs.get(feature.key) : undefined;
+
+  // The graph and features are live: drop selections that no longer exist.
   useEffect(() => {
-    if (featureId && !features.some(f => f.id === featureId)) setFeatureId(null);
+    if (featureKey && features.length > 0 && !features.some((item) => item.key === featureKey)) setFeatureKey(null);
     if (selectedNode && !graph.nodes[selectedNode]) setSelectedNode(null);
-  }, [graph, features, featureId, selectedNode]);
-
-  const addConstraint = useCallback(
-    (node: string, text: string) => {
-      setConstraints(cs => [...cs, { id: `c${Date.now()}`, node, text, by: 'you', test: null }]);
-      notify(`Constraint pinned to ${nodeLabel(node, graphRef.current.nodes[node])}`);
-    },
-    [notify],
-  );
-
-  const badges = useMemo(() => {
-    const out: Record<string, { count: number; status: ConstraintStatus }> = {};
-    for (const c of constraints) {
-      const st = constraintStatus(c, results);
-      const cur = out[c.node];
-      if (!cur) out[c.node] = { count: 1, status: st };
-      else {
-        cur.count++;
-        if (st === 'fail' || (cur.status === 'pass' && st !== 'pass')) cur.status = st;
-      }
-    }
-    return out;
-  }, [constraints, results]);
-
-  const feature = featureId ? features.find(f => f.id === featureId) : undefined;
-  const featureSet = feature ? featureSets.get(feature.id) : undefined;
+  }, [graph, features, featureKey, selectedNode]);
 
   const highlight = useMemo(() => {
     if (!featureSet) return null;
-    const lit = new Set(trace.litEdges);
-    for (const e of shownEdges) if (featureSet.has(e.source) && featureSet.has(e.target)) lit.add(e.id);
-    return { nodes: new Set([...featureSet, ...trace.steps.map(s => s.node)]), edges: lit };
-  }, [featureSet, shownEdges, trace.steps, trace.litEdges]);
+    const edges = new Set(shownEdges.filter((edge) => featureSet.has(edge.source) && featureSet.has(edge.target)).map((edge) => edge.id));
+    return { nodes: featureSet, edges };
+  }, [featureSet, shownEdges]);
 
-  const fitAll = useCallback(() => rf.fitView({ duration: 500, padding: FIT_PAD }), [rf]);
+  const fitAll = useCallback(() => void rf.fitView({ duration: 500, padding: FIT_PAD }), [rf]);
+  const fit = useCallback(
+    (ids: string[]) => {
+      if (ids.length === 0) return fitAll();
+      void rf.fitView({ nodes: ids.map((id) => ({ id })), duration: 560, padding: FIT_PAD_FOCUS, maxZoom: 1.08 });
+    },
+    [rf, fitAll],
+  );
 
-  // Panes, the chat panel and the window all resize the canvas; refit once it settles.
+  // Panes, the agent panel and the window all resize the canvas; refit once it settles.
   const graphPaneRef = useRef<HTMLElement>(null);
   const refit = useRef<() => void>(() => {});
-  refit.current = () => (featureSet?.size ? fit([...featureSet]) : fitAll());
+  refit.current = () => fit(featureSet ? [...featureSet] : []);
   useEffect(() => {
     const canvas = graphPaneRef.current?.querySelector('.ws-canvas');
     if (!canvas) return;
     let last = '';
-    let t = 0;
-    const ro = new ResizeObserver(([entry]) => {
+    let timer = 0;
+    const observer = new ResizeObserver(([entry]) => {
       const { width, height } = entry.contentRect;
       const size = `${Math.round(width)}x${Math.round(height)}`;
       if (!width || !height || size === last) return;
       const first = !last;
       last = size;
       if (first) return;
-      clearTimeout(t);
-      t = window.setTimeout(() => refit.current(), 120);
+      clearTimeout(timer);
+      timer = window.setTimeout(() => refit.current(), 120);
     });
-    ro.observe(canvas);
+    observer.observe(canvas);
     return () => {
-      ro.disconnect();
-      clearTimeout(t);
+      observer.disconnect();
+      clearTimeout(timer);
     };
   }, []);
 
-  const showDeviceOnly = useCallback(
-    (fid: string) => {
-      reset({ featureId: fid, status: 'done', meta: { deviceOnly: true } });
-      setDockTab('trace');
-    },
-    [reset],
-  );
-
-  /** Light up a feature's nodes without running anything. */
-  const focusFeature = useCallback(
-    (fid: string, tab: DockTab) => {
-      const f = features.find(x => x.id === fid);
-      if (!f || busyRef.current) return;
+  const selectFeature = useCallback(
+    (key: FeatureKey) => {
       setSelectedNode(null);
-      setFeatureId(fid);
-      if (!f.node) return showDeviceOnly(fid);
-      if (trace.featureId !== fid) reset();
-      setDockTab(tab);
-      fit([...(featureSets.get(fid) ?? [])]);
+      if (key === featureKey) {
+        setFeatureKey(null);
+        fitAll();
+        return;
+      }
+      setFeatureKey(key);
+      fit([...(subgraphs.get(key) ?? [])]);
     },
-    [features, featureSets, trace.featureId, reset, fit, showDeviceOnly],
+    [featureKey, subgraphs, fit, fitAll],
   );
 
-  const toggleChip = (fid: string) => {
-    if (busyRef.current) return;
-    if (fid === featureId) {
-      setFeatureId(null);
-      reset();
-      fitAll();
-      return;
-    }
-    focusFeature(fid, dockTab === 'trace' && trace.featureId !== fid ? 'tests' : dockTab);
-  };
+  const states = useMemo(() => {
+    const out: Record<TestId, TestState | undefined> = {};
+    for (const [id, result] of Object.entries(results)) out[id] = result?.status;
+    for (const id of running) out[id] = 'running';
+    return out;
+  }, [results, running]);
 
-  const call: CallApi = useCallback(
-    async (method, path, req, { animate = true } = {}) => {
-      if (!animate) return (await collect(backend().request(method, path, req))).reply;
-      if (busyRef.current) return null;
-      setBusy(true);
+  const scopedTests = useMemo(() => {
+    const all = testList?.tests ?? [];
+    if (!feature) return all;
+    const wanted = new Set(feature.tests);
+    return all.filter((test) => wanted.has(test.id));
+  }, [testList, feature]);
+
+  const busy = running.length > 0;
+
+  const runTests = useCallback(
+    async (ids: TestId[]) => {
+      if (ids.length === 0) return;
+      setRunning(ids);
       try {
-        const entry = findEntryNode(graphRef.current, method, path);
-        setSelectedNode(null);
-        setFeatureId(entry?.id ?? null);
-        setDockTab('trace');
-        const res = await run({
-          featureId: entry?.id ?? `${method} ${path}`,
-          entry: entry?.id ?? null,
-          source: backend().request(method, path, req),
-          meta: { request: { method, path, body: masked(req.body) } },
+        const res = await fetch('/api/tests/run', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ ids }),
         });
-        return res?.reply ?? null;
+        const body = (await res.json()) as { results?: TestResult[]; error?: string };
+        if (!res.ok || !body.results) {
+          notify(body.error ?? 'The tests could not run');
+          return;
+        }
+        const finished = body.results;
+        setResults((current) => ({ ...current, ...Object.fromEntries(finished.map((result) => [result.id, result])) }));
+        notify(`${finished.filter((result) => result.status === 'passed').length} of ${finished.length} tests passing`);
+      } catch {
+        notify('The graph server did not answer');
       } finally {
-        setBusy(false);
+        setRunning([]);
+        loadTests();
       }
     },
-    [run],
+    [notify, loadTests],
   );
 
-  /** Names a phone control's `data-ws-target` the way the feature bar does. */
-  const targetFeature = (target: string): Feature | undefined => {
-    if (target.startsWith('device:')) return features.find(f => f.id === target);
-    const { method, path } = parseEntry(target);
-    const entry = findEntryNode(graph, method, path);
-    return entry ? features.find(f => f.node === entry.id) : undefined;
-  };
-
-  const onLogout = useCallback(() => {
-    setSelectedNode(null);
-    setFeatureId('device:logout');
-    showDeviceOnly('device:logout');
-  }, [showDeviceOnly]);
-
-  const resetApp = () => {
-    if (busyRef.current) return;
-    backendRef.current = createMockBackend(() => graphRef.current);
-    setAppKey(k => k + 1);
-    setFeatureId(null);
-    reset();
-    fitAll();
-    notify('App reset to the demo data');
-  };
-
-  const runTest = async (t: TestCase, { fast = false, quiet = false } = {}) => {
-    const entry = graphRef.current.nodes[t.node]?.entry;
-    if (!entry) return null;
-    setResults(r => ({ ...r, [t.id]: { status: 'running' } }));
-    setSelectedNode(null);
-    setFeatureId(t.node);
-    if (!quiet) setDockTab('trace');
-
-    const sandbox = createMockBackend(() => graphRef.current);
-    const { method, path } = parseEntry(entry);
-    const url = fillPath(path, t.request.params);
-    const res = await run({
-      featureId: t.node,
-      entry: t.node,
-      source: sandbox.request(method, url, { token: t.request.auth ? sandbox.demoToken : null, body: t.request.body }),
-      meta: { test: t, request: { method, path: url, body: masked(t.request.body) } },
-      stepMs: fast ? 200 : 400,
-      pauseMs: fast ? 50 : 120,
-    });
-    if (!res?.reply) {
-      setResults(r => ({ ...r, [t.id]: { status: 'idle' } }));
-      return null;
-    }
-
-    const pass = res.reply.code === t.expect;
-    setResults(r => ({ ...r, [t.id]: { status: pass ? 'pass' : 'fail', got: res.reply!.code } }));
-    if (pass) {
-      mark(Object.fromEntries(res.steps.filter(id => id !== res.stopAt).map(id => [id, 'pass' as NodeMark])));
-    } else {
-      const failAt = (t.failAt && graphRef.current.nodes[t.failAt] ? t.failAt : null) ?? res.stopAt ?? res.steps.at(-1);
-      if (failAt) {
-        mark({ [failAt]: 'fail' });
-        setFailNodes(f => ({ ...f, [t.id]: failAt }));
-      }
-    }
-    return pass;
-  };
-
-  const runSingle = async (t: TestCase) => {
-    if (busyRef.current) return;
-    setBusy(true);
-    await runTest(t);
-    setBusy(false);
-  };
-
-  const runAll = async () => {
-    if (busyRef.current) return;
-    setBusy(true);
-    const list = feature ? tests.filter(t => t.node === feature.node) : tests;
-    let passed = 0;
-    for (const t of list) if (await runTest(t, { fast: true, quiet: true })) passed++;
-    setBusy(false);
-    notify(`${passed} of ${list.length} tests passing`);
-  };
-
-  const scopeTests = feature ? tests.filter(t => t.node === feature.node) : tests;
-  const failing = scopeTests.filter(t => results[t.id]?.status === 'fail').length;
-  const passing = scopeTests.filter(t => results[t.id]?.status === 'pass').length;
-  const scopeCons = featureSet ? constraints.filter(c => featureSet.has(c.node)) : feature ? [] : constraints;
-  const broken = scopeCons.filter(c => constraintStatus(c, results) === 'fail').length;
+  const failing = scopedTests.filter((test) => states[test.id] === 'failed').length;
+  const passing = scopedTests.filter((test) => states[test.id] === 'passed').length;
 
   return (
-    <div
-      className={`ws-root${layout.app ? '' : ' ws-no-app'}${layout.graph ? '' : ' ws-no-graph'}${layout.dock ? '' : ' ws-no-dock'}`}
-    >
+    <div className={`ws-root${layout.app ? '' : ' ws-no-app'}${layout.graph ? '' : ' ws-no-graph'}${layout.dock ? '' : ' ws-no-dock'}`}>
       <FlowDefs />
-      <AppPane
-        mode={mode}
-        onMode={setMode}
-        busy={busy}
-        appKey={appKey}
-        call={call}
-        targetName={target => targetFeature(target)?.name ?? `${target} (not in the code graph)`}
-        onInspect={target => {
-          const f = targetFeature(target);
-          if (f) focusFeature(f.id, 'tests');
-          else notify(`${target} isn't in the code graph`);
-        }}
-        onLogout={onLogout}
-        onReset={resetApp}
-      />
+      <AppPane />
 
       <section className="ws-graph-pane" ref={graphPaneRef}>
         <GraphCanvas
@@ -354,25 +201,19 @@ function WorkstationView({ graph, layout, onCloseDock }: WorkstationProps) {
           edges={shownEdges}
           highlight={highlight}
           pathOnly={pathOnly}
-          onPathOnly={on => {
+          onPathOnly={(on) => {
             setPathOnly(on);
             if (featureSet?.size) fit([...featureSet]);
           }}
-          marks={trace.marks}
-          current={trace.current}
-          pulse={trace.pulse}
           selectedNode={selectedNode}
-          badges={badges}
           onNodeClick={setSelectedNode}
           onPaneClick={() => setSelectedNode(null)}
-          trailRef={runner.trailRef}
-          dotRef={runner.dotRef}
           toolbar={
             <FeatureBar
               features={features}
-              selected={featureId}
-              status={f => featureStatus(f, tests, results)}
-              onSelect={toggleChip}
+              selected={featureKey}
+              status={(item) => featureStatus(item, states)}
+              onSelect={selectFeature}
             />
           }
         >
@@ -382,14 +223,14 @@ function WorkstationView({ graph, layout, onCloseDock }: WorkstationProps) {
               graph={graph}
               nodeId={selectedNode}
               features={features}
-              featureSets={featureSets}
-              constraints={constraints}
-              tests={tests}
-              results={results}
+              subgraphs={subgraphs}
               onClose={() => setSelectedNode(null)}
               onOpenNode={setSelectedNode}
-              onOpenFeature={fid => focusFeature(fid, 'tests')}
-              onAddConstraint={addConstraint}
+              onOpenFeature={(key) => {
+                setSelectedNode(null);
+                setFeatureKey(key);
+                fit([...(subgraphs.get(key) ?? [])]);
+              }}
             />
           )}
         </GraphCanvas>
@@ -399,40 +240,27 @@ function WorkstationView({ graph, layout, onCloseDock }: WorkstationProps) {
           onTab={setDockTab}
           feature={feature}
           testCount={
-            scopeTests.length ? { label: failing ? `${failing} failing` : `${passing}/${scopeTests.length}`, bad: failing > 0 } : null
+            scopedTests.length
+              ? { label: failing ? `${failing} failing` : `${passing}/${scopedTests.length}`, bad: failing > 0 }
+              : null
           }
-          consCount={scopeCons.length ? { label: broken ? `${broken} broken` : String(scopeCons.length), bad: broken > 0 } : null}
-          isTestTrace={!!trace.meta?.test}
           busy={busy}
-          onRunAll={runAll}
+          canRun={scopedTests.length > 0}
+          onRunAll={() => void runTests(scopedTests.map((test) => test.id))}
           onClose={onCloseDock}
         >
-          {dockTab === 'trace' && <TraceTab graph={graph} trace={trace} onOpenNode={setSelectedNode} />}
-          {dockTab === 'tests' && (
+          {dockTab === 'tests' ? (
             <TestsTab
-              graph={graph}
-              features={features}
-              tests={tests}
+              tests={scopedTests}
+              list={testList}
+              scoped={!!feature}
+              states={states}
               results={results}
-              failNodes={failNodes}
-              feature={feature}
               busy={busy}
-              onRun={runSingle}
-              onOpenNode={setSelectedNode}
+              onRun={(id) => void runTests([id])}
             />
-          )}
-          {dockTab === 'constraints' && (
-            <ConstraintsTab
-              graph={graph}
-              features={features}
-              featureSets={featureSets}
-              constraints={constraints}
-              tests={tests}
-              results={results}
-              feature={feature}
-              onAdd={addConstraint}
-              onOpenNode={setSelectedNode}
-            />
+          ) : (
+            <DatabaseTab />
           )}
         </Dock>
       </section>

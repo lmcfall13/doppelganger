@@ -1,4 +1,4 @@
-/** Arrow markers and the glow filter for the trace dot, referenced by id from the canvas. */
+/** Arrow markers, referenced by id from the canvas. */
 export function FlowDefs() {
   return (
     <svg className="ws-defs" aria-hidden="true">
@@ -9,13 +9,6 @@ export function FlowDefs() {
         <marker id="ws-arrow-lit" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
           <path d="M1,1.5 L9,5 L1,8.5 Q2.6,5 1,1.5 z" className="ws-arrow ws-lit" />
         </marker>
-        <filter id="ws-glow" x="-50%" y="-50%" width="200%" height="200%">
-          <feGaussianBlur stdDeviation="3.2" result="b" />
-          <feMerge>
-            <feMergeNode in="b" />
-            <feMergeNode in="SourceGraphic" />
-          </feMerge>
-        </filter>
       </defs>
     </svg>
   );

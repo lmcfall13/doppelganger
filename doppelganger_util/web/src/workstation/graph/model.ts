@@ -2,7 +2,9 @@ import type { Graph, GraphNode } from '@doppelganger/extractor/schema';
 import { nodeLabel } from '../labels';
 import { folderOf } from '../../collapse';
 import type { Positions } from '../layout';
-import { edgeId, type EdgeKind } from '../trace';
+import type { EdgeKind } from '../../collapse';
+
+export const edgeId = (kind: EdgeKind, source: string, target: string) => `${kind}:${source}>${target}`;
 
 export const NODE_W = 202;
 export const NODE_H = 52;

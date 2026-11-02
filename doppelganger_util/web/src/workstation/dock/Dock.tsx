@@ -1,15 +1,16 @@
 import type { ReactNode } from 'react';
+import type { FeatureView } from '@doppelganger/extractor/schema';
 import { Icon } from '../icons';
-import type { DockTab, Feature } from '../types';
+import { featureLabel } from '../labels';
+import type { DockTab } from '../types';
 
 interface Props {
   tab: DockTab;
-  onTab: (t: DockTab) => void;
-  feature: Feature | undefined;
+  onTab: (tab: DockTab) => void;
+  feature: FeatureView | undefined;
   testCount: { label: string; bad: boolean } | null;
-  consCount: { label: string; bad: boolean } | null;
-  isTestTrace: boolean;
   busy: boolean;
+  canRun: boolean;
   onRunAll: () => void;
   /** Omitted when the panel is the only pane open. */
   onClose?: () => void;
@@ -17,21 +18,27 @@ interface Props {
 }
 
 const TABS: { id: DockTab; label: string }[] = [
-  { id: 'trace', label: 'Trace' },
   { id: 'tests', label: 'Tests' },
-  { id: 'constraints', label: 'Constraints' },
+  { id: 'database', label: 'Database' },
 ];
 
-export function Dock({ tab, onTab, feature, testCount, consCount, isTestTrace, busy, onRunAll, onClose, children }: Props) {
+/** Why a selected feature lights up nothing on the graph, if it doesn't. */
+function featureNote(feature: FeatureView): string {
+  if (feature.status === 'stale') return "This interaction is no longer in the app's code.";
+  if (feature.status === 'new') return 'New interaction: no description, routes or tests yet.';
+  return feature.routes.length ? '' : "This feature doesn't reach the server.";
+}
+
+export function Dock({ tab, onTab, feature, testCount, busy, canRun, onRunAll, onClose, children }: Props) {
   return (
     <section className="ws-dock ws-card">
       <div className="ws-dock-head">
         <div className="ws-seg" role="tablist">
-          {TABS.map(t => {
-            const count = t.id === 'tests' ? testCount : t.id === 'constraints' ? consCount : null;
+          {TABS.map((item) => {
+            const count = item.id === 'tests' ? testCount : null;
             return (
-              <button key={t.id} role="tab" aria-selected={tab === t.id} onClick={() => onTab(t.id)}>
-                {t.label}
+              <button key={item.id} role="tab" aria-selected={tab === item.id} onClick={() => onTab(item.id)}>
+                {item.label}
                 {count && <span className={`ws-count${count.bad ? ' ws-bad' : ''}`}>{count.label}</span>}
               </button>
             );
@@ -40,18 +47,17 @@ export function Dock({ tab, onTab, feature, testCount, consCount, isTestTrace, b
         <div className="ws-dock-ctx">
           {feature ? (
             <>
-              <b>{feature.name}</b>
-              <span className="ws-desc">{feature.description}</span>
+              <b>{featureLabel(feature)}</b>
+              <span className="ws-desc">{featureNote(feature) || feature.routes.join(', ')}</span>
             </>
           ) : (
             <span className="ws-desc">All features</span>
           )}
-          {tab === 'tests' && feature?.node !== null && (
+          {tab === 'tests' && canRun && (
             <button className="ws-btn ws-sm ws-primary" onClick={onRunAll} disabled={busy}>
               <Icon.play /> Run {feature ? 'these' : 'all'} tests
             </button>
           )}
-          {tab === 'trace' && isTestTrace && <span className="ws-pill">Test run</span>}
         </div>
         {onClose && (
           <button type="button" className="ws-dock-close" onClick={onClose} aria-label="Close panel" title="Close panel">

@@ -1,83 +1,67 @@
-import type { Graph } from '@doppelganger/extractor/schema';
-import { nodeLabel } from '../labels';
-import type { TestCase } from '../features.data';
+import type { TestId, TestInfo, TestList, TestResult } from '@doppelganger/extractor/schema';
 import { Icon } from '../icons';
-import { testPayload, type Feature, type TestResult } from '../types';
+import type { TestState } from '../types';
 
 interface Props {
-  graph: Graph;
-  features: Feature[];
-  tests: TestCase[];
-  results: Record<string, TestResult>;
-  failNodes: Record<string, string>;
-  feature: Feature | undefined;
+  /** The tests in scope: the selected feature's, or all of them. */
+  tests: TestInfo[];
+  /** The whole list, for problems worth pointing out. */
+  list: TestList | null;
+  scoped: boolean;
+  states: Record<TestId, TestState | undefined>;
+  results: Record<TestId, TestResult | undefined>;
   busy: boolean;
-  onRun: (t: TestCase) => void;
-  onOpenNode: (id: string) => void;
+  onRun: (id: TestId) => void;
 }
 
-export function TestsTab({ graph, features, tests, results, failNodes, feature, busy, onRun, onOpenNode }: Props) {
-  if (feature && !feature.node) {
+const STATE_CLASS: Partial<Record<TestState, string>> = { passed: 'ws-pass', failed: 'ws-fail', running: 'ws-running' };
+
+export function TestsTab({ tests, list, scoped, states, results, busy, onRun }: Props) {
+  if (!list) {
     return (
       <div className="ws-empty-state">
         <div>
-          <strong>No server tests for this one</strong>
-          {feature.name} only changes state on the device.
+          <strong>Reading the app's tests</strong>
         </div>
       </div>
     );
   }
-  const scope = feature ? [feature] : features.filter(f => f.node);
+  if (tests.length === 0) {
+    return (
+      <div className="ws-empty-state">
+        <div>
+          <strong>{scoped ? 'No tests for this feature yet' : 'The app has no numbered tests'}</strong>
+          {scoped ? 'Tests are mapped to a feature by number.' : 'A test joins in when its name starts with a number, like T001.'}
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="ws-tests">
-      {scope.map(f => {
-        const ts = tests.filter(t => t.node === f.node);
-        const passing = ts.filter(t => results[t.id]?.status === 'pass').length;
+      {list.duplicates.length > 0 && <p className="ws-test-warning">Numbers used twice: {list.duplicates.join(', ')}</p>}
+      {list.unnumbered.length > 0 && <p className="ws-test-warning">{list.unnumbered.length} tests have no number yet.</p>}
+      {tests.map((test) => {
+        const state = states[test.id];
+        const failure = results[test.id]?.failure;
         return (
-          <div key={f.id}>
-            <div className="ws-tgroup-h">
-              <span>{f.name}</span>
-              <span className="ws-muted">{ts.length ? `${passing} of ${ts.length} passing` : 'No tests yet'}</span>
+          <div className="ws-trow" key={test.id}>
+            <span className={`ws-tstat ${(state && STATE_CLASS[state]) ?? ''}`}>
+              {state === 'passed' ? <Icon.check /> : state === 'failed' ? <Icon.x /> : null}
+            </span>
+            <div className="ws-tn">
+              {test.name}
+              {failure ? <small className="ws-bad">{failure.split('\n')[0]}</small> : <small>{state === 'skipped' ? 'Did not run' : test.package}</small>}
             </div>
-            {ts.map(t => {
-              const r = results[t.id] ?? { status: 'idle' };
-              const failAt = failNodes[t.id];
-              const payload = JSON.stringify(testPayload(t));
-              return (
-                <div className="ws-trow" key={t.id}>
-                  <span className={`ws-tstat ws-${r.status}`}>
-                    {r.status === 'pass' ? <Icon.check /> : r.status === 'fail' ? <Icon.x /> : null}
-                  </span>
-                  <div className="ws-tn">
-                    {t.name}
-                    {r.status === 'fail' ? (
-                      <small className="ws-bad">
-                        Expected {t.expect}, got {r.got}.{' '}
-                        {failAt && (
-                          <>
-                            Breaks at <code onClick={() => onOpenNode(failAt)}>{nodeLabel(failAt, graph.nodes[failAt])}</code>
-                          </>
-                        )}
-                      </small>
-                    ) : (
-                      <small>{f.name}</small>
-                    )}
-                  </div>
-                  <code className="ws-tp" title={payload}>
-                    {payload}
-                  </code>
-                  <span className="ws-te">
-                    Expects <b>{t.expect}</b>
-                  </span>
-                  <span className="ws-tact">
-                    <button className="ws-play" onClick={() => onRun(t)} disabled={busy} aria-label={`Run ${t.name}`}>
-                      <Icon.play />
-                    </button>
-                  </span>
-                </div>
-              );
-            })}
+            <code className="ws-tp" title={`${test.file}:${test.line}`}>
+              {test.file}:{test.line}
+            </code>
+            <span className="ws-te">{test.id}</span>
+            <span className="ws-tact">
+              <button className="ws-play" onClick={() => onRun(test.id)} disabled={busy} aria-label={`Run ${test.id}`}>
+                <Icon.play />
+              </button>
+            </span>
           </div>
         );
       })}

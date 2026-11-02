@@ -1,17 +1,14 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   Background,
   BackgroundVariant,
   Panel,
   ReactFlow,
-  ViewportPortal,
   useReactFlow,
   type EdgeTypes,
   type NodeTypes,
 } from '@xyflow/react';
 import { layoutGraph, type Positions } from '../layout';
-import type { NodeMark } from '../useTraceRunner';
-import type { ConstraintStatus } from '../types';
 import { Icon } from '../icons';
 import { CodeNodeView, FrameNodeView, type CodeFlowNode, type FrameFlowNode } from './nodes';
 import { CodeEdgeView, type CodeFlowEdge } from './edges';
@@ -27,15 +24,9 @@ interface Props {
   highlight: { nodes: Set<string>; edges: Set<string> } | null;
   pathOnly: boolean;
   onPathOnly: (on: boolean) => void;
-  marks: Record<string, NodeMark>;
-  current: string | null;
-  pulse: number;
   selectedNode: string | null;
-  badges: Record<string, { count: number; status: ConstraintStatus }>;
   onNodeClick: (id: string) => void;
   onPaneClick: () => void;
-  trailRef: RefObject<SVGPathElement | null>;
-  dotRef: RefObject<SVGCircleElement | null>;
   toolbar?: ReactNode;
   children?: ReactNode;
 }
@@ -46,15 +37,9 @@ export function GraphCanvas({
   highlight,
   pathOnly,
   onPathOnly,
-  marks,
-  current,
-  pulse,
   selectedNode,
-  badges,
   onNodeClick,
   onPaneClick,
-  trailRef,
-  dotRef,
   toolbar,
   children,
 }: Props) {
@@ -134,15 +119,12 @@ export function GraphCanvas({
             node: n.node,
             label: n.label,
             on,
-            mark: marks[n.id],
-            pulse: current === n.id ? pulse : 0,
             selected: selectedNode === n.id,
-            constraints: badges[n.id],
           },
         };
       });
     return [...frameNodes, ...code];
-  }, [positions, frames, codeNodes, highlight, marks, current, pulse, selectedNode, badges]);
+  }, [positions, frames, codeNodes, highlight, selectedNode]);
 
   const edges = useMemo<CodeFlowEdge[]>(
     () =>
@@ -180,12 +162,6 @@ export function GraphCanvas({
           fitViewOptions={FIT_OPTIONS}
         >
           <Background variant={BackgroundVariant.Dots} gap={24} size={1.1} color="var(--ws-grid)" />
-          <ViewportPortal>
-            <svg className="ws-fx" aria-hidden="true">
-              <path ref={trailRef} className="ws-trail" filter="url(#ws-glow)" />
-              <circle ref={dotRef} r={4.4} className="ws-trace-dot" filter="url(#ws-glow)" />
-            </svg>
-          </ViewportPortal>
           <Panel position="bottom-left" className="ws-corner">
             <div className="ws-ctrls ws-glass">
               <button onClick={() => rf.zoomIn({ duration: 250 })} aria-label="Zoom in">

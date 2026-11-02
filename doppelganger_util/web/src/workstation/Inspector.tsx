@@ -1,23 +1,16 @@
-import { useState } from 'react';
-import type { Graph } from '@doppelganger/extractor/schema';
-import { fileRef, nodeLabel } from './labels';
+import type { FeatureKey, FeatureView, Graph } from '@doppelganger/extractor/schema';
+import { featureLabel, fileRef, nodeLabel } from './labels';
 import { folderOf, roleFamily } from '../collapse';
-import type { Constraint, TestCase } from './features.data';
 import { Icon } from './icons';
-import { constraintStatus, type Feature, type TestResult } from './types';
 
 interface Props {
   graph: Graph;
   nodeId: string;
-  features: Feature[];
-  featureSets: Map<string, Set<string>>;
-  constraints: Constraint[];
-  tests: TestCase[];
-  results: Record<string, TestResult>;
+  features: FeatureView[];
+  subgraphs: Map<FeatureKey, Set<string>>;
   onClose: () => void;
   onOpenNode: (id: string) => void;
-  onOpenFeature: (featureId: string) => void;
-  onAddConstraint: (nodeId: string, text: string) => void;
+  onOpenFeature: (key: FeatureKey) => void;
 }
 
 const into = (map: Record<string, string[]>, id: string) => Object.keys(map).filter(from => map[from].includes(id));
@@ -26,16 +19,11 @@ export function Inspector({
   graph,
   nodeId,
   features,
-  featureSets,
-  constraints,
-  tests,
-  results,
+  subgraphs,
   onClose,
   onOpenNode,
   onOpenFeature,
-  onAddConstraint,
 }: Props) {
-  const [draft, setDraft] = useState('');
   const n = graph.nodes[nodeId];
   if (!n) return null;
 
@@ -45,14 +33,7 @@ export function Inspector({
   const calledBy = known(into(graph.calls, nodeId));
   const handsTo = known(graph.next[nodeId] ?? []);
   const handedFrom = known(into(graph.next, nodeId));
-  const usedBy = features.filter(f => featureSets.get(f.id)?.has(nodeId));
-  const pinned = constraints.filter(c => c.node === nodeId);
-
-  const add = () => {
-    if (!draft.trim()) return;
-    onAddConstraint(nodeId, draft.trim());
-    setDraft('');
-  };
+  const usedBy = features.filter(f => subgraphs.get(f.key)?.has(nodeId));
 
   const links = (ids: string[]) =>
     ids.length ? (
@@ -118,8 +99,8 @@ export function Inspector({
         {usedBy.length ? (
           <div className="ws-nlinks">
             {usedBy.map(f => (
-              <button key={f.id} className="ws-fchip" onClick={() => onOpenFeature(f.id)}>
-                {f.name}
+              <button key={f.key} className="ws-fchip" onClick={() => onOpenFeature(f.key)}>
+                {featureLabel(f)}
               </button>
             ))}
           </div>
@@ -128,44 +109,6 @@ export function Inspector({
         )}
       </div>
 
-      <div className="ws-ins-sec">
-        <h4>Constraints</h4>
-        <div className="ws-ins-cons">
-          {pinned.length ? (
-            pinned.map(c => {
-              const t = c.test ? tests.find(x => x.id === c.test) : undefined;
-              return (
-                <div className="ws-ic" key={c.id}>
-                  <span className={`ws-cshield ws-${constraintStatus(c, results)}`}>
-                    <Icon.shield />
-                  </span>
-                  <div>
-                    <div>{c.text}</div>
-                    <div className="ws-cm">
-                      {c.by === 'you' ? 'Added by you' : 'Suggested by the agent'}
-                      {t ? `, checked by “${t.name}”` : ', no test yet'}
-                    </div>
-                  </div>
-                </div>
-              );
-            })
-          ) : (
-            <span className="ws-muted">Nothing pinned here yet.</span>
-          )}
-        </div>
-        <div className="ws-mini-add">
-          <input
-            value={draft}
-            onChange={e => setDraft(e.target.value)}
-            onKeyDown={e => e.key === 'Enter' && add()}
-            placeholder="Pin a rule to this function"
-            aria-label="New constraint"
-          />
-          <button className="ws-btn ws-sm ws-primary" onClick={add} disabled={!draft.trim()}>
-            Add
-          </button>
-        </div>
-      </div>
     </aside>
   );
 }

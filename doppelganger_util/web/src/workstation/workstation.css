@@ -2016,3 +2016,64 @@ to {
     transition: none !important;
   }
 }
+
+/* The real app inside the phone frame */
+.ws-root .ws-app-frame {
+  position: absolute;
+  top: 50px;
+  left: 0;
+  width: 100%;
+  height: calc(100% - 72px);
+  border: 0;
+  background: var(--ws-app-bg);
+}
+.ws-root .ws-app-waiting {
+  position: absolute;
+  inset: 50px 24px 24px;
+  display: grid;
+  align-content: center;
+  gap: 8px;
+  text-align: center;
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.ws-root .ws-chip.ws-stale {
+  opacity: 0.6;
+  text-decoration: line-through;
+}
+
+.ws-root .ws-test-warning {
+  margin: 0 12px 8px;
+  font-size: 13px;
+  color: var(--ws-muted, inherit);
+}
+
+/* The mini-app's database */
+.ws-root .ws-db {
+  display: grid;
+  gap: 16px;
+  padding: 4px 12px 12px;
+}
+.ws-root .ws-db-table h4 {
+  margin: 0 0 6px;
+  font-size: 13px;
+}
+.ws-root .ws-db-scroll {
+  overflow-x: auto;
+}
+.ws-root .ws-db table {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: 12.5px;
+}
+.ws-root .ws-db th,
+.ws-root .ws-db td {
+  padding: 5px 10px;
+  border-bottom: 1px solid var(--ws-line, rgba(127, 127, 127, 0.25));
+  text-align: left;
+  white-space: nowrap;
+}
+.ws-root .ws-db th {
+  font-weight: 600;
+}

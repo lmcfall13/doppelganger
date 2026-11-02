@@ -2,8 +2,6 @@ import { memo, type ComponentType } from 'react';
 import { Handle, Position, type Node, type NodeProps } from '@xyflow/react';
 import type { GraphNode } from '@doppelganger/extractor/schema';
 import { roleFamily, type RoleFamily } from '../../collapse';
-import type { NodeMark } from '../useTraceRunner';
-import type { ConstraintStatus } from '../types';
 import { Icon } from '../icons';
 import type { Frame } from './model';
 
@@ -11,11 +9,7 @@ export interface CodeNodeData extends Record<string, unknown> {
   node: GraphNode;
   label: string;
   on: boolean;
-  mark?: NodeMark;
-  /** Non-zero while the trace dot sits on this node; a new value replays the ring. */
-  pulse: number;
   selected: boolean;
-  constraints?: { count: number; status: ConstraintStatus };
 }
 
 export interface FrameData extends Record<string, unknown> {
@@ -44,12 +38,9 @@ export function RoleGlyph({ family }: { family: RoleFamily }) {
 const basename = (f: string) => f.split('/').pop() ?? f;
 
 export const CodeNodeView = memo(function CodeNodeView({ data }: NodeProps<CodeFlowNode>) {
-  const { node, label, on, mark, pulse, selected, constraints } = data;
+  const { node, label, on, selected } = data;
   const family = roleFamily(node.role);
-  const cls = ['ws-node', `role-${family}`, on && 'ws-on', mark && `ws-${mark}`, pulse > 0 && 'ws-cur', selected && 'ws-sel']
-    .filter(Boolean)
-    .join(' ');
-  const worst = constraints?.status === 'fail' ? 'ws-fail' : constraints?.status === 'pass' ? 'ws-pass' : '';
+  const cls = ['ws-node', `role-${family}`, on && 'ws-on', selected && 'ws-sel'].filter(Boolean).join(' ');
   return (
     <div className={cls} role="button" aria-label={label}>
       <Handle type="target" position={Position.Left} isConnectable={false} className="ws-handle" />
@@ -61,15 +52,6 @@ export const CodeNodeView = memo(function CodeNodeView({ data }: NodeProps<CodeF
           {node.role} · {basename(node.file)}
         </div>
       </div>
-      {constraints && constraints.count > 0 && (
-        <div className="ws-n-badges">
-          <span className={`ws-nb ws-c ${worst}`} title={`${constraints.count} constraint${constraints.count > 1 ? 's' : ''}`}>
-            <Icon.shieldSm />
-            {constraints.count}
-          </span>
-        </div>
-      )}
-      {pulse > 0 && <span key={pulse} className="ws-n-ring" />}
       <Handle type="source" position={Position.Right} isConnectable={false} className="ws-handle" />
     </div>
   );

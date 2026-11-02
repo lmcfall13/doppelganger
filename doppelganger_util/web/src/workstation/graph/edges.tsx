@@ -1,6 +1,6 @@
 import { memo } from 'react';
 import type { Edge, EdgeProps } from '@xyflow/react';
-import type { EdgeKind } from '../trace';
+import type { EdgeKind } from '../../collapse';
 
 /** Per-kind edge styling: `calls` is solid, `next` (Express handing the request on) is dashed. */
 export const EDGE_STYLES: Record<EdgeKind, { dash?: string }> = {
