@@ -1,17 +1,22 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import type { Feature, Graph } from '@doppelganger/extractor/schema';
+import type { DatabaseDump, Feature, Graph } from '@doppelganger/extractor/schema';
 import type { FeatureService } from './featureView';
+import { TestRunBusy, UnknownTests, type TestRunner } from './miniAppTests';
 
 // The one surface for reading and changing Doppelganger's data. The page uses it
 // now, and the agent's tools will wrap it later.
 //
 // GET   /api/features        every feature, merged with what the source says today
 // PATCH /api/features/:key   change a feature's description, routes, tests or layout
+// GET   /api/tests           the mini-app's numbered tests
+// POST  /api/tests/run       run some by number; the results are returned, not stored
+// GET   /api/database        the mini-app's database, read-only
 
 export interface ApiOptions {
   features: FeatureService;
   graph: () => Graph;
-  knownTests: () => Set<string>;
+  tests: TestRunner;
+  database: () => DatabaseDump;
   /** Ports the page may be served from, besides this server's own. */
   pagePorts?: number[];
 }
@@ -58,6 +63,31 @@ export function createApi(options: ApiOptions) {
       return;
     }
 
+    if (pathname === '/api/tests' && method === 'GET') {
+      send(res, 200, options.tests.list());
+      return;
+    }
+
+    if (pathname === '/api/tests/run' && method === 'POST') {
+      checkWrite(req);
+      const body = await readJson(req);
+      const ids = stringList(isObject(body) ? body.ids : undefined, 'ids');
+      if (ids.length === 0) throw new ApiError(400, 'ids is empty');
+      try {
+        send(res, 200, { results: await options.tests.run(ids) });
+      } catch (error) {
+        if (error instanceof UnknownTests) throw new ApiError(400, error.message);
+        if (error instanceof TestRunBusy) throw new ApiError(409, error.message);
+        throw error;
+      }
+      return;
+    }
+
+    if (pathname === '/api/database' && method === 'GET') {
+      send(res, 200, options.database());
+      return;
+    }
+
     throw new ApiError(404, `Nothing at ${method} ${pathname}`);
   }
 
@@ -98,7 +128,7 @@ export function createApi(options: ApiOptions) {
         if (unknown.length) throw new ApiError(400, `No handler serves ${unknown.join(', ')}`);
       } else if (field === 'tests') {
         patch.tests = stringList(value, field);
-        const known = options.knownTests();
+        const known = new Set(options.tests.list().tests.map((test) => test.id));
         const unknown = patch.tests.filter((test) => !known.has(test));
         if (unknown.length) throw new ApiError(400, `No test numbered ${unknown.join(', ')}`);
       } else if (field === 'layout') {

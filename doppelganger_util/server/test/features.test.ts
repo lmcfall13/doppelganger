@@ -9,6 +9,7 @@ import { createFeatureStore } from '../src/featureStore';
 import { buildFeatureView, createFeatureService } from '../src/featureView';
 import { createGraphService } from '../src/graphService';
 import { createHttpServer } from '../src/http';
+import { TestRunBusy, UnknownTests } from '../src/miniAppTests';
 
 const cleanup: (() => void)[] = [];
 afterEach(() => {
@@ -124,7 +125,16 @@ describe('the API', () => {
     const features = createFeatureService({ interactions: () => [interaction('m/A.tsx#A/Button[Go]/onPress')], store: createFeatureStore(file) });
     const outFile = path.join(path.dirname(file), 'graph.json');
     const service = createGraphService({ build: () => '{}\n', outFile, log: () => {} });
-    const handle = createApi({ features, graph: () => graph, knownTests: () => new Set(['T001']), pagePorts: [4001] });
+    const tests = {
+      list: () => ({ tests: [{ id: 'T001', name: 'a', package: 'p', file: 'f', line: 1 }], unnumbered: [], duplicates: [] }),
+      run: async (ids: string[]) => {
+        if (ids.includes('T999')) throw new UnknownTests('No test numbered T999');
+        if (ids.includes('T500')) throw new TestRunBusy('Tests are already running');
+        return ids.map((id) => ({ id, status: 'passed' as const, durationMs: 1 }));
+      },
+    };
+    const database = () => ({ file: 'x', missing: true, tables: [] });
+    const handle = createApi({ features, graph: () => graph, tests, database, pagePorts: [4001] });
     const server = createHttpServer(service, path.dirname(file), { handle, features });
     await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
     cleanup.push(() => {
@@ -203,6 +213,32 @@ describe('the API', () => {
       req.end();
     });
     expect(status).toBe(403);
+  });
+
+  it('runs tests by number and returns the results', async () => {
+    const { base } = await start();
+    const run = (ids: unknown) => fetch(`${base}/api/tests/run`, { method: 'POST', headers: json, body: JSON.stringify({ ids }) });
+    expect(await (await run(['T001'])).json()).toEqual({ results: [{ id: 'T001', status: 'passed', durationMs: 1 }] });
+    expect((await run(['T999'])).status).toBe(400);
+    expect((await run(['T500'])).status).toBe(409);
+    expect((await run([])).status).toBe(400);
+    expect((await run('T001')).status).toBe(400);
+  });
+
+  it('lists tests and shows the database', async () => {
+    const { base } = await start();
+    expect((await (await fetch(`${base}/api/tests`)).json()).tests[0].id).toBe('T001');
+    expect((await (await fetch(`${base}/api/database`)).json()).missing).toBe(true);
+  });
+
+  it('rejects a test run from another origin', async () => {
+    const { base } = await start();
+    const res = await fetch(`${base}/api/tests/run`, {
+      method: 'POST',
+      headers: { ...json, origin: 'https://evil.example' },
+      body: JSON.stringify({ ids: ['T001'] }),
+    });
+    expect(res.status).toBe(403);
   });
 
   it('sends the graph first, then the features, over server-sent events', async () => {

@@ -78,3 +78,41 @@ export interface FeatureView extends Feature {
   status: 'current' | 'new' | 'stale';
   interaction: Interaction | null;
 }
+
+// Tests belong to the mini-app. These describe what Doppelganger reads from them.
+
+export interface TestInfo {
+  id: TestId;
+  name: string;
+  package: string;
+  file: string;
+  line: number;
+}
+
+export interface TestList {
+  tests: TestInfo[];
+  unnumbered: { file: string; line: number; name: string }[];
+  duplicates: TestId[];
+}
+
+/** The outcome of an on-demand run. Never stored. */
+export interface TestResult {
+  id: TestId;
+  status: 'passed' | 'failed' | 'skipped';
+  durationMs: number;
+  failure?: string;
+}
+
+/** The mini-app's database as it is right now. Never stored. */
+export interface DatabaseTable {
+  name: string;
+  columns: string[];
+  rows: (string | number | null)[][];
+  truncated: boolean;
+}
+
+export interface DatabaseDump {
+  file: string;
+  missing: boolean;
+  tables: DatabaseTable[];
+}
