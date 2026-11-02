@@ -34,3 +34,21 @@ export interface Graph {
   /** Code the extractor could not follow. It is never guessed. */
   unresolved: Record<string, Unresolved[]>;
 }
+
+// Interactions are what a person can do in the app. They are parsed from its
+// source and never stored. A feature is keyed by one.
+
+/** `<file>#<Component>/<Element>[<name>]/<event>`, with file relative to the app's root. */
+export type FeatureKey = string;
+
+export interface Interaction {
+  key: FeatureKey;
+  file: string;
+  line: number;
+  component: string;
+  element: string;
+  name: string;
+  event: string;
+  /** Expressions kept out of the name because they are data, such as `todo.title`. */
+  data: string[];
+}
