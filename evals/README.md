@@ -6,6 +6,7 @@
 |------------|-----------|-----------|-----------|---------|-------------------------------------------|-----------------------------------------------|
 | 1          | 1m51.280s | 1m24.676s | 0m37.994s | Yes     | https://github.com/babel/babel/pull/13928 | Claude Code run without Doppelganger graph    |
 | 2          | 1m09.135s | 0m24.981s | 0m17.852s | Yes     | https://github.com/babel/babel/pull/13928 | Claude Code with access to Doppelganger graph |
+| 3          | 0m56.508s | 0m11.561s | 0m16.389s | Yes     | https://github.com/babel/babel/pull/13928 | Claude Code with access to Doppelganger graph |
 
 
 
