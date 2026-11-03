@@ -1,7 +1,7 @@
 ---
 type: state
 status: active
-updated: 2026-10-26
+updated: 2026-10-28
 ---
 
 # Project State
@@ -50,6 +50,10 @@ Each one becomes a note in [[Decisions]] once it is made.
   locally through the gitignored `target.local.json`, and the committed target stays the toy
   server. On chart.js, 757 of 1,151 processes are in `request` and 366 are still `unreached`.
   [[Extract library entries for chart.js]] is `doing`.
+- **JavaScript libraries** (2026-10-28, not committed): a target with `"js": true` also extracts
+  `.js` and `.jsx` files, for grommet (`doppelganger_util/extractor/src/extract.ts`). grommet
+  gives 1,049 processes, 996 calls and 3,200 unresolved, but only 1 entry: its `export *`
+  re-exports resolve to the hand-written `.d.ts` files, not the `.js` code.
 - **Next:** [[Define the feature annotation format]], then the Workstation tab, which is not
   designed yet.
 

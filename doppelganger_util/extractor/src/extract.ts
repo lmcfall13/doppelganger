@@ -25,6 +25,8 @@ export interface ExtractOptions {
   packages: string[];
   /** For a library: the files whose exports are its public API, relative to root. */
   api?: string[];
+  /** For a JavaScript library: extract its .js and .jsx files too. */
+  js?: boolean;
 }
 
 export function extract(options: ExtractOptions): Graph {
@@ -42,7 +44,7 @@ export function extract(options: ExtractOptions): Graph {
   };
 
   for (const pkg of options.packages) {
-    const found = new PackageExtractor(appRoot, pkg, ids, api).run();
+    const found = new PackageExtractor(appRoot, pkg, ids, api, options.js ?? false).run();
     for (const file of found.apiFiles) apiFound.add(file);
     for (const proc of found.procs) {
       const node: GraphNode = {
@@ -120,8 +122,21 @@ class PackageExtractor {
     private readonly pkg: string,
     private readonly ids: Set<string>,
     private readonly api: Set<string>,
+    js: boolean,
   ) {
-    const project = new Project({ tsConfigFilePath: path.join(appRoot, pkg, 'tsconfig.json') });
+    const project = new Project({
+      tsConfigFilePath: path.join(appRoot, pkg, 'tsconfig.json'),
+      compilerOptions: js ? { allowJs: true } : {},
+    });
+    if (js) {
+      // A JS library with hand-written .d.ts files beside its .js: TypeScript loads the
+      // .d.ts and drops the .js, so add the implementations explicitly, without the
+      // tests and stories its tsconfig would leave out.
+      project.addSourceFilesAtPaths(path.join(appRoot, pkg, 'src/**/*.{js,jsx}'));
+      for (const sf of project.getSourceFiles()) {
+        if (/__tests__|\.stories\./.test(sf.getFilePath())) project.removeSourceFile(sf);
+      }
+    }
     this.checker = project.getTypeChecker().compilerObject;
     const src = path.join(appRoot, pkg, 'src');
     this.files = project

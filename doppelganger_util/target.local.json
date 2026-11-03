@@ -1,1 +1,1 @@
-{ "root": "chart.js", "packages": ["."], "api": ["src/index.ts"] }
+{ "root": "grommet", "packages": ["."], "api": ["src/js/index.js"], "js": true }
