@@ -1,4 +1,14 @@
 # Evaluations for Doppelganger code-to-graph util
+
+## Results:
+
+| Run Number | Real Time | User Time | Sys Time  | Passed? | Github Repo Link                          | Notes                                         |
+|------------|-----------|-----------|-----------|---------|-------------------------------------------|-----------------------------------------------|
+| 1          | 1m51.280s | 1m24.676s | 0m37.994s | Yes     | https://github.com/babel/babel/pull/13928 | Claude Code run without Doppelganger graph    |
+| 2          | 1m09.135s | 0m24.981s | 0m17.852s | Yes     | https://github.com/babel/babel/pull/13928 | Claude Code with access to Doppelganger graph |
+
+
+
 ### Big picture: replicate swe-bench setup on personal account on stanford farmshare. Run all SWE-bench-multilingual test cases with javascript/typescript
 
 ## Initial setup
@@ -9,7 +19,7 @@ Enter your password, complete Duo Mobile verification
 Create a venv and activate it. From inside the venv:
 install python packages 
 <code> pip install swebench </code>
-<code> pip install datasets <s/code>
+<code> pip install datasets </code>
 
 ### Set up farmshare modules
 <code> ml apptainer </code>
@@ -79,14 +89,6 @@ Run the tests again:
 
 ## Trial run 3: Use an open source model without Doppelganger graph
 ## Trial run 4: Use an open source model with Doppelganger graph
-
-## Results:
-
-| Run Number | Real Time  | User Time  |  Sys Time  |  Passed?   |
-|------------|------------|------------|------------|------------|
-| 1          | 1m51.280s  | 1m24.676s  | 0m37.994s  |    Yes     | 
-| 2          | 1m09.135s  | 0m24.981s  | 0m17.852s  |    Yes     |
-
 
 ## Miscellaneous Commands
 
