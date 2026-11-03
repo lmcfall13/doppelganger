@@ -1,47 +1,50 @@
-# Process to set up evaluations
-## Big picture: replicate swe-bench setup on personal account on stanford farmshare. Run all SWE-bench-multilingual test cases with javascript/typescript (generally not possible to separate them).
+# Evaluations for Doppelganger code-to-graph util
+### Big picture: replicate swe-bench setup on personal account on stanford farmshare. Run all SWE-bench-multilingual test cases with javascript/typescript
 
 ## Initial setup
-Login to farmshare. From a terminal type <ssh sunetID@login.farmshare.stanford.edu>
+Login to farmshare. From a terminal type <code> ssh sunetID@login.farmshare.stanford.edu </code>
 Enter your password, complete Duo Mobile verification
 
-### Set up initial modules - apptainer, tmux
-pip install the swebench modules
-pull down apptainer
+### Set up local software
+Create a venv and activate it. From inside the venv:
+install python packages 
+<code> pip install swebench </code>
+<code> pip install datasets <s/code>
 
-TODO - list out appropriate git repos for the test cases we want to look at
+### Set up farmshare modules
+<code> ml apptainer </code>
+<code> ml claude-code </code>
 
-### Set up and activate python venv
 
-
-Sample Issue: https://github.com/babel/babel/pull/13928
 ## Trial run number 1: Use Claude code without Doppelganger to generate patches
-Run pull_file.py to pull down the test case from github
+### Sample Issue: https://github.com/babel/babel/pull/13928
+
+Run <file> pull_file.py </file> to pull down the test case from github
 
 Run a baseline test measuring if the code passes the eval (it should fail): 
-apptainer exec --writable instance_dir/ bash /eval.sh > test_output.log 2>&1
 
-Check if you pass the SWE-Bench cases: python3 test_results.py --> should say Overall resolved: False
+<code> apptainer exec --writable instance_dir/ bash /eval.sh > test_output.log 2>&1 </code>
+
+Check if you pass the SWE-Bench cases: <code> python3 test_results.py </code> --> should say Overall resolved: False 
 
 Go to Claude code, and tell it to write a patch for the code. Paste in the bug description from the PR.
 
 Once the patch is generated, make a note of where it's stored. Now move that patch into instance_dir
-(NOT into instance_dir/testbed)
 
 To add the patch to the repo: 
-apptainer exec --writable instance_dir/ bash -c "cd /testbed && git apply -v /<patch name>.patch"
+<code> apptainer exec --writable instance_dir/ bash -c "cd /testbed && git apply -v /<patch name>.patch" </code>
 
 Run the tests again:
-apptainer exec --writable instance_dir/ bash /eval.sh > test_output.log 2>&1
-python3 test_results.py --> should say Overall resolved: False
+
+<code> apptainer exec --writable instance_dir/ bash /eval.sh > test_output.log 2>&1 </code> 
+
+<code> python3 test_results.py --> should say Overall resolved: False </code>
 
 To reset the git to what you pulled originally:
 apptainer exec --writable instance_dir/ bash -c "cd /testbed && git checkout -- . && git clean -fd --exclude=node_modules"
 
 Double-check it worked:
 apptainer exec --writable instance_dir/ bash -c "cd /testbed && git status"
-
-
 
 
 Miscellaneous:
@@ -54,8 +57,38 @@ put the patch in the instance_dir/testbed; then run this command: apptainer exec
 
 
 ## Trial run number 2: Use Claude code with Doppelganger to generate patches
-## Trial run 3: Use an open source model without
-## Trial run 4: Use an open source model with
+Clean the repo
+
+To reset the git to what you pulled originally:
+<code> apptainer exec --writable instance_dir/ bash -c "cd /testbed && git checkout -- . && git clean -fd --exclude=node_modules" </code> 
+
+Double-check it worked:
+<code> apptainer exec --writable instance_dir/ bash -c "cd /testbed && git status" </code> 
+
+Now, run this command:
+<code>
+time claude -p "Look at my codebase in instance_dir. I want you to fix the issue described in scripts/problem_statement.txt. Don't use any outside resources or the internet for this. Just look at what you can see from the codebase. Before you look at the codebase, look at scripts/babbel_graph1.json. This graph has a representation of the codebase. Try to use the graph to influence where you look to place your patch. Make a patch and call it claude_run4.patch, then add the patch to the scripts directory" --dangerously-skip-permissions
+</code>
+
+Run the tests again:
+
+<code> apptainer exec --writable instance_dir/ bash /eval.sh > test_output.log 2>&1 </code> 
+
+<code> python3 test_results.py  </code> --> should say Overall resolved: True
+
+
+## Trial run 3: Use an open source model without Doppelganger graph
+## Trial run 4: Use an open source model with Doppelganger graph
+
+## Results:
+
+| Run Number | Real Time  | User Time  |  Sys Time  |  Passed?   |
+|------------|------------|------------|------------|------------|
+| 1          | 1m51.280s  | 1m24.676s  | 0m37.994s  |    Yes     | 
+| 2          | 1m09.135s  | 0m24.981s  | 0m17.852s  |    Yes     |
+
+
+## Miscellaneous Commands
 
 ### Command to remove the patch from the test code:
 apptainer exec --writable instance_dir/ bash -c "cd /testbed && git apply -R -v /gold.patch"
