@@ -1,12 +1,14 @@
-import request from 'supertest';
-import { describe, expect, it } from 'vitest';
-import { freshApp, loginAs } from './helpers';
+import { integrationTest } from './spec';
 
-describe('todo routes', () => {
-  it('T002 rejects a todo with an empty title', async () => {
-    const app = freshApp();
-    const { auth } = await loginAs(app, 'luke');
-    const res = await request(app).post('/todos').set('Authorization', auth).send({ title: '  ' });
-    expect(res.status).toBe(400);
-  });
+integrationTest({
+  id: 'T002',
+  name: 'Rejects a todo with an empty title',
+  given: { users: ['luke'] },
+  steps: [
+    {
+      as: 'luke',
+      request: { method: 'POST', path: '/todos', body: { title: '  ' } },
+      expect: { status: 400, body: { error: 'title is required' } },
+    },
+  ],
 });
