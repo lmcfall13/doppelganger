@@ -11,6 +11,7 @@ const feature = (patch: Partial<FeatureView> = {}): FeatureView => ({
   description: '',
   routes: [],
   unresolved: [],
+  tables: [],
   tests: ['T001', 'T002'],
   layout: {},
   ...patch,

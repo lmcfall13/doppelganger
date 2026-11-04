@@ -99,6 +99,8 @@ export interface FeatureView extends Feature {
   handler: string | null;
   /** The interactions that run it, such as a button and the Enter key. Empty when stale. */
   triggers: Interaction[];
+  /** The database tables its subgraph touches. Computed each time, never stored. */
+  tables: string[];
 }
 
 // Tests belong to the mini-app. These describe what Doppelganger reads from them.

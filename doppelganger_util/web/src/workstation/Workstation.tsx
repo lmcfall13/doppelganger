@@ -260,7 +260,7 @@ function WorkstationView({ graph, layout, onCloseDock }: WorkstationProps) {
               onRun={(id) => void runTests([id])}
             />
           ) : (
-            <DatabaseTab />
+            <DatabaseTab key={featureKey ?? 'all'} tables={feature ? feature.tables : null} />
           )}
         </Dock>
       </section>

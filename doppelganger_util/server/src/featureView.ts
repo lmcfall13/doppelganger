@@ -1,11 +1,18 @@
-import type { Feature, FeatureFile, FeatureKey, FeatureView, Interaction, InteractionRoutes, RouteProblem } from '@doppelganger/extractor/schema';
+import { featureSubgraph } from '@doppelganger/extractor/queries';
+import type { Feature, FeatureFile, FeatureKey, FeatureView, Graph, Interaction, InteractionRoutes, RouteProblem } from '@doppelganger/extractor/schema';
 import { emptyFeature, type FeatureStore } from './featureStore';
 
 /**
  * Merges what the source says today with what is saved. Interactions that run the
  * same named function become one feature. A saved record is never dropped.
  */
-export function buildFeatureView(interactions: InteractionRoutes[], file: FeatureFile): FeatureView[] {
+/** What a feature's tables are worked out from: the graph, and the tables each of its functions touches. */
+export interface TableContext {
+  graph: Graph;
+  tables: Record<string, string[]>;
+}
+
+export function buildFeatureView(interactions: InteractionRoutes[], file: FeatureFile, context?: TableContext): FeatureView[] {
   const groups = new Map<FeatureKey, InteractionRoutes[]>();
   for (const found of interactions) {
     const key = found.handler ?? found.key;
@@ -15,6 +22,7 @@ export function buildFeatureView(interactions: InteractionRoutes[], file: Featur
   return keys.sort(byText).map((key) => {
     const triggers = [...(groups.get(key) ?? [])].sort((a, b) => byText(a.key, b.key));
     const saved = { ...emptyFeature(), ...file.features[key] };
+    const routes = [...new Set(triggers.flatMap((trigger) => trigger.routes))].sort(byText);
     return {
       key,
       status: triggers.length === 0 ? 'stale' : file.features[key] ? 'current' : 'new',
@@ -23,10 +31,17 @@ export function buildFeatureView(interactions: InteractionRoutes[], file: Featur
       description: saved.description,
       tests: saved.tests,
       layout: saved.layout,
-      routes: [...new Set(triggers.flatMap((trigger) => trigger.routes))].sort(byText),
+      routes,
       unresolved: distinct(triggers.flatMap((trigger) => trigger.unresolved)),
+      tables: context ? tablesOf(context, routes) : [],
     };
   });
+}
+
+function tablesOf(context: TableContext, routes: string[]): string[] {
+  const tables = new Set<string>();
+  for (const node of featureSubgraph(context.graph, routes)) for (const table of context.tables[node] ?? []) tables.add(table);
+  return [...tables].sort(byText);
 }
 
 function interactionOf(found: InteractionRoutes): Interaction {
@@ -57,16 +72,19 @@ export interface FeatureService {
 
 export function createFeatureService(options: {
   interactions: () => InteractionRoutes[];
+  /** The graph and each function's tables, read again on every refresh. */
+  context?: () => TableContext;
   store: FeatureStore;
   log?: (message: string) => void;
 }): FeatureService {
   const log = options.log ?? console.log;
   const listeners = new Set<(json: string) => void>();
   let interactions: InteractionRoutes[] = [];
+  let context: TableContext | undefined;
   let text = '';
 
   function view() {
-    return buildFeatureView(interactions, options.store.read());
+    return buildFeatureView(interactions, options.store.read(), context);
   }
 
   function publish() {
@@ -83,6 +101,7 @@ export function createFeatureService(options: {
     refresh() {
       try {
         interactions = options.interactions();
+        context = options.context?.();
       } catch (error) {
         // Mid-edit code can fail to parse. Keep the last good list.
         log(`could not read the app's interactions: ${error instanceof Error ? error.message : error}`);

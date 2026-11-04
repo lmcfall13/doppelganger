@@ -3,7 +3,7 @@ import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import type { InteractionRoutes } from '@doppelganger/extractor/schema';
+import type { Graph, GraphNode, InteractionRoutes } from '@doppelganger/extractor/schema';
 import { createApi } from '../src/api';
 import { createFeatureStore } from '../src/featureStore';
 import { buildFeatureView, createFeatureService } from '../src/featureView';
@@ -101,6 +101,22 @@ describe('the feature view', () => {
     ]);
     expect(Object.keys(view[0].triggers[0]).sort()).toEqual(['component', 'data', 'element', 'event', 'file', 'key', 'line', 'name']);
     expect(view[1]).toMatchObject({ status: 'new', handler: null });
+  });
+
+  it("works out a feature's tables from the functions in its subgraph", () => {
+    const node = (entry?: string): GraphNode => ({ package: 'server', file: 'a', lines: [1, 2], owner: null, role: entry ? 'handler' : 'plain', phase: 'request', ...(entry ? { entry } : {}) });
+    const graph: Graph = {
+      root: 'app',
+      packages: ['server'],
+      nodes: { list: node('GET /todos'), owner: node(), read: node(), unrelated: node() },
+      calls: { list: ['owner'], owner: ['read'] },
+      next: {},
+      unresolved: {},
+    };
+    const tables = { read: ['todos'], owner: ['users'], unrelated: ['secrets'] };
+    const view = buildFeatureView([interaction('a', ['GET /todos']), interaction('b')], { features: {} }, { graph, tables });
+    expect(view[0].tables).toEqual(['todos', 'users']);
+    expect(view[1].tables).toEqual([]);
   });
 
   it('computes routes from the source, and never reads or writes them in the file', () => {

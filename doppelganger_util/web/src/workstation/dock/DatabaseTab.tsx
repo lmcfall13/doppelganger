@@ -3,10 +3,16 @@ import type { DatabaseDump } from '@doppelganger/extractor/schema';
 
 const REFRESH_MS = 2000;
 
+interface Props {
+  /** The selected feature's tables, or null to show every table. */
+  tables: string[] | null;
+}
+
 /** The mini-app's database as it is right now, read-only. Mounted only while this tab is open. */
-export function DatabaseTab() {
+export function DatabaseTab({ tables }: Props) {
   const [dump, setDump] = useState<DatabaseDump | null>(null);
   const [failed, setFailed] = useState(false);
+  const [showAll, setShowAll] = useState(false);
 
   useEffect(() => {
     let alive = true;
@@ -36,10 +42,26 @@ export function DatabaseTab() {
   if (!dump) return <Empty title="Reading the database" />;
   if (dump.missing) return <Empty title="The app has no database yet" text="It's created when the app's server first starts." />;
 
+  const filtered = tables !== null && !showAll;
+  const shown = filtered ? dump.tables.filter((table) => tables.includes(table.name)) : dump.tables;
+
   return (
     <div className="ws-db">
       {failed && <p className="ws-test-warning">Could not refresh. This may be out of date.</p>}
-      {dump.tables.map((table) => (
+      {tables !== null && (
+        <div className="ws-db-scope">
+          <span className="ws-muted">
+            {tables.length === 0
+              ? 'This feature touches no tables.'
+              : `This feature touches ${tables.join(' and ')}.`}
+          </span>
+          <label className="ws-switch">
+            <input type="checkbox" checked={showAll} onChange={(event) => setShowAll(event.target.checked)} />
+            Show all tables
+          </label>
+        </div>
+      )}
+      {shown.map((table) => (
         <section key={table.name} className="ws-db-table">
           <h4>
             {table.name} <span className="ws-muted">{table.rows.length} {table.rows.length === 1 ? 'row' : 'rows'}{table.truncated ? ', first 200 shown' : ''}</span>

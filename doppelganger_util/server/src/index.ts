@@ -4,6 +4,7 @@ import {
   featuresFile,
   findNumberedTests,
   findRoutes,
+  findTables,
   graphFile,
   miniApp,
   repoRoot,
@@ -48,6 +49,7 @@ function currentGraph(): Graph {
 console.log("reading the app's interactions and their routes...");
 const features = createFeatureService({
   interactions: () => findRoutes({ repoRoot, root: miniApp.root, client: miniApp.client, graph: currentGraph() }),
+  context: () => ({ graph: currentGraph(), tables: findTables({ repoRoot, root: target.root, packages: target.packages, graph: currentGraph() }) }),
   store: createFeatureStore(featuresFile),
 });
 watchFolders([clientDir], () => features.refresh());

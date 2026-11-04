@@ -2077,3 +2077,11 @@ to {
 .ws-root .ws-db th {
   font-weight: 600;
 }
+
+.ws-root .ws-db-scope {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 13px;
+}
