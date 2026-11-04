@@ -65,5 +65,16 @@ page and the app are on different origins there.
 | `POST /api/tests/run` | Run some by number, with `{ "ids": ["T001"] }`. Results are returned, not stored |
 | `GET /api/database` | The mini-app's database, read-only |
 
-A test joins in when its name starts with a permanent number: `it('T002 rejects a todo ...')`. Tests
-build their own in-memory database, so running them never touches `todo.sqlite`.
+## Tests
+
+Every mini-app test is written through `examples/todo-app/server/test/spec.ts`, with a header that states
+its data. The header is what runs, and Doppelgänger reads it to show the test's data in the Tests tab.
+
+- `integrationTest({ id, name, given, steps })`: requests sent to the API in order. `given` lists users
+  (and their todos) created first; each step has a `request` and the `expect`ed status and body. Only
+  the body fields listed must match. `{tokens.alice}` and `{steps.0.body.id}` fill in earlier values.
+- `unitTest({ id, name, call, input, expect })`: one function called with fixed input.
+- Either can add `check` for anything the header can't say as data.
+
+`id` is a permanent number such as `T002`. A bare `it('T003 ...')` still runs but is flagged as having no
+header. Every test builds its own in-memory database, so running tests never touches `todo.sqlite`.

@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { FeatureView } from '@doppelganger/extractor/schema';
+import type { TestInfo } from '@doppelganger/extractor/schema';
 import { featureFacts, featureLabel } from '../../src/workstation/labels';
+import { groupTests, stepActual } from '../../src/workstation/types';
 
 const feature = (patch: Partial<FeatureView> = {}): FeatureView => ({
   key: 'm/A.tsx#A/Button[Go]/onPress',
@@ -62,5 +64,25 @@ describe('the card under the phone', () => {
   it("shows a feature that doesn't reach the server with no routes or tables", () => {
     const facts = featureFacts(feature({ description: 'Open stats', routes: [], tables: [], tests: ['T008', 'T009'] }));
     expect(facts).toMatchObject({ routes: [], tables: [], tests: 2 });
+  });
+});
+
+describe('tests by kind', () => {
+  const test = (id: string, kind: TestInfo['kind']): TestInfo => ({ id, name: id, package: 'server', file: 'f', line: 1, kind, spec: null, problems: [] });
+
+  it('puts integration tests first, then unit tests, then any without a header', () => {
+    const groups = groupTests([test('T003', 'unstructured'), test('T001', 'unit'), test('T002', 'integration'), test('T004', 'integration')]);
+    expect(groups.map((group) => [group.kind, group.tests.map((item) => item.id)])).toEqual([
+      ['integration', ['T002', 'T004']],
+      ['unit', ['T001']],
+      ['unstructured', ['T003']],
+    ]);
+  });
+
+  it("reads what a run's step returned, and nothing for a step it never reached", () => {
+    const result = { id: 'T001', status: 'failed' as const, durationMs: 1, actual: [{ status: 200, body: { ok: true } }] };
+    expect(stepActual(result, 0)).toEqual({ status: 200, body: { ok: true } });
+    expect(stepActual(result, 1)).toBeUndefined();
+    expect(stepActual(undefined, 0)).toBeUndefined();
   });
 });

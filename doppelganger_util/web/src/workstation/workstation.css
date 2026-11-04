@@ -2256,3 +2256,70 @@ to {
   display: flex;
   gap: 6px;
 }
+
+/* A test's header, opened under its row */
+.ws-root .ws-tn-toggle {
+  display: block;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.ws-root .ws-tchev {
+  display: inline-block;
+  width: 14px;
+  color: var(--ws-ink-3, #86868b);
+}
+.ws-root .ws-tdetail {
+  margin: 0 12px 10px 48px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--ws-surface-3, #f2f2f4);
+  font-size: 12.5px;
+}
+.ws-root .ws-tdetail p {
+  margin: 0 0 6px;
+}
+.ws-root .ws-tsteps {
+  width: 100%;
+  border-collapse: collapse;
+}
+.ws-root .ws-tsteps th {
+  text-align: left;
+  font-weight: 600;
+  color: var(--ws-ink-3, #86868b);
+  padding: 2px 8px 4px 0;
+}
+.ws-root .ws-tsteps td {
+  vertical-align: top;
+  padding: 4px 8px 4px 0;
+  border-top: 1px solid var(--ws-line, rgba(127, 127, 127, 0.2));
+}
+.ws-root .ws-tsteps td b {
+  margin-right: 6px;
+}
+.ws-root .ws-json {
+  display: block;
+  margin-top: 2px;
+  white-space: pre-wrap;
+  word-break: break-word;
+  font-size: 11.5px;
+}
+.ws-root .ws-tunit {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 4px 12px;
+  margin: 0 0 6px;
+}
+.ws-root .ws-tunit dt {
+  color: var(--ws-ink-3, #86868b);
+}
+.ws-root .ws-tunit dd {
+  margin: 0;
+}
+.ws-root .ws-tproblem {
+  color: var(--ws-bad, #c62828);
+}
