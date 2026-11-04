@@ -4,8 +4,11 @@ The Doppelgänger tool: the interface a person and an agent use to work on the m
 (`examples/todo-app`). It keeps three things separate:
 
 - **The dependency graph:** generated from the mini-app's server code.
-- **Features:** keyed by an interaction, such as pressing the delete button. The route finder reads
-  from the code which routes an interaction can reach, and those give its subgraph. Neither is stored.
+- **Features:** what a person can do in the app. Interactions that run the same named function are one
+  feature, keyed by that function (the Log in button and Enter in the username field are both
+  `LoginScreen.submit`); an interaction with an inline handler is a feature on its own. The route finder
+  reads from the code which routes a feature can reach, and those give its subgraph and the database
+  tables it touches. None of that is stored.
 - **Data:** characterized by the mini-app's own tests and stored in its own database. Doppelgänger
   reads and runs them, and never holds them.
 
@@ -15,7 +18,7 @@ The Doppelgänger tool: the interface a person and an agent use to work on the m
 | `server/` | Serves the page and the API on `http://localhost:4000`, and starts the mini-app |
 | `web/` | The page: Stack Overview and Workstation |
 | `graph.json` | The toy server's process graph. Committed, and checked by a test |
-| `features.json` | One record per interaction: description, test numbers and layout |
+| `features.json` | One record per feature: description, test numbers and layout |
 
 What the graph contains: `vault/Specs/Graph and Feature Spec.md`. Why it is built this way:
 decisions 0012–0014 in `vault/Decisions/`.
@@ -32,7 +35,10 @@ npm run dg:typecheck   # all three packages
 ```
 
 `npm run dg` also starts the mini-app's server on port 3000 and its Expo web client on port 8081,
-and stops them when you press Ctrl+C. Set `DG_NO_APP=1` to start only Doppelgänger. If a server is
+and stops them when you press Ctrl+C. The page serves the app from its own port under
+`http://localhost:4000/app/`, so it can look inside it: hold Alt (Option on a Mac), or switch on
+Inspect, and click anything in the app to see its actions and open their feature. The page's own
+files live under `/__dg/`; every other path goes to the app. Set `DG_NO_APP=1` to start only Doppelgänger. If a server is
 force-killed, the mini-app can be left running: the next start finds it on its port and reuses it.
 
 The server re-extracts within about a second of a change to `examples/todo-app/server/`, rewrites
@@ -45,13 +51,14 @@ The route finder reads requests written as `request('METHOD', path)`. A request 
 as a direct `fetch`, is reported as unresolved and never guessed.
 
 Working on the page itself? Run `npm run dg:server` and `npm run dg:web` in two terminals, and open
-`http://localhost:4001` for hot reload.
+`http://localhost:4001` for hot reload. Inspecting the app works only on port 4000, because the dev
+page and the app are on different origins there.
 
 ## The API
 
 | Request | What it does |
 |---|---|
-| `GET /api/features` | Every feature, marked `current`, `new` or `stale` |
+| `GET /api/features` | Every feature, marked `current`, `new` or `stale`, with its triggers, routes and tables |
 | `PATCH /api/features/:key` | Change a feature's description, tests or layout |
 | `GET /api/tests` | The mini-app's numbered tests |
 | `POST /api/tests/run` | Run some by number, with `{ "ids": ["T001"] }`. Results are returned, not stored |

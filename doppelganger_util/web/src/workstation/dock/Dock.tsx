@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import type { FeatureView } from '@doppelganger/extractor/schema';
 import { Icon } from '../icons';
-import { featureLabel } from '../labels';
+import { plainEvent } from '../inspect';
 import type { DockTab } from '../types';
 
 interface Props {
@@ -21,6 +21,11 @@ const TABS: { id: DockTab; label: string }[] = [
   { id: 'tests', label: 'Tests' },
   { id: 'database', label: 'Database' },
 ];
+
+/** What runs the feature, such as "Log in · press, Username · submit with Enter". */
+function triggerLine(feature: FeatureView): string {
+  return feature.triggers.map((trigger) => `${trigger.name} · ${plainEvent(trigger.event)}`).join(', ');
+}
 
 /** Why a selected feature lights up nothing on the graph, if it doesn't. */
 function featureNote(feature: FeatureView): string {
@@ -46,10 +51,11 @@ export function Dock({ tab, onTab, feature, testCount, busy, canRun, onRunAll, o
         </div>
         <div className="ws-dock-ctx">
           {feature ? (
-            <>
-              <b>{featureLabel(feature)}</b>
+            <div className="ws-dock-feature">
+              <b className={feature.description ? undefined : 'ws-muted'}>{feature.description || 'No description yet'}</b>
+              {feature.triggers.length > 0 && <span className="ws-desc">{triggerLine(feature)}</span>}
               <span className="ws-desc">{featureNote(feature) || feature.routes.join(', ')}</span>
-            </>
+            </div>
           ) : (
             <span className="ws-desc">All features</span>
           )}
