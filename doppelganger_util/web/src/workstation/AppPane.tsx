@@ -1,16 +1,46 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import type { FeatureView, Interaction } from '@doppelganger/extractor/schema';
+import { ActionPicker } from './ActionPicker';
+import { matchObjects, readChain, type InspectedObject } from './inspect';
 import { PhoneFrame } from './phone/PhoneFrame';
 
 // The real todo app. The graph server serves it from its own port under /app/, so
 // the page can look inside it. The dev page on port 4001 can only reach it from
-// another origin.
+// another origin, so inspecting works only with `npm run dg`.
 const SAME_ORIGIN = !import.meta.env.DEV;
 const APP_URL = SAME_ORIGIN ? '/app/' : 'http://localhost:4000/app/';
 const CHECK_EVERY_MS = 3000;
 
-export function AppPane() {
+// Every event a click is made of. While inspecting, the app gets none of them.
+const SWALLOWED = ['pointerdown', 'pointerup', 'mousedown', 'mouseup', 'click', 'dblclick', 'touchstart', 'touchend', 'contextmenu'];
+
+interface Props {
+  interactions: Interaction[];
+  featureOf: (interactionKey: string) => FeatureView | undefined;
+  onPick: (featureKey: string) => void;
+}
+
+interface Box {
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+}
+
+export function AppPane({ interactions, featureOf, onPick }: Props) {
   const [answering, setAnswering] = useState(false);
   const [reloads, setReloads] = useState(0);
+  const [sticky, setSticky] = useState(false);
+  const [box, setBox] = useState<Box | null>(null);
+  const [picker, setPicker] = useState<{ x: number; y: number; objects: InspectedObject[] } | null>(null);
+  const [canInspect, setCanInspect] = useState(false);
+  const frameRef = useRef<HTMLIFrameElement>(null);
+
+  // The listeners live in the frame and outlast renders, so they read these through refs.
+  const stickyRef = useRef(sticky);
+  stickyRef.current = sticky;
+  const interactionsRef = useRef(interactions);
+  interactionsRef.current = interactions;
 
   // A frame can't report that its page failed to load, so ask first.
   useEffect(() => {
@@ -29,19 +59,121 @@ export function AppPane() {
     };
   }, [answering]);
 
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setPicker(null);
+    };
+    addEventListener('keydown', onKey);
+    return () => removeEventListener('keydown', onKey);
+  }, []);
+
+  const detach = useRef<() => void>(() => {});
+  useEffect(() => () => detach.current(), []);
+
+  // Runs on every load of the frame, including the app's own reloads.
+  const attach = useCallback(() => {
+    detach.current();
+    const doc = SAME_ORIGIN ? frameRef.current?.contentDocument : null;
+    if (!doc) {
+      setCanInspect(false);
+      return;
+    }
+    setCanInspect(true);
+    const inspecting = (event: MouseEvent | PointerEvent | TouchEvent) => stickyRef.current || event.altKey;
+
+    const swallow = (event: Event) => {
+      if (!inspecting(event as MouseEvent)) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      // Opened on release, not click: browsers send no click to a disabled button, but they do send pointer events.
+      if (event.type !== 'pointerup') return;
+      const mouse = event as MouseEvent;
+      const target = mouse.target instanceof doc.defaultView!.Element ? (mouse.target as Element) : null;
+      setPicker({
+        x: mouse.clientX,
+        y: mouse.clientY,
+        objects: target ? matchObjects(readChain(target), interactionsRef.current) : [],
+      });
+    };
+
+    const hover = (event: MouseEvent) => {
+      if (!inspecting(event)) return setBox(null);
+      const target = event.target instanceof doc.defaultView!.Element ? (event.target as Element) : null;
+      let element = target;
+      while (element && matchObjects(readChain(element), interactionsRef.current).length === 0) element = element.parentElement;
+      if (!element) return setBox(null);
+      const rect = element.getBoundingClientRect();
+      setBox({ left: rect.left, top: rect.top, width: rect.width, height: rect.height });
+    };
+
+    const keys = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setPicker(null);
+      if (event.key === 'Alt' && event.type === 'keyup') setBox(null);
+    };
+
+    for (const type of SWALLOWED) doc.addEventListener(type, swallow, true);
+    doc.addEventListener('mousemove', hover, true);
+    doc.addEventListener('keydown', keys, true);
+    doc.addEventListener('keyup', keys, true);
+    detach.current = () => {
+      for (const type of SWALLOWED) doc.removeEventListener(type, swallow, true);
+      doc.removeEventListener('mousemove', hover, true);
+      doc.removeEventListener('keydown', keys, true);
+      doc.removeEventListener('keyup', keys, true);
+    };
+  }, []);
+
   return (
     <aside className="ws-app-pane ws-card">
       <div className="ws-pane-head">
         <div>
           <div className="ws-eyebrow">Live preview</div>
           <h2>Your app, running</h2>
-          <p>The real todo app, on its real database.</p>
+          <p>
+            {canInspect
+              ? 'Hold Alt (⌥ on a Mac) and click anything to see what can be done to it.'
+              : SAME_ORIGIN
+                ? 'The real todo app, on its real database.'
+                : 'Inspecting works on the page served by npm run dg, on port 4000.'}
+          </p>
         </div>
+        {canInspect && (
+          <button
+            type="button"
+            className={`ws-btn ws-sm${sticky ? ' ws-primary' : ''}`}
+            aria-pressed={sticky}
+            onClick={() => {
+              setSticky((on) => !on);
+              setBox(null);
+            }}
+          >
+            Inspect
+          </button>
+        )}
       </div>
 
       <PhoneFrame>
         {answering ? (
-          <iframe key={reloads} className="ws-app-frame" src={APP_URL} title="The todo app" />
+          <>
+            <iframe ref={frameRef} key={reloads} className="ws-app-frame" src={APP_URL} title="The todo app" onLoad={attach} />
+            <div className={`ws-app-overlay${sticky ? ' ws-inspecting' : ''}`}>
+              {box && <div className="ws-inspect-box" style={box} />}
+              {picker && (
+                <ActionPicker
+                  x={picker.x}
+                  y={picker.y}
+                  objects={picker.objects}
+                  featureOf={featureOf}
+                  onPick={(key) => {
+                    setPicker(null);
+                    setBox(null);
+                    onPick(key);
+                  }}
+                  onClose={() => setPicker(null)}
+                />
+              )}
+            </div>
+          </>
         ) : (
           <div className="ws-app-waiting">
             <strong>Starting the app</strong>

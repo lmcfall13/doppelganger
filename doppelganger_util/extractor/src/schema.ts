@@ -53,6 +53,8 @@ export interface Interaction {
   component: string;
   element: string;
   name: string;
+  /** Where the name came from: a naming attribute, the element's text, its handler, or its position. */
+  nameFrom: 'label' | 'text' | 'handler' | 'position';
   event: string;
   /** Expressions kept out of the name because they are data, such as `todo.title`. */
   data: string[];

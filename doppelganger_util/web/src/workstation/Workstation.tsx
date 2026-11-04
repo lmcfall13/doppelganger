@@ -129,6 +129,25 @@ function WorkstationView({ graph, layout, onCloseDock }: WorkstationProps) {
     };
   }, []);
 
+  /** Opens a feature, as picking an action in the app or a feature in the Inspector does. */
+  const openFeature = useCallback(
+    (key: FeatureKey) => {
+      setSelectedNode(null);
+      setFeatureKey(key);
+      fit([...(subgraphs.get(key) ?? [])]);
+    },
+    [subgraphs, fit],
+  );
+
+  // Every interaction in the app, and the feature each belongs to, for inspecting the app.
+  const interactions = useMemo(() => features.flatMap((item) => item.triggers), [features]);
+  const featureByTrigger = useMemo(() => {
+    const out = new Map<string, (typeof features)[number]>();
+    for (const item of features) for (const trigger of item.triggers) out.set(trigger.key, item);
+    return out;
+  }, [features]);
+  const featureOf = useCallback((interactionKey: string) => featureByTrigger.get(interactionKey), [featureByTrigger]);
+
   const selectFeature = useCallback(
     (key: FeatureKey) => {
       setSelectedNode(null);
@@ -193,7 +212,7 @@ function WorkstationView({ graph, layout, onCloseDock }: WorkstationProps) {
   return (
     <div className={`ws-root${layout.app ? '' : ' ws-no-app'}${layout.graph ? '' : ' ws-no-graph'}${layout.dock ? '' : ' ws-no-dock'}`}>
       <FlowDefs />
-      <AppPane />
+      <AppPane interactions={interactions} featureOf={featureOf} onPick={openFeature} />
 
       <section className="ws-graph-pane" ref={graphPaneRef}>
         <GraphCanvas
@@ -226,11 +245,7 @@ function WorkstationView({ graph, layout, onCloseDock }: WorkstationProps) {
               subgraphs={subgraphs}
               onClose={() => setSelectedNode(null)}
               onOpenNode={setSelectedNode}
-              onOpenFeature={(key) => {
-                setSelectedNode(null);
-                setFeatureKey(key);
-                fit([...(subgraphs.get(key) ?? [])]);
-              }}
+              onOpenFeature={openFeature}
             />
           )}
         </GraphCanvas>

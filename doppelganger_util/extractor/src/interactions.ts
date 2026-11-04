@@ -78,7 +78,7 @@ export function scanInteractions(project: Project, appRoot: string): { interacti
       const position = (positions.get(place) ?? 0) + 1;
       positions.set(place, position);
 
-      const { name, data } = nameOf(owner, attribute, position);
+      const { name, nameFrom, data } = nameOf(owner, attribute, position);
       found.push({
         attribute,
         interaction: {
@@ -88,6 +88,7 @@ export function scanInteractions(project: Project, appRoot: string): { interacti
           component,
           element,
           name,
+          nameFrom,
           event,
           data,
         },
@@ -148,7 +149,7 @@ function componentOf(attribute: JsxAttribute): string {
 }
 
 // The fixed text that names an element. Anything computed goes in `data`.
-function nameOf(element: Element, attribute: JsxAttribute, position: number): { name: string; data: string[] } {
+function nameOf(element: Element, attribute: JsxAttribute, position: number): { name: string; nameFrom: Interaction['nameFrom']; data: string[] } {
   const data: string[] = [];
 
   for (const naming of NAMING_ATTRIBUTES) {
@@ -161,13 +162,13 @@ function nameOf(element: Element, attribute: JsxAttribute, position: number): { 
 
     if (Node.isStringLiteral(value) || Node.isNoSubstitutionTemplateLiteral(value)) {
       const text = value.getLiteralText().trim();
-      if (text) return { name: text, data };
+      if (text) return { name: text, nameFrom: 'label', data };
     } else if (Node.isTemplateExpression(value)) {
       data.push(...value.getTemplateSpans().map((span) => span.getExpression().getText()));
       const text = [value.getHead().getLiteralText(), ...value.getTemplateSpans().map((span) => span.getLiteral().getLiteralText())]
         .join('')
         .trim();
-      if (text) return { name: text, data };
+      if (text) return { name: text, nameFrom: 'label', data };
     } else {
       data.push(value.getText());
     }
@@ -181,12 +182,12 @@ function nameOf(element: Element, attribute: JsxAttribute, position: number): { 
       .map((child) => child.getLiteralText().trim())
       .filter(Boolean)
       .join(' ');
-    if (text) return { name: text, data };
+    if (text) return { name: text, nameFrom: 'text', data };
   }
 
   const initializer = attribute.getInitializer();
   const handler = initializer && Node.isJsxExpression(initializer) ? initializer.getExpression() : undefined;
-  if (handler && Node.isIdentifier(handler)) return { name: handler.getText(), data };
+  if (handler && Node.isIdentifier(handler)) return { name: handler.getText(), nameFrom: 'handler', data };
 
-  return { name: `#${position}`, data };
+  return { name: `#${position}`, nameFrom: 'position', data };
 }

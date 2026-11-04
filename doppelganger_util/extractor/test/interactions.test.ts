@@ -27,6 +27,11 @@ describe('the real todo app', () => {
     expect(lower.map((interaction) => interaction.key)).toEqual(interactions.map((interaction) => interaction.key));
   });
 
+  it('records where each name came from', () => {
+    const from = Object.fromEntries(interactions.map((interaction) => [interaction.name, interaction.nameFrom]));
+    expect(from).toMatchObject({ Delete: 'label', onToggle: 'handler', Add: 'label', 'New todo': 'label', 'Log in': 'label' });
+  });
+
   it("keeps a todo's title out of the delete button's key", () => {
     const remove = interactions.find((interaction) => interaction.name === 'Delete');
     expect(remove?.data).toEqual(['todo.title']);
@@ -53,6 +58,11 @@ describe('the rules', () => {
   it('drops typing and props passed to our own components', () => {
     expect(keys.some((key) => key.includes('onChangeText'))).toBe(false);
     expect(keys.some((key) => key.startsWith('Page/'))).toBe(false);
+  });
+
+  it('records a name from text and from position', () => {
+    expect(interactions.find((interaction) => interaction.name === 'Send')?.nameFrom).toBe('text');
+    expect(interactions.find((interaction) => interaction.name === '#3')?.nameFrom).toBe('position');
   });
 
   it('separates a template label into its fixed name and its data', () => {

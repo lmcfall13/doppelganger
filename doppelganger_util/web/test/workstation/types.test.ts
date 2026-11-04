@@ -7,7 +7,7 @@ const feature = (patch: Partial<FeatureView> = {}): FeatureView => ({
   key: 'm/A.tsx#A/Button[Go]/onPress',
   status: 'current',
   handler: null,
-  triggers: [{ key: 'k', file: 'm/A.tsx', line: 1, component: 'A', element: 'Button', name: 'Go', event: 'onPress', data: [] }],
+  triggers: [{ key: 'k', file: 'm/A.tsx', line: 1, component: 'A', element: 'Button', name: 'Go', nameFrom: 'label', event: 'onPress', data: [] }],
   description: '',
   routes: [],
   unresolved: [],

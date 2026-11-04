@@ -2085,3 +2085,79 @@ to {
   gap: 12px;
   font-size: 13px;
 }
+
+/* Inspecting the app: a box over what would be picked, and the action picker */
+.ws-root .ws-app-overlay {
+  position: absolute;
+  top: 50px;
+  left: 0;
+  width: 100%;
+  height: calc(100% - 72px);
+  pointer-events: none;
+}
+.ws-root .ws-app-overlay.ws-inspecting {
+  outline: 2px dashed rgba(10, 132, 255, 0.45);
+  outline-offset: -2px;
+}
+.ws-root .ws-inspect-box {
+  position: absolute;
+  border: 2px solid #0a84ff;
+  border-radius: 6px;
+  background: rgba(10, 132, 255, 0.1);
+}
+.ws-root .ws-picker-backdrop {
+  position: absolute;
+  inset: 0;
+  pointer-events: auto;
+}
+.ws-root .ws-picker {
+  position: absolute;
+  z-index: 2;
+  min-width: 220px;
+  max-width: 300px;
+  padding: 8px;
+  border-radius: 12px;
+  background: var(--ws-surface, #fff);
+  color: var(--ws-ink, #1d1d1f);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.18);
+  pointer-events: auto;
+  font: 13px/1.4 var(--ws-font, sans-serif);
+}
+.ws-root .ws-picker h4 {
+  margin: 2px 4px 6px;
+  font-size: 13px;
+}
+.ws-root .ws-picker-action {
+  display: grid;
+  grid-template-columns: auto auto;
+  justify-content: start;
+  column-gap: 8px;
+  width: 100%;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.ws-root .ws-picker-action:hover:not(:disabled) {
+  background: rgba(10, 132, 255, 0.1);
+}
+.ws-root .ws-picker-action:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+.ws-root .ws-picker-event {
+  font-weight: 600;
+}
+.ws-root .ws-picker-feature {
+  grid-column: 1 / -1;
+  color: var(--ws-ink-3, #86868b);
+}
+.ws-root .ws-picker-none {
+  margin: 4px;
+}
+.ws-root .ws-pane-head .ws-btn[aria-pressed] {
+  align-self: start;
+}

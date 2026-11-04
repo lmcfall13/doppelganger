@@ -28,6 +28,7 @@ const interaction = (key: string, routes: string[] = [], handler: string | null 
   component: 'A',
   element: 'Button',
   name: 'Go',
+  nameFrom: 'label',
   event: 'onPress',
   data: [],
 });
@@ -99,7 +100,7 @@ describe('the feature view', () => {
       'mobile/src/Login.tsx#Login/Button[Log in]/onPress',
       'mobile/src/Login.tsx#Login/TextInput[Username]/onSubmitEditing',
     ]);
-    expect(Object.keys(view[0].triggers[0]).sort()).toEqual(['component', 'data', 'element', 'event', 'file', 'key', 'line', 'name']);
+    expect(Object.keys(view[0].triggers[0]).sort()).toEqual(['component', 'data', 'element', 'event', 'file', 'key', 'line', 'name', 'nameFrom']);
     expect(view[1]).toMatchObject({ status: 'new', handler: null });
   });
 

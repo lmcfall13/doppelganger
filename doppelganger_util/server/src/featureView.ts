@@ -45,8 +45,8 @@ function tablesOf(context: TableContext, routes: string[]): string[] {
 }
 
 function interactionOf(found: InteractionRoutes): Interaction {
-  const { key, file, line, component, element, name, event, data } = found;
-  return { key, file, line, component, element, name, event, data };
+  const { key, file, line, component, element, name, nameFrom, event, data } = found;
+  return { key, file, line, component, element, name, nameFrom, event, data };
 }
 
 function distinct(problems: RouteProblem[]): RouteProblem[] {
