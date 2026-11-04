@@ -85,7 +85,6 @@ export function App() {
             <Workstation
               graph={graph}
               layout={layout}
-              onCloseDock={isLast('dock') ? undefined : () => toggle('dock')}
             />
           )}
         </main>

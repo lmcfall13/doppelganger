@@ -11,8 +11,6 @@ interface Props {
   busy: boolean;
   canRun: boolean;
   onRunAll: () => void;
-  /** Omitted when the panel is the only pane open. */
-  onClose?: () => void;
   children: ReactNode;
 }
 
@@ -21,7 +19,7 @@ const TABS: { id: DockTab; label: string }[] = [
   { id: 'database', label: 'Database' },
 ];
 
-export function Dock({ tab, onTab, feature, testCount, busy, canRun, onRunAll, onClose, children }: Props) {
+export function Dock({ tab, onTab, feature, testCount, busy, canRun, onRunAll, children }: Props) {
   return (
     <section className="ws-dock ws-card">
       <div className="ws-dock-head">
@@ -48,11 +46,6 @@ export function Dock({ tab, onTab, feature, testCount, busy, canRun, onRunAll, o
             </button>
           )}
         </div>
-        {onClose && (
-          <button type="button" className="ws-dock-close" onClick={onClose} aria-label="Close panel" title="Close panel">
-            <Icon.x />
-          </button>
-        )}
       </div>
       <div className="ws-dock-body">{children}</div>
     </section>

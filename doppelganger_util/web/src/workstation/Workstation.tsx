@@ -23,7 +23,6 @@ export interface WorkstationLayout {
 interface WorkstationProps {
   graph: Graph;
   layout: WorkstationLayout;
-  onCloseDock?: () => void;
 }
 
 export function Workstation(props: WorkstationProps) {
@@ -34,7 +33,7 @@ export function Workstation(props: WorkstationProps) {
   );
 }
 
-function WorkstationView({ graph, layout, onCloseDock }: WorkstationProps) {
+function WorkstationView({ graph, layout }: WorkstationProps) {
   const rf = useReactFlow();
   const features = useFeatures();
 
@@ -258,7 +257,6 @@ function WorkstationView({ graph, layout, onCloseDock }: WorkstationProps) {
           busy={busy}
           canRun={scopedTests.length > 0}
           onRunAll={() => void runTests(scopedTests.map((test) => test.id))}
-          onClose={onCloseDock}
         >
           {dockTab === 'tests' ? (
             <TestsTab
