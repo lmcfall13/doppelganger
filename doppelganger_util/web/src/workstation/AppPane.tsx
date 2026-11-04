@@ -22,6 +22,7 @@ interface Props {
   /** The open feature, shown under the phone. */
   feature?: FeatureView;
   onCloseFeature: () => void;
+  onSaveDescription: (text: string) => Promise<boolean>;
 }
 
 interface Box {
@@ -31,7 +32,7 @@ interface Box {
   height: number;
 }
 
-export function AppPane({ interactions, featureOf, onPick, feature, onCloseFeature }: Props) {
+export function AppPane({ interactions, featureOf, onPick, feature, onCloseFeature, onSaveDescription }: Props) {
   const [answering, setAnswering] = useState(false);
   const [reloads, setReloads] = useState(0);
   const [sticky, setSticky] = useState(false);
@@ -187,7 +188,7 @@ export function AppPane({ interactions, featureOf, onPick, feature, onCloseFeatu
         )}
       </PhoneFrame>
 
-      {feature && <FeatureCard feature={feature} onClose={onCloseFeature} />}
+      {feature && <FeatureCard feature={feature} onClose={onCloseFeature} onSaveDescription={onSaveDescription} />}
     </aside>
   );
 }

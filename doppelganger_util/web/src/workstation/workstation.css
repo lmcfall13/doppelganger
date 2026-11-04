@@ -2230,3 +2230,29 @@ to {
   margin: 8px 0 0;
   color: var(--ws-ink-3, #86868b);
 }
+
+/* Editing a feature's description in place */
+.ws-root .ws-feature-card header .ws-link-btn {
+  flex: none;
+  margin-left: auto;
+}
+.ws-root .ws-description-editor {
+  display: grid;
+  gap: 6px;
+  flex: 1;
+  min-width: 0;
+}
+.ws-root .ws-description-editor textarea {
+  width: 100%;
+  box-sizing: border-box;
+  resize: vertical;
+  padding: 6px 8px;
+  border: 1px solid var(--ws-line, rgba(0, 0, 0, 0.15));
+  border-radius: 8px;
+  font: inherit;
+  font-size: 14px;
+}
+.ws-root .ws-description-actions {
+  display: flex;
+  gap: 6px;
+}

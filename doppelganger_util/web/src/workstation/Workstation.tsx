@@ -56,6 +56,31 @@ function WorkstationView({ graph, layout }: WorkstationProps) {
     return () => clearTimeout(timer);
   }, [toast.id, toast.show]);
 
+  /** Saves the open feature's description. The new text comes back over the live connection. */
+  const saveDescription = useCallback(
+    async (text: string): Promise<boolean> => {
+      if (!featureKey) return false;
+      try {
+        const res = await fetch(`/api/features/${encodeURIComponent(featureKey)}`, {
+          method: 'PATCH',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ description: text }),
+        });
+        if (!res.ok) {
+          const body = (await res.json().catch(() => ({}))) as { error?: string };
+          notify(body.error ?? 'The description could not be saved');
+          return false;
+        }
+        notify('Description saved');
+        return true;
+      } catch {
+        notify('The graph server did not answer');
+        return false;
+      }
+    },
+    [featureKey, notify],
+  );
+
   const closeFeature = useCallback(() => {
     setFeatureKey(null);
     setSelectedNode(null);
@@ -217,7 +242,7 @@ function WorkstationView({ graph, layout }: WorkstationProps) {
   return (
     <div className={`ws-root${layout.app ? '' : ' ws-no-app'}${layout.graph ? '' : ' ws-no-graph'}${layout.dock ? '' : ' ws-no-dock'}`}>
       <FlowDefs />
-      <AppPane interactions={interactions} featureOf={featureOf} onPick={openFeature} feature={feature} onCloseFeature={closeFeature} />
+      <AppPane interactions={interactions} featureOf={featureOf} onPick={openFeature} feature={feature} onCloseFeature={closeFeature} onSaveDescription={saveDescription} />
 
       <section className="ws-graph-pane" ref={graphPaneRef}>
         <GraphCanvas
