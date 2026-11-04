@@ -1,4 +1,4 @@
-import { Button, Pressable } from 'react-native';
+import { Button, Pressable, TextInput } from 'react-native';
 import { computed, missing, removeA } from './api';
 import { useA, useB } from './state';
 
@@ -10,9 +10,17 @@ function Holder(props: { onSave(): void }) {
   return <Button title="Save" onPress={props.onSave} />;
 }
 
+function Twice({ onGo }: { onGo(): void }) {
+  return <Pressable onPress={onGo} accessibilityLabel="Twice" />;
+}
+
 export function Screen({ path }: { path: string }) {
   const { signIn, signOut } = useA();
   const { signInB, signOutB } = useB();
+
+  function save() {
+    void removeA('4');
+  }
 
   return (
     <>
@@ -26,6 +34,10 @@ export function Screen({ path }: { path: string }) {
       <Button title="Direct" onPress={() => void fetch('/x')} />
       <Button title="Computed" onPress={() => void computed(path)} />
       <Button title="Missing" onPress={() => void missing()} />
+      <Button title="Save it" onPress={save} />
+      <TextInput placeholder="Note" onSubmitEditing={save} />
+      <Twice onGo={save} />
+      <Twice onGo={() => void removeA('5')} />
     </>
   );
 }

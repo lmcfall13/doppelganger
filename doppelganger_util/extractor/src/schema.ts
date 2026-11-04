@@ -36,9 +36,14 @@ export interface Graph {
 }
 
 // Interactions are what a person can do in the app. They are parsed from its
-// source and never stored. A feature is keyed by one.
+// source and never stored. Interactions that run the same named function are one
+// feature, keyed by that function; an interaction with an inline handler is a
+// feature on its own, keyed by itself.
 
-/** `<file>#<Component>/<Element>[<name>]/<event>`, with file relative to the app's root. */
+/**
+ * A named handler, `file#Owner.name` (for example `mobile/src/screens/LoginScreen.tsx#LoginScreen.submit`),
+ * or an interaction, `<file>#<Component>/<Element>[<name>]/<event>`. Files are relative to the app's root.
+ */
 export type FeatureKey = string;
 
 export interface Interaction {
@@ -60,6 +65,8 @@ export interface RouteProblem extends Unresolved {
 
 /** An interaction and the routes it can reach, such as `DELETE /todos/:id`. */
 export interface InteractionRoutes extends Interaction {
+  /** The named function it runs, or null for an inline handler. */
+  handler: string | null;
   routes: string[];
   unresolved: RouteProblem[];
 }
@@ -88,7 +95,10 @@ export interface FeatureView extends Feature {
   unresolved: RouteProblem[];
   /** current: parsed and saved. new: parsed, no record yet. stale: saved, no longer in the source. */
   status: 'current' | 'new' | 'stale';
-  interaction: Interaction | null;
+  /** The named function its triggers run, or null for an inline handler. */
+  handler: string | null;
+  /** The interactions that run it, such as a button and the Enter key. Empty when stale. */
+  triggers: Interaction[];
 }
 
 // Tests belong to the mini-app. These describe what Doppelganger reads from them.

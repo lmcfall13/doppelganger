@@ -18,7 +18,8 @@ afterEach(() => {
 
 const tempFile = () => path.join(mkdtempSync(path.join(tmpdir(), 'dg-features-')), 'features.json');
 
-const interaction = (key: string, routes: string[] = []): InteractionRoutes => ({
+const interaction = (key: string, routes: string[] = [], handler: string | null = null): InteractionRoutes => ({
+  handler,
   routes,
   unresolved: [],
   key,
@@ -78,8 +79,28 @@ describe('the feature view', () => {
       ['gone', 'stale', 'Gone'],
       ['saved', 'current', 'Saved'],
     ]);
-    expect(view[1].interaction).toBeNull();
+    expect(view[1].triggers).toEqual([]);
     expect(view[1].tests).toEqual(['T001']);
+  });
+
+  it('makes interactions that run the same named function one feature, keyed by that function', () => {
+    const handler = 'mobile/src/Login.tsx#Login.submit';
+    const view = buildFeatureView(
+      [
+        interaction('mobile/src/Login.tsx#Login/TextInput[Username]/onSubmitEditing', ['POST /login', 'GET /todos'], handler),
+        interaction('mobile/src/Login.tsx#Login/Button[Log in]/onPress', ['POST /login', 'GET /todos'], handler),
+        interaction('mobile/src/Row.tsx#Row/Pressable[Delete]/onPress', ['DELETE /todos/:id']),
+      ],
+      { features: { [handler]: { description: 'Log in', tests: ['T001'], layout: {} } } },
+    );
+    expect(view.map((feature) => feature.key)).toEqual([handler, 'mobile/src/Row.tsx#Row/Pressable[Delete]/onPress']);
+    expect(view[0]).toMatchObject({ status: 'current', handler, description: 'Log in', routes: ['GET /todos', 'POST /login'] });
+    expect(view[0].triggers.map((trigger) => trigger.key)).toEqual([
+      'mobile/src/Login.tsx#Login/Button[Log in]/onPress',
+      'mobile/src/Login.tsx#Login/TextInput[Username]/onSubmitEditing',
+    ]);
+    expect(Object.keys(view[0].triggers[0]).sort()).toEqual(['component', 'data', 'element', 'event', 'file', 'key', 'line', 'name']);
+    expect(view[1]).toMatchObject({ status: 'new', handler: null });
   });
 
   it('computes routes from the source, and never reads or writes them in the file', () => {

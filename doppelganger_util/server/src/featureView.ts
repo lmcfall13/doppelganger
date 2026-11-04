@@ -1,27 +1,47 @@
-import type { Feature, FeatureFile, FeatureKey, FeatureView, InteractionRoutes } from '@doppelganger/extractor/schema';
+import type { Feature, FeatureFile, FeatureKey, FeatureView, Interaction, InteractionRoutes, RouteProblem } from '@doppelganger/extractor/schema';
 import { emptyFeature, type FeatureStore } from './featureStore';
 
-/** Merges what the source says today with what is saved. A saved record is never dropped. */
+/**
+ * Merges what the source says today with what is saved. Interactions that run the
+ * same named function become one feature. A saved record is never dropped.
+ */
 export function buildFeatureView(interactions: InteractionRoutes[], file: FeatureFile): FeatureView[] {
-  const parsed = new Map(interactions.map((interaction) => [interaction.key, interaction]));
-  const keys = [...new Set([...parsed.keys(), ...Object.keys(file.features)])];
-  return keys
-    .sort((a, b) => (a < b ? -1 : a > b ? 1 : 0))
-    .map((key) => {
-      const found = parsed.get(key);
-      const saved = { ...emptyFeature(), ...file.features[key] };
-      const interaction = found ? { key: found.key, file: found.file, line: found.line, component: found.component, element: found.element, name: found.name, event: found.event, data: found.data } : null;
-      return {
-        key,
-        status: !found ? 'stale' : file.features[key] ? 'current' : 'new',
-        interaction,
-        description: saved.description,
-        tests: saved.tests,
-        layout: saved.layout,
-        routes: found?.routes ?? [],
-        unresolved: found?.unresolved ?? [],
-      };
-    });
+  const groups = new Map<FeatureKey, InteractionRoutes[]>();
+  for (const found of interactions) {
+    const key = found.handler ?? found.key;
+    groups.set(key, [...(groups.get(key) ?? []), found]);
+  }
+  const keys = [...new Set([...groups.keys(), ...Object.keys(file.features)])];
+  return keys.sort(byText).map((key) => {
+    const triggers = [...(groups.get(key) ?? [])].sort((a, b) => byText(a.key, b.key));
+    const saved = { ...emptyFeature(), ...file.features[key] };
+    return {
+      key,
+      status: triggers.length === 0 ? 'stale' : file.features[key] ? 'current' : 'new',
+      handler: triggers[0]?.handler ?? null,
+      triggers: triggers.map(interactionOf),
+      description: saved.description,
+      tests: saved.tests,
+      layout: saved.layout,
+      routes: [...new Set(triggers.flatMap((trigger) => trigger.routes))].sort(byText),
+      unresolved: distinct(triggers.flatMap((trigger) => trigger.unresolved)),
+    };
+  });
+}
+
+function interactionOf(found: InteractionRoutes): Interaction {
+  const { key, file, line, component, element, name, event, data } = found;
+  return { key, file, line, component, element, name, event, data };
+}
+
+function distinct(problems: RouteProblem[]): RouteProblem[] {
+  const seen = new Map<string, RouteProblem>();
+  for (const problem of problems) seen.set(`${problem.file}:${problem.line}:${problem.why}`, problem);
+  return [...seen.values()];
+}
+
+function byText(a: string, b: string): number {
+  return a < b ? -1 : a > b ? 1 : 0;
 }
 
 export interface FeatureService {

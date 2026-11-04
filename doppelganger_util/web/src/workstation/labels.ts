@@ -13,7 +13,7 @@ export function fileRef(node: GraphNode): string {
   return b && b !== a ? `${node.file}:${a}–${b}` : `${node.file}:${a}`;
 }
 
-/** What a feature's chip says: its description, or the name in the code, or the key. */
+/** What a feature's chip says: its description, or the name of what triggers it, or the key. */
 export function featureLabel(feature: FeatureView): string {
-  return feature.description || feature.interaction?.name || feature.key;
+  return feature.description || feature.triggers[0]?.name || feature.key;
 }

@@ -1,16 +1,7 @@
 {
   "features": {
-    "mobile/src/components/AddTodoForm.tsx#AddTodoForm/Button[Add]/onPress": {
-      "description": "Add a to-do with the button",
-      "tests": [
-        "T004",
-        "T005",
-        "T007"
-      ],
-      "layout": {}
-    },
-    "mobile/src/components/AddTodoForm.tsx#AddTodoForm/TextInput[New todo]/onSubmitEditing": {
-      "description": "Add a to-do with Enter",
+    "mobile/src/components/AddTodoForm.tsx#AddTodoForm.submit": {
+      "description": "Add a to-do",
       "tests": [
         "T004",
         "T005",
@@ -35,29 +26,14 @@
       ],
       "layout": {}
     },
-    "mobile/src/screens/LoginScreen.tsx#LoginScreen/Button[Log in]/onPress": {
-      "description": "Log in with the button",
+    "mobile/src/screens/LoginScreen.tsx#LoginScreen.submit": {
+      "description": "Log in",
       "tests": [
         "T001",
         "T004",
         "T005",
         "T006"
       ],
-      "layout": {}
-    },
-    "mobile/src/screens/LoginScreen.tsx#LoginScreen/TextInput[Username]/onSubmitEditing": {
-      "description": "Log in with Enter",
-      "tests": [
-        "T001",
-        "T004",
-        "T005",
-        "T006"
-      ],
-      "layout": {}
-    },
-    "mobile/src/screens/TodoListScreen.tsx#TodoListScreen/Button[Log out]/onPress": {
-      "description": "Log out",
-      "tests": [],
       "layout": {}
     },
     "mobile/src/screens/TodoListScreen.tsx#TodoListScreen/Button[Stats]/onPress": {
@@ -66,6 +42,11 @@
         "T008",
         "T009"
       ],
+      "layout": {}
+    },
+    "mobile/src/state/AuthContext.tsx#AuthProvider.signOut": {
+      "description": "Log out",
+      "tests": [],
       "layout": {}
     }
   }

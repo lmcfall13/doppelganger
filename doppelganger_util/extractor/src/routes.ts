@@ -3,7 +3,9 @@ import { loadClient, scanInteractions, type InteractionOptions } from './interac
 import { findEntryNode } from './queries';
 import type { Graph, InteractionRoutes, RouteProblem } from './schema';
 
-// Finds which server routes an interaction can reach, from the source alone.
+// Finds which server routes an interaction can reach, and which named function it
+// runs, from the source alone. Interactions that run the same named function are
+// one feature, keyed by that function: file#Owner.name.
 // From the element's handler it follows calls, props passed by a parent, values
 // shared through a context, and state: setting state runs the effects that depend
 // on it. It stops at a request written as request('METHOD', path).
@@ -26,7 +28,7 @@ export function findRoutes(options: RouteOptions): InteractionRoutes[] {
     const initializer = attribute.getInitializer();
     const handler = initializer && Node.isJsxExpression(initializer) ? initializer.getExpression() : undefined;
     const found = handler ? finder.from(handler) : { routes: [], unresolved: [] };
-    return { ...interaction, ...found };
+    return { ...interaction, handler: handler ? finder.handlerKey(handler) : null, ...found };
   });
 }
 
@@ -73,6 +75,103 @@ class RouteFinder {
     this.nulls.clear();
     this.value(handler);
     return { routes: [...this.routes].sort(), unresolved: [...this.unresolved.values()] };
+  }
+
+  /**
+   * The named function a handler runs, as `file#Owner.name`. Null when it runs an
+   * inline function, or when more than one function can arrive (a prop rendered
+   * with different functions), or when it can't be followed.
+   */
+  handlerKey(handler: Expression): string | null {
+    const found = new Set<Node>();
+    this.functionsOf(handler, found, new Set());
+    if (found.size !== 1) return null;
+    return this.qualifiedName([...found][0]);
+  }
+
+  private functionsOf(node: Node | undefined, out: Set<Node>, seen: Set<Node>) {
+    if (!node || seen.has(node)) return;
+    seen.add(node);
+    if (Node.isArrowFunction(node) || Node.isFunctionExpression(node)) {
+      const holder = node.getParent();
+      out.add(Node.isVariableDeclaration(holder) ? holder : node);
+    } else if (Node.isFunctionDeclaration(node) || Node.isMethodDeclaration(node)) {
+      out.add(node);
+    } else if (Node.isVariableDeclaration(node)) {
+      const initializer = node.getInitializer();
+      // const f = () => ..., or const f = useCallback(...): the variable names the function.
+      if (initializer && (Node.isArrowFunction(initializer) || Node.isFunctionExpression(initializer) || Node.isCallExpression(initializer))) out.add(node);
+      else this.functionsOf(initializer, out, seen);
+    } else if (Node.isBindingElement(node)) {
+      const pattern = node.getParent();
+      if (!Node.isObjectBindingPattern(pattern)) return void out.add(node);
+      const name = node.getPropertyNameNode()?.getText() ?? node.getName();
+      const owner = pattern.getParent();
+      if (Node.isParameterDeclaration(owner)) {
+        for (const value of this.propValues(owner.getParent(), name)) this.functionsOf(value, out, seen);
+      } else if (Node.isVariableDeclaration(owner)) {
+        const member = owner.getInitializer()?.getType().getNonNullableType().getProperty(name)?.getDeclarations()[0];
+        const value = member && this.memberValues.get(member);
+        if (value) this.functionsOf(value, out, seen);
+        else out.add(node);
+      }
+    } else if (Node.isMethodSignature(node) || Node.isPropertySignature(node)) {
+      const value = this.memberValues.get(node);
+      if (value) this.functionsOf(value, out, seen);
+      else out.add(node);
+    } else if (Node.isPropertyAccessExpression(node)) {
+      const object = declarationOf(node.getExpression());
+      if (object && Node.isParameterDeclaration(object)) {
+        for (const value of this.propValues(object.getParent(), node.getName())) this.functionsOf(value, out, seen);
+        return;
+      }
+      this.followName(node.getNameNode(), out, seen);
+    } else if (Node.isIdentifier(node)) {
+      this.followName(node, out, seen);
+    } else {
+      // A call such as makeHandler(): the function it returns has no name of its own here.
+      out.add(node);
+    }
+  }
+
+  private followName(name: Node, out: Set<Node>, seen: Set<Node>) {
+    const declaration = declarationOf(name);
+    if (!declaration || declaration.getSourceFile().isInNodeModules()) out.add(name);
+    else this.functionsOf(declaration, out, seen);
+  }
+
+  /** The values a component's prop is given wherever the component is rendered. */
+  private propValues(fn: Node, name: string): Node[] {
+    const component = Node.isArrowFunction(fn) || Node.isFunctionExpression(fn) ? fn.getParent() : fn;
+    const values: Node[] = [];
+    for (const element of this.renders.get(component) ?? []) {
+      if (!Node.isJsxOpeningElement(element) && !Node.isJsxSelfClosingElement(element)) continue;
+      const attribute = element.getAttribute(name);
+      if (!attribute || !Node.isJsxAttribute(attribute)) continue;
+      const initializer = attribute.getInitializer();
+      const value = initializer && Node.isJsxExpression(initializer) ? initializer.getExpression() : undefined;
+      if (value) values.push(value);
+    }
+    return values;
+  }
+
+  /** `file#Outer.inner` for a named function; null for an unnamed one. */
+  private qualifiedName(fn: Node): string | null {
+    const nameOf = (node: Node): string | undefined => {
+      if (Node.isFunctionDeclaration(node) || Node.isClassDeclaration(node) || Node.isMethodDeclaration(node)) return node.getName();
+      if (Node.isVariableDeclaration(node)) return node.getName();
+      return undefined;
+    };
+    const own = nameOf(fn);
+    if (!own) return null;
+    const owners = fn
+      .getAncestors()
+      .filter((ancestor) => Node.isFunctionDeclaration(ancestor) || Node.isClassDeclaration(ancestor) || Node.isMethodDeclaration(ancestor) || (Node.isVariableDeclaration(ancestor) && !!ancestor.getInitializer()))
+      .map(nameOf)
+      .filter((name): name is string => !!name)
+      .reverse();
+    const file = fn.getSourceFile().getFilePath().slice(this.appRoot.replace(/\\/g, '/').length + 1);
+    return `${file}#${[...owners, own].join('.')}`;
   }
 
   private indexHook(call: CallExpression) {

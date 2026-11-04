@@ -26,6 +26,20 @@ describe('the real todo app', () => {
     });
   });
 
+  it('names the function each interaction runs, so Enter and the button are one feature', () => {
+    const handlers = Object.fromEntries(found.map((item) => [item.key.slice(item.key.indexOf('#') + 1), item.handler]));
+    expect(handlers).toEqual({
+      'LoginScreen/Button[Log in]/onPress': 'mobile/src/screens/LoginScreen.tsx#LoginScreen.submit',
+      'LoginScreen/TextInput[Username]/onSubmitEditing': 'mobile/src/screens/LoginScreen.tsx#LoginScreen.submit',
+      'AddTodoForm/Button[Add]/onPress': 'mobile/src/components/AddTodoForm.tsx#AddTodoForm.submit',
+      'AddTodoForm/TextInput[New todo]/onSubmitEditing': 'mobile/src/components/AddTodoForm.tsx#AddTodoForm.submit',
+      'TodoListScreen/Button[Log out]/onPress': 'mobile/src/state/AuthContext.tsx#AuthProvider.signOut',
+      'TodoItem/Pressable[onToggle]/onPress': null,
+      'TodoItem/Pressable[Delete]/onPress': null,
+      'TodoListScreen/Button[Stats]/onPress': null,
+    });
+  });
+
   it('can read every request in the app', () => {
     expect(found.flatMap((item) => item.unresolved)).toEqual([]);
   });
@@ -74,6 +88,21 @@ describe('the rules', () => {
 
   it('finds nothing for an action that never reaches the server', () => {
     expect(named('Nothing')).toMatchObject({ routes: [], unresolved: [] });
+  });
+
+  it('names a shared function the same for every element that runs it', () => {
+    expect(named('Save it').handler).toBe('routes/src/Screen.tsx#Screen.save');
+    expect(named('Note').handler).toBe('routes/src/Screen.tsx#Screen.save');
+  });
+
+  it('names a function shared through a context after the provider that defines it', () => {
+    expect(named('Sign in A').handler).toBe('routes/src/state.tsx#AProvider.signIn');
+  });
+
+  it('gives no name to an inline function, or to a prop that receives different functions', () => {
+    expect(named('Remove').handler).toBeNull();
+    expect(named('Nothing').handler).toBeNull();
+    expect(named('Twice').handler).toBeNull();
   });
 
   it('reports what it cannot read, and never guesses', () => {

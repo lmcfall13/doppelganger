@@ -6,7 +6,8 @@ import { featureStatus } from '../../src/workstation/types';
 const feature = (patch: Partial<FeatureView> = {}): FeatureView => ({
   key: 'm/A.tsx#A/Button[Go]/onPress',
   status: 'current',
-  interaction: { key: 'k', file: 'm/A.tsx', line: 1, component: 'A', element: 'Button', name: 'Go', event: 'onPress', data: [] },
+  handler: null,
+  triggers: [{ key: 'k', file: 'm/A.tsx', line: 1, component: 'A', element: 'Button', name: 'Go', event: 'onPress', data: [] }],
   description: '',
   routes: [],
   unresolved: [],
@@ -39,6 +40,6 @@ describe("a feature's label", () => {
   it('prefers the description, then the name in the code, then the key', () => {
     expect(featureLabel(feature({ description: 'Log in' }))).toBe('Log in');
     expect(featureLabel(feature())).toBe('Go');
-    expect(featureLabel(feature({ interaction: null }))).toBe('m/A.tsx#A/Button[Go]/onPress');
+    expect(featureLabel(feature({ triggers: [] }))).toBe('m/A.tsx#A/Button[Go]/onPress');
   });
 });
