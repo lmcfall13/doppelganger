@@ -7,7 +7,7 @@ week: 2026-W43
 due:
 blocked_by: []
 pr:
-updated: 2026-10-24
+updated: 2026-11-03
 ---
 
 # Add a SQLite store to the toy app
@@ -30,6 +30,10 @@ and a new test shows data surviving a restart.
   Checked by hand with a real server: logged in, added a todo, restarted, and the todo and the
   same token were still there. A second user saw an empty list, and a bad token got 401.
   Waiting for a person to set `done`.
+- **2026-11-03:** The mini-app's tests were cut to two (T001 and T002, `5ed6306`), so
+  `persistence.test.ts` and the other route tests no longer exist. The store itself is unchanged.
+  Tests are being added back one at a time
+  ([[0020 The mini-app owns its tests, written as headers of data]]).
 
 ---
 

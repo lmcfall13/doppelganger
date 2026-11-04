@@ -1,7 +1,7 @@
 ---
 type: spec
 status: active
-updated: 2026-10-24
+updated: 2026-11-03
 ---
 
 # Toy App Spec
@@ -14,6 +14,10 @@ hand?" Stack: React Native and Node ([[0002 Toy app stack is React Native and No
 **Built on 2026-10-11** in `examples/todo-app/`, as the multi-user todo app below. The "Where each
 feature lives" section maps every graph feature to the file that contains it. The "Open choices"
 table is kept as the record of what was weighed.
+
+**Doppelgänger calls it the mini-app:** the app it runs, inspects and tests. `npm run dg` starts it
+(server on port 3000, Expo web client on port 8081), and the Workstation shows it live
+([[0016 Workstation is a self-contained tab over the live graph]]).
 
 **The graph-feature tables below predate [[0008 Graph schema v0]].** They name node and edge kinds
 (`contains`, `renders`, constraint nodes) that the schema no longer has. They still say where each
@@ -61,7 +65,9 @@ features:
 3. **Add, toggle and delete.** This gives three write routes, each going route → service → store.
 4. **Stats or detail screen.** This adds navigation, plus one pure function (for example
    `computeStats`) to give the call graph some depth.
-5. **Tests.** Route tests, an access-rule test, and a unit test of the pure function.
+5. **Tests.** Numbered tests, each written as a header of data
+   ([[0020 The mini-app owns its tests, written as headers of data]]). There are two for now, and
+   more are added one at a time.
 
 **Held back as extension tasks:** due dates, tags or filters, and todos shared between users.
 Swapping the storage backend was held back too, but SQLite has been added
@@ -78,14 +84,30 @@ compared against.
 | Call chain | `server/src/routes/todoRoutes.ts` → `services/todoService.ts` → `store/sqliteStore.ts` |
 | Storage | SQLite: `server/src/store/schema.sql` (`users`, `todos`) and `server/src/store/sqliteStore.ts` |
 | Component tree | `TodoListScreen` → `AddTodoForm`, `TodoItem`. `StatsScreen` → `StatRow` |
-| Client → server | `mobile/src/api/client.ts`, one function per route, matched to `server/src/routes/*` |
+| Client → server | `mobile/src/api/client.ts`, one function per route, matched to `server/src/routes/*`. Every request goes through `request(method, path, …)`, the pattern the route finder reads ([[0018 Routes and tables are read from the code, never stored]]) |
 | Shared types | `shared/src/types.ts`, imported by both sides |
 | Cross-package call | `StatsScreen` → `computeStats` in `shared/src/stats.ts` |
 | Client state | `mobile/src/state/TodosContext.tsx`, read by both screens |
 | Navigation | `mobile/src/navigation/RootNavigator.tsx`, plus `navigate('Stats')` in `TodoListScreen` |
 | Middleware | `server/src/middleware/requireAuth.ts`, mounted in `todoRoutes.ts` |
-| **Access rule (constraint)** | Enforced in two places: `findOwnedTodo` in `server/src/services/todoService.ts` for toggle and delete, and `listTodosByOwner` in `server/src/store/sqliteStore.ts` (`WHERE owner_id = ?`) for listing. Verified by `server/test/accessRules.test.ts` |
-| Tests | `shared/test/stats.test.ts`, `server/test/todos.test.ts`, `server/test/accessRules.test.ts` |
+| **Access rule (constraint)** | Enforced in two places: `findOwnedTodo` in `server/src/services/todoService.ts` for toggle and delete, and `listTodosByOwner` in `server/src/store/sqliteStore.ts` (`WHERE owner_id = ?`) for listing. Not tested now: its test was removed when the tests were cut to two |
+| Tests | `server/test/auth.test.ts` (**T001** Login is safe from SQL injection) and `server/test/todos.test.ts` (**T002** Rejects a todo with an empty title), written with the helpers in `server/test/spec.ts`. `shared` has no tests |
+
+## Known security holes
+
+Checked against the OWASP Top 10 (2021) on 2026-11-03. Stub auth is deliberate
+([[0011 The toy app stores data in SQLite]]), so the first two are known, not accidents.
+
+| Hole | Category | Where |
+|---|---|---|
+| **No password.** Anyone can log in as any existing user by typing the username | A07 Identification and Authentication Failures | `login` in `server/src/services/authService.ts` |
+| **The token is the user's id and never expires.** Log out only forgets it in the app; the server cannot revoke it | A07 Identification and Authentication Failures | `userIdForToken` and `requireAuth` |
+| Every origin may call the API (`cors()` with no options) | Low | `server/src/app.ts` |
+| A title or username can be any length, up to `express.json()`'s default 100 kB body | Low | `createTodo`, `login` |
+
+**Not holes:** SQL injection (every statement binds its values, and T001 checks it, A03 Injection),
+and reaching another user's todos (`findOwnedTodo` and `listTodosByOwner`, A01 Broken Access
+Control). Tests for the first two holes: [[Test the two authentication holes]].
 
 ## Open choices (settled in [[0003 Toy app setup]])
 

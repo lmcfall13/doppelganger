@@ -1,7 +1,7 @@
 ---
 type: map
 status: active
-updated: 2026-10-24
+updated: 2026-11-03
 ---
 
 # Decisions
@@ -12,7 +12,8 @@ and add it to the list below in the same edit.
 
 `status` is `proposed` or `accepted`. **When a decision stops being true, delete it.** The decision
 that replaces it says what it replaced. Git history keeps the old text. Numbers are never reused,
-so a gap in the list is a deleted decision.
+so a gap in the list is a deleted decision. 0015 is in use on the `Tim-evals` branch, which is not
+merged.
 
 ## Decisions
 
@@ -25,19 +26,39 @@ so a gap in the list is a deleted decision.
 - [[0008 Graph schema v0]]: `accepted`. One node kind (`process`), two edge kinds (`calls`,
   `next`). Containers are attributes. Collapse levels are repository → package → directory →
   owner → process, and `file` is an attribute.
-- [[0009 Features are an entry plus its reachable set]]: `accepted`. Features, data and the graph
-  are separate layers. A feature's nodes are its entry plus everything reachable from it. Outcome
-  paths are agent-annotated.
-- [[0010 Backend first, frontend and decode deferred]]: `accepted`. Replaces the encode/decode
-  split (0004) and decode's levels (0005–0007), which were deleted.
+- [[0009 Features are what a person does, plus the code it reaches]]: `accepted`. Features, data
+  and the graph are separate layers. A feature is something a person does to an object. Its graph
+  mapping is computed from the routes its triggers reach. Paths are recorded, not annotated.
+  Replaces "features are an entry plus its reachable set".
+- [[0010 Backend first, frontend and decode deferred]]: `accepted`. The graph holds server code
+  only. The client is read for features but not graphed. Decode is deferred. Replaces the
+  encode/decode split (0004) and decode's levels (0005–0007), which were deleted.
 - [[0011 The toy app stores data in SQLite]]: `accepted`. `node:sqlite` behind the existing
-  `Store` interface, inside the server package, with literal SQL.
+  `Store` interface, inside the server package, with literal SQL. Stub auth's two holes are kept on
+  purpose.
 - [[0012 The tool is TypeScript-only, built on ts-morph]]: `accepted`. The extractor reads
-  TypeScript and Express only, and writes `doppelganger_util/graph.json`, which is committed.
+  TypeScript: the server for the graph, the client for interactions and routes, and the tests for
+  their headers.
 - [[0013 The graph file is the source of truth, served and watched on port 4000]]: `accepted`.
-  Agents read `graph.json`. The graph server re-extracts on change and pushes it over SSE.
+  `graph.json` and `features.json` are the truth. Port 4000 serves the page, the API and the app.
 - [[0014 Stack Overview is a collapsible React Flow page]]: `accepted`. React Flow and ELK,
-  collapsing by the levels in 0008, colored by role. Workstation comes later.
+  collapsing by the levels in 0008, colored by role. The second tab.
+- [[0016 Workstation is a self-contained tab over the live graph]]: `accepted`. The first tab: the
+  real app, a feature opened by inspecting it, its card, subgraph, tests and tables. Replaces the
+  first version's mock backend, Composer and hardcoded tests.
+- [[0017 Features are keyed by the function an interaction runs]]: `accepted`. Interactions are
+  `on…` events on built-in elements. Those that run the same named function are one feature.
+- [[0018 Routes and tables are read from the code, never stored]]: `accepted`. The route finder
+  follows a handler to `request(…)` calls. Chosen over watching requests. Tables come from literal
+  SQL.
+- [[0019 Features are stored in features.json]]: `accepted`. One record per feature: description,
+  test numbers, layout. Written only through the API.
+- [[0020 The mini-app owns its tests, written as headers of data]]: `accepted`. Numbered
+  integration and unit tests with headers of data, run on demand by number, results never stored.
+- [[0021 Test steps record which functions ran, and Replay shows only those]]: `accepted`. V8
+  coverage around each step, mapped to graph nodes. Replay draws only what ran.
+- [[0022 The app is served on the page's port so it can be inspected]]: `accepted`. The app under
+  `/app/` on port 4000, inspected through React's development record with Alt held.
 
 ---
 

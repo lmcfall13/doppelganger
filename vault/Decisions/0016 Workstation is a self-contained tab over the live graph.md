@@ -1,82 +1,71 @@
 ---
 type: decision
-status: proposed
-updated: 2026-10-31
-decided-by: urja
+status: accepted
+updated: 2026-11-03
+decided-by: jerry
 ---
 
 # 0016 Workstation is a self-contained tab over the live graph
 
 ## Context
 
-[[0014 Stack Overview is a collapsible React Flow page]] left the Workstation tab disabled until
-it was designed. Urja built a Workstation prototype separately, with a phone app pane, trace
-animation, tests and constraints, on its own static graph file.
+[[0014 Stack Overview is a collapsible React Flow page]] left the Workstation tab disabled until it
+was designed. Urja built the first version (PR #4): a phone preview over a mock backend, trace
+animations, tests and constraints written into the page, and a Composer as the page's first
+screen. The review on 2026-11-01 kept the tab's structure and its look, and replaced every part that
+was not backed by the real app. The rework was built on 2026-11-02 and 2026-11-03.
 
 ## Decision
 
-- **The Workstation is the second tab of `doppelganger_util/web`.** `App.tsx` passes it the same
-  graph `useGraph` gives Stack Overview. It never reads a graph file of its own.
-- **Its code stays in `doppelganger_util/web/src/workstation/`.** Its CSS classes start with
-  `ws-` and sit under one `.ws-root` element, so it shares no styles with Stack Overview.
-- **A feature is computed from the graph** ([[0009 Features are an entry plus its reachable set]]):
-  `featureNodes` in `workstation/feature.ts`. A trace only steps along real `calls` and `next`
-  edges.
-- **The phone pane is linked to the graph by entry strings** (`PATCH /todos/:id`), matched against
-  a handler's `entry`. It needs no frontend nodes, so it does not depend on the deferred frontend
-  mapping ([[0010 Backend first, frontend and decode deferred]]).
-- **Requests are answered by `workstation/mockBackend.ts`** for now, not the toy server.
-- **Constraints and tests are data keyed by node ID** in `workstation/features.data.ts`, never
-  graph nodes.
-- **Layout is its own column layout** (`workstation/layout.ts`), not ELK, behind one function so
-  it can be swapped.
-- **The Composer is the page's first screen** ("What do you want to build today?" and the build
-  animation, `workstation/composer/`). The top bar shows only the wordmark on it; the tabs and Exit
-  appear once a tab is open. "Open the current project" skips to Stack Overview, Skip during the
-  build and Open Workstation after it land on the Workstation tab, and Exit comes back. It shows again on every page load. Its counts come from
-  the live graph and `features.data.ts`. It does not build anything: the app it shows is always
-  the toy app.
-- **The Composer has its own quiet palette**: warm paper (`#f7f6f2`) and ink (`#141413`) in light
-  mode, near-black and off-white in dark mode, no accent colour. The headline and build titles are
-  set in Instrument Serif, loaded next to IBM Plex in `doppelganger_util/web/index.html`. The top
-  bar's live status is commented out in `App.tsx` on every screen. A plainer version on
-  `styles.css` tokens and a rainbow-glow version were both tried and dropped.
-- **Panes can be closed, as in an editor.** On the Workstation tab, three top bar toggles hide the
-  phone preview, the graph and the bottom panel; the last open one can't be closed. They and the
-  agent have Cursor's shortcuts where a browser allows them (⌘B, ⌘J, ⌘I; ⌘E for the graph,
-  since ⌥⌘J opens Chrome's console), shown in each tooltip. The bottom
-  panel also has its own ×, and with the graph closed it runs along the bottom under the phone. Hidden panes
-  stay mounted, so the phone keeps its signed-in state. The graph refits whenever its canvas
-  changes size, and the feature bar drops its label when the canvas is narrow. Path only sits next
-  to the zoom controls, not in the feature bar, so the features keep one row.
-- **The agent opens as a side panel** (`workstation/chat/`), from an icon left of Exit on both
-  tabs. The UI calls it the agent, not chat, because it makes edits rather than just talking. It pushes the page over rather than covering it. It is not connected to an agent
-  yet: every message gets the same reply saying nothing changed.
+- **The Workstation is the first tab, and the page opens on it.** Stack Overview is second.
+- **It works on the real app.** Live preview shows the real mini-app, served from port 4000
+  ([[0022 The app is served on the page's port so it can be inspected]]), on its real
+  `todo.sqlite`. Its header has only Inspect and Reload app.
+- **A feature is opened by inspecting the app.** Hold Alt (⌥ on a Mac), or switch on Inspect, and
+  click an object. A picker lists its actions, each with its feature, and choosing one opens it.
+  There is no feature list, because it would grow with the app.
+- **An open feature shows in three places:**
+  - **Under the phone,** a card: its description (Edit, or Describe when there is none), its key
+    (Copy), what runs it, its routes and tables, how many tests it has, and any notes (not saved
+    yet, gone from the code, requests that could not be read).
+  - **In the graph pane,** only its subgraph by default, with a **Show all** switch for the whole
+    request graph. Nothing is drawn until a feature is open.
+  - **In the bottom panel,** **Tests** shows that feature's tests and **Database** shows only the
+    tables it touches, with a switch to show all.
+- **The Tests tab groups tests by kind.** Opening a test shows its header: what is given, then each
+  step's request with the expected and the actual status and body side by side. Tests run one at a
+  time or all together, and results last until the page reloads
+  ([[0020 The mini-app owns its tests, written as headers of data]]). Each step that has run has a
+  **Replay** ([[0021 Test steps record which functions ran, and Replay shows only those]]).
+- **Panels resize.** Bars between the phone and the card, and between the graph and the tests, drag
+  up and down. Sizes are remembered in the browser. The top bar's toggles hide panes.
+- **The code is in `doppelganger_util/web/src/workstation/`,** with CSS classes starting `ws-` under
+  one `.ws-root`. It reads the same live graph as Stack Overview and draws it with its own column
+  layout.
+- **The agent panel is a placeholder.** It will connect through an MCP server and a skill
+  ([[Connect the agent through an MCP and a skill]]).
 
 ## Alternatives considered
 
-- **Keep the prototype's own `graph.json`.** Not taken. Two graph files drift apart, and the
-  committed graph is checked by a test.
-- **Share Stack Overview's components and `styles.css`.** Not taken yet. Editing those files would
-  collide with other branches working on Stack Overview.
-- **Show the Composer only inside the Workstation tab.** Tried first, then dropped: the Composer is
-  meant to be the tool's front door, not a step inside one tab.
-- **Keep the tabs visible on the Composer.** Tried, then dropped: the first screen should be just
-  the prompt. "Open the current project" still gets to Stack Overview in one click.
-- **Chat as an overlay or a modal.** Not taken. It would cover the graph the edit is about.
+- **A mock backend and a copy of the app** (the first version). Not kept. The results came from
+  hand-written replies, not the app; the mock had passwords and a route the real server lacks.
+- **Tests and constraints written into the page** (`features.data.ts`). Not kept. Tests belong to the
+  mini-app, and constraints are not designed yet.
+- **A feature bar listing every feature.** Dropped. It grows with the app, and inspecting finds the
+  feature you mean.
+- **The Composer as the first screen.** Dropped until its function is clear.
+- **Traces reconstructed from the mock's hints.** Replaced by recorded runs, which show what really
+  ran.
+- **The agent as an overlay or a modal.** Not taken. It would cover the graph an edit is about.
 
 ## Consequences
 
-- The tab updates live when the toy server changes, with no extra work.
-- **The page no longer opens on Stack Overview.** That changes what everyone sees first on
-  `http://localhost:4000`, so this decision stays `proposed` until the team agrees. Undoing it is
-  one line in `App.tsx`: start `tab` at `'stack'` instead of `null`.
-- Constraints and tests use a provisional format. Revisit when
-  [[Define the feature annotation format]] is done.
-- Revisit the mock backend when the phone pane should call `examples/todo-app/server` itself.
-- Revisit the separate layout and styles once the two tabs should look the same.
-- The chat panel needs a backend before it does anything; the reply text in `ChatPanel.tsx` is
-  the placeholder to replace.
+- Inspecting works only on the page served by `npm run dg`. The dev page on port 4001 is a
+  different origin, and the pane says so.
+- A stale feature cannot be opened from the page, because nothing in the app triggers it. It still
+  appears in `GET /api/features`.
+- Front-end polish is open: edges can pass behind boxes in the column layout, and long labels wrap
+  ([[Polish the Workstation front end]]).
 
 ---
 

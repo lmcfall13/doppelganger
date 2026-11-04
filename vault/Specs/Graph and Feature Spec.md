@@ -1,23 +1,24 @@
 ---
 type: spec
 status: active
-updated: 2026-10-24
+updated: 2026-11-03
 ---
 
 # Graph and Feature Spec
 
-**What the shared engineering state is made of, and how it is built from code.** Backend only for
-now ([[0010 Backend first, frontend and decode deferred]]). The first target is the toy app's
-server (`examples/todo-app/server/`). The schema is fixed in [[0008 Graph schema v0]] and the
-feature model in [[0009 Features are an entry plus its reachable set]].
+**What the shared engineering state is made of, and how it is built from code.** The target is the
+toy app in `examples/todo-app/`. The process graph holds its server only. Its client is read for
+features but not graphed ([[0010 Backend first, frontend and decode deferred]]). The schema is
+fixed in [[0008 Graph schema v0]] and the feature model in
+[[0009 Features are what a person does, plus the code it reaches]].
 
 ## Three layers, kept apart
 
 | Layer | Holds | Built by |
 |---|---|---|
-| **Process graph** | Processes and the hand-offs between them. Nothing else | Extracted from code, deterministically |
-| **Features** | What the software is for: description, constraints and tests, entries, agent-annotated paths | Agents and humans, checked against the graph |
-| **Data** | Payloads in and out, status codes, test payloads, storage collections | Joined to features and tests by node ID. Never a node |
+| **Process graph** | Processes and the hand-offs between them. Nothing else | Extracted from the server's code, deterministically |
+| **Features** | What a person can do in the app: description, triggers, tests, graph mapping. Constraints later | Triggers and graph mapping read from code. Description and tests stored in `features.json` |
+| **Data** | What tests put in and expect back, what a run returned, the tables a feature touches | Test headers in the mini-app, test runs, and the SQL in the code. Never a node |
 
 The graph never holds features or data. Features and data point *into* the graph by node ID.
 
@@ -171,87 +172,138 @@ middleware ─×1→ services       (internal: services → services ×3, store 
 
 ## Features
 
-A feature has four parts.
+The model is in [[0009 Features are what a person does, plus the code it reaches]]. A feature is
+something a person does to an object in the app. It has five parts:
 
-| # | Part | Status |
+| # | Part | Where it comes from |
 |---|---|---|
-| 1 | **Description.** Free text, written by agents | Format open |
-| 2 | **Constraints, each mapped to the tests that verify it** | Needed, not built. The access rule and `server/test/accessRules.test.ts` are the model case. A test cannot be linked to a constraint from code alone, so the link is an explicit tag |
-| 3 | **Frontend mapping** | Deferred ([[0010 Backend first, frontend and decode deferred]]) |
-| 4 | **Graph mapping** | See below |
+| 1 | **Description.** One per feature, in plain words | `doppelganger_util/features.json`, written from the feature card or by the agent ([[0019 Features are stored in features.json]]) |
+| 2 | **Triggers.** The interactions that run it | Read from the client's JSX ([[0017 Features are keyed by the function an interaction runs]]) |
+| 3 | **Tests,** by number | Numbers in `features.json`, pointing at the mini-app's tests ([[0020 The mini-app owns its tests, written as headers of data]]) |
+| 4 | **Graph mapping** | Computed: its routes from the client, then the reachable set below ([[0018 Routes and tables are read from the code, never stored]]) |
+| 5 | **Constraints** | Not built ([[Add constraints]]) |
 
-### Graph mapping: entry plus reachable set
+### Keys
 
-A feature names its **entry** route or routes. Its node set is the entry, the middleware that hands
-off into it, and **every process reachable from there along `calls` and `next`**. That is the union of the
-paths for every possible input: success and failure together. It is deterministic. It can include
-a route no real input takes, which is the safe direction.
+An interaction's key is `<file>#<Component>/<Element>[<name>]/<event>`. Interactions that run the
+same named function are one feature, keyed by that function (`<file>#<Owner>.<name>`). An inline
+handler keeps the interaction's key. Where names come from, what counts as an action, and the
+current, new and stale statuses are in
+[[0017 Features are keyed by the function an interaction runs]].
 
-### Paths: agent-annotated
+### Graph mapping: routes plus reachable set
 
-A **path** is one outcome's route through the feature's nodes, for example "404, missing or not
-yours". The agent finds the paths and annotates each one with a label, so a view can highlight
-each path separately. The format is not designed yet. Two checks are deterministic:
+The route finder reads which routes a feature's triggers can call. For each route, the node set is
+its handler, the middleware that hands off into it, and **every process reachable from there along
+`calls` and `next`**. A feature's subgraph is the union over its routes: the paths for every
+possible input, success and failure together. It can include a branch no real input takes, which is
+the safe direction. It is computed on every change and never stored. A feature that never reaches
+the server has an empty subgraph.
 
-1. Every path starts at the entry and follows real `calls` and `next` edges inside the feature's node set.
-2. Together, the paths cover every node in the set. An uncovered node is flagged.
+### Paths: recorded from test runs
 
-Example, Toggle todo (`PATCH /todos/:id`):
+A **path** is what one test step actually ran: the processes V8 counted while the step's request
+was handled, put in order by the graph's edges
+([[0021 Test steps record which functions ran, and Replay shows only those]]). Paths are recorded,
+not annotated. Recorded on the toy app:
 
-| Path | Nodes |
-|---|---|
-| 401 not logged in | `requireAuth›fn` → `userIdForToken` → `findUserById` |
-| 400 bad input | `requireAuth›fn` ⇒ handler |
-| 404 missing or not yours | `requireAuth›fn` ⇒ handler → `setTodoDone` → `findOwnedTodo` → `findTodo` (→ `toTodo` if the row exists) |
-| 200 toggled | `requireAuth›fn` ⇒ handler → `setTodoDone` → `findOwnedTodo` → `findTodo` → `toTodo`, then `setTodoDone` → `updateTodo` |
+| Step | Request and answer | Ran |
+|---|---|---|
+| T002, step 1 | `POST /todos` with `{ title: '  ' }` → 400 | `requireAuth›fn` → `userIdForToken` → `findUserById`, then ⇒ `todoRoutes.post('/')`. `createTodo` and `insertTodo` did not run |
+| T001, step 1 | `POST /auth/login` with a new username → 200 | `authRoutes.post('/login')` → `login` → `findUserByUsername`, then `login` → `createUser` → `insertUser` |
+| T001, step 3 | `POST /auth/login` as alice, who exists → 200 | `authRoutes.post('/login')` → `login` → `findUserByUsername` |
 
-"Missing" and "not yours" differ only in whether `toTodo` runs. Whether the caller owns the todo is
-decided by data (`ownerId ≠ userId`), not by which nodes run. That is why the access rule shows up
-through its test's data, not through the graph.
+Whether the caller owns a todo is decided inside `findOwnedTodo` by comparing data
+(`ownerId ≠ userId`), not by a process of its own. Toggling someone else's todo runs the same
+processes as toggling a missing one, plus `toTodo`, and both answer 404. That is why the access rule
+shows up through a test's data, not through the graph.
 
-### The toy server's features
+### The toy app's features
 
-| Feature | Entry | Nodes | Collections |
-|---|---|---|---|
-| Log in | `POST /auth/login` | 5 | `users` read and write |
-| List todos | `GET /todos` | 7 | `users` read, `todos` read |
-| Add todo | `POST /todos` | 6 | `users` read, `todos` write |
-| Toggle todo | `PATCH /todos/:id` | 9 | `users` read, `todos` read and write |
-| Delete todo | `DELETE /todos/:id` | 9 | `users` read, `todos` read and write |
+Six features, read from `examples/todo-app/mobile/` (8 interactions):
 
-Together they cover all 23 request-phase processes. `requireAuth›fn`, `userIdForToken` and
-`findUserById` (the access check) are shared by the four todo features, which is why they all read
-`users`.
+| Feature | Triggers | Routes | Nodes | Tables | Tests |
+|---|---|---|---|---|---|
+| Log in | Log in button, Enter in Username | `POST /auth/login`, `GET /todos` | 12 | `users`, `todos` | T001 |
+| Add a to-do | Add button, Enter in New todo | `POST /todos` | 6 | `users`, `todos` | T002 |
+| Delete a to-do | A row's Delete button | `DELETE /todos/:id` | 9 | `users`, `todos` | |
+| Mark a to-do done | Pressing a row (`onToggle`) | `PATCH /todos/:id` | 9 | `users`, `todos` | |
+| Log out | Log out button | none | 0 | none | |
+| Open stats | Stats button | none | 0 | none | |
+
+Their keys, all under `mobile/src/`:
+
+```
+screens/LoginScreen.tsx#LoginScreen.submit
+components/AddTodoForm.tsx#AddTodoForm.submit
+components/TodoItem.tsx#TodoItem/Pressable[Delete]/onPress
+components/TodoItem.tsx#TodoItem/Pressable[onToggle]/onPress
+state/AuthContext.tsx#AuthProvider.signOut
+screens/TodoListScreen.tsx#TodoListScreen/Button[Stats]/onPress
+```
+
+- **Log in reaches `GET /todos`** because logging in sets the token, and an effect that depends on
+  the token loads the list.
+- **Log out reaches nothing.** It sets the token to `null`, and the effect's `if (!token)` guard
+  stops the request.
+- **Together they cover all 23 request-phase processes.** `requireAuth›fn`, `userIdForToken` and
+  `findUserById` (the access check) are shared by the four features that reach the server, which is
+  why each touches `users`.
+- **The descriptions and test numbers are placeholders,** written by hand until the agent writes
+  them.
 
 ## Data
 
-Attached to features and tests, joined by node ID. Never a node.
+Attached to features through their tests and their subgraph. Never a node.
 
-- **Payloads.** What a feature takes in and gives back. Toggle takes a token, `:id` and
-  `{ done }`, and gives back a `Todo` or `{ error }`.
-- **Exits.** The status codes each handler can answer with, read from `res.status(…)` calls.
-- **Test payloads.** The concrete inputs a test uses, for example Bob's token on Alice's todo.
-- **Storage collections.** Which collections a feature reads and writes. Derived: the feature's
-  node set contains store processes, and each one runs one literal SQL statement on one table. The
-  collections are the tables in `server/src/store/schema.sql` (`users`, `todos`), read by running
-  that file in an in-memory SQLite database. Each statement's verb and table are read from its
-  literal ([[0011 The toy app stores data in SQLite]]).
+- **Test headers.** What each test puts in and expects back
+  ([[0020 The mini-app owns its tests, written as headers of data]]). An integration test lists who
+  exists first (`given`), then steps, each with whose token it sends (`as`), a request (method, path,
+  body) and the expected status and body. A unit test names a function, its input and the expected
+  result. For example, T002 gives user `luke`, then as luke sends `POST /todos` with
+  `{ title: '  ' }` and expects 400 with `{ error: 'title is required' }`.
+- **What a run returned.** Each step's actual status and body, and which processes ran. Shown in
+  the page until it reloads, never stored.
+- **Tables.** Which tables a feature touches, from the literal SQL of the processes in its subgraph
+  ([[0018 Routes and tables are read from the code, never stored]]). Whether it reads or writes them
+  is not told apart yet.
+- **Payloads and exits** are stated per test by the headers. Reading them from the code (types,
+  `res.status(…)` calls) is not built.
 
 ## How we know it is right
 
-1. **The expectations test.** The extractor's output equals the expected output above.
+All in `npm run dg:test`.
+
+1. **The expectations test.** The extractor's output equals the expected graph above
+   (`doppelganger_util/extractor/test/extract.test.ts`).
 2. **The determinism test.** Two runs give byte-identical output.
 3. **The freshness test.** The committed `doppelganger_util/graph.json` equals a fresh run.
-4. **Path checks.** Every agent-annotated path passes the two checks above.
+4. **The interactions test.** The toy client gives exactly its 8 interactions, with their keys and
+   where each name came from (`doppelganger_util/extractor/test/interactions.test.ts`).
+5. **The routes test.** Each interaction's routes and handler on the toy app, which match what the
+   app really sent in the 2026-11-02 experiment, plus a fixture for each rule
+   (`doppelganger_util/extractor/test/routes.test.ts`).
+6. **The tables test** (`doppelganger_util/extractor/test/tables.test.ts`).
+7. **The test-headers test.** T001's and T002's headers as read from the code, plus a fixture with
+   every header form (`doppelganger_util/extractor/test/tests.test.ts`).
+8. **The runner and recorder tests.** Fixture tests run by number, return what they got back, and
+   record the functions each step ran (`doppelganger_util/server/test/miniApp.test.ts`).
 
 ## Open questions
 
 | # | Question |
 |---|---|
-| 1 | Who owns a feature's description: agent-written, human-approved, or both |
-| 2 | The tag that links a test to a constraint |
-| 3 | The path annotation format |
-| 4 | How features are grouped: by shared nodes, by entry, by collection |
+| 1 | The format of a constraint, and how it links to tests ([[Add constraints]]) |
+| 2 | How a new test gets mapped to its features automatically |
+| 3 | How a feature's record follows it when its key changes (a renamed handler or label) |
+| 4 | Whether tables should say read or write |
+| 5 | Whether client-side code (state, navigation) should appear in a feature's subgraph, for features like Open stats that never reach the server |
+
+Settled since the first version: who owns the description (one per feature, edited by a person or
+written by the agent, [[0019 Features are stored in features.json]]), the path format (replaced by
+recorded runs, [[0021 Test steps record which functions ran, and Replay shows only those]]), and
+how features are grouped (by the function they run,
+[[0017 Features are keyed by the function an interaction runs]]).
 
 ---
 
