@@ -1,4 +1,9 @@
 export { extract, type ExtractOptions } from './extract';
 export { toJson } from './serialize';
-export { graphFile, repoRoot, target } from './config';
+export { findRoutes, type RouteOptions } from './routes';
+export { findTables, type TableOptions } from './tables';
+export { findNumberedTests, type TestOptions } from './tests';
+export { extractInteractions, NOT_ACTIONS, type InteractionOptions } from './interactions';
+export { featuresFile, graphFile, miniApp, repoRoot, target } from './config';
+export * from './queries';
 export type * from './schema';

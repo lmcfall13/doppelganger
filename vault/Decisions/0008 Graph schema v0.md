@@ -1,7 +1,7 @@
 ---
 type: decision
 status: accepted
-updated: 2026-10-24
+updated: 2026-11-03
 decided-by: jerry
 ---
 
@@ -36,7 +36,7 @@ cannot show what runs when a request comes in.
   only module-level code does, `unreached` otherwise. **`entry`** is a handler's method and full
   path.
 - **Types, tests and storage are not nodes.** Types and storage belong to the data layer. Tests
-  belong to features ([[0009 Features are an entry plus its reachable set]]).
+  belong to features ([[0009 Features are what a person does, plus the code it reaches]]).
 - **Extraction is deterministic.** Code outside the supported patterns produces `unresolved`,
   never a guess.
 
@@ -58,7 +58,7 @@ The full schema, the role table and the expected output for the toy server are i
 - **Merging file and owner into one "module" level.** Not taken. They coincide in the toy app, but a
   file is a location and an owner is a unit of behavior.
 - **One node per branch inside a process** (for example "handler, 400 case"). Not taken. Outcome
-  paths are annotated by the agent instead.
+  paths are recorded from test runs instead ([[0021 Test steps record which functions ran, and Replay shows only those]]).
 
 ## Consequences
 

@@ -1,7 +1,7 @@
 ---
 type: decision
 status: accepted
-updated: 2026-10-24
+updated: 2026-11-03
 decided-by: jerry
 ---
 
@@ -10,14 +10,15 @@ decided-by: jerry
 ## Context
 
 The process graph needs a view where a person sees the whole backend and opens only the part they
-care about. The tool's page has two tabs planned: **Stack Overview** (the full graph) and
-**Workstation** (working on one feature with an agent, designed later).
+care about. The tool's page has two tabs: **Workstation**, for working on one feature at a time
+([[0016 Workstation is a self-contained tab over the live graph]]), and **Stack Overview**, for the
+whole graph.
 
 ## Decision
 
 - **The page is `doppelganger_util/web`:** React, React Flow for the canvas, and ELK for the
   layout. The graph server serves the built page on `http://localhost:4000`.
-- **Stack Overview is built first. Workstation is a disabled tab** until it is designed.
+- **Stack Overview is the second tab.** The page opens on the Workstation.
 - **Collapsing follows the collapse levels** in [[0008 Graph schema v0]]: app → package → folder →
   owner → process. A collapsed group is a box that shows how many processes it holds, a bar of
   their role colors, and how many edges run inside it. Edges between groups merge into one edge
@@ -46,7 +47,9 @@ care about. The tool's page has two tabs planned: **Stack Overview** (the full g
 
 - The ELK bundle is about 1.5 MB of the page's 1.8 MB. Fine for a page served locally.
 - The collapse logic is a pure module (`doppelganger_util/web/src/collapse.ts`) with tests that
-  check the folder view against the spec.
+  check every lever position.
+- The Workstation draws its graph with its own column layout, not ELK, so the two tabs' pictures
+  differ. Revisit when they should look the same.
 - Revisit React Flow if graphs reach thousands of nodes.
 
 ---

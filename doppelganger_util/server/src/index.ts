@@ -1,12 +1,33 @@
 import path from 'node:path';
-import { extract, graphFile, repoRoot, target, toJson } from '@doppelganger/extractor';
+import {
+  extract,
+  featuresFile,
+  findNumberedTests,
+  findRoutes,
+  findTables,
+  graphFile,
+  miniApp,
+  repoRoot,
+  target,
+  toJson,
+} from '@doppelganger/extractor';
+import type { Graph } from '@doppelganger/extractor/schema';
+import { createApi } from './api';
+import { createAppProxy } from './appProxy';
+import { readDatabase } from './database';
+import { createFeatureStore } from './featureStore';
+import { createFeatureService } from './featureView';
 import { createGraphService } from './graphService';
 import { createHttpServer } from './http';
+import { startMiniApp } from './miniApp';
+import { createTestRunner } from './miniAppTests';
 import { watchFolders } from './watch';
 
 const port = Number(process.env.PORT ?? 4000);
 const webDir = path.join(repoRoot, 'doppelganger_util', 'web', 'dist');
 const packageDirs = target.packages.map((pkg) => path.join(repoRoot, target.root, pkg));
+const appRoot = path.join(repoRoot, miniApp.root);
+const clientDir = path.join(appRoot, miniApp.client);
 
 const service = createGraphService({
   build: () => toJson(extract({ repoRoot, ...target })),
@@ -18,8 +39,60 @@ console.log('extracting the graph...');
 await service.refresh();
 watchFolders(packageDirs, () => void service.refresh());
 
-// Local only: the page and the graph are for this machine.
-createHttpServer(service, webDir).listen(port, '127.0.0.1', () => {
-  console.log(`Stack Overview on http://localhost:${port}`);
-  console.log(`watching ${packageDirs.map((dir) => path.relative(repoRoot, dir)).join(', ')}`);
+let parsed: { text: string; graph: Graph } | undefined;
+function currentGraph(): Graph {
+  const text = service.current();
+  if (parsed?.text !== text) parsed = { text, graph: JSON.parse(text) as Graph };
+  return parsed.graph;
+}
+
+console.log("reading the app's interactions and their routes...");
+const features = createFeatureService({
+  interactions: () => findRoutes({ repoRoot, root: miniApp.root, client: miniApp.client, graph: currentGraph() }),
+  context: () => ({ graph: currentGraph(), tables: findTables({ repoRoot, root: target.root, packages: target.packages, graph: currentGraph() }) }),
+  store: createFeatureStore(featuresFile),
 });
+watchFolders([clientDir], () => features.refresh());
+// A route only counts if a handler serves it, so a graph change can change them.
+service.subscribe(() => features.refresh());
+
+const tests = createTestRunner({
+  appRoot,
+  vitest: path.join(repoRoot, 'node_modules', 'vitest', 'vitest.mjs'),
+  list: () => findNumberedTests({ repoRoot, root: miniApp.root, packages: miniApp.testPackages }),
+  graph: currentGraph,
+});
+
+const api = createApi({
+  features,
+  tests,
+  database: () => readDatabase(path.join(appRoot, miniApp.dbFile)),
+  pagePorts: [4001],
+});
+
+// The app is served from this port too, under /app/, so the page can look inside it.
+const app = createAppProxy({ port: miniApp.clientPort });
+
+// Local only: the page and the graph are for this machine.
+createHttpServer(service, webDir, {
+  handle: api,
+  features,
+  fallback: app.handle,
+  upgrade: app.upgrade,
+}).listen(port, '127.0.0.1', () => {
+  console.log(`Doppelganger on http://localhost:${port}, with the app at http://localhost:${port}/app/`);
+  console.log(`watching ${[...packageDirs, clientDir].map((dir) => path.relative(repoRoot, dir)).join(', ')}`);
+});
+
+if (process.env.DG_NO_APP) {
+  console.log('DG_NO_APP is set, so the mini-app was not started');
+} else {
+  await startMiniApp({
+    repoRoot,
+    root: miniApp.root,
+    client: miniApp.client,
+    serverPort: miniApp.serverPort,
+    clientPort: miniApp.clientPort,
+    dbFile: miniApp.dbFile,
+  });
+}

@@ -1,0 +1,410 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { ReactFlowProvider, useReactFlow } from '@xyflow/react';
+import { featureNodes, featureSubgraph } from '@doppelganger/extractor/queries';
+import type { FeatureKey, Graph, TestId, TestInfo, TestList, TestResult, TestStep } from '@doppelganger/extractor/schema';
+import { useFeatures } from '../useFeatures';
+import { AppPane } from './AppPane';
+import { GraphCanvas } from './graph/GraphCanvas';
+import { ReplayDot } from './graph/ReplayDot';
+import { replayOrder, replayPlan, type ReplayPlan } from './replay';
+import { nodeLabel } from './labels';
+import { FIT_PAD, FIT_PAD_FOCUS, FlowDefs } from './graph/FlowDefs';
+import { canvasEdges, canvasNodes, visibleGraph } from './graph/model';
+import { Inspector } from './Inspector';
+import { clamp, Splitter, useStoredSize } from './Splitter';
+import { DatabaseTab } from './dock/DatabaseTab';
+import { Dock } from './dock/Dock';
+import { TestsTab } from './dock/TestsTab';
+import { stepActual, type DockTab, type TestState } from './types';
+import './workstation.css';
+
+export interface WorkstationLayout {
+  app: boolean;
+  graph: boolean;
+  dock: boolean;
+}
+
+interface WorkstationProps {
+  graph: Graph;
+  layout: WorkstationLayout;
+}
+
+export function Workstation(props: WorkstationProps) {
+  return (
+    <ReactFlowProvider>
+      <WorkstationView {...props} />
+    </ReactFlowProvider>
+  );
+}
+
+function WorkstationView({ graph, layout }: WorkstationProps) {
+  const rf = useReactFlow();
+  const features = useFeatures();
+
+  const [featureKey, setFeatureKey] = useState<FeatureKey | null>(null);
+  // Only the open feature's path, until Show all is switched on.
+  const [showAll, setShowAll] = useState(false);
+  const [dockTab, setDockTab] = useState<DockTab>('tests');
+  const [selectedNode, setSelectedNode] = useState<string | null>(null);
+  const [testList, setTestList] = useState<TestList | null>(null);
+  // Results last only as long as this page: they are never stored.
+  const [results, setResults] = useState<Record<TestId, TestResult | undefined>>({});
+  const [running, setRunning] = useState<TestId[]>([]);
+  const [toast, setToast] = useState({ text: '', id: 0, show: false });
+  // Replaying one step of a test over the graph, and how far the data has got.
+  const [replay, setReplay] = useState<{ test: TestInfo; index: number; step: TestStep; actual: { status: number; body: unknown }; plan: ReplayPlan; run: number } | null>(null);
+  const [reached, setReached] = useState<{ nodes: Set<string>; edges: Set<string>; done: boolean }>({ nodes: new Set(), edges: new Set(), done: false });
+
+  const notify = useCallback((text: string) => setToast((t) => ({ text, id: t.id + 1, show: true })), []);
+
+  useEffect(() => {
+    if (!toast.show) return;
+    const timer = setTimeout(() => setToast((t) => ({ ...t, show: false })), 2400);
+    return () => clearTimeout(timer);
+  }, [toast.id, toast.show]);
+
+  /** Saves the open feature's description. The new text comes back over the live connection. */
+  const saveDescription = useCallback(
+    async (text: string): Promise<boolean> => {
+      if (!featureKey) return false;
+      try {
+        const res = await fetch(`/api/features/${encodeURIComponent(featureKey)}`, {
+          method: 'PATCH',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ description: text }),
+        });
+        if (!res.ok) {
+          const body = (await res.json().catch(() => ({}))) as { error?: string };
+          notify(body.error ?? 'The description could not be saved');
+          return false;
+        }
+        notify('Description saved');
+        return true;
+      } catch {
+        notify('The graph server did not answer');
+        return false;
+      }
+    },
+    [featureKey, notify],
+  );
+
+  const closeFeature = useCallback(() => {
+    setFeatureKey(null);
+    setSelectedNode(null);
+    setShowAll(false);
+  }, []);
+
+  // Escape closes the node details first, then a replay, then the feature.
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      if (selectedNode) setSelectedNode(null);
+      else if (replay) setReplay(null);
+      else if (featureKey) closeFeature();
+    };
+    addEventListener('keydown', onKey);
+    return () => removeEventListener('keydown', onKey);
+  }, [selectedNode, replay, featureKey, closeFeature]);
+
+  const loadTests = useCallback(() => {
+    fetch('/api/tests')
+      .then((res) => res.json() as Promise<TestList>)
+      .then(setTestList, () => notify("Could not read the app's tests"));
+  }, [notify]);
+
+  useEffect(loadTests, [loadTests]);
+
+  const allNodes = useMemo(() => canvasNodes(graph), [graph]);
+  const allEdges = useMemo(() => canvasEdges(graph, new Set(allNodes.map((node) => node.id))), [graph, allNodes]);
+
+  const subgraphs = useMemo(
+    () => new Map(features.map((feature) => [feature.key, featureSubgraph(graph, feature.routes)])),
+    [graph, features],
+  );
+
+  const feature = features.find((item) => item.key === featureKey);
+  const featureSet = feature ? subgraphs.get(feature.key) : undefined;
+
+  // The graph and features are live: drop selections that no longer exist.
+  useEffect(() => {
+    if (featureKey && features.length > 0 && !features.some((item) => item.key === featureKey)) setFeatureKey(null);
+    if (selectedNode && !graph.nodes[selectedNode]) setSelectedNode(null);
+  }, [graph, features, featureKey, selectedNode]);
+
+  // A replay shows its route's code, with only what ran lit up as the data reaches it.
+  const replaySet = useMemo(() => {
+    if (!replay) return undefined;
+    const set = new Set(replay.plan.entry ? featureNodes(graph, replay.plan.entry) : []);
+    for (const id of replay.plan.ran) set.add(id);
+    return set;
+  }, [replay, graph]);
+
+  const shown = useMemo(
+    () => (replaySet ? visibleGraph(allNodes, allEdges, replaySet, false) : visibleGraph(allNodes, allEdges, featureSet, showAll)),
+    [allNodes, allEdges, replaySet, featureSet, showAll],
+  );
+
+  const highlight = useMemo(() => {
+    if (replay) return { nodes: reached.nodes, edges: reached.edges };
+    if (!featureSet) return null;
+    const edges = new Set(allEdges.filter((edge) => featureSet.has(edge.source) && featureSet.has(edge.target)).map((edge) => edge.id));
+    return { nodes: featureSet, edges };
+  }, [replay, reached, featureSet, allEdges]);
+
+  const message = replay
+    ? replay.plan.visits.length === 0
+      ? 'No handler ran for this request, so there is nothing to replay.'
+      : null
+    : !feature
+      ? 'Inspect something in the app to see the code it runs.'
+      : shown.nodes.length === 0
+        ? "This feature doesn't reach the server."
+        : null;
+
+  const startReplay = useCallback(
+    (test: TestInfo, index: number) => {
+      const step = test.spec?.kind === 'integration' ? test.spec.steps[index] : undefined;
+      const actual = stepActual(results[test.id], index);
+      if (!step || !actual?.ran) return;
+      setSelectedNode(null);
+      setReached({ nodes: new Set(), edges: new Set(), done: false });
+      setReplay((current) => ({ test, index, step, actual, plan: replayPlan(graph, step.request, actual.ran!), run: (current?.run ?? 0) + 1 }));
+    },
+    [results, graph],
+  );
+
+  const arrive = useCallback((node: string, edge: string | null) => {
+    setReached((current) => ({
+      nodes: new Set(current.nodes).add(node),
+      edges: edge ? new Set(current.edges).add(edge) : current.edges,
+      done: false,
+    }));
+  }, []);
+
+  const fitAll = useCallback(() => void rf.fitView({ duration: 500, padding: FIT_PAD }), [rf]);
+  const fit = useCallback(
+    (ids: string[]) => {
+      if (ids.length === 0) return fitAll();
+      void rf.fitView({ nodes: ids.map((id) => ({ id })), duration: 560, padding: FIT_PAD_FOCUS, maxZoom: 1.08 });
+    },
+    [rf, fitAll],
+  );
+
+  // Panes, the agent panel and the window all resize the canvas; refit once it settles.
+  const graphPaneRef = useRef<HTMLElement>(null);
+  // The bottom panel's height. The graph takes the rest.
+  const [dockHeight, setDockHeight] = useStoredSize('dg.workstation.testsHeight', 272);
+  const refit = useRef<() => void>(() => {});
+  refit.current = () => fit(featureSet ? [...featureSet] : []);
+  useEffect(() => {
+    const canvas = graphPaneRef.current?.querySelector('.ws-canvas');
+    if (!canvas) return;
+    let last = '';
+    let timer = 0;
+    const observer = new ResizeObserver(([entry]) => {
+      const { width, height } = entry.contentRect;
+      const size = `${Math.round(width)}x${Math.round(height)}`;
+      if (!width || !height || size === last) return;
+      const first = !last;
+      last = size;
+      if (first) return;
+      clearTimeout(timer);
+      timer = window.setTimeout(() => refit.current(), 120);
+    });
+    observer.observe(canvas);
+    return () => {
+      observer.disconnect();
+      clearTimeout(timer);
+    };
+  }, []);
+
+  /** Opens a feature, as picking an action in the app or a feature in the Inspector does. */
+  const openFeature = useCallback(
+    (key: FeatureKey) => {
+      setSelectedNode(null);
+      setShowAll(false);
+      setFeatureKey(key);
+    },
+    [],
+  );
+
+  // Every interaction in the app, and the feature each belongs to, for inspecting the app.
+  const interactions = useMemo(() => features.flatMap((item) => item.triggers), [features]);
+  const featureByTrigger = useMemo(() => {
+    const out = new Map<string, (typeof features)[number]>();
+    for (const item of features) for (const trigger of item.triggers) out.set(trigger.key, item);
+    return out;
+  }, [features]);
+  const featureOf = useCallback((interactionKey: string) => featureByTrigger.get(interactionKey), [featureByTrigger]);
+
+
+  const states = useMemo(() => {
+    const out: Record<TestId, TestState | undefined> = {};
+    for (const [id, result] of Object.entries(results)) out[id] = result?.status;
+    for (const id of running) out[id] = 'running';
+    return out;
+  }, [results, running]);
+
+  const scopedTests = useMemo(() => {
+    const all = testList?.tests ?? [];
+    if (!feature) return all;
+    const wanted = new Set(feature.tests);
+    return all.filter((test) => wanted.has(test.id));
+  }, [testList, feature]);
+
+  const busy = running.length > 0;
+
+  const runTests = useCallback(
+    async (ids: TestId[]) => {
+      if (ids.length === 0) return;
+      setRunning(ids);
+      try {
+        const res = await fetch('/api/tests/run', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ ids }),
+        });
+        const body = (await res.json()) as { results?: TestResult[]; error?: string };
+        if (!res.ok || !body.results) {
+          notify(body.error ?? 'The tests could not run');
+          return;
+        }
+        const finished = body.results;
+        setResults((current) => ({ ...current, ...Object.fromEntries(finished.map((result) => [result.id, result])) }));
+        notify(`${finished.filter((result) => result.status === 'passed').length} of ${finished.length} tests passing`);
+      } catch {
+        notify('The graph server did not answer');
+      } finally {
+        setRunning([]);
+        loadTests();
+      }
+    },
+    [notify, loadTests],
+  );
+
+  const failing = scopedTests.filter((test) => states[test.id] === 'failed').length;
+  const passing = scopedTests.filter((test) => states[test.id] === 'passed').length;
+
+  return (
+    <div className={`ws-root${layout.app ? '' : ' ws-no-app'}${layout.graph ? '' : ' ws-no-graph'}${layout.dock ? '' : ' ws-no-dock'}`}>
+      <FlowDefs />
+      <AppPane interactions={interactions} featureOf={featureOf} onPick={openFeature} feature={feature} onCloseFeature={closeFeature} onSaveDescription={saveDescription} />
+
+      <section className="ws-graph-pane" ref={graphPaneRef} style={{ ['--ws-dock-h' as string]: `${dockHeight}px` }}>
+        <GraphCanvas
+          nodes={shown.nodes}
+          edges={shown.edges}
+          highlight={highlight}
+          showAll={showAll}
+          onShowAll={feature ? setShowAll : undefined}
+          message={message}
+          dim={!!replay}
+          overlay={
+            replay && replay.plan.visits.length > 0 ? (
+              <ReplayDot
+                key={replay.run}
+                start={replay.plan.visits[0]}
+                hops={replay.plan.hops}
+                onArrive={arrive}
+                onDone={() => setReached((current) => ({ ...current, done: true }))}
+              />
+            ) : null
+          }
+          selectedNode={selectedNode}
+          onNodeClick={setSelectedNode}
+          onPaneClick={() => setSelectedNode(null)}
+        >
+          {replay && (
+            <div className="ws-replay-banner" role="status">
+              <div>
+                <b>
+                  {replay.test.id} · step {replay.index + 1}
+                </b>{' '}
+                {replay.step.as && <span className="ws-muted">as {replay.step.as} </span>}
+                <code>
+                  {replay.step.request.method} {replay.step.request.path}
+                </code>
+                {replay.step.request.body !== undefined && <code className="ws-muted"> {JSON.stringify(replay.step.request.body)}</code>}
+              </div>
+              <div>
+                {reached.done ? (
+                  <>
+                    <span className="ws-muted">came back </span>
+                    <b className={replay.actual.status === replay.step.expect.status ? undefined : 'ws-bad'}>{replay.actual.status}</b>{' '}
+                    <code className="ws-muted">{JSON.stringify(replay.actual.body)}</code>
+                  </>
+                ) : (
+                  <span className="ws-muted">travelling through {replay.plan.ran.size} functions that ran…</span>
+                )}
+              </div>
+              {replay.plan.visits.length > 0 && (
+                <div className="ws-replay-order" title="The order the data went through the code that ran">
+                  {replayOrder(replay.plan, (id) => nodeLabel(id, graph.nodes[id]))}
+                </div>
+              )}
+              <div className="ws-replay-actions">
+                <button type="button" className="ws-btn ws-sm" onClick={() => startReplay(replay.test, replay.index)}>
+                  Replay again
+                </button>
+                <button type="button" className="ws-btn ws-sm" onClick={() => setReplay(null)} aria-label="Close replay">
+                  Close
+                </button>
+              </div>
+            </div>
+          )}
+          {selectedNode && (
+            <Inspector
+              key={selectedNode}
+              graph={graph}
+              nodeId={selectedNode}
+              features={features}
+              subgraphs={subgraphs}
+              onClose={() => setSelectedNode(null)}
+              onOpenNode={setSelectedNode}
+              onOpenFeature={openFeature}
+            />
+          )}
+        </GraphCanvas>
+
+        <Splitter
+          className="ws-splitter-dock"
+          label="Drag to resize the graph and the tests"
+          onResize={(deltaY) => setDockHeight((height) => clamp(height - deltaY, 120, (graphPaneRef.current?.clientHeight ?? 800) - 180))}
+        />
+
+        <Dock
+          tab={dockTab}
+          onTab={setDockTab}
+          feature={feature}
+          testCount={
+            scopedTests.length
+              ? { label: failing ? `${failing} failing` : `${passing}/${scopedTests.length}`, bad: failing > 0 }
+              : null
+          }
+          busy={busy}
+          canRun={scopedTests.length > 0}
+          onRunAll={() => void runTests(scopedTests.map((test) => test.id))}
+        >
+          {dockTab === 'tests' ? (
+            <TestsTab
+              tests={scopedTests}
+              list={testList}
+              scoped={!!feature}
+              states={states}
+              results={results}
+              busy={busy}
+              onRun={(id) => void runTests([id])}
+              onReplay={startReplay}
+            />
+          ) : (
+            <DatabaseTab key={featureKey ?? 'all'} tables={feature ? feature.tables : null} />
+          )}
+        </Dock>
+      </section>
+
+      <div className={`ws-toast${toast.show ? ' ws-show' : ''}`} role="status">
+        {toast.text}
+      </div>
+    </div>
+  );
+}

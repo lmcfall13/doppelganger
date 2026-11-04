@@ -1,0 +1,82 @@
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import { featureNodes, featureSubgraph, findEntryNode } from '../src/queries';
+import type { Graph } from '../src/schema';
+
+const graph: Graph = JSON.parse(readFileSync(new URL('../../graph.json', import.meta.url), 'utf8'));
+
+const entry = (route: string) => {
+  const id = Object.keys(graph.nodes).find((node) => graph.nodes[node].entry === route);
+  if (!id) throw new Error(`no handler for ${route}`);
+  return id;
+};
+
+/** A node's short name: its route, or its function name without owner or closure mark. */
+const short = (id: string) => {
+  const node = graph.nodes[id];
+  if (node.entry) return node.entry;
+  const name = id.slice(id.indexOf('#') + 1);
+  return (node.owner && name.startsWith(`${node.owner}.`) ? name.slice(node.owner.length + 1) : name).replace(/›.*$/, '');
+};
+const labels = (ids: Set<string>) => [...ids].map(short).sort();
+
+describe('featureNodes', () => {
+  it('PATCH /todos/:id is the handler, what it calls, and requireAuth with its own calls', () => {
+    expect(labels(featureNodes(graph, entry('PATCH /todos/:id')))).toEqual([
+      'PATCH /todos/:id',
+      'findOwnedTodo',
+      'findTodo',
+      'findUserById',
+      'requireAuth',
+      'setTodoDone',
+      'toTodo',
+      'updateTodo',
+      'userIdForToken',
+    ]);
+  });
+
+  it('POST /auth/login has no middleware in front of it', () => {
+    expect(labels(featureNodes(graph, entry('POST /auth/login')))).toEqual([
+      'POST /auth/login',
+      'createUser',
+      'findUserByUsername',
+      'insertUser',
+      'login',
+    ]);
+  });
+
+  it("does not follow requireAuth's next edges to the other routes", () => {
+    const nodes = featureNodes(graph, entry('GET /todos'));
+    for (const other of ['POST /todos', 'PATCH /todos/:id', 'DELETE /todos/:id']) {
+      expect(nodes.has(entry(other))).toBe(false);
+    }
+  });
+
+  it('is empty for an unknown node', () => {
+    expect(featureNodes(graph, 'nope#nope').size).toBe(0);
+  });
+});
+
+describe('featureSubgraph', () => {
+  it('combines what each route reaches', () => {
+    const login = featureNodes(graph, entry('POST /auth/login'));
+    const list = featureNodes(graph, entry('GET /todos'));
+    expect(featureSubgraph(graph, ['POST /auth/login', 'GET /todos'])).toEqual(new Set([...login, ...list]));
+  });
+
+  it('is empty for a feature with no routes, such as Log out', () => {
+    expect(featureSubgraph(graph, []).size).toBe(0);
+  });
+
+  it('skips a route the graph does not have', () => {
+    expect(featureSubgraph(graph, ['POST /nope', 'GET /todos'])).toEqual(featureNodes(graph, entry('GET /todos')));
+  });
+});
+
+describe('findEntryNode', () => {
+  it('matches a concrete request against node.entry and pulls out the params', () => {
+    expect(findEntryNode(graph, 'PATCH', '/todos/t_2')).toEqual({ id: entry('PATCH /todos/:id'), params: { id: 't_2' } });
+    expect(findEntryNode(graph, 'post', '/todos')?.id).toBe(entry('POST /todos'));
+    expect(findEntryNode(graph, 'POST', '/auth/register')).toBeNull();
+  });
+});

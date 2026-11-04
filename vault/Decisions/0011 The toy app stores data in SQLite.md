@@ -1,7 +1,7 @@
 ---
 type: decision
 status: accepted
-updated: 2026-10-24
+updated: 2026-11-03
 decided-by: jerry
 ---
 
@@ -11,7 +11,7 @@ decided-by: jerry
 
 The toy app had no database. Its storage was three in-memory `Map`s (users, sessions, todos)
 behind the `Store` interface, emptied whenever the server restarted. The feature data layer needs
-real storage collections, and the tests should check that data actually persists.
+real storage, and the tests should run against the real SQL.
 
 The sessions map held a random token for each login. With no passwords, that added no security:
 anyone can log in as any username.
@@ -25,11 +25,12 @@ anyone can log in as any username.
 - **No sessions. The login token is the user's id.** It says who is calling, not that they proved
   it, which is all stub auth needs.
 - **`createSqliteStore(file)` in `server/src/store/sqliteStore.ts` is the only `Store`.** The server
-  uses `todo.sqlite` (or `DB_FILE`). The tests use `':memory:'`, a fresh database per test. The
-  in-memory `Map` store is deleted, and the `Store` interface lives in `server/src/store/store.ts`.
-- **Every store method runs one SQL statement, written as a literal string.** The extractor reads
-  each statement's verb (read or write) and table from the literal. SQL built at runtime would be
-  `unresolved`.
+  uses `todo.sqlite` (or `DB_FILE`). Every test uses `':memory:'`, a fresh database of its own. The
+  `Store` interface lives in `server/src/store/store.ts`.
+- **Every store method runs one SQL statement, written as a literal string.** Doppelgänger reads
+  the tables each statement names from the literal
+  ([[0018 Routes and tables are read from the code, never stored]]). SQL built at runtime would not
+  be readable.
 - **It stays inside the `server` package.** It is not its own package and not a top-level group.
 
 ## Alternatives considered
@@ -48,10 +49,17 @@ anyone can log in as any username.
 
 ## Consequences
 
-- Tables are the storage collections in the data layer ([[Graph and Feature Spec]]). They are read
-  by running `schema.sql` in an in-memory SQLite database and listing the tables and columns.
-- The expected graph for the toy server is now 29 processes and 28 edges: the store has 8 methods
-  plus a `toTodo` helper.
+- The expected graph for the toy server is 29 processes and 28 edges: the store has 8 methods plus a
+  `toTodo` helper.
+- A feature's tables are read from the literal SQL in its graph mapping. Which tables it reads and
+  which it writes are not told apart yet.
+- **Stub auth has two known holes, kept on purpose for now:**
+  - **No password.** Anyone can log in as any existing user by typing the username.
+  - **The token is the user's id and never expires.** Log out only forgets it in the app; the server
+    cannot revoke it.
+  Tests for them are in [[Test the two authentication holes]].
+- Data surviving a restart is no longer tested. The restart test was removed when the mini-app's
+  tests were cut to two ([[0020 The mini-app owns its tests, written as headers of data]]).
 - Node prints an `ExperimentalWarning` for `node:sqlite` on start. It is harmless.
 - This uses up "swap the storage backend", which [[Toy App Spec]] had held back as an extension eval
   task.
