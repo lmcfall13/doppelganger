@@ -9,10 +9,27 @@ const fixtures = path.dirname(fileURLToPath(new URL('./fixtures/numbered/', impo
 describe('the real mini-app', () => {
   const list = findNumberedTests({ repoRoot, root: miniApp.root, packages: miniApp.testPackages });
 
-  it('has T001 and T002, all numbered and none repeated', () => {
+  it('has T001 and T002, all numbered, none repeated, and all with headers', () => {
     expect(list.tests.map((test) => test.id)).toEqual(['T001', 'T002']);
     expect(list.unnumbered).toEqual([]);
     expect(list.duplicates).toEqual([]);
+    expect(list.unstructured).toEqual([]);
+  });
+
+  it("reads each test's header: who is given, each request, and what should come back", () => {
+    const [injection, emptyTitle] = list.tests;
+    expect(injection).toMatchObject({ kind: 'integration', name: 'Login is safe from SQL injection', problems: [] });
+    expect(injection.spec).toMatchObject({ kind: 'integration', given: { users: ['alice'] }, hasCheck: true });
+    expect(injection.spec?.kind === 'integration' && injection.spec.steps[2]).toEqual({
+      request: { method: 'POST', path: '/auth/login', body: { username: 'alice' } },
+      expect: { status: 200, body: { token: '{tokens.alice}' } },
+    });
+    expect(emptyTitle.spec).toEqual({
+      kind: 'integration',
+      given: { users: ['luke'] },
+      steps: [{ as: 'luke', request: { method: 'POST', path: '/todos', body: { title: '  ' } }, expect: { status: 400, body: { error: 'title is required' } } }],
+      hasCheck: false,
+    });
   });
 
   it.runIf(process.platform === 'win32')('finds them however the path to the repo is capitalized', () => {
@@ -22,9 +39,10 @@ describe('the real mini-app', () => {
 
   it('knows which package and file each test lives in', () => {
     expect(list.tests[0]).toMatchObject({ id: 'T001', package: 'server', file: 'server/test/auth.test.ts' });
+    expect(list.tests.map((test) => test.kind)).toEqual(['integration', 'integration']);
     expect(list.tests[1]).toMatchObject({
       id: 'T002',
-      name: 'rejects a todo with an empty title',
+      name: 'Rejects a todo with an empty title',
       package: 'server',
       file: 'server/test/todos.test.ts',
     });
@@ -44,5 +62,40 @@ describe('the rules', () => {
 
   it('reports a number used twice', () => {
     expect(list.duplicates).toEqual(['T003']);
+  });
+});
+
+describe('headers', () => {
+  const root = path.dirname(fileURLToPath(new URL('./fixtures/structured/', import.meta.url)));
+  const list = findNumberedTests({ repoRoot: root, root: 'structured', packages: ['pkg'] });
+  const byId = (id: string) => list.tests.find((test) => test.id === id)!;
+
+  it('reads a multi-step integration test, with values filled in from earlier steps', () => {
+    expect(byId('T010')).toMatchObject({ kind: 'integration', name: 'Adds and then deletes a todo', problems: [] });
+    expect(byId('T010').spec).toEqual({
+      kind: 'integration',
+      given: { users: ['ana'], todos: { ana: ['first'] } },
+      steps: [
+        { as: 'ana', request: { method: 'POST', path: '/todos', body: { title: 'second' } }, expect: { status: 201, body: { title: 'second', done: false } } },
+        { as: 'ana', request: { method: 'DELETE', path: '/todos/{steps.0.body.id}' }, expect: { status: 204 } },
+      ],
+      hasCheck: true,
+    });
+  });
+
+  it('reads a unit test: the function, its input and what it returns', () => {
+    expect(byId('T011').spec).toEqual({ kind: 'unit', call: 'computeStats', input: [[]], expect: { total: 0, done: 0, percentDone: -0 }, hasCheck: false });
+  });
+
+  it('keeps a computed value as its code and says so', () => {
+    const computed = byId('T012');
+    expect(computed.problems).toEqual(['steps[0].request.body.title is computed (someTitle): write it as plain data so it can be shown.']);
+    expect(computed.spec?.kind === 'integration' && computed.spec.steps[0].request.body).toEqual({ title: { $code: 'someTitle' } });
+  });
+
+  it('lists a test without a header as unstructured, and one without a proper number as unnumbered', () => {
+    expect(byId('T013')).toMatchObject({ kind: 'unstructured', spec: null });
+    expect(list.unstructured).toEqual(['T013']);
+    expect(list.unnumbered.map((test) => test.name)).toEqual(['Has no proper number']);
   });
 });

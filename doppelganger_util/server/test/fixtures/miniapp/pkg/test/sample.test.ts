@@ -12,3 +12,7 @@ it('T102 fails', () => {
 it('T103 passes too', () => {
   expect(2 + 2).toBe(4);
 });
+
+it('T104 reports what it saw', ({ task }) => {
+  (task.meta as Record<string, unknown>).actual = [{ status: 201, body: { id: 'a' } }];
+});

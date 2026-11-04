@@ -170,7 +170,12 @@ describe('the API', () => {
     const outFile = path.join(path.dirname(file), 'graph.json');
     const service = createGraphService({ build: () => '{}\n', outFile, log: () => {} });
     const tests = {
-      list: () => ({ tests: [{ id: 'T001', name: 'a', package: 'p', file: 'f', line: 1 }], unnumbered: [], duplicates: [] }),
+      list: () => ({
+        tests: [{ id: 'T001', name: 'a', package: 'p', file: 'f', line: 1, kind: 'unstructured' as const, spec: null, problems: [] }],
+        unnumbered: [],
+        duplicates: [],
+        unstructured: [],
+      }),
       run: async (ids: string[]) => {
         if (ids.includes('T999')) throw new UnknownTests('No test numbered T999');
         if (ids.includes('T500')) throw new TestRunBusy('Tests are already running');

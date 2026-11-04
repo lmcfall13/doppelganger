@@ -112,6 +112,7 @@ function readResults(reportFile: string, ids: TestId[], output: { timedOut: bool
         status: assertion.status === 'passed' ? 'passed' : assertion.status === 'failed' ? 'failed' : 'skipped',
         durationMs: Math.round(assertion.duration ?? 0),
         ...(assertion.failureMessages?.length ? { failure: assertion.failureMessages.join('\n').slice(0, MAX_FAILURE) } : {}),
+        ...(assertion.meta && 'actual' in assertion.meta ? { actual: assertion.meta.actual } : {}),
       });
     }
   }
@@ -120,7 +121,7 @@ function readResults(reportFile: string, ids: TestId[], output: { timedOut: bool
 
 interface VitestReport {
   testResults?: {
-    assertionResults?: { title?: string; status?: string; duration?: number | null; failureMessages?: string[] }[];
+    assertionResults?: { title?: string; status?: string; duration?: number | null; failureMessages?: string[]; meta?: Record<string, unknown> }[];
   }[];
 }
 

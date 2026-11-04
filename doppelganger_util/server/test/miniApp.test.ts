@@ -12,9 +12,10 @@ import { createTestRunner, TestRunBusy, UnknownTests } from '../src/miniAppTests
 const vitest = path.join(repoRoot, 'node_modules', 'vitest', 'vitest.mjs');
 const appRoot = path.dirname(fileURLToPath(new URL('./fixtures/miniapp/pkg/', import.meta.url)));
 const list = (): TestList => ({
-  tests: ['T101', 'T102', 'T103'].map((id) => ({ id, name: id, package: 'pkg', file: 'pkg/test/sample.test.ts', line: 1 })),
+  tests: ['T101', 'T102', 'T103', 'T104'].map((id) => ({ id, name: id, package: 'pkg', file: 'pkg/test/sample.test.ts', line: 1, kind: 'unstructured', spec: null, problems: [] })),
   unnumbered: [],
   duplicates: [],
+  unstructured: [],
 });
 
 describe('running tests', () => {
@@ -27,6 +28,11 @@ describe('running tests', () => {
       ['T102', 'failed'],
     ]);
     expect(results[1].failure).toContain('expected 2 to be 3');
+  }, 60_000);
+
+  it('brings back what the test recorded about the run', async () => {
+    const [result] = await runner().run(['T104']);
+    expect(result).toMatchObject({ status: 'passed', actual: [{ status: 201, body: { id: 'a' } }] });
   }, 60_000);
 
   it('refuses a number that does not exist, without running anything', async () => {

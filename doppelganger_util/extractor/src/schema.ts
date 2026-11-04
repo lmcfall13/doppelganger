@@ -106,6 +106,39 @@ export interface FeatureView extends Feature {
 }
 
 // Tests belong to the mini-app. These describe what Doppelganger reads from them.
+// Each test's header states its data, read from the code as plain values.
+
+export type Json = null | boolean | number | string | Json[] | { [key: string]: Json };
+
+/** integration: requests sent to the API in order. unit: one function called. unstructured: no header. */
+export type TestKind = 'integration' | 'unit' | 'unstructured';
+
+export interface TestStep {
+  /** The given user whose token is sent. */
+  as?: string;
+  request: { method: string; path: string; body?: Json };
+  /** The status, and the parts of the body that must match. */
+  expect: { status: number; body?: Json };
+}
+
+export interface IntegrationSpec {
+  kind: 'integration';
+  given: { users?: string[]; todos?: Record<string, string[]> };
+  steps: TestStep[];
+  /** Whether it also checks something in code that the header can't say. */
+  hasCheck: boolean;
+}
+
+export interface UnitSpec {
+  kind: 'unit';
+  /** The function called, as written. */
+  call: string;
+  input: Json[];
+  expect: Json;
+  hasCheck: boolean;
+}
+
+export type TestSpec = IntegrationSpec | UnitSpec;
 
 export interface TestInfo {
   id: TestId;
@@ -113,12 +146,19 @@ export interface TestInfo {
   package: string;
   file: string;
   line: number;
+  kind: TestKind;
+  /** The header, or null for an unstructured test. */
+  spec: TestSpec | null;
+  /** Parts of the header that aren't plain data, or a missing header. */
+  problems: string[];
 }
 
 export interface TestList {
   tests: TestInfo[];
   unnumbered: { file: string; line: number; name: string }[];
   duplicates: TestId[];
+  /** Numbered tests written without a header. */
+  unstructured: TestId[];
 }
 
 /** The outcome of an on-demand run. Never stored. */
@@ -127,6 +167,8 @@ export interface TestResult {
   status: 'passed' | 'failed' | 'skipped';
   durationMs: number;
   failure?: string;
+  /** What actually came back: each step's status and body, or the value a unit test's call returned. */
+  actual?: unknown;
 }
 
 /** The mini-app's database as it is right now. Never stored. */
