@@ -218,7 +218,7 @@ function WorkstationView({ graph, layout, onCloseDock }: WorkstationProps) {
   return (
     <div className={`ws-root${layout.app ? '' : ' ws-no-app'}${layout.graph ? '' : ' ws-no-graph'}${layout.dock ? '' : ' ws-no-dock'}`}>
       <FlowDefs />
-      <AppPane interactions={interactions} featureOf={featureOf} onPick={openFeature} />
+      <AppPane interactions={interactions} featureOf={featureOf} onPick={openFeature} feature={feature} onCloseFeature={closeFeature} />
 
       <section className="ws-graph-pane" ref={graphPaneRef}>
         <GraphCanvas

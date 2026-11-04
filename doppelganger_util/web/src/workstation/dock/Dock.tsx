@@ -1,7 +1,6 @@
 import type { ReactNode } from 'react';
 import type { FeatureView } from '@doppelganger/extractor/schema';
 import { Icon } from '../icons';
-import { plainEvent } from '../inspect';
 import type { DockTab } from '../types';
 
 interface Props {
@@ -22,18 +21,6 @@ const TABS: { id: DockTab; label: string }[] = [
   { id: 'database', label: 'Database' },
 ];
 
-/** What runs the feature, such as "Log in · press, Username · submit with Enter". */
-function triggerLine(feature: FeatureView): string {
-  return feature.triggers.map((trigger) => `${trigger.name} · ${plainEvent(trigger.event)}`).join(', ');
-}
-
-/** Why a selected feature lights up nothing on the graph, if it doesn't. */
-function featureNote(feature: FeatureView): string {
-  if (feature.status === 'stale') return "This interaction is no longer in the app's code.";
-  if (feature.unresolved.length) return `${feature.unresolved.length} request${feature.unresolved.length === 1 ? '' : 's'} could not be read: ${feature.unresolved[0].why}`;
-  return feature.routes.length ? '' : "This feature doesn't reach the server.";
-}
-
 export function Dock({ tab, onTab, feature, testCount, busy, canRun, onRunAll, onClose, children }: Props) {
   return (
     <section className="ws-dock ws-card">
@@ -51,13 +38,9 @@ export function Dock({ tab, onTab, feature, testCount, busy, canRun, onRunAll, o
         </div>
         <div className="ws-dock-ctx">
           {feature ? (
-            <div className="ws-dock-feature">
-              <b className={feature.description ? undefined : 'ws-muted'}>{feature.description || 'No description yet'}</b>
-              {feature.triggers.length > 0 && <span className="ws-desc">{triggerLine(feature)}</span>}
-              <span className="ws-desc">{featureNote(feature) || feature.routes.join(', ')}</span>
-            </div>
+            <b className={feature.description ? undefined : 'ws-muted'}>{feature.description || 'No description yet'}</b>
           ) : (
-            <span className="ws-desc">All features</span>
+            <span className="ws-desc">{tab === 'tests' ? 'All tests' : 'All tables'}</span>
           )}
           {tab === 'tests' && canRun && (
             <button className="ws-btn ws-sm ws-primary" onClick={onRunAll} disabled={busy}>

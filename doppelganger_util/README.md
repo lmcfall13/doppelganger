@@ -37,7 +37,8 @@ npm run dg:typecheck   # all three packages
 `npm run dg` also starts the mini-app's server on port 3000 and its Expo web client on port 8081,
 and stops them when you press Ctrl+C. The page serves the app from its own port under
 `http://localhost:4000/app/`, so it can look inside it: hold Alt (Option on a Mac), or switch on
-Inspect, and click anything in the app to see its actions and open their feature. The page's own
+Inspect, and click anything in the app to see its actions and open their feature. An open feature's
+details appear under the phone, and the graph shows only its path until you switch on Show all. The page's own
 files live under `/__dg/`; every other path goes to the app. Set `DG_NO_APP=1` to start only Doppelgänger. If a server is
 force-killed, the mini-app can be left running: the next start finds it on its port and reuses it.
 

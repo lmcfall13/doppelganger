@@ -172,6 +172,7 @@ export function GraphCanvas({
         >
           <Background variant={BackgroundVariant.Dots} gap={24} size={1.1} color="var(--ws-grid)" />
           <Panel position="bottom-left" className="ws-corner">
+            {codeNodes.length > 0 && (
             <div className="ws-ctrls ws-glass">
               <button onClick={() => rf.zoomIn({ duration: 250 })} aria-label="Zoom in">
                 <Icon.plus />
@@ -183,6 +184,7 @@ export function GraphCanvas({
                 <Icon.fit />
               </button>
             </div>
+            )}
             {onShowAll && (
               <label className="ws-switch ws-path-toggle ws-glass">
                 <input type="checkbox" checked={showAll} onChange={e => onShowAll(e.target.checked)} />
@@ -190,9 +192,11 @@ export function GraphCanvas({
               </label>
             )}
           </Panel>
-          <Panel position="bottom-center" className="ws-canvas-hint">
-            Drag to pan, scroll to zoom
-          </Panel>
+          {codeNodes.length > 0 && (
+            <Panel position="bottom-center" className="ws-canvas-hint">
+              Drag to pan, scroll to zoom
+            </Panel>
+          )}
         </ReactFlow>
       )}
       {message && <div className="ws-graph-message">{message}</div>}

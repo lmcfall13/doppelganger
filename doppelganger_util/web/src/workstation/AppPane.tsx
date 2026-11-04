@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { FeatureView, Interaction } from '@doppelganger/extractor/schema';
 import { ActionPicker } from './ActionPicker';
+import { FeatureCard } from './FeatureCard';
 import { matchObjects, readChain, type InspectedObject } from './inspect';
 import { PhoneFrame } from './phone/PhoneFrame';
 
@@ -18,6 +19,9 @@ interface Props {
   interactions: Interaction[];
   featureOf: (interactionKey: string) => FeatureView | undefined;
   onPick: (featureKey: string) => void;
+  /** The open feature, shown under the phone. */
+  feature?: FeatureView;
+  onCloseFeature: () => void;
 }
 
 interface Box {
@@ -27,7 +31,7 @@ interface Box {
   height: number;
 }
 
-export function AppPane({ interactions, featureOf, onPick }: Props) {
+export function AppPane({ interactions, featureOf, onPick, feature, onCloseFeature }: Props) {
   const [answering, setAnswering] = useState(false);
   const [reloads, setReloads] = useState(0);
   const [sticky, setSticky] = useState(false);
@@ -125,23 +129,21 @@ export function AppPane({ interactions, featureOf, onPick }: Props) {
 
   return (
     <aside className="ws-app-pane ws-card">
-      <div className="ws-pane-head">
-        <div>
-          <div className="ws-eyebrow">Live preview</div>
-          <h2>Your app, running</h2>
-          <p>
-            {canInspect
-              ? 'Hold Alt (⌥ on a Mac) and click anything to see what can be done to it.'
-              : SAME_ORIGIN
-                ? 'The real todo app, on its real database.'
-                : 'Inspecting works on the page served by npm run dg, on port 4000.'}
-          </p>
-        </div>
-        {canInspect && (
+      <div className="ws-pane-head ws-pane-bar">
+        <h2>Live preview</h2>
+        <div className="ws-pane-actions">
           <button
             type="button"
             className={`ws-btn ws-sm${sticky ? ' ws-primary' : ''}`}
             aria-pressed={sticky}
+            disabled={!canInspect}
+            title={
+              canInspect
+                ? 'Hold Alt (⌥ on a Mac) and click anything in the app, or turn this on'
+                : SAME_ORIGIN
+                  ? 'Available once the app has loaded'
+                  : 'Inspecting works on the page served by npm run dg, on port 4000'
+            }
             onClick={() => {
               setSticky((on) => !on);
               setBox(null);
@@ -149,7 +151,10 @@ export function AppPane({ interactions, featureOf, onPick }: Props) {
           >
             Inspect
           </button>
-        )}
+          <button type="button" className="ws-btn ws-sm" onClick={() => setReloads((count) => count + 1)} disabled={!answering}>
+            Reload app
+          </button>
+        </div>
       </div>
 
       <PhoneFrame>
@@ -182,12 +187,7 @@ export function AppPane({ interactions, featureOf, onPick }: Props) {
         )}
       </PhoneFrame>
 
-      <div className="ws-pane-foot">
-        <span className="ws-st">{answering ? (SAME_ORIGIN ? 'Served at /app/' : APP_URL) : 'Not answering yet'}</span>
-        <button className="ws-link-btn" onClick={() => setReloads((count) => count + 1)} disabled={!answering}>
-          Reload app
-        </button>
-      </div>
+      {feature && <FeatureCard feature={feature} onClose={onCloseFeature} />}
     </aside>
   );
 }
