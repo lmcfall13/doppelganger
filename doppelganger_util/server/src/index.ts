@@ -60,6 +60,7 @@ const tests = createTestRunner({
   appRoot,
   vitest: path.join(repoRoot, 'node_modules', 'vitest', 'vitest.mjs'),
   list: () => findNumberedTests({ repoRoot, root: miniApp.root, packages: miniApp.testPackages }),
+  graph: currentGraph,
 });
 
 const api = createApi({

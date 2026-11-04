@@ -1,8 +1,13 @@
 import { spawn } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, realpathSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import type { TestId, TestList, TestResult } from '@doppelganger/extractor/schema';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import type { Graph, TestId, TestList, TestResult } from '@doppelganger/extractor/schema';
+import type { RanFunction } from './stepRecorder';
+
+/** Records which functions ran in each step. Node loads it into every test process, before the app's code. */
+const RECORDER = fileURLToPath(new URL('./stepRecorder.ts', import.meta.url));
 
 // Runs the mini-app's own tests on demand and hands back what happened.
 // Results are never written anywhere.
@@ -25,6 +30,8 @@ export function createTestRunner(options: {
   /** Absolute path of vitest's command-line entry. */
   vitest: string;
   list: () => TestList;
+  /** The graph, to say which of its functions each step ran. Without it, steps report no functions. */
+  graph?: () => Graph;
 }): TestRunner {
   let running = false;
 
@@ -46,7 +53,8 @@ export function createTestRunner(options: {
       try {
         const results: TestResult[] = [];
         for (const [pkg, inPackage] of byPackage) {
-          results.push(...(await runPackage(options.vitest, path.join(options.appRoot, pkg), inPackage)));
+          const found = await runPackage(options.vitest, path.join(options.appRoot, pkg), inPackage);
+          results.push(...found.map((result) => withNodes(result, options.appRoot, options.graph?.())));
         }
         return results.sort((a, b) => (a.id < b.id ? -1 : 1));
       } finally {
@@ -74,7 +82,7 @@ function runVitest(vitest: string, cwd: string, ids: TestId[], reportFile: strin
   return new Promise<{ timedOut: boolean; error?: string }>((resolve) => {
     const child = spawn(process.execPath, [vitest, 'run', '-t', ids.join('|'), '--reporter=json', `--outputFile=${reportFile}`], {
       cwd,
-      env: { ...process.env, NO_COLOR: '1' },
+      env: { ...process.env, NO_COLOR: '1', NODE_OPTIONS: `${process.env.NODE_OPTIONS ?? ''} --import ${pathToFileURL(RECORDER).href}`.trim() },
       stdio: ['ignore', 'ignore', 'pipe'],
     });
     let stderr = '';
@@ -130,5 +138,47 @@ function parseReport(file: string): VitestReport | null {
     return JSON.parse(readFileSync(file, 'utf8')) as VitestReport;
   } catch {
     return null;
+  }
+}
+
+/**
+ * Turns each step's functions that ran (file and line) into the graph's nodes
+ * and how many times each ran. A function inside a node counts for that node, so
+ * a callback inside a handler counts for the handler.
+ */
+export function ranToNodes(ran: RanFunction[], graph: Graph, appRoot: string): Record<string, number> {
+  const root = realpath(appRoot);
+  const nodesByFile = new Map<string, { id: string; from: number; to: number }[]>();
+  for (const [id, node] of Object.entries(graph.nodes)) {
+    nodesByFile.set(node.file, [...(nodesByFile.get(node.file) ?? []), { id, from: node.lines[0], to: node.lines[1] }]);
+  }
+  const counts: Record<string, number> = {};
+  for (const fn of ran) {
+    const file = path.relative(root, realpath(fn.file)).split(path.sep).join('/');
+    const node = (nodesByFile.get(file) ?? [])
+      .filter((candidate) => candidate.from <= fn.line && fn.line <= candidate.to)
+      .sort((a, b) => a.to - a.from - (b.to - b.from))[0];
+    if (node) counts[node.id] = (counts[node.id] ?? 0) + fn.count;
+  }
+  return counts;
+}
+
+function withNodes(result: TestResult, appRoot: string, graph: Graph | undefined): TestResult {
+  if (!Array.isArray(result.actual)) return result;
+  return {
+    ...result,
+    actual: result.actual.map((step: unknown) => {
+      if (!step || typeof step !== 'object' || !Array.isArray((step as { ran?: unknown }).ran)) return step;
+      const { ran, ...rest } = step as { ran: RanFunction[] };
+      return { ...rest, ran: graph ? ranToNodes(ran, graph, appRoot) : {} };
+    }),
+  };
+}
+
+function realpath(file: string): string {
+  try {
+    return realpathSync.native(file);
+  } catch {
+    return file;
   }
 }

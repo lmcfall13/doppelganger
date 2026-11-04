@@ -26,7 +26,14 @@ export interface Step {
 export interface Response {
   status: number;
   body: Json;
+  /** Which functions ran during this step, when a recorder is loaded. */
+  ran?: unknown[];
 }
+
+// A tool that records which functions ran (Doppelganger does, when it runs these
+// tests) can load this. Without it, steps simply run.
+type Recorder = <T>(run: () => Promise<T>) => Promise<{ value: T; ran: unknown[] }>;
+const recorder = () => (globalThis as { __doppelgangerRecordStep?: Recorder }).__doppelgangerRecordStep;
 
 export interface IntegrationTest {
   id: string;
@@ -76,8 +83,10 @@ export function integrationTest(test: IntegrationTest): void {
       const body = fill(step.request.body, scope);
       let call = send(request(app), step.request.method, path);
       if (step.as) call = call.set('Authorization', `Bearer ${tokenOf(tokens, step.as)}`);
-      const res = await (body === undefined ? call : call.send(body as object));
-      responses.push({ status: res.status, body: res.body as Json });
+      const sent = () => Promise.resolve(body === undefined ? call : call.send(body as object));
+      const record = recorder();
+      const { value: res, ran } = record ? await record(sent) : { value: await sent(), ran: undefined };
+      responses.push({ status: res.status, body: res.body as Json, ...(ran ? { ran } : {}) });
 
       const where = `step ${index + 1}, ${step.request.method} ${path}`;
       expect(res.status, where).toBe(step.expect.status);
