@@ -9,8 +9,8 @@ const fixtures = path.dirname(fileURLToPath(new URL('./fixtures/numbered/', impo
 describe('the real mini-app', () => {
   const list = findNumberedTests({ repoRoot, root: miniApp.root, packages: miniApp.testPackages });
 
-  it('has T001 to T009, all numbered and none repeated', () => {
-    expect(list.tests.map((test) => test.id)).toEqual(['T001', 'T002', 'T003', 'T004', 'T005', 'T006', 'T007', 'T008', 'T009']);
+  it('has T001 and T002, all numbered and none repeated', () => {
+    expect(list.tests.map((test) => test.id)).toEqual(['T001', 'T002']);
     expect(list.unnumbered).toEqual([]);
     expect(list.duplicates).toEqual([]);
   });
@@ -21,13 +21,13 @@ describe('the real mini-app', () => {
   });
 
   it('knows which package and file each test lives in', () => {
-    expect(list.tests[6]).toMatchObject({
-      id: 'T007',
+    expect(list.tests[0]).toMatchObject({ id: 'T001', package: 'server', file: 'server/test/auth.test.ts' });
+    expect(list.tests[1]).toMatchObject({
+      id: 'T002',
       name: 'rejects a todo with an empty title',
       package: 'server',
       file: 'server/test/todos.test.ts',
     });
-    expect(list.tests[8]).toMatchObject({ id: 'T009', package: 'shared', file: 'shared/test/stats.test.ts' });
   });
 });
 

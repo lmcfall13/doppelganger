@@ -65,4 +65,5 @@ page and the app are on different origins there.
 | `POST /api/tests/run` | Run some by number, with `{ "ids": ["T001"] }`. Results are returned, not stored |
 | `GET /api/database` | The mini-app's database, read-only |
 
-A test joins in when its name starts with a permanent number: `it('T007 rejects a todo ...')`.
+A test joins in when its name starts with a permanent number: `it('T002 rejects a todo ...')`. Tests
+build their own in-memory database, so running them never touches `todo.sqlite`.

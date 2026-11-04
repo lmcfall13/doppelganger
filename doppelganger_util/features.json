@@ -3,45 +3,30 @@
     "mobile/src/components/AddTodoForm.tsx#AddTodoForm.submit": {
       "description": "Add a to-do",
       "tests": [
-        "T004",
-        "T005",
-        "T007"
+        "T002"
       ],
       "layout": {}
     },
     "mobile/src/components/TodoItem.tsx#TodoItem/Pressable[Delete]/onPress": {
       "description": "Delete a to-do",
-      "tests": [
-        "T003",
-        "T005"
-      ],
+      "tests": [],
       "layout": {}
     },
     "mobile/src/components/TodoItem.tsx#TodoItem/Pressable[onToggle]/onPress": {
       "description": "Mark a to-do done",
-      "tests": [
-        "T002",
-        "T004",
-        "T005"
-      ],
+      "tests": [],
       "layout": {}
     },
     "mobile/src/screens/LoginScreen.tsx#LoginScreen.submit": {
       "description": "Log in",
       "tests": [
-        "T001",
-        "T004",
-        "T005",
-        "T006"
+        "T001"
       ],
       "layout": {}
     },
     "mobile/src/screens/TodoListScreen.tsx#TodoListScreen/Button[Stats]/onPress": {
       "description": "Open stats",
-      "tests": [
-        "T008",
-        "T009"
-      ],
+      "tests": [],
       "layout": {}
     },
     "mobile/src/state/AuthContext.tsx#AuthProvider.signOut": {
