@@ -1,5 +1,6 @@
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
+import type { Duplex } from 'node:stream';
 import path from 'node:path';
 import type { GraphService } from './graphService';
 
@@ -16,12 +17,18 @@ const TYPES: Record<string, string> = {
 
 // GET /graph.json  the current graph
 // GET /events      server-sent events: `graph` with the full graph on connect and on every change
-// anything else    the built page (doppelganger_util/web/dist), unless `extras` claims the request
+// GET /            the built page (doppelganger_util/web/dist/index.html)
+// GET /__dg/*      the page's files
+// anything else    `extras.fallback` (the real app), or 404
 export interface HttpExtras {
   /** Handles a request and returns true, or returns false to leave it alone. */
   handle?: (req: IncomingMessage, res: ServerResponse, pathname: string) => boolean;
   /** Text sent as a `features` event on connect and on every change. */
   features?: { current(): string; subscribe(listener: (json: string) => void): () => void };
+  /** Takes every request nothing else claimed. */
+  fallback?: (req: IncomingMessage, res: ServerResponse, pathname: string) => boolean;
+  /** Takes websocket upgrades. Without it they are refused. */
+  upgrade?: (req: IncomingMessage, socket: Duplex, head: Buffer) => void;
 }
 
 export function createHttpServer(service: GraphService, webDir: string, extras: HttpExtras = {}): Server {
@@ -33,7 +40,7 @@ export function createHttpServer(service: GraphService, webDir: string, extras: 
     for (const client of clients) sendEvent(client, 'features', json);
   });
 
-  return createServer((req, res) => {
+  const server = createServer((req, res) => {
     const { pathname } = new URL(req.url ?? '/', 'http://localhost');
 
     if (extras.handle?.(req, res, pathname)) return;
@@ -57,9 +64,26 @@ export function createHttpServer(service: GraphService, webDir: string, extras: 
       return;
     }
 
-    serveStatic(webDir, pathname, res);
+    if (pathname === '/' || pathname.startsWith(`${PAGE_PREFIX}/`)) {
+      serveStatic(webDir, pathname === '/' ? '/index.html' : pathname.slice(PAGE_PREFIX.length), res);
+      return;
+    }
+
+    if (extras.fallback?.(req, res, pathname)) return;
+
+    res.writeHead(404, { 'content-type': 'text/plain; charset=utf-8' });
+    res.end(`Nothing at ${pathname}`);
   });
+
+  server.on('upgrade', (req: IncomingMessage, socket: Duplex, head: Buffer) => {
+    if (extras.upgrade) extras.upgrade(req, socket, head);
+    else socket.destroy();
+  });
+  return server;
 }
+
+/** The page's built files live under this path, so every other path can belong to the app. */
+const PAGE_PREFIX = '/__dg';
 
 // Each line of graph.json goes on its own `data:` line, so the client gets the exact text back.
 function sendGraph(res: ServerResponse, json: string) {
@@ -79,7 +103,11 @@ function serveStatic(webDir: string, pathname: string, res: ServerResponse) {
   }
   const requested = path.join(webDir, path.normalize(decodeURIComponent(pathname)));
   const inside = requested.startsWith(webDir + path.sep);
-  const file = inside && existsSync(requested) && statSync(requested).isFile() ? requested : index;
-  res.writeHead(200, { 'content-type': TYPES[path.extname(file)] ?? 'application/octet-stream' });
-  res.end(readFileSync(file));
+  if (!inside || !existsSync(requested) || !statSync(requested).isFile()) {
+    res.writeHead(404, { 'content-type': 'text/plain; charset=utf-8' });
+    res.end(`Nothing at ${pathname}`);
+    return;
+  }
+  res.writeHead(200, { 'content-type': TYPES[path.extname(requested)] ?? 'application/octet-stream' });
+  res.end(readFileSync(requested));
 }

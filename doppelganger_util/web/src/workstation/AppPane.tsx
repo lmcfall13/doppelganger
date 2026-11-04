@@ -1,8 +1,11 @@
 import { useEffect, useState } from 'react';
 import { PhoneFrame } from './phone/PhoneFrame';
 
-// The real todo app, as started by the graph server (miniApp in extractor/src/config.ts).
-const APP_URL = 'http://localhost:8081';
+// The real todo app. The graph server serves it from its own port under /app/, so
+// the page can look inside it. The dev page on port 4001 can only reach it from
+// another origin.
+const SAME_ORIGIN = !import.meta.env.DEV;
+const APP_URL = SAME_ORIGIN ? '/app/' : 'http://localhost:4000/app/';
 const CHECK_EVERY_MS = 3000;
 
 export function AppPane() {
@@ -14,8 +17,8 @@ export function AppPane() {
     if (answering) return;
     let alive = true;
     const check = () =>
-      fetch(APP_URL, { mode: 'no-cors', cache: 'no-store' }).then(
-        () => alive && setAnswering(true),
+      fetch(APP_URL, SAME_ORIGIN ? { cache: 'no-store' } : { mode: 'no-cors', cache: 'no-store' }).then(
+        (res) => alive && (res.ok || !SAME_ORIGIN) && setAnswering(true),
         () => undefined,
       );
     void check();
@@ -48,7 +51,7 @@ export function AppPane() {
       </PhoneFrame>
 
       <div className="ws-pane-foot">
-        <span className="ws-st">{answering ? APP_URL : 'Not answering yet'}</span>
+        <span className="ws-st">{answering ? (SAME_ORIGIN ? 'Served at /app/' : APP_URL) : 'Not answering yet'}</span>
         <button className="ws-link-btn" onClick={() => setReloads((count) => count + 1)} disabled={!answering}>
           Reload app
         </button>

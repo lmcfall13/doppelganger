@@ -12,6 +12,7 @@ import {
 } from '@doppelganger/extractor';
 import type { Graph } from '@doppelganger/extractor/schema';
 import { createApi } from './api';
+import { createAppProxy } from './appProxy';
 import { readDatabase } from './database';
 import { createFeatureStore } from './featureStore';
 import { createFeatureService } from './featureView';
@@ -66,12 +67,17 @@ const api = createApi({
   pagePorts: [4001],
 });
 
+// The app is served from this port too, under /app/, so the page can look inside it.
+const app = createAppProxy({ port: miniApp.clientPort });
+
 // Local only: the page and the graph are for this machine.
 createHttpServer(service, webDir, {
   handle: api,
   features,
+  fallback: app.handle,
+  upgrade: app.upgrade,
 }).listen(port, '127.0.0.1', () => {
-  console.log(`Doppelganger on http://localhost:${port}`);
+  console.log(`Doppelganger on http://localhost:${port}, with the app at http://localhost:${port}/app/`);
   console.log(`watching ${[...packageDirs, clientDir].map((dir) => path.relative(repoRoot, dir)).join(', ')}`);
 });
 
