@@ -1,10 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ReactFlowProvider, useReactFlow } from '@xyflow/react';
-import { featureSubgraph } from '@doppelganger/extractor/queries';
-import type { FeatureKey, Graph, TestId, TestList, TestResult } from '@doppelganger/extractor/schema';
+import { featureNodes, featureSubgraph } from '@doppelganger/extractor/queries';
+import type { FeatureKey, Graph, TestId, TestInfo, TestList, TestResult, TestStep } from '@doppelganger/extractor/schema';
 import { useFeatures } from '../useFeatures';
 import { AppPane } from './AppPane';
 import { GraphCanvas } from './graph/GraphCanvas';
+import { ReplayDot } from './graph/ReplayDot';
+import { replayOrder, replayPlan, type ReplayPlan } from './replay';
+import { nodeLabel } from './labels';
 import { FIT_PAD, FIT_PAD_FOCUS, FlowDefs } from './graph/FlowDefs';
 import { canvasEdges, canvasNodes, visibleGraph } from './graph/model';
 import { Inspector } from './Inspector';
@@ -12,7 +15,7 @@ import { clamp, Splitter, useStoredSize } from './Splitter';
 import { DatabaseTab } from './dock/DatabaseTab';
 import { Dock } from './dock/Dock';
 import { TestsTab } from './dock/TestsTab';
-import type { DockTab, TestState } from './types';
+import { stepActual, type DockTab, type TestState } from './types';
 import './workstation.css';
 
 export interface WorkstationLayout {
@@ -48,6 +51,9 @@ function WorkstationView({ graph, layout }: WorkstationProps) {
   const [results, setResults] = useState<Record<TestId, TestResult | undefined>>({});
   const [running, setRunning] = useState<TestId[]>([]);
   const [toast, setToast] = useState({ text: '', id: 0, show: false });
+  // Replaying one step of a test over the graph, and how far the data has got.
+  const [replay, setReplay] = useState<{ test: TestInfo; index: number; step: TestStep; actual: { status: number; body: unknown }; plan: ReplayPlan; run: number } | null>(null);
+  const [reached, setReached] = useState<{ nodes: Set<string>; edges: Set<string>; done: boolean }>({ nodes: new Set(), edges: new Set(), done: false });
 
   const notify = useCallback((text: string) => setToast((t) => ({ text, id: t.id + 1, show: true })), []);
 
@@ -88,16 +94,17 @@ function WorkstationView({ graph, layout }: WorkstationProps) {
     setShowAll(false);
   }, []);
 
-  // Escape closes the node details first, then the feature.
+  // Escape closes the node details first, then a replay, then the feature.
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== 'Escape') return;
       if (selectedNode) setSelectedNode(null);
+      else if (replay) setReplay(null);
       else if (featureKey) closeFeature();
     };
     addEventListener('keydown', onKey);
     return () => removeEventListener('keydown', onKey);
-  }, [selectedNode, featureKey, closeFeature]);
+  }, [selectedNode, replay, featureKey, closeFeature]);
 
   const loadTests = useCallback(() => {
     fetch('/api/tests')
@@ -124,19 +131,55 @@ function WorkstationView({ graph, layout }: WorkstationProps) {
     if (selectedNode && !graph.nodes[selectedNode]) setSelectedNode(null);
   }, [graph, features, featureKey, selectedNode]);
 
-  const shown = useMemo(() => visibleGraph(allNodes, allEdges, featureSet, showAll), [allNodes, allEdges, featureSet, showAll]);
+  // A replay shows its route's code, with only what ran lit up as the data reaches it.
+  const replaySet = useMemo(() => {
+    if (!replay) return undefined;
+    const set = new Set(replay.plan.entry ? featureNodes(graph, replay.plan.entry) : []);
+    for (const id of replay.plan.ran) set.add(id);
+    return set;
+  }, [replay, graph]);
+
+  const shown = useMemo(
+    () => (replaySet ? visibleGraph(allNodes, allEdges, replaySet, false) : visibleGraph(allNodes, allEdges, featureSet, showAll)),
+    [allNodes, allEdges, replaySet, featureSet, showAll],
+  );
 
   const highlight = useMemo(() => {
+    if (replay) return { nodes: reached.nodes, edges: reached.edges };
     if (!featureSet) return null;
     const edges = new Set(allEdges.filter((edge) => featureSet.has(edge.source) && featureSet.has(edge.target)).map((edge) => edge.id));
     return { nodes: featureSet, edges };
-  }, [featureSet, allEdges]);
+  }, [replay, reached, featureSet, allEdges]);
 
-  const message = !feature
-    ? 'Inspect something in the app to see the code it runs.'
-    : shown.nodes.length === 0
-      ? "This feature doesn't reach the server."
-      : null;
+  const message = replay
+    ? replay.plan.visits.length === 0
+      ? 'No handler ran for this request, so there is nothing to replay.'
+      : null
+    : !feature
+      ? 'Inspect something in the app to see the code it runs.'
+      : shown.nodes.length === 0
+        ? "This feature doesn't reach the server."
+        : null;
+
+  const startReplay = useCallback(
+    (test: TestInfo, index: number) => {
+      const step = test.spec?.kind === 'integration' ? test.spec.steps[index] : undefined;
+      const actual = stepActual(results[test.id], index);
+      if (!step || !actual?.ran) return;
+      setSelectedNode(null);
+      setReached({ nodes: new Set(), edges: new Set(), done: false });
+      setReplay((current) => ({ test, index, step, actual, plan: replayPlan(graph, step.request, actual.ran!), run: (current?.run ?? 0) + 1 }));
+    },
+    [results, graph],
+  );
+
+  const arrive = useCallback((node: string, edge: string | null) => {
+    setReached((current) => ({
+      nodes: new Set(current.nodes).add(node),
+      edges: edge ? new Set(current.edges).add(edge) : current.edges,
+      done: false,
+    }));
+  }, []);
 
   const fitAll = useCallback(() => void rf.fitView({ duration: 500, padding: FIT_PAD }), [rf]);
   const fit = useCallback(
@@ -255,10 +298,60 @@ function WorkstationView({ graph, layout }: WorkstationProps) {
           showAll={showAll}
           onShowAll={feature ? setShowAll : undefined}
           message={message}
+          dim={!!replay}
+          overlay={
+            replay && replay.plan.visits.length > 0 ? (
+              <ReplayDot
+                key={replay.run}
+                start={replay.plan.visits[0]}
+                hops={replay.plan.hops}
+                onArrive={arrive}
+                onDone={() => setReached((current) => ({ ...current, done: true }))}
+              />
+            ) : null
+          }
           selectedNode={selectedNode}
           onNodeClick={setSelectedNode}
           onPaneClick={() => setSelectedNode(null)}
         >
+          {replay && (
+            <div className="ws-replay-banner" role="status">
+              <div>
+                <b>
+                  {replay.test.id} · step {replay.index + 1}
+                </b>{' '}
+                {replay.step.as && <span className="ws-muted">as {replay.step.as} </span>}
+                <code>
+                  {replay.step.request.method} {replay.step.request.path}
+                </code>
+                {replay.step.request.body !== undefined && <code className="ws-muted"> {JSON.stringify(replay.step.request.body)}</code>}
+              </div>
+              <div>
+                {reached.done ? (
+                  <>
+                    <span className="ws-muted">came back </span>
+                    <b className={replay.actual.status === replay.step.expect.status ? undefined : 'ws-bad'}>{replay.actual.status}</b>{' '}
+                    <code className="ws-muted">{JSON.stringify(replay.actual.body)}</code>
+                  </>
+                ) : (
+                  <span className="ws-muted">travelling through {replay.plan.ran.size} functions that ran…</span>
+                )}
+              </div>
+              {replay.plan.visits.length > 0 && (
+                <div className="ws-replay-order" title="The order the data went through the code that ran">
+                  {replayOrder(replay.plan, (id) => nodeLabel(id, graph.nodes[id]))}
+                </div>
+              )}
+              <div className="ws-replay-actions">
+                <button type="button" className="ws-btn ws-sm" onClick={() => startReplay(replay.test, replay.index)}>
+                  Replay again
+                </button>
+                <button type="button" className="ws-btn ws-sm" onClick={() => setReplay(null)} aria-label="Close replay">
+                  Close
+                </button>
+              </div>
+            </div>
+          )}
           {selectedNode && (
             <Inspector
               key={selectedNode}
@@ -301,6 +394,7 @@ function WorkstationView({ graph, layout }: WorkstationProps) {
               results={results}
               busy={busy}
               onRun={(id) => void runTests([id])}
+              onReplay={startReplay}
             />
           ) : (
             <DatabaseTab key={featureKey ?? 'all'} tables={feature ? feature.tables : null} />

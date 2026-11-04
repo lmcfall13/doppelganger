@@ -2,7 +2,7 @@ import type { TestInfo, TestResult } from '@doppelganger/extractor/schema';
 import { stepActual } from '../types';
 
 /** A test's header, laid out: what is given, what goes in, what should come out, and what came out. */
-export function TestDetails({ test, result }: { test: TestInfo; result?: TestResult }) {
+export function TestDetails({ test, result, onReplay }: { test: TestInfo; result?: TestResult; onReplay?: (step: number) => void }) {
   const spec = test.spec;
   return (
     <div className="ws-tdetail">
@@ -42,6 +42,11 @@ export function TestDetails({ test, result }: { test: TestInfo; result?: TestRes
                       {actual ? (
                         <>
                           <b className={actual.status === step.expect.status ? undefined : 'ws-bad'}>{actual.status}</b>
+                          {actual.ran && Object.keys(actual.ran).length > 0 && onReplay && (
+                            <button type="button" className="ws-btn ws-sm ws-replay-btn" onClick={() => onReplay(index)} title="Watch this request travel through the code that ran">
+                              ▶ Replay
+                            </button>
+                          )}
                           <Value value={actual.body} />
                         </>
                       ) : (

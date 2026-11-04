@@ -4,6 +4,7 @@ import {
   BackgroundVariant,
   Panel,
   ReactFlow,
+  ViewportPortal,
   useReactFlow,
   type EdgeTypes,
   type NodeTypes,
@@ -27,6 +28,10 @@ interface Props {
   onShowAll?: (on: boolean) => void;
   /** Shown over the canvas when there is nothing to draw. */
   message?: string | null;
+  /** Fade what isn't highlighted, even without Show all. */
+  dim?: boolean;
+  /** Drawn in the graph's own coordinates, over the edges. */
+  overlay?: ReactNode;
   selectedNode: string | null;
   onNodeClick: (id: string) => void;
   onPaneClick: () => void;
@@ -40,6 +45,8 @@ export function GraphCanvas({
   showAll,
   onShowAll,
   message,
+  dim,
+  overlay,
   selectedNode,
   onNodeClick,
   onPaneClick,
@@ -149,7 +156,7 @@ export function GraphCanvas({
     return () => clearTimeout(timer);
   }, [positions, fitCurrent]);
 
-  const cls = ['ws-canvas', highlight && showAll && 'ws-g-dim'].filter(Boolean).join(' ');
+  const cls = ['ws-canvas', highlight && (showAll || dim) && 'ws-g-dim'].filter(Boolean).join(' ');
 
   return (
     <div className={cls} ref={wrapRef}>
@@ -171,6 +178,7 @@ export function GraphCanvas({
           fitViewOptions={FIT_OPTIONS}
         >
           <Background variant={BackgroundVariant.Dots} gap={24} size={1.1} color="var(--ws-grid)" />
+          {overlay && <ViewportPortal>{overlay}</ViewportPortal>}
           <Panel position="bottom-left" className="ws-corner">
             {codeNodes.length > 0 && (
             <div className="ws-ctrls ws-glass">

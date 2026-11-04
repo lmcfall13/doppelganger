@@ -14,11 +14,12 @@ interface Props {
   results: Record<TestId, TestResult | undefined>;
   busy: boolean;
   onRun: (id: TestId) => void;
+  onReplay: (test: TestInfo, step: number) => void;
 }
 
 const STATE_CLASS: Partial<Record<TestState, string>> = { passed: 'ws-pass', failed: 'ws-fail', running: 'ws-running' };
 
-export function TestsTab({ tests, list, scoped, states, results, busy, onRun }: Props) {
+export function TestsTab({ tests, list, scoped, states, results, busy, onRun, onReplay }: Props) {
   // A feature's few tests open showing their data; the full list starts closed.
   // Reset only when the set of tests changes, not each time the list is read again after a run.
   const [open, setOpen] = useState<Set<TestId>>(new Set());
@@ -94,7 +95,7 @@ export function TestsTab({ tests, list, scoped, states, results, busy, onRun }: 
                     </button>
                   </span>
                 </div>
-                {expanded && <TestDetails test={test} result={results[test.id]} />}
+                {expanded && <TestDetails test={test} result={results[test.id]} onReplay={(step) => onReplay(test, step)} />}
               </div>
             );
           })}

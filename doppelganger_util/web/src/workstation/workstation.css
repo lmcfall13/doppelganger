@@ -2365,3 +2365,74 @@ body.ws-resizing * {
 body.ws-resizing iframe {
   pointer-events: none;
 }
+
+/* Replaying a test step: the data travelling through the code that ran */
+.ws-root .ws-replay {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 1px;
+  height: 1px;
+  overflow: visible;
+  pointer-events: none;
+}
+.ws-root .ws-replay-path {
+  fill: none;
+  stroke: none;
+}
+.ws-root .ws-replay-dot {
+  fill: var(--ws-signal, #0a84ff);
+  stroke: #fff;
+  stroke-width: 2;
+  opacity: 0;
+  filter: drop-shadow(0 0 6px rgba(10, 132, 255, 0.7));
+}
+.ws-root .ws-g-dim .ws-edge.ws-on {
+  stroke-dasharray: 6 5 !important;
+  animation: ws-flow 0.6s linear infinite;
+}
+@keyframes ws-flow {
+  to {
+    stroke-dashoffset: -11;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ws-root .ws-g-dim .ws-edge.ws-on {
+    animation: none;
+  }
+}
+.ws-root .ws-replay-banner {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  right: 12px;
+  z-index: 5;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: var(--ws-surface, #fff);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.12);
+  font-size: 12.5px;
+}
+.ws-root .ws-replay-banner code {
+  font-size: 11.5px;
+}
+.ws-root .ws-replay-actions {
+  display: flex;
+  gap: 6px;
+  margin-left: auto;
+}
+.ws-root .ws-replay-btn {
+  margin: 0 6px;
+  padding: 1px 8px;
+  font-size: 11.5px;
+}
+.ws-root .ws-replay-order {
+  flex-basis: 100%;
+  order: 3;
+  font: 11.5px/1.4 var(--ws-mono, ui-monospace, monospace);
+  color: var(--ws-ink-2, #48484d);
+}
