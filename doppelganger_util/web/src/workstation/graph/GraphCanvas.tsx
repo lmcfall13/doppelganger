@@ -22,12 +22,14 @@ interface Props {
   nodes: CanvasNode[];
   edges: CanvasEdge[];
   highlight: { nodes: Set<string>; edges: Set<string> } | null;
-  pathOnly: boolean;
-  onPathOnly: (on: boolean) => void;
+  /** The Show all switch. Hidden when there is no feature to show. */
+  showAll: boolean;
+  onShowAll?: (on: boolean) => void;
+  /** Shown over the canvas when there is nothing to draw. */
+  message?: string | null;
   selectedNode: string | null;
   onNodeClick: (id: string) => void;
   onPaneClick: () => void;
-  toolbar?: ReactNode;
   children?: ReactNode;
 }
 
@@ -35,12 +37,12 @@ export function GraphCanvas({
   nodes: codeNodes,
   edges: codeEdges,
   highlight,
-  pathOnly,
-  onPathOnly,
+  showAll,
+  onShowAll,
+  message,
   selectedNode,
   onNodeClick,
   onPaneClick,
-  toolbar,
   children,
 }: Props) {
   const rf = useReactFlow();
@@ -140,7 +142,14 @@ export function GraphCanvas({
     [codeEdges, highlight],
   );
 
-  const cls = ['ws-canvas', highlight && 'ws-g-dim', highlight && pathOnly && 'ws-g-hide'].filter(Boolean).join(' ');
+  // A new set of nodes gets a new layout: fit the view to it once it is drawn.
+  useEffect(() => {
+    if (!positions || positions.size === 0) return;
+    const timer = setTimeout(() => fitCurrent(400), 60);
+    return () => clearTimeout(timer);
+  }, [positions, fitCurrent]);
+
+  const cls = ['ws-canvas', highlight && showAll && 'ws-g-dim'].filter(Boolean).join(' ');
 
   return (
     <div className={cls} ref={wrapRef}>
@@ -174,17 +183,19 @@ export function GraphCanvas({
                 <Icon.fit />
               </button>
             </div>
-            <label className="ws-switch ws-path-toggle ws-glass">
-              <input type="checkbox" checked={pathOnly} onChange={e => onPathOnly(e.target.checked)} />
-              Path only
-            </label>
+            {onShowAll && (
+              <label className="ws-switch ws-path-toggle ws-glass">
+                <input type="checkbox" checked={showAll} onChange={e => onShowAll(e.target.checked)} />
+                Show all
+              </label>
+            )}
           </Panel>
           <Panel position="bottom-center" className="ws-canvas-hint">
             Drag to pan, scroll to zoom
           </Panel>
         </ReactFlow>
       )}
-      {toolbar && <div className="ws-toolbar">{toolbar}</div>}
+      {message && <div className="ws-graph-message">{message}</div>}
       {children}
     </div>
   );

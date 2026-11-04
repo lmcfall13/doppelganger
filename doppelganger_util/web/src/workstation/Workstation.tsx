@@ -4,15 +4,14 @@ import { featureSubgraph } from '@doppelganger/extractor/queries';
 import type { FeatureKey, Graph, TestId, TestList, TestResult } from '@doppelganger/extractor/schema';
 import { useFeatures } from '../useFeatures';
 import { AppPane } from './AppPane';
-import { FeatureBar } from './FeatureBar';
 import { GraphCanvas } from './graph/GraphCanvas';
 import { FIT_PAD, FIT_PAD_FOCUS, FlowDefs } from './graph/FlowDefs';
-import { canvasEdges, canvasNodes } from './graph/model';
+import { canvasEdges, canvasNodes, visibleGraph } from './graph/model';
 import { Inspector } from './Inspector';
 import { DatabaseTab } from './dock/DatabaseTab';
 import { Dock } from './dock/Dock';
 import { TestsTab } from './dock/TestsTab';
-import { featureStatus, type DockTab, type TestState } from './types';
+import type { DockTab, TestState } from './types';
 import './workstation.css';
 
 export interface WorkstationLayout {
@@ -40,7 +39,8 @@ function WorkstationView({ graph, layout, onCloseDock }: WorkstationProps) {
   const features = useFeatures();
 
   const [featureKey, setFeatureKey] = useState<FeatureKey | null>(null);
-  const [pathOnly, setPathOnly] = useState(false);
+  // Only the open feature's path, until Show all is switched on.
+  const [showAll, setShowAll] = useState(false);
   const [dockTab, setDockTab] = useState<DockTab>('tests');
   const [selectedNode, setSelectedNode] = useState<string | null>(null);
   const [testList, setTestList] = useState<TestList | null>(null);
@@ -57,11 +57,22 @@ function WorkstationView({ graph, layout, onCloseDock }: WorkstationProps) {
     return () => clearTimeout(timer);
   }, [toast.id, toast.show]);
 
+  const closeFeature = useCallback(() => {
+    setFeatureKey(null);
+    setSelectedNode(null);
+    setShowAll(false);
+  }, []);
+
+  // Escape closes the node details first, then the feature.
   useEffect(() => {
-    const onKey = (event: KeyboardEvent) => event.key === 'Escape' && setSelectedNode(null);
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      if (selectedNode) setSelectedNode(null);
+      else if (featureKey) closeFeature();
+    };
     addEventListener('keydown', onKey);
     return () => removeEventListener('keydown', onKey);
-  }, []);
+  }, [selectedNode, featureKey, closeFeature]);
 
   const loadTests = useCallback(() => {
     fetch('/api/tests')
@@ -71,8 +82,8 @@ function WorkstationView({ graph, layout, onCloseDock }: WorkstationProps) {
 
   useEffect(loadTests, [loadTests]);
 
-  const shownNodes = useMemo(() => canvasNodes(graph), [graph]);
-  const shownEdges = useMemo(() => canvasEdges(graph, new Set(shownNodes.map((node) => node.id))), [graph, shownNodes]);
+  const allNodes = useMemo(() => canvasNodes(graph), [graph]);
+  const allEdges = useMemo(() => canvasEdges(graph, new Set(allNodes.map((node) => node.id))), [graph, allNodes]);
 
   const subgraphs = useMemo(
     () => new Map(features.map((feature) => [feature.key, featureSubgraph(graph, feature.routes)])),
@@ -88,11 +99,19 @@ function WorkstationView({ graph, layout, onCloseDock }: WorkstationProps) {
     if (selectedNode && !graph.nodes[selectedNode]) setSelectedNode(null);
   }, [graph, features, featureKey, selectedNode]);
 
+  const shown = useMemo(() => visibleGraph(allNodes, allEdges, featureSet, showAll), [allNodes, allEdges, featureSet, showAll]);
+
   const highlight = useMemo(() => {
     if (!featureSet) return null;
-    const edges = new Set(shownEdges.filter((edge) => featureSet.has(edge.source) && featureSet.has(edge.target)).map((edge) => edge.id));
+    const edges = new Set(allEdges.filter((edge) => featureSet.has(edge.source) && featureSet.has(edge.target)).map((edge) => edge.id));
     return { nodes: featureSet, edges };
-  }, [featureSet, shownEdges]);
+  }, [featureSet, allEdges]);
+
+  const message = !feature
+    ? 'Inspect something in the app to see the code it runs.'
+    : shown.nodes.length === 0
+      ? "This feature doesn't reach the server."
+      : null;
 
   const fitAll = useCallback(() => void rf.fitView({ duration: 500, padding: FIT_PAD }), [rf]);
   const fit = useCallback(
@@ -133,10 +152,10 @@ function WorkstationView({ graph, layout, onCloseDock }: WorkstationProps) {
   const openFeature = useCallback(
     (key: FeatureKey) => {
       setSelectedNode(null);
+      setShowAll(false);
       setFeatureKey(key);
-      fit([...(subgraphs.get(key) ?? [])]);
     },
-    [subgraphs, fit],
+    [],
   );
 
   // Every interaction in the app, and the feature each belongs to, for inspecting the app.
@@ -148,19 +167,6 @@ function WorkstationView({ graph, layout, onCloseDock }: WorkstationProps) {
   }, [features]);
   const featureOf = useCallback((interactionKey: string) => featureByTrigger.get(interactionKey), [featureByTrigger]);
 
-  const selectFeature = useCallback(
-    (key: FeatureKey) => {
-      setSelectedNode(null);
-      if (key === featureKey) {
-        setFeatureKey(null);
-        fitAll();
-        return;
-      }
-      setFeatureKey(key);
-      fit([...(subgraphs.get(key) ?? [])]);
-    },
-    [featureKey, subgraphs, fit, fitAll],
-  );
 
   const states = useMemo(() => {
     const out: Record<TestId, TestState | undefined> = {};
@@ -216,25 +222,15 @@ function WorkstationView({ graph, layout, onCloseDock }: WorkstationProps) {
 
       <section className="ws-graph-pane" ref={graphPaneRef}>
         <GraphCanvas
-          nodes={shownNodes}
-          edges={shownEdges}
+          nodes={shown.nodes}
+          edges={shown.edges}
           highlight={highlight}
-          pathOnly={pathOnly}
-          onPathOnly={(on) => {
-            setPathOnly(on);
-            if (featureSet?.size) fit([...featureSet]);
-          }}
+          showAll={showAll}
+          onShowAll={feature ? setShowAll : undefined}
+          message={message}
           selectedNode={selectedNode}
           onNodeClick={setSelectedNode}
           onPaneClick={() => setSelectedNode(null)}
-          toolbar={
-            <FeatureBar
-              features={features}
-              selected={featureKey}
-              status={(item) => featureStatus(item, states)}
-              onSelect={selectFeature}
-            />
-          }
         >
           {selectedNode && (
             <Inspector

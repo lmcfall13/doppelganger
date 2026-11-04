@@ -2173,3 +2173,16 @@ to {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+/* Over the canvas when there is nothing to draw */
+.ws-root .ws-graph-message {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  color: var(--ws-ink-3, #86868b);
+  font-size: 14px;
+  text-align: center;
+  pointer-events: none;
+}

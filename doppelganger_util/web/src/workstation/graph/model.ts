@@ -92,3 +92,21 @@ export function framesFor(nodes: CanvasNode[], positions: Positions): Frame[] {
   }
   return out;
 }
+
+/**
+ * What the canvas shows: nothing until a feature is open, then only that feature's
+ * subgraph, or every node (with the subgraph highlighted) when Show all is on.
+ */
+export function visibleGraph(
+  nodes: CanvasNode[],
+  edges: CanvasEdge[],
+  feature: ReadonlySet<string> | undefined,
+  showAll: boolean,
+): { nodes: CanvasNode[]; edges: CanvasEdge[] } {
+  if (!feature) return { nodes: [], edges: [] };
+  if (showAll) return { nodes, edges };
+  return {
+    nodes: nodes.filter((node) => feature.has(node.id)),
+    edges: edges.filter((edge) => feature.has(edge.source) && feature.has(edge.target)),
+  };
+}
