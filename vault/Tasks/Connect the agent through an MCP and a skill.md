@@ -28,6 +28,12 @@ feature card.
 - **2026-11-03:** Created. The MCP's tools can sit on the existing API (`GET /api/features`,
   `PATCH /api/features/:key`, `GET /api/tests`, `POST /api/tests/run`). The skill tells the agent
   that tests live in the mini-app, are numbered, and run on demand.
+- **2026-11-03:** The rules for an agent building the mini-app go in this skill, not in
+  `examples/todo-app/mobile/AGENTS.md`:
+  - send every request through `request(method, path)`, or the route finder reports it unresolved
+  - put actions on built-in elements
+  - write each test with `integrationTest` or `unitTest` and the next free `T###` number, or it is
+    flagged as unstructured
 
 ---
 
