@@ -312,8 +312,7 @@ from {
 /* ---------- Graph pane ---------- */
 .ws-root .ws-graph-pane {
   display: grid;
-  grid-template-rows: minmax(0, 1fr) 272px;
-  gap: 14px;
+  grid-template-rows: minmax(0, 1fr) 14px var(--ws-dock-h, 272px);
   min-width: 0;
   min-height: 0;
 }
@@ -2322,4 +2321,47 @@ to {
 }
 .ws-root .ws-tproblem {
   color: var(--ws-bad, #c62828);
+}
+
+/* Bars that drag up and down to resize the panels on either side */
+.ws-root .ws-splitter {
+  display: grid;
+  place-items: center;
+  min-height: 0;
+  cursor: row-resize;
+  touch-action: none;
+  outline: none;
+}
+.ws-root .ws-splitter > span {
+  width: 44px;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--ws-ink-4, #aeaeb2);
+  opacity: 0.55;
+  transition: opacity 0.15s, background 0.15s;
+}
+.ws-root .ws-splitter:hover > span,
+.ws-root .ws-splitter:focus-visible > span,
+.ws-root .ws-splitter.ws-dragging > span {
+  opacity: 1;
+  background: var(--ws-signal, #0a84ff);
+}
+.ws-root.ws-no-dock .ws-splitter-dock,
+.ws-root.ws-no-graph .ws-splitter-dock {
+  display: none;
+}
+.ws-root .ws-card-slot {
+  min-height: 0;
+  overflow: auto;
+}
+.ws-root .ws-card-slot .ws-feature-card {
+  min-height: calc(100% - 14px);
+  box-sizing: border-box;
+}
+body.ws-resizing,
+body.ws-resizing * {
+  cursor: row-resize !important;
+}
+body.ws-resizing iframe {
+  pointer-events: none;
 }

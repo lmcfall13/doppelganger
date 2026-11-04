@@ -9,7 +9,7 @@ type Tab = 'stack' | 'workstation';
 
 export function App() {
   const { graph, connection, updatedAt } = useGraph();
-  const [tab, setTab] = useState<Tab>('stack');
+  const [tab, setTab] = useState<Tab>('workstation');
   const [chatOpen, setChatOpen] = useState(false);
   const [layout, setLayout] = useState<WorkstationLayout>({ app: true, graph: true, dock: true });
   const toggle = (pane: keyof WorkstationLayout) => setLayout(l => ({ ...l, [pane]: !l[pane] }));
@@ -40,11 +40,11 @@ export function App() {
       <header className="topbar">
         <span className="wordmark">Doppelgänger</span>
         <nav className="tabs" aria-label="Views">
-          <TabButton current={tab === 'stack'} onClick={() => setTab('stack')}>
-            Stack Overview
-          </TabButton>
           <TabButton current={tab === 'workstation'} onClick={() => setTab('workstation')}>
             Workstation
+          </TabButton>
+          <TabButton current={tab === 'stack'} onClick={() => setTab('stack')}>
+            Stack Overview
           </TabButton>
         </nav>
         <Status connection={connection} updatedAt={updatedAt} root={graph?.root} />

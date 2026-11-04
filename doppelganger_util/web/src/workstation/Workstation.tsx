@@ -8,6 +8,7 @@ import { GraphCanvas } from './graph/GraphCanvas';
 import { FIT_PAD, FIT_PAD_FOCUS, FlowDefs } from './graph/FlowDefs';
 import { canvasEdges, canvasNodes, visibleGraph } from './graph/model';
 import { Inspector } from './Inspector';
+import { clamp, Splitter, useStoredSize } from './Splitter';
 import { DatabaseTab } from './dock/DatabaseTab';
 import { Dock } from './dock/Dock';
 import { TestsTab } from './dock/TestsTab';
@@ -148,6 +149,8 @@ function WorkstationView({ graph, layout }: WorkstationProps) {
 
   // Panes, the agent panel and the window all resize the canvas; refit once it settles.
   const graphPaneRef = useRef<HTMLElement>(null);
+  // The bottom panel's height. The graph takes the rest.
+  const [dockHeight, setDockHeight] = useStoredSize('dg.workstation.testsHeight', 272);
   const refit = useRef<() => void>(() => {});
   refit.current = () => fit(featureSet ? [...featureSet] : []);
   useEffect(() => {
@@ -244,7 +247,7 @@ function WorkstationView({ graph, layout }: WorkstationProps) {
       <FlowDefs />
       <AppPane interactions={interactions} featureOf={featureOf} onPick={openFeature} feature={feature} onCloseFeature={closeFeature} onSaveDescription={saveDescription} />
 
-      <section className="ws-graph-pane" ref={graphPaneRef}>
+      <section className="ws-graph-pane" ref={graphPaneRef} style={{ ['--ws-dock-h' as string]: `${dockHeight}px` }}>
         <GraphCanvas
           nodes={shown.nodes}
           edges={shown.edges}
@@ -269,6 +272,12 @@ function WorkstationView({ graph, layout }: WorkstationProps) {
             />
           )}
         </GraphCanvas>
+
+        <Splitter
+          className="ws-splitter-dock"
+          label="Drag to resize the graph and the tests"
+          onResize={(deltaY) => setDockHeight((height) => clamp(height - deltaY, 120, (graphPaneRef.current?.clientHeight ?? 800) - 180))}
+        />
 
         <Dock
           tab={dockTab}

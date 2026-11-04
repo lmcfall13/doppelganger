@@ -4,6 +4,7 @@ import { ActionPicker } from './ActionPicker';
 import { FeatureCard } from './FeatureCard';
 import { matchObjects, readChain, type InspectedObject } from './inspect';
 import { PhoneFrame } from './phone/PhoneFrame';
+import { clamp, Splitter, useStoredSize } from './Splitter';
 
 // The real todo app. The graph server serves it from its own port under /app/, so
 // the page can look inside it. The dev page on port 4001 can only reach it from
@@ -40,6 +41,9 @@ export function AppPane({ interactions, featureOf, onPick, feature, onCloseFeatu
   const [picker, setPicker] = useState<{ x: number; y: number; objects: InspectedObject[] } | null>(null);
   const [canInspect, setCanInspect] = useState(false);
   const frameRef = useRef<HTMLIFrameElement>(null);
+  const paneRef = useRef<HTMLElement>(null);
+  // The feature details' height. The phone takes the rest and scales to fit.
+  const [cardHeight, setCardHeight] = useStoredSize('dg.workstation.featureHeight', 240);
 
   // The listeners live in the frame and outlast renders, so they read these through refs.
   const stickyRef = useRef(sticky);
@@ -129,7 +133,11 @@ export function AppPane({ interactions, featureOf, onPick, feature, onCloseFeatu
   }, []);
 
   return (
-    <aside className="ws-app-pane ws-card">
+    <aside
+      ref={paneRef}
+      className="ws-app-pane ws-card"
+      style={feature ? { gridTemplateRows: `auto minmax(0, 1fr) 12px ${cardHeight}px` } : undefined}
+    >
       <div className="ws-pane-head ws-pane-bar">
         <h2>Live preview</h2>
         <div className="ws-pane-actions">
@@ -188,7 +196,17 @@ export function AppPane({ interactions, featureOf, onPick, feature, onCloseFeatu
         )}
       </PhoneFrame>
 
-      {feature && <FeatureCard feature={feature} onClose={onCloseFeature} onSaveDescription={onSaveDescription} />}
+      {feature && (
+        <>
+          <Splitter
+            label="Drag to resize the phone and the feature details"
+            onResize={(deltaY) => setCardHeight((height) => clamp(height - deltaY, 96, (paneRef.current?.clientHeight ?? 800) - 260))}
+          />
+          <div className="ws-card-slot">
+            <FeatureCard feature={feature} onClose={onCloseFeature} onSaveDescription={onSaveDescription} />
+          </div>
+        </>
+      )}
     </aside>
   );
 }
