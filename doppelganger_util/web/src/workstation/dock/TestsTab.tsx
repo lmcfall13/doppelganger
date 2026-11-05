@@ -46,8 +46,14 @@ export function TestsTab({ tests, list, scoped, states, results, busy, onRun, on
     return (
       <div className="ws-empty-state">
         <div>
-          <strong>{scoped ? 'No tests for this feature yet' : 'The app has no numbered tests'}</strong>
-          {scoped ? 'Tests are mapped to a feature by number.' : 'A test joins in when it is written with integrationTest or unitTest and numbered, like T001.'}
+          {scoped ? (
+            <strong>No tests check this feature yet.</strong>
+          ) : (
+            <>
+              <strong>The app has no numbered tests</strong>
+              A test joins in when it is written with integrationTest or unitTest and numbered, like T001.
+            </>
+          )}
         </div>
       </div>
     );
