@@ -2237,6 +2237,10 @@ to {
   margin: 8px 0 0;
   color: var(--ws-ink-3, #86868b);
 }
+.ws-root .ws-feature-empty {
+  margin: 0;
+  color: var(--ws-ink-3, #86868b);
+}
 .ws-root .ws-feature-details {
   margin-top: 8px;
 }

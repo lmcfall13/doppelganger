@@ -84,10 +84,14 @@ export function FeatureCard({ feature, onClose, onSaveDescription }: Props) {
           <Icon.close />
         </button>
       </header>
-      <dl className="ws-facts">
-        <dt>Tests</dt>
-        <dd>{facts.tests ? `${facts.tests} ${facts.tests === 1 ? 'test' : 'tests'}` : 'No tests mapped yet'}</dd>
-      </dl>
+      {facts.tests > 0 ? (
+        <dl className="ws-facts">
+          <dt>Tests</dt>
+          <dd>{`${facts.tests} ${facts.tests === 1 ? 'test' : 'tests'}`}</dd>
+        </dl>
+      ) : !facts.routes.length && !facts.tables.length ? (
+        <p className="ws-feature-empty">No server code or tests yet.</p>
+      ) : null}
       <details className="ws-feature-details">
         <summary>Details</summary>
         <dl className="ws-facts">
@@ -102,12 +106,24 @@ export function FeatureCard({ feature, onClose, onSaveDescription }: Props) {
               {copied ? 'Copied' : 'Copy'}
             </button>
           </dd>
-          <dt>Runs on</dt>
-          <dd>{facts.runsOn.length ? facts.runsOn.join(', ') : 'Nothing in the app now'}</dd>
-          <dt>Routes</dt>
-          <dd>{facts.routes.length ? facts.routes.join(', ') : "Doesn't reach the server"}</dd>
-          <dt>Tables</dt>
-          <dd>{facts.tables.length ? facts.tables.join(', ') : 'None'}</dd>
+          {facts.runsOn.length > 0 && (
+            <>
+              <dt>Runs on</dt>
+              <dd>{facts.runsOn.join(', ')}</dd>
+            </>
+          )}
+          {facts.routes.length > 0 && (
+            <>
+              <dt>Routes</dt>
+              <dd>{facts.routes.join(', ')}</dd>
+            </>
+          )}
+          {facts.tables.length > 0 && (
+            <>
+              <dt>Tables</dt>
+              <dd>{facts.tables.join(', ')}</dd>
+            </>
+          )}
         </dl>
       </details>
       {facts.notes.map((note) => (
