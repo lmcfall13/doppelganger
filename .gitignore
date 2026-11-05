@@ -6,6 +6,7 @@
 #Directories (these are code bases tested for evals)
 babel
 chart.js
+grommet
 
 # Dependencies and build output
 node_modules/
