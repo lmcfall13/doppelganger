@@ -35,11 +35,7 @@ export function Dock({ tab, onTab, feature, testCount, busy, canRun, onRunAll, c
           })}
         </div>
         <div className="ws-dock-ctx">
-          {feature ? (
-            <b className={feature.description ? undefined : 'ws-muted'}>{feature.description || 'No description yet'}</b>
-          ) : (
-            <span className="ws-desc">{tab === 'tests' ? 'All tests' : 'All tables'}</span>
-          )}
+          {!feature && <span className="ws-desc">{tab === 'tests' ? 'All tests' : 'All tables'}</span>}
           {tab === 'tests' && canRun && (
             <button className="ws-btn ws-sm ws-primary" onClick={onRunAll} disabled={busy}>
               <Icon.play /> Run {feature ? 'these' : 'all'} tests

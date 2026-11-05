@@ -1066,11 +1066,6 @@ from {
   align-items: center;
   min-width: 0;
 }
-.ws-root .ws-dock-ctx b {
-  color: var(--ws-ink);
-  font-weight: 600;
-  flex: none;
-}
 .ws-root .ws-dock-ctx .ws-desc {
   overflow: hidden;
   text-overflow: ellipsis;
