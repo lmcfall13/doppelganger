@@ -7,6 +7,9 @@
 | 1          | 1m51.280s | 1m24.676s | 0m37.994s | Yes     | https://github.com/babel/babel/pull/13928 | Claude Code run without Doppelganger graph    |
 | 2          | 1m09.135s | 0m24.981s | 0m17.852s | Yes     | https://github.com/babel/babel/pull/13928 | Claude Code with access to Doppelganger graph |
 | 3          | 0m56.508s | 0m11.561s | 0m16.389s | Yes     | https://github.com/babel/babel/pull/13928 | Claude Code with access to Doppelganger graph |
+| 4          | 1m47.943s | 1m37.975s | 0m40.007 | Yes     | https://github.com/babel/babel/pull/13928 | Claude Code without access to Doppelganger graph |
+| 5          | 0m40.393s | 0m10.295s | 0m16.361 | Yes     | https://github.com/babel/babel/pull/13928 | Claude Code without access to Doppelganger graph |
+| 6          | 1m36.216s | 1m20/475s | 0m33.142s | Yes     | https://github.com/babel/babel/pull/13928 | Claude Code with access to Doppelganger graph, restarted Claude module |
 
 
 
@@ -95,3 +98,14 @@ Run the tests again:
 
 ### Command to remove the patch from the test code:
 apptainer exec --writable instance_dir/ bash -c "cd /testbed && git apply -R -v /gold.patch"
+
+
+## Test Cases from SWE-Bench-Multilingual:
+Repository |	Language |	Resolved	| Unresolved |	Resolution | rate
+babel/babel	| JS/TS |	0| 	5|	0.0%
+facebook/docusaurus	| JS/TS	 |1	 |4	 | 20.0%
+preactjs/preact |	JS/TS	| 5	| 12 |	29.4%
+immutable-js/immutable-js |	JS/TS |	1 |	1 |	50.0%
+axios/axios	JS/TS |	3 |	3 |	50.0%
+vuejs/core	 | JS/TS |	3	| 2	 | 60.0%
+mrdoob/three.js |	JS/TS	| 2 |	1	| 66.7%
