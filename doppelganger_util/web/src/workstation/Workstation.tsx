@@ -158,7 +158,12 @@ function WorkstationView({ graph, layout }: WorkstationProps) {
     : !feature
       ? 'Inspect something in the app to see the code it runs.'
       : shown.nodes.length === 0
-        ? "This feature doesn't reach the server."
+        ? (
+            <div>
+              <p>This button only changes what's on screen. It doesn't load or save anything.</p>
+              <p className="ws-graph-hint">Try a feature that saves data, like adding a to-do.</p>
+            </div>
+          )
         : null;
 
   const startReplay = useCallback(

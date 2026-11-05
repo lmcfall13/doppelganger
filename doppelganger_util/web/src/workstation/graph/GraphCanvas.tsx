@@ -27,7 +27,7 @@ interface Props {
   showAll: boolean;
   onShowAll?: (on: boolean) => void;
   /** Shown over the canvas when there is nothing to draw. */
-  message?: string | null;
+  message?: ReactNode;
   /** Fade what isn't highlighted, even without Show all. */
   dim?: boolean;
   /** Drawn in the graph's own coordinates, over the edges. */
