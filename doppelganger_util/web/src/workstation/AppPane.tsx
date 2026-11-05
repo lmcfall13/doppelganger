@@ -26,11 +26,16 @@ interface Props {
   onSaveDescription: (text: string) => Promise<boolean>;
 }
 
-interface Box {
+export interface Box {
   left: number;
   top: number;
   width: number;
   height: number;
+}
+
+function boxOf(element: Element): Box {
+  const rect = element.getBoundingClientRect();
+  return { left: rect.left, top: rect.top, width: rect.width, height: rect.height };
 }
 
 export function AppPane({ interactions, featureOf, onPick, feature, onCloseFeature, onSaveDescription }: Props) {
@@ -38,7 +43,7 @@ export function AppPane({ interactions, featureOf, onPick, feature, onCloseFeatu
   const [reloads, setReloads] = useState(0);
   const [sticky, setSticky] = useState(false);
   const [box, setBox] = useState<Box | null>(null);
-  const [picker, setPicker] = useState<{ x: number; y: number; objects: InspectedObject[] } | null>(null);
+  const [picker, setPicker] = useState<{ anchor: Box; objects: InspectedObject[] } | null>(null);
   const [canInspect, setCanInspect] = useState(false);
   const frameRef = useRef<HTMLIFrameElement>(null);
   const paneRef = useRef<HTMLElement>(null);
@@ -98,21 +103,25 @@ export function AppPane({ interactions, featureOf, onPick, feature, onCloseFeatu
       if (event.type !== 'pointerup') return;
       const mouse = event as MouseEvent;
       const target = mouse.target instanceof doc.defaultView!.Element ? (mouse.target as Element) : null;
+      const element = target && inspectable(target);
       setPicker({
-        x: mouse.clientX,
-        y: mouse.clientY,
+        anchor: element ? boxOf(element) : { left: mouse.clientX, top: mouse.clientY, width: 0, height: 0 },
         objects: target ? matchObjects(readChain(target), interactionsRef.current) : [],
       });
+    };
+
+    // The nearest element, from the target up, that is an interaction in the app's code.
+    const inspectable = (target: Element) => {
+      let element: Element | null = target;
+      while (element && matchObjects(readChain(element), interactionsRef.current).length === 0) element = element.parentElement;
+      return element;
     };
 
     const hover = (event: MouseEvent) => {
       if (!inspecting(event)) return setBox(null);
       const target = event.target instanceof doc.defaultView!.Element ? (event.target as Element) : null;
-      let element = target;
-      while (element && matchObjects(readChain(element), interactionsRef.current).length === 0) element = element.parentElement;
-      if (!element) return setBox(null);
-      const rect = element.getBoundingClientRect();
-      setBox({ left: rect.left, top: rect.top, width: rect.width, height: rect.height });
+      const element = target && inspectable(target);
+      setBox(element ? boxOf(element) : null);
     };
 
     const keys = (event: KeyboardEvent) => {
@@ -174,8 +183,7 @@ export function AppPane({ interactions, featureOf, onPick, feature, onCloseFeatu
               {box && <div className="ws-inspect-box" style={box} />}
               {picker && (
                 <ActionPicker
-                  x={picker.x}
-                  y={picker.y}
+                  anchor={picker.anchor}
                   objects={picker.objects}
                   featureOf={featureOf}
                   onPick={(key) => {
