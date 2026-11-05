@@ -2237,6 +2237,41 @@ to {
   margin: 8px 0 0;
   color: var(--ws-ink-3, #86868b);
 }
+.ws-root .ws-feature-details {
+  margin-top: 8px;
+}
+.ws-root .ws-feature-details > summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--ws-ink-3, #86868b);
+  font-size: 12.5px;
+  cursor: pointer;
+  list-style: none;
+  user-select: none;
+}
+.ws-root .ws-feature-details > summary::-webkit-details-marker {
+  display: none;
+}
+.ws-root .ws-feature-details > summary::before {
+  content: '';
+  width: 5px;
+  height: 5px;
+  margin-right: 2px;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  transform: rotate(-45deg);
+  transition: transform 0.15s;
+}
+.ws-root .ws-feature-details[open] > summary::before {
+  transform: rotate(45deg);
+}
+.ws-root .ws-feature-details > summary:hover {
+  color: var(--ws-ink, #1d1d1f);
+}
+.ws-root .ws-feature-details > .ws-facts {
+  margin-top: 6px;
+}
 
 /* Editing a feature's description in place */
 .ws-root .ws-feature-card header .ws-link-btn {

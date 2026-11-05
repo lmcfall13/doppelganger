@@ -85,26 +85,31 @@ export function FeatureCard({ feature, onClose, onSaveDescription }: Props) {
         </button>
       </header>
       <dl className="ws-facts">
-        <dt>Key</dt>
-        <dd className="ws-fact-key">
-          <code title={facts.key}>{facts.key}</code>
-          <button
-            type="button"
-            className="ws-link-btn"
-            onClick={() => void navigator.clipboard?.writeText(facts.key).then(() => setCopied(true), () => undefined)}
-          >
-            {copied ? 'Copied' : 'Copy'}
-          </button>
-        </dd>
-        <dt>Runs on</dt>
-        <dd>{facts.runsOn.length ? facts.runsOn.join(', ') : 'Nothing in the app now'}</dd>
-        <dt>Routes</dt>
-        <dd>{facts.routes.length ? facts.routes.join(', ') : "Doesn't reach the server"}</dd>
-        <dt>Tables</dt>
-        <dd>{facts.tables.length ? facts.tables.join(', ') : 'None'}</dd>
         <dt>Tests</dt>
         <dd>{facts.tests ? `${facts.tests} ${facts.tests === 1 ? 'test' : 'tests'}` : 'No tests mapped yet'}</dd>
       </dl>
+      <details className="ws-feature-details">
+        <summary>Details</summary>
+        <dl className="ws-facts">
+          <dt>Key</dt>
+          <dd className="ws-fact-key">
+            <code title={facts.key}>{facts.key}</code>
+            <button
+              type="button"
+              className="ws-link-btn"
+              onClick={() => void navigator.clipboard?.writeText(facts.key).then(() => setCopied(true), () => undefined)}
+            >
+              {copied ? 'Copied' : 'Copy'}
+            </button>
+          </dd>
+          <dt>Runs on</dt>
+          <dd>{facts.runsOn.length ? facts.runsOn.join(', ') : 'Nothing in the app now'}</dd>
+          <dt>Routes</dt>
+          <dd>{facts.routes.length ? facts.routes.join(', ') : "Doesn't reach the server"}</dd>
+          <dt>Tables</dt>
+          <dd>{facts.tables.length ? facts.tables.join(', ') : 'None'}</dd>
+        </dl>
+      </details>
       {facts.notes.map((note) => (
         <p key={note} className="ws-feature-note">
           {note}
