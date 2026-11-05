@@ -1,7 +1,7 @@
 ---
 type: map
 status: active
-updated: 2026-11-03
+updated: 2026-11-04
 ---
 
 # Log
@@ -16,7 +16,7 @@ surprises down while they are fresh.
 
 ## By week
 
-- **2026-W45:** [[2026-W45 Jerry]]
+- **2026-W45:** [[2026-W45 Urja]] · [[2026-W45 Jerry]]
 - **2026-W44:** [[2026-W44 Urja]] · [[2026-W44 Jerry]]
 - **2026-W43:** [[2026-W43 Luke]] · [[2026-W43 Jerry]]
 - **2026-W42:** [[2026-W42 Luke]]

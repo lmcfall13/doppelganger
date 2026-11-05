@@ -1,13 +1,13 @@
 ---
 type: task
-status: review
+status: done
 owner: urja
 lane: interface
 week: 2026-W44
 due:
 blocked_by: []
 pr: 4
-updated: 2026-11-03
+updated: 2026-11-04
 ---
 
 # Build the Workstation tab
@@ -31,7 +31,7 @@ the same live graph through `useGraph`, and `npm run dg:test` and `npm run dg:ty
   there on 2026-11-02 and 2026-11-03. The tab now runs the real app, opens features by
   inspecting it, and is the page's first tab. The design is rewritten in
   [[0016 Workstation is a self-contained tab over the live graph]].
-- PR #4 stays open and unmerged. The merge into `main` is held until Jerry says so.
+- **2026-11-04:** PR #4 was merged into `main`. Moved to `done` by Urja.
 
 ---
 

@@ -1,13 +1,13 @@
 ---
 type: task
 status: todo
-owner:
+owner: urja
 lane: interface
-week:
+week: 2026-W45
 due:
 blocked_by: []
 pr:
-updated: 2026-11-03
+updated: 2026-11-04
 ---
 
 # Polish the Workstation front end

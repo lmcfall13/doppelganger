@@ -1,7 +1,7 @@
 ---
 type: map
 status: active
-updated: 2026-11-03
+updated: 2026-11-04
 ---
 
 # Decisions
@@ -59,6 +59,9 @@ merged.
   coverage around each step, mapped to graph nodes. Replay draws only what ran.
 - [[0022 The app is served on the page's port so it can be inspected]]: `accepted`. The app under
   `/app/` on port 4000, inspected through React's development record with Alt held.
+- [[0023 Feature subgraph extensions and a planning layer]]: `proposed`. A feature's view adds its
+  tables (read or write) and triggers, computed and never stored. Planning items live in
+  `planning.json`, linked by ID. The code graph does not change.
 
 ---
 
