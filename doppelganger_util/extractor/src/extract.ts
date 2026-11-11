@@ -124,10 +124,11 @@ class PackageExtractor {
     private readonly api: Set<string>,
     js: boolean,
   ) {
-    const project = new Project({
-      tsConfigFilePath: path.join(appRoot, pkg, 'tsconfig.json'),
-      compilerOptions: js ? { allowJs: true } : {},
-    });
+    const tsConfigFilePath = path.join(appRoot, pkg, 'tsconfig.json');
+    const project = new Project({ tsConfigFilePath, compilerOptions: js ? { allowJs: true } : {} });
+    // A package split into project references, as docusaurus splits server and client code,
+    // keeps its src in the referenced tsconfigs, so load their files into the same program.
+    for (const ref of referencedConfigs(tsConfigFilePath)) project.addSourceFilesFromTsConfig(ref);
     if (js) {
       // A JS library with hand-written .d.ts files beside its .js: TypeScript loads the
       // .d.ts and drops the .js, so add the implementations explicitly, without the
@@ -700,6 +701,17 @@ function pathMatches(prefix: string, rel: string): boolean {
 function isUnder(file: string, dir: string): boolean {
   const rel = path.relative(dir, file);
   return rel !== '' && !rel.startsWith('..') && !path.isAbsolute(rel);
+}
+
+// The tsconfig files a tsconfig names in `references`. A reference may name a folder, which
+// means the tsconfig.json inside it.
+function referencedConfigs(configFile: string): string[] {
+  const { config } = ts.readConfigFile(configFile, ts.sys.readFile);
+  const refs: { path: string }[] = config?.references ?? [];
+  return refs.map((ref) => {
+    const target = path.resolve(path.dirname(configFile), ref.path);
+    return ts.sys.directoryExists(target) ? path.join(target, 'tsconfig.json') : target;
+  });
 }
 
 function copyEdges(from: Map<string, Set<string>>, to: Record<string, string[]>) {

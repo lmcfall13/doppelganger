@@ -2,13 +2,13 @@
 
 ## Results:
 
-| Run Number | Real Time | User Time | Sys Time  | Passed? | Github Repo Link                          | Notes                                         |
-|------------|-----------|-----------|-----------|---------|-------------------------------------------|-----------------------------------------------|
-| 1          | 1m51.280s | 1m24.676s | 0m37.994s | Yes     | https://github.com/babel/babel/pull/13928 | Claude Code run without Doppelganger graph    |
-| 2          | 1m09.135s | 0m24.981s | 0m17.852s | Yes     | https://github.com/babel/babel/pull/13928 | Claude Code with access to Doppelganger graph |
-| 3          | 0m56.508s | 0m11.561s | 0m16.389s | Yes     | https://github.com/babel/babel/pull/13928 | Claude Code with access to Doppelganger graph |
-| 4          | 1m47.943s | 1m37.975s | 0m40.007 | Yes     | https://github.com/babel/babel/pull/13928 | Claude Code without access to Doppelganger graph |
-| 5          | 0m40.393s | 0m10.295s | 0m16.361 | Yes     | https://github.com/babel/babel/pull/13928 | Claude Code without access to Doppelganger graph |
+| Run Number | Real Time | User Time | Sys Time  | Passed? | Github Repo Link                          | Notes                                                                  |
+|------------|-----------|-----------|-----------|---------|-------------------------------------------|------------------------------------------------------------------------|
+| 1          | 1m51.280s | 1m24.676s | 0m37.994s | Yes     | https://github.com/babel/babel/pull/13928 | Claude Code run without Doppelganger graph                             |
+| 2          | 1m09.135s | 0m24.981s | 0m17.852s | Yes     | https://github.com/babel/babel/pull/13928 | Claude Code with access to Doppelganger graph                          |
+| 3          | 0m56.508s | 0m11.561s | 0m16.389s | Yes     | https://github.com/babel/babel/pull/13928 | Claude Code with access to Doppelganger graph                          |
+| 4          | 1m47.943s | 1m37.975s | 0m40.007  | Yes     | https://github.com/babel/babel/pull/13928 | Claude Code without access to Doppelganger graph                       |
+| 5          | 0m40.393s | 0m10.295s | 0m16.361  | Yes     | https://github.com/babel/babel/pull/13928 | Claude Code without access to Doppelganger graph                       |
 | 6          | 1m36.216s | 1m20/475s | 0m33.142s | Yes     | https://github.com/babel/babel/pull/13928 | Claude Code with access to Doppelganger graph, restarted Claude module |
 
 
@@ -101,11 +101,28 @@ apptainer exec --writable instance_dir/ bash -c "cd /testbed && git apply -R -v 
 
 
 ## Test Cases from SWE-Bench-Multilingual:
-Repository |	Language |	Resolved	| Unresolved |	Resolution | rate
-babel/babel	| JS/TS |	0| 	5|	0.0%
-facebook/docusaurus	| JS/TS	 |1	 |4	 | 20.0%
-preactjs/preact |	JS/TS	| 5	| 12 |	29.4%
-immutable-js/immutable-js |	JS/TS |	1 |	1 |	50.0%
-axios/axios	JS/TS |	3 |	3 |	50.0%
-vuejs/core	 | JS/TS |	3	| 2	 | 60.0%
-mrdoob/three.js |	JS/TS	| 2 |	1	| 66.7%
+
+| Repository                | Language | Resolved | Unresolved | Resolution Rate |
+|---------------------------|----------|----------|------------|-----------------|
+| babel/babel               | JS/TS    | 0        | 5          | 0.0%            |
+| facebook/docusaurus       | JS/TS    | 1        | 4          | 20.0%           |
+| preactjs/preact           | JS/TS    | 5        | 12         | 29.4%           |
+| immutable-js/immutable-js | JS/TS    | 1        | 1          | 50.0%           |
+| axios/axios               | JS/TS    | 3        | 3          | 50.0%           |
+| vuejs/core                | JS/TS    | 3        | 2          | 60.0%           |
+| mrdoob/three.js           | JS/TS    | 2        | 1          | 66.7%           |
+
+Docusaurus Test Cases
+| ID Number                 | Hash          |
+|---------------------------|---------------|
+|         9897       | 0589b1475d56b0b541348aa56f201ec7c56c56d5    |
+|     10130   | JS/TS    |
+|     10309       | JS/TS    |
+|  8927  | JS/TS    |
+|       9183         | JS/TS    |
+
+Docusaurus Results
+| ID Number                | Passed? | Time | Input Tokens | Output Tokens | Graph Present |
+|---------------------------|----------|----------|------------|------------|-----------------|
+| 9897               | yes    | 51s        | 1320          |  4302 | yes            |
+| 9897               | yes    | 1m11s        | 1318          |  6028 | no            |
