@@ -1,7 +1,7 @@
 ---
 type: spec
 status: active
-updated: 2026-11-03
+updated: 2026-11-13
 ---
 
 # Graph and Feature Spec
@@ -9,18 +9,20 @@ updated: 2026-11-03
 **What the shared engineering state is made of, and how it is built from code.** The target is the
 toy app in `examples/todo-app/`. The process graph holds its server only. Its client is read for
 features but not graphed ([[0010 Backend first, frontend and decode deferred]]). The schema is
-fixed in [[0008 Graph schema v0]] and the feature model in
-[[0009 Features are what a person does, plus the code it reaches]].
+fixed in [[0008 Graph schema v0]], the feature model in
+[[0009 Features are what a person does, plus the code it reaches]], and explanations in
+[[0023 Features are explained by stage and part, with a project glossary]].
 
-## Three layers, kept apart
+## Four layers, kept apart
 
 | Layer | Holds | Built by |
 |---|---|---|
 | **Process graph** | Processes and the hand-offs between them. Nothing else | Extracted from the server's code, deterministically |
 | **Features** | What a person can do in the app: description, triggers, tests, graph mapping. Constraints later | Triggers and graph mapping read from code. Description and tests stored in `features.json` |
+| **Explanations** | Per feature, each function's stage, part, key and note, plus named selections such as outcomes | Written by the agent, using the terms in the project glossary. Where they are stored is not decided |
 | **Data** | What tests put in and expect back, what a run returned, the tables a feature touches | Test headers in the mini-app, test runs, and the SQL in the code. Never a node |
 
-The graph never holds features or data. Features and data point *into* the graph by node ID.
+The graph never holds features, explanations or data. They point *into* the graph by node ID.
 
 ## The process graph
 
@@ -252,6 +254,50 @@ screens/TodoListScreen.tsx#TodoListScreen/Button[Stats]/onPress
 - **The descriptions and test numbers are placeholders,** written by hand until the agent writes
   them.
 
+## Explanations
+
+The model is in [[0023 Features are explained by stage and part, with a project glossary]]. The
+agent explains a feature in two ways: by setting fields on the functions in its subgraph, and by
+naming selections of nodes and edges. Explanations only explain. They never propose changes or
+change the graph.
+
+| Field, per feature | Value |
+|---|---|
+| `stage` | one stage from the project glossary |
+| `part` | one part listed under that stage |
+| `key` | whether the function is crucial in this feature |
+| `note` | free text about this one function |
+
+- **Every function in the subgraph** gets exactly one stage and one part, or shows as "Not explained
+  yet". The same function can have different values in different features.
+- **The project glossary** is a tree of stages and the parts allowed under each, built by the agent
+  for each project. There is no default list.
+- **Three zooms** draw a feature's graph: Story (one box per stage), Parts (one box per part) and
+  Code (each function, with key functions marked).
+- **When the graph changes,** a new function shows as not explained yet, a removed one's annotations
+  are kept and marked stale, a renamed one's move across if its body is unchanged, and an edited
+  one's are marked "check".
+
+**Expected for Delete a to-do,** once the agent explains it (★ marks `key`):
+
+```
+Delete a to-do
+├─ Identify: "Make sure you're logged in"
+│   ├─ Read the credential   requireAuth›fn ★
+│   ├─ Find the user         userIdForToken ★
+│   └─ Data access           findUserById
+├─ Authorize: "Check the to-do is yours"
+│   ├─ Ownership rule        findOwnedTodo ★
+│   ├─ Data access           findTodo
+│   └─ Conversion            toTodo
+└─ Do: "Delete it"
+    ├─ Entry                 DELETE /todos/:id handler
+    ├─ Business rule         deleteTodo ★
+    └─ Data access           removeTodo ★
+```
+
+Its selections are the outcomes "Not logged in" (401), "Not found" (404) and "Deleted" (204).
+
 ## Data
 
 Attached to features through their tests and their subgraph. Never a node.
@@ -266,7 +312,8 @@ Attached to features through their tests and their subgraph. Never a node.
   the page until it reloads, never stored.
 - **Tables.** Which tables a feature touches, from the literal SQL of the processes in its subgraph
   ([[0018 Routes and tables are read from the code, never stored]]). Whether it reads or writes them
-  is not told apart yet.
+  is not told apart, by choice
+  ([[0023 Features are explained by stage and part, with a project glossary]]).
 - **Payloads and exits** are stated per test by the headers. Reading them from the code (types,
   `res.status(…)` calls) is not built.
 
@@ -296,14 +343,15 @@ All in `npm run dg:test`.
 | 1 | The format of a constraint, and how it links to tests ([[Add constraints]]) |
 | 2 | How a new test gets mapped to its features automatically |
 | 3 | How a feature's record follows it when its key changes (a renamed handler or label) |
-| 4 | Whether tables should say read or write |
+| 4 | Where the project glossary and a feature's explanation are stored ([[0023 Features are explained by stage and part, with a project glossary]]) |
 | 5 | Whether client-side code (state, navigation) should appear in a feature's subgraph, for features like Open stats that never reach the server |
 
 Settled since the first version: who owns the description (one per feature, edited by a person or
 written by the agent, [[0019 Features are stored in features.json]]), the path format (replaced by
 recorded runs, [[0021 Test steps record which functions ran, and Replay shows only those]]), and
 how features are grouped (by the function they run,
-[[0017 Features are keyed by the function an interaction runs]]).
+[[0017 Features are keyed by the function an interaction runs]]), and whether tables say read or
+write (they don't, [[0023 Features are explained by stage and part, with a project glossary]]).
 
 ---
 

@@ -7,7 +7,7 @@ week:
 due:
 blocked_by: []
 pr:
-updated: 2026-11-03
+updated: 2026-11-13
 ---
 
 # Connect the agent through an MCP and a skill
@@ -34,6 +34,11 @@ feature card.
   - put actions on built-in elements
   - write each test with `integrationTest` or `unitTest` and the next free `T###` number, or it is
     flagged as unstructured
+- **2026-11-13:** The agent also writes explanations: the project glossary, and each feature's
+  stages, parts, key functions, notes and selections
+  ([[0023 Features are explained by stage and part, with a project glossary]]). The MCP's other
+  tools are the operations level, which is still to be designed
+  ([[Design the intention and operation levels]]).
 
 ---
 

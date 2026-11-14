@@ -1,7 +1,7 @@
 ---
 type: note
 status: active
-updated: 2026-11-03
+updated: 2026-11-13
 ---
 
 # Glossary
@@ -14,7 +14,7 @@ pins each term down. Add terms as they come up. To change a definition, record t
 
 | Term | Meaning |
 |---|---|
-| **Shared engineering state** | The process graph, plus the features and data that point into it. Both the human and the agent read and edit it |
+| **Shared engineering state** | The process graph, plus the features, explanations and data that point into it. Both the human and the agent read and edit it |
 | **Process graph** | The graph extracted from the server's code. Its only nodes are processes and its only edges are `calls` and `next`. It never holds features or data. Written to `doppelganger_util/graph.json` |
 | **Process** | The one node kind. An executable unit that request data passes through: a named function, a route handler, a middleware closure, or a store method |
 | **Node** | A process. Nothing else is a node: not files, directories, types, tests, tables, interactions or features |
@@ -51,6 +51,24 @@ pins each term down. Add terms as they come up. To change a definition, record t
 | **Constraint** | A rule a feature must keep, mapped to the tests that check it. Not built yet. The access rule (users only see and change their own todos) is the expected first one |
 | **`features.json`** | `doppelganger_util/features.json`. What Doppelgänger knows that the code does not: per feature key, its description, test numbers and layout ([[0019 Features are stored in features.json]]) |
 | **Provenance** | Where something came from: *extracted* from code, written by an *agent*, or a *human* judgment. The process graph, triggers, routes and tables are always extracted |
+
+## Explanations ([[0023 Features are explained by stage and part, with a project glossary]])
+
+| Term | Meaning |
+|---|---|
+| **The three levels** | The agent's work on top of the graph. **Intentions:** the scale of the task, which is a bug fix, a feature implementation or a refactor. **Explanations:** what the agent adds so the user can understand the code. **Operations:** the basic actions the agent and the user use to act on the graph. Only explanations are designed so far |
+| **Explanation** | A feature's annotations: each function's stage, part, key and note, the stage titles, and the selections. It only explains, never proposes, and never changes the graph |
+| **Annotation** | Something written on top of the graph. There are two ways: setting a field on a node, or making a selection |
+| **Stage** | A field on a node, per feature: the big step of the feature the function belongs to, such as Identify or Authorize. A term from the project glossary. Each stage also has a plain-words title per feature, such as "Check the to-do is yours" |
+| **Part** | A field on a node, per feature: what the function does within its stage, such as Ownership rule or Data access. A term the project glossary lists under that stage |
+| **Key** | A field on a node, per feature: the function is crucial in this feature. Marked ★ at the Code zoom |
+| **Note** | A field on a node, per feature: free text about that one function. Never used for grouping |
+| **Selection** | A named set of nodes and edges with optional text, saved per feature. Used for highlights and outcomes |
+| **Outcome** | A selection naming one way a feature can end, such as "Not found": the nodes and edges that run when it happens |
+| **Zoom** | How a feature's graph is drawn. **Story:** one box per stage. **Parts:** one box per part, inside its stage. **Code:** each function. Nothing is saved for it. Not the same as a collapse level, which groups by where the code is written |
+| **Project glossary** | The tree of stages and the parts allowed under each, with a permanent ID and a plain explanation per term. One per project, built by the agent. Not this note |
+| **Not explained yet** | A function in a feature's subgraph with no stage and part, such as one just added to the code |
+| **Check** | The mark on an annotation whose function was edited, or on a selection that lost a node, since it was written |
 
 ## Tests and data ([[0020 The mini-app owns its tests, written as headers of data]])
 

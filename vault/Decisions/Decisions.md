@@ -1,7 +1,7 @@
 ---
 type: map
 status: active
-updated: 2026-11-03
+updated: 2026-11-13
 ---
 
 # Decisions
@@ -59,6 +59,9 @@ merged.
   coverage around each step, mapped to graph nodes. Replay draws only what ran.
 - [[0022 The app is served on the page's port so it can be inspected]]: `accepted`. The app under
   `/app/` on port 4000, inspected through React's development record with Alt held.
+- [[0023 Features are explained by stage and part, with a project glossary]]: `accepted`. The agent
+  explains a feature by setting each function's stage and part from a per-project glossary, and by
+  naming selections such as outcomes. Drawn at three zooms: Story, Parts and Code.
 
 ---
 
