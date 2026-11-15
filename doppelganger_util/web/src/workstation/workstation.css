@@ -2709,3 +2709,18 @@ body.ws-resizing iframe {
   padding: 16px;
   color: var(--ws-ink-3);
 }
+
+/* show_feature: the feature's buttons outlined in the app */
+.ws-root .ws-trigger-box {
+  position: absolute;
+  border-radius: 10px;
+  border: 2.5px solid var(--ws-caution);
+  box-shadow: 0 0 0 4px var(--ws-caution-soft);
+  pointer-events: none;
+  animation: ws-trigger-in 0.5s var(--ws-ease) 2;
+}
+@keyframes ws-trigger-in {
+  50% {
+    box-shadow: 0 0 0 10px var(--ws-caution-soft);
+  }
+}

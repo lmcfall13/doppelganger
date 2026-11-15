@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ReactFlowProvider, useReactFlow } from '@xyflow/react';
 import { featureNodes, featureSubgraph } from '@doppelganger/extractor/queries';
-import type { EdgeRef, FeatureKey, Graph, Proposal, TestId, TestInfo, TestList, TestResult, TestStep } from '@doppelganger/extractor/schema';
+import type { EdgeRef, FeatureKey, Graph, Interaction, Proposal, TestId, TestInfo, TestList, TestResult, TestStep } from '@doppelganger/extractor/schema';
+import { onEvent } from '../events';
 import { useExplanations, useFeatures } from '../useFeatures';
 import { api, seg } from './api';
 import { publish, subscribe } from './bus';
@@ -66,6 +67,8 @@ function WorkstationView({ graph, layout }: WorkstationProps) {
   // Nodes and edges lit up over the feature: a selection until clicked again, or a
   // citation from the agent, which fades after a moment.
   const [spot, setSpot] = useState<{ nodes: string[]; edges: EdgeRef[]; key: number; selection?: string; transient?: boolean } | null>(null);
+  // show_feature from the agent: outline the feature's buttons in the app, then tell the server how many.
+  const [outline, setOutline] = useState<{ request: number; triggers: Interaction[]; reply: string } | null>(null);
   const [testList, setTestList] = useState<TestList | null>(null);
   // Results last only as long as this page: they are never stored.
   const [results, setResults] = useState<Record<TestId, TestResult | undefined>>({});
@@ -113,6 +116,7 @@ function WorkstationView({ graph, layout }: WorkstationProps) {
     setSelectedNode(null);
     setShowAll(false);
     setSpot(null);
+    setOutline(null);
   }, []);
 
   // Escape closes the node details first, then a replay, then the feature.
@@ -298,6 +302,31 @@ function WorkstationView({ graph, layout }: WorkstationProps) {
     [features, featureKey, openFeature],
   );
 
+  // The server's commands, such as show_feature, arrive over the live connection.
+  useEffect(
+    () =>
+      onEvent('command', (data) => {
+        const command = JSON.parse(data) as { id: string; type: string; key: string };
+        if (command.type === 'show-feature') publish('show-feature', { id: command.id, key: command.key });
+      }),
+    [],
+  );
+
+  useEffect(
+    () =>
+      subscribe('show-feature', ({ id, key }) => {
+        const target = features.find((item) => item.key === key);
+        if (!target) {
+          void api('POST', `/api/page/replies/${seg(id)}`, { onScreen: 0 });
+          return;
+        }
+        if (key !== featureKey) openFeature(key);
+        setReplay(null);
+        setOutline({ request: Date.now(), triggers: target.triggers, reply: id });
+      }),
+    [features, featureKey, openFeature],
+  );
+
   // A citation fades; a selection stays until clicked again.
   useEffect(() => {
     if (!spot?.transient) return;
@@ -417,6 +446,13 @@ function WorkstationView({ graph, layout }: WorkstationProps) {
         onSaveDescription={saveDescription}
         featureExtra={
           feature && <FeatureExplained explanation={explanation} functions={featureSet?.size ?? 0} activeSelection={spot?.selection ?? null} onSelection={toggleSelection} />
+        }
+        outline={
+          outline && {
+            request: outline.request,
+            triggers: outline.triggers,
+            onFound: (count) => void api('POST', `/api/page/replies/${seg(outline.reply)}`, { onScreen: count }),
+          }
         }
       />
 
