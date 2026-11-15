@@ -32,7 +32,9 @@ is decided ([[0023 Features are explained by stage and part, with a project glos
 - **2026-11-14:** Operations drafted in [[Agent Tools and Storage Spec]]: `show_feature`,
   `select`, `propose` and `cancel_proposal`, plus citations written into chat messages. Asking
   questions and showing failures were dropped, because
-  proposals and citations cover them. Intentions are still open.
+  proposals and citations cover them.
+- **2026-11-14:** Intentions are not modes. A bug fix, a feature and a refactor use the same tools,
+  and proposals work the same way in each.
 
 ---
 

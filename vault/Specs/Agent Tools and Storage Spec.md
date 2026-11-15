@@ -9,7 +9,8 @@ updated: 2026-11-14
 **The operations level, the MCP tools that carry it, and where Doppelgänger keeps what it knows.**
 The agent's work on the graph has three levels: intentions (the task scale), explanations
 ([[0023 Features are explained by stage and part, with a project glossary]]) and operations. This
-spec covers operations and storage. Intentions are still open
+spec covers operations and storage. Intentions are not modes: a bug fix, a feature and a refactor
+all use the same tools, and proposals work the same way in each
 ([[Design the intention and operation levels]]).
 
 ## What is stored today
@@ -57,7 +58,7 @@ annotation   feature_key, node_id, stage_id, part_id, key, note, status ok|check
 selection    id, feature_key, name, text, nodes [..], edges [..], status ok|check
 
 proposal     id, feature_key, status open|approved|done|cancelled,
-             nodes [{id, name, file}], edges [{from, to, kind, add|remove}]
+             nodes [{id, name, file, add|remove}], edges [{from, to, kind, add|remove}]
 ```
 
 - **Per feature:** everything except the glossary. One function can sit in different stages and parts
@@ -110,14 +111,18 @@ The MCP server wraps the HTTP API, so the page and the agent change the same rec
 |---|---|---|
 | `show_feature(key)` | Opens the feature in the graph, feature details and tests, and outlines its button in the app when it is on screen | No |
 | `select(feature, name, text, nodes, edges)` | Saves a named group, such as the outcome "Not found". Also update and delete | `selection` |
-| `propose(feature, nodes, edges)` | Ghost nodes and proposed edges over the real graph | `proposal` |
+| `propose(feature, nodes, edges)` | Nodes and edges to add or remove, drawn over the real graph | `proposal` |
 | `cancel_proposal(id)` | The agent withdraws a proposal | `proposal.status` |
 
 ## The chat, and citations in it
 
-**The chat history is Claude's own session history.** The agent panel runs Claude, which already
-writes each session's transcript. Doppelgänger reads those transcripts directly and keeps no copy of
-its own.
+**The panel runs Claude Code in the project's folder,** through the Claude Agent SDK from our Node
+server, with the Doppelgänger skill and our MCP server attached. Its messages stream into the panel.
+
+**The chat history is Claude Code's own sessions.** Doppelgänger keeps no copy. To show past
+conversations, the server lists them and reads their messages through the SDK (`listSessions`,
+`getSessionMessages`), and a past conversation continues with `resume`. The transcript files
+themselves are not parsed, because their format is internal to Claude Code and can change.
 
 **Citations are not a tool.** The agent writes them into its message text, following a fixed
 format that the skill teaches it. The front end parses them out of the text and draws each as a link.
@@ -131,13 +136,17 @@ Clicking one opens the feature and highlights those nodes and edges once.
 
 ## Proposals
 
-- **Drawn apart from the graph:** ghost nodes, and proposed edges in a different colour, so they are
-  never mistaken for code that exists.
+- **Add and remove, for nodes and edges.** A node to add is a ghost with a new ID. A node to remove is
+  an existing node, by its ID. Removing a node also removes its edges.
+- **Drawn apart from the graph,** so a proposal is never mistaken for code as it is:
+  - nodes to add: ghost nodes
+  - edges to add: a different colour
+  - nodes and edges to remove: marked for removal, such as struck through
 - **No rationale field.** The agent explains in the chat, and can cite.
 - **Two buttons, Approve and Cancel.** The user can edit the proposal first, then approve it. The
   agent can cancel too, with `cancel_proposal`.
-- **Approve makes the agent write the code.** When the rebuilt graph holds the proposal's nodes and
-  edges, it is done.
+- **Approve makes the agent change the code.** It is done when the rebuilt graph holds what the
+  proposal adds and no longer holds what it removes.
 
 ```
 open ──Approve──▶ approved ──graph rebuilt with it──▶ done
@@ -181,10 +190,7 @@ out of git.
 
 ## Open questions
 
-| # | Question |
-|---|---|
-| 1 | How the front end reads Claude's session transcripts, and what happens when their format changes |
-| 2 | Whether intentions are modes (bug fix, feature implementation, refactor) that change how proposals work, or only what the agent checks before it calls a task done |
+None for now.
 
 ## Done when
 
@@ -193,8 +199,8 @@ out of git.
   annotations.
 - Citations written in the agent's messages show as links, and highlight the graph once when
   clicked.
-- A proposal shows as ghost nodes and coloured edges, and can be approved or cancelled. After
-  approval, it closes once the rebuilt graph contains it.
+- A proposal shows its additions and removals over the graph, and can be approved or cancelled.
+  After approval, it closes once the rebuilt graph matches it.
 - Naming a feature in the chat opens it, and outlines its button when it is on screen.
 
 ---
