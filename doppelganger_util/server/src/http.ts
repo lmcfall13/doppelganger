@@ -34,6 +34,8 @@ export interface EventStream {
 /** One-off events, such as `chat` and `command`. Sent to the pages connected now and never replayed. */
 export interface MessageSource {
   subscribe(listener: (event: string, text: string) => void): () => void;
+  /** Told how many pages are connected, whenever that changes. */
+  connected?(count: number): void;
 }
 
 export interface HttpExtras {
@@ -82,7 +84,11 @@ export function createHttpServer(service: GraphService, webDir: string, extras: 
       sendGraph(res, service.current());
       for (const stream of extras.streams ?? []) sendEvent(res, stream.event, stream.current());
       clients.add(res);
-      req.on('close', () => clients.delete(res));
+      extras.messages?.connected?.(clients.size);
+      req.on('close', () => {
+        clients.delete(res);
+        extras.messages?.connected?.(clients.size);
+      });
       return;
     }
 

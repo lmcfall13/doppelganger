@@ -14,6 +14,7 @@ import {
 } from '@doppelganger/extractor';
 import type { Graph } from '@doppelganger/extractor/schema';
 import { createApi } from './api';
+import { pageRoutes } from './api/page';
 import { createAppProxy } from './appProxy';
 import { readDatabase } from './database';
 import { createFeatureService } from './featureView';
@@ -22,6 +23,7 @@ import { createKnowledgeService } from './knowledge/service';
 import { createHttpServer } from './http';
 import { startMiniApp } from './miniApp';
 import { createTestRunner } from './miniAppTests';
+import { createPageChannel } from './pageChannel';
 import { openDatabase } from './store/db';
 import { createSqliteFeatureStore, seedFeatures } from './store/features';
 import { watchFolders } from './watch';
@@ -54,9 +56,11 @@ function currentGraph(): Graph {
   return parsed.graph;
 }
 
-const db = openDatabase(storeFile);
+// DG_STORE points at another database, such as a scratch one for a test run.
+const dbFile = process.env.DG_STORE ? path.resolve(process.env.DG_STORE) : storeFile;
+const db = openDatabase(dbFile);
 const seeded = seedFeatures(db, featuresFile);
-if (seeded) console.log(`filled ${path.relative(repoRoot, storeFile)} with ${seeded} features from ${path.relative(repoRoot, featuresFile)}`);
+if (seeded) console.log(`filled ${path.relative(repoRoot, dbFile)} with ${seeded} features from ${path.relative(repoRoot, featuresFile)}`);
 
 console.log("reading the app's interactions and their routes...");
 const features = createFeatureService({
@@ -84,11 +88,15 @@ const tests = createTestRunner({
   graph: currentGraph,
 });
 
+// One-off messages and commands to the open Workstation pages.
+const channel = createPageChannel();
+
 const api = createApi({
   features,
   knowledge,
   tests,
   database: () => readDatabase(path.join(appRoot, miniApp.dbFile)),
+  routes: [pageRoutes({ channel, features, graph: currentGraph, repoRoot })],
   pagePorts: [4001],
 });
 
@@ -102,6 +110,7 @@ createHttpServer(service, webDir, {
     { event: 'features', current: features.current, subscribe: features.subscribe },
     { event: 'explanations', current: knowledge.current, subscribe: knowledge.subscribe },
   ],
+  messages: channel,
   fallback: app.handle,
   upgrade: app.upgrade,
 }).listen(port, '127.0.0.1', () => {
