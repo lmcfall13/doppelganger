@@ -7,7 +7,7 @@ week:
 due:
 blocked_by: []
 pr:
-updated: 2026-11-13
+updated: 2026-11-14
 ---
 
 # Connect the agent through an MCP and a skill
@@ -39,6 +39,8 @@ feature card.
   ([[0023 Features are explained by stage and part, with a project glossary]]). The MCP's other
   tools are the operations level, which is still to be designed
   ([[Design the intention and operation levels]]).
+- **2026-11-14:** The full tool list, and the database behind it, are drafted in
+  [[Agent Tools and Storage Spec]].
 
 ---
 

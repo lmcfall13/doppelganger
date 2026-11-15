@@ -1,7 +1,7 @@
 ---
 type: spec
 status: active
-updated: 2026-11-13
+updated: 2026-11-14
 ---
 
 # Graph and Feature Spec
@@ -343,7 +343,7 @@ All in `npm run dg:test`.
 | 1 | The format of a constraint, and how it links to tests ([[Add constraints]]) |
 | 2 | How a new test gets mapped to its features automatically |
 | 3 | How a feature's record follows it when its key changes (a renamed handler or label) |
-| 4 | Where the project glossary and a feature's explanation are stored ([[0023 Features are explained by stage and part, with a project glossary]]) |
+| 4 | Where the project glossary and a feature's explanation are stored ([[0023 Features are explained by stage and part, with a project glossary]]). Proposed in [[Agent Tools and Storage Spec]] |
 | 5 | Whether client-side code (state, navigation) should appear in a feature's subgraph, for features like Open stats that never reach the server |
 
 Settled since the first version: who owns the description (one per feature, edited by a person or
