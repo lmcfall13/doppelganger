@@ -59,10 +59,11 @@ user clicks it and those nodes and edges light up once.
 [the ownership check](dg:cite?feature=<key>&nodes=<id>,<id>&edges=<from>><to>)
 ```
 
-- URL-encode each feature key and node ID with `encodeURIComponent`, so `#`, `/`, `'`, `(`,
-  `,` and `>` inside IDs are encoded.
-- Separate nodes with commas. Write each edge as encoded-from `>` encoded-to, and separate edges
-  with commas. `nodes` and `edges` are each optional, but give at least one.
+- URL-encode each feature key and node ID on its own with `encodeURIComponent`, so `#`, `/`,
+  `'`, `(`, `,` and `>` inside IDs are encoded.
+- Separate nodes with commas. Write each edge as the encoded from-ID, a plain `>`, and the
+  encoded to-ID: encode the two IDs separately and leave the `>` between them as it is. Separate
+  edges with commas. `nodes` and `edges` are each optional, but give at least one.
 - Example: `[deleteTodo](dg:cite?feature=mobile%2Fsrc%2Fcomponents%2FTodoItem.tsx%23TodoItem%2FPressable%5BDelete%5D%2FonPress&nodes=server%2Fsrc%2Fservices%2FtodoService.ts%23deleteTodo)`
 
 ## Changing the app: propose first

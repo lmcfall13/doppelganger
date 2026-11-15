@@ -13,7 +13,9 @@ import {
   toJson,
 } from '@doppelganger/extractor';
 import type { Graph } from '@doppelganger/extractor/schema';
+import { createChatService } from './agent/chat';
 import { createApi } from './api';
+import { chatRoutes } from './api/chat';
 import { pageRoutes } from './api/page';
 import { createAppProxy } from './appProxy';
 import { readDatabase } from './database';
@@ -91,12 +93,21 @@ const tests = createTestRunner({
 // One-off messages and commands to the open Workstation pages.
 const channel = createPageChannel();
 
+// The agent panel: Claude Code in the app's folder, with the skill and the MCP server.
+const chat = createChatService({
+  appRoot,
+  pluginDir: path.join(repoRoot, 'doppelganger_util', 'server', 'agent-plugin'),
+  mcpEntry: path.join(repoRoot, 'doppelganger_util', 'mcp', 'src', 'index.ts'),
+  apiUrl: `http://127.0.0.1:${port}`,
+  emit: (event) => channel.send('chat', event),
+});
+
 const api = createApi({
   features,
   knowledge,
   tests,
   database: () => readDatabase(path.join(appRoot, miniApp.dbFile)),
-  routes: [pageRoutes({ channel, features, graph: currentGraph, repoRoot })],
+  routes: [pageRoutes({ channel, features, graph: currentGraph, repoRoot }), chatRoutes(chat)],
   pagePorts: [4001],
 });
 

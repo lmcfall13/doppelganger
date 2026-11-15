@@ -14,8 +14,10 @@ const latest = new Map<string, string>();
 const handlers = new Map<string, Set<(data: string) => void>>();
 const connection = new Set<(live: boolean) => void>();
 
-function connect(): EventSource {
+function connect(): EventSource | null {
   if (source) return source;
+  // Outside a browser, such as in tests, there is nothing to connect to.
+  if (typeof EventSource === 'undefined') return null;
   source = new EventSource('/events');
   for (const name of [...STATE, ...MESSAGES]) {
     source.addEventListener(name, (event) => {

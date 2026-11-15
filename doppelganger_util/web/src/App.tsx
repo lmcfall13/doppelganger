@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { StackOverview } from './StackOverview';
 import { useGraph, type Connection } from './useGraph';
+import { subscribe } from './workstation/bus';
 import { ChatPanel } from './workstation/chat/ChatPanel';
 import { Icon } from './workstation/icons';
 import { Workstation, type WorkstationLayout } from './workstation/Workstation';
@@ -34,6 +35,9 @@ export function App() {
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [tab]);
+
+  // Approving a proposal sends the agent a message: show the panel, so its work is seen.
+  useEffect(() => subscribe('approved', () => setChatOpen(true)), []);
 
   return (
     <div className="app">
@@ -88,7 +92,7 @@ export function App() {
             />
           )}
         </main>
-        {chatOpen ? <ChatPanel onClose={() => setChatOpen(false)} /> : null}
+        {chatOpen ? <ChatPanel onClose={() => setChatOpen(false)} graph={graph} /> : null}
       </div>
     </div>
   );

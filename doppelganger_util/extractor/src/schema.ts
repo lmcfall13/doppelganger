@@ -194,6 +194,33 @@ export interface Explanations {
   features: Record<FeatureKey, FeatureExplanation>;
 }
 
+// The agent panel's chat. The conversation is Claude Code's own session; the server
+// passes it to the page in these shapes and keeps no copy.
+
+/** Part of a message: text the agent or the user wrote, or a tool the agent used. */
+export type ChatPart = { kind: 'text'; text: string } | { kind: 'tool'; name: string; summary: string };
+
+export interface ChatTurn {
+  role: 'user' | 'assistant';
+  parts: ChatPart[];
+}
+
+/** A past conversation, newest first in a list. */
+export interface ChatSession {
+  id: string;
+  title: string;
+  /** Milliseconds since the epoch. */
+  updated: number;
+}
+
+/** What the server streams to the page while the agent works, as `chat` events. */
+export type ChatEvent =
+  | { type: 'start'; session: string | null; text: string }
+  | { type: 'session'; session: string }
+  | { type: 'delta'; session: string; text: string }
+  | { type: 'part'; session: string; part: ChatPart }
+  | { type: 'done'; session: string | null; error?: string };
+
 // Tests belong to the mini-app. These describe what Doppelganger reads from them.
 // Each test's header states its data, read from the code as plain values.
 
