@@ -137,7 +137,10 @@ Clicking one opens the feature and highlights those nodes and edges once.
 ## Proposals
 
 - **Add and remove, for nodes and edges.** A node to add is a ghost with a new ID. A node to remove is
-  an existing node, by its ID. Removing a node also removes its edges.
+  an existing node, by its ID, and its edges are proposed for removal with it.
+- **A proposal never changes the graph.** A node proposed for removal stays in the graph, marked as
+  proposed gone, with its annotations kept. It leaves only when the code changes after Approve and the
+  rebuilt graph no longer has it. If the proposal is cancelled, the mark goes and nothing else changes.
 - **Drawn apart from the graph,** so a proposal is never mistaken for code as it is:
   - nodes to add: ghost nodes
   - edges to add: a different colour
