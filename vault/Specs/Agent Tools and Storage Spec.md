@@ -1,7 +1,7 @@
 ---
 type: spec
 status: active
-updated: 2026-11-14
+updated: 2026-11-15
 ---
 
 # Agent Tools and Storage Spec
@@ -129,6 +129,11 @@ server, with the Doppelgänger skill and our MCP server attached. Its messages s
 conversations, the server lists them and reads their messages through the SDK (`listSessions`,
 `getSessionMessages`), and a past conversation continues with `resume`. The transcript files
 themselves are not parsed, because their format is internal to Claude Code and can change.
+
+**The agent explains every feature it visits.** The skill is generic, with nothing about one app. It
+says to explain a feature before answering whenever `show_feature` or `get_feature` finds functions
+with no stage and part, or explanations marked check, and both tools say so in their result
+(`explainFirst`). That is what fills the Story and Parts zooms.
 
 **Citations are not a tool.** The agent writes them into its message text, following a fixed
 format that the skill teaches it. The front end parses them out of the text and draws each as a link.

@@ -7,7 +7,7 @@ week: 2026-W46
 due:
 blocked_by: []
 pr:
-updated: 2026-11-14
+updated: 2026-11-15
 ---
 
 # Connect the agent through an MCP and a skill
@@ -50,6 +50,14 @@ feature card.
     `isBlank` for Add a to-do, and after Approve edited `todoService.ts`, ran T002, and the proposal
     closed as done. The edit was reverted afterwards.
 
+- **2026-11-15:** The skill is now generic: it says nothing about one app, so the 2026-11-03 rule
+  that the mini-app's rules go in it no longer holds. Those rules are removed from the skill. The
+  toy app's rules stay with the app and the README (`examples/todo-app/mobile/AGENTS.md`,
+  `doppelganger_util/README.md`). The agent runs with no settings files, so it doesn't see them;
+  how one app's rules reach the agent is open.
+- **2026-11-15:** The agent explains every feature it visits: the skill says to, and `get_feature` and
+  `show_feature` return `explainFirst` when the feature has functions with no stage and part, or
+  explanations marked check.
 ---
 
 **Parent:** [[Tasks]]

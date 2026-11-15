@@ -22,6 +22,18 @@ in it. There is no shell: run tests with `run_tests`.
   exists first, the requests it sends and what it expects. A run reports, per step, what came
   back and which functions ran.
 
+## Explain every feature you visit
+
+Whenever you open or read a feature with `show_feature` or `get_feature`, look at its
+explanation before you answer anything else. If `explanation.unexplained` lists functions, or an
+annotation is marked `check`, explain the feature first, with at least steps 1 to 4 below, and then
+answer. The user reads the Story and Parts zooms from what you write, so a feature you have visited
+should never be left unexplained.
+
+- If the feature is already explained, don't redo it.
+- A feature that never reaches the server has an empty subgraph and nothing to explain.
+- Both tools say so in their result when a feature needs explaining.
+
 ## Explaining a feature
 
 An explanation says what each function in a feature is for, at three zooms the user can switch
@@ -87,18 +99,5 @@ a proposal.
 ## When the user names a feature
 
 Call `show_feature`. It opens the feature in the Workstation and outlines its button in the app if
-it is on screen. When `onScreen` is 0, tell the user where to find it, such as which screen it is
-on and what to do first (for example, log in and add a to-do).
-
-## Rules for this app's code
-
-- In the client, send every request through the one `request(method, path, ...)` function in
-  `mobile/src/api/client.ts`, with one named function per route. A `fetch` elsewhere can't be
-  followed, and its route is reported as unresolved.
-- Put actions on built-in elements (`Pressable`, `Button`, `TextInput`) with a plain label, so the
-  interaction can be found and named.
-- Register every screen in `mobile/src/navigation/RootNavigator.tsx` and navigate with
-  `navigation.navigate('Name')`. This app does not use Expo Router.
-- Write each server test with `integrationTest` or `unitTest` from `server/test/spec.ts`, with the
-  next free `T###` number as its `id`. A test written another way is flagged as unstructured.
-- Keep the app small. Don't add features the user didn't ask for.
+it is on screen. When `onScreen` is 0, tell the user where to find it: which screen it is on, and
+what has to happen first for it to appear.

@@ -23,6 +23,35 @@ const proposedEdge = edge.extend({
   change: z.enum(['add', 'remove']),
 });
 
+/** The parts of a feature's explanation that say whether it still needs explaining. */
+interface ExplanationSummary {
+  unexplained?: string[];
+  annotations?: { status: string }[];
+}
+
+/**
+ * What the agent should do before answering, when a feature it visits is not fully
+ * explained: functions with no stage and part, or explanations whose code has changed.
+ * Null when there is nothing to do. The skill asks for the same; this says it at the moment.
+ */
+export function explainReminder(explanation: ExplanationSummary): string | null {
+  const missing = explanation.unexplained?.length ?? 0;
+  const check = (explanation.annotations ?? []).filter((annotation) => annotation.status === 'check').length;
+  if (missing === 0 && check === 0) return null;
+  const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
+  const what = [
+    missing > 0 ? `${plural(missing, 'function')} with no stage and part yet` : null,
+    check > 0 ? `${plural(check, 'explanation')} marked check because the code changed` : null,
+  ].filter(Boolean);
+  const steps = [
+    'read get_glossary and add a term only when nothing fits',
+    missing > 0 ? 'annotate each function in explanation.unexplained with one stage and one part' : null,
+    check > 0 ? 'read the code of the ones marked check and annotate them again' : null,
+    'set_title for each stage the feature uses',
+  ].filter(Boolean);
+  return `This feature is not fully explained: ${what.join(' and ')}. Explain it before you answer: ${steps.join(', then ')}.`;
+}
+
 export function createDoppelgangerServer(api: Api): McpServer {
   const server = new McpServer({ name: 'doppelganger', version: '0.0.0' });
 
@@ -54,7 +83,7 @@ export function createDoppelgangerServer(api: Api): McpServer {
     'get_feature',
     {
       description:
-        "One feature, plus its explanation: the stage and part of each function in its subgraph, stage and part titles, selections, proposals, and `unexplained`, the functions in its subgraph that have no stage and part yet.",
+        "One feature, plus its explanation: the stage and part of each function in its subgraph, stage and part titles, selections, proposals, and `unexplained`, the functions in its subgraph that have no stage and part yet. When the feature needs explaining, `explainFirst` says what to do before answering.",
       inputSchema: { key: z.string().describe('The feature key, from list_features') },
     },
     ({ key }) =>
@@ -62,7 +91,9 @@ export function createDoppelgangerServer(api: Api): McpServer {
         const features = await api<{ key: string }[]>('GET', '/api/features');
         const feature = features.find((f) => f.key === key);
         if (!feature) throw new ApiFailure(404, `No feature with the key ${key}`);
-        return { ...feature, explanation: await api('GET', `/api/features/${segment(key)}/explanation`) };
+        const explanation = await api<ExplanationSummary>('GET', `/api/features/${segment(key)}/explanation`);
+        const reminder = explainReminder(explanation);
+        return { ...(reminder ? { explainFirst: reminder } : {}), ...feature, explanation };
       }),
   );
 
@@ -171,10 +202,15 @@ export function createDoppelgangerServer(api: Api): McpServer {
     'show_feature',
     {
       description:
-        "Opens a feature in the user's Workstation: the graph, feature details and tests. If one of its buttons is on screen in the app, it is outlined. Returns onScreen, how many were found; when it is 0, tell the user where in the app to find the feature, such as which screen and what to do first.",
+        "Opens a feature in the user's Workstation: the graph, feature details and tests. If one of its buttons is on screen in the app, it is outlined. Returns onScreen, how many were found; when it is 0, tell the user where in the app to find the feature, such as which screen and what has to happen first. When the feature needs explaining, `explainFirst` says what to do before answering.",
       inputSchema: { key: z.string() },
     },
-    ({ key }) => call(() => api('POST', '/api/page/show-feature', { key })),
+    ({ key }) =>
+      call(async () => {
+        const shown = await api<Record<string, unknown>>('POST', '/api/page/show-feature', { key });
+        const reminder = explainReminder(await api<ExplanationSummary>('GET', `/api/features/${segment(key)}/explanation`));
+        return reminder ? { explainFirst: reminder, ...shown } : shown;
+      }),
   );
 
   server.registerTool(

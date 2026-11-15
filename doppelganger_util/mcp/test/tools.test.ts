@@ -4,7 +4,7 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createApiClient } from '../src/client';
-import { createDoppelgangerServer } from '../src/tools';
+import { createDoppelgangerServer, explainReminder } from '../src/tools';
 
 // Each tool makes the right call to Doppelganger's API. The API's own rules are
 // tested in the server package; here a stand-in API records what it was sent.
@@ -72,7 +72,6 @@ describe('the Doppelganger MCP server', () => {
     ['glossary_remove', { id: 't9' }, 'DELETE', '/api/glossary/t9', undefined],
     ['annotate', { feature: FEATURE, node: NODE, stage: 't3', part: 't7', key: true }, 'PUT', `/api/features/${enc(FEATURE)}/annotations/${enc(NODE)}`, { stage: 't3', part: 't7', key: true }],
     ['set_title', { feature: FEATURE, term: 't3', title: 'Delete it' }, 'PUT', `/api/features/${enc(FEATURE)}/titles/t3`, { title: 'Delete it' }],
-    ['show_feature', { key: FEATURE }, 'POST', '/api/page/show-feature', { key: FEATURE }],
     ['select', { feature: FEATURE, name: 'Not found', nodes: [NODE] }, 'POST', `/api/features/${enc(FEATURE)}/selections`, { name: 'Not found', nodes: [NODE] }],
     ['select', { id: 's1', text: 'The to-do is missing' }, 'PATCH', '/api/selections/s1', { text: 'The to-do is missing' }],
     ['select', { id: 's1', remove: true }, 'DELETE', '/api/selections/s1', undefined],
@@ -96,8 +95,26 @@ describe('the Doppelganger MCP server', () => {
       path === '/api/features' ? { body: [{ key: FEATURE, description: 'Delete a to-do' }] } : { body: { annotations: [], unexplained: [NODE] } },
     );
     const feature = JSON.parse((await call('get_feature', { key: FEATURE })).text);
-    expect(feature).toEqual({ key: FEATURE, description: 'Delete a to-do', explanation: { annotations: [], unexplained: [NODE] } });
+    expect(feature).toEqual({
+      explainFirst: expect.stringContaining('1 function with no stage and part yet'),
+      key: FEATURE,
+      description: 'Delete a to-do',
+      explanation: { annotations: [], unexplained: [NODE] },
+    });
+    expect(Object.keys(feature)[0]).toBe('explainFirst');
     expect((await call('get_feature', { key: 'nope' })).isError).toBe(true);
+  });
+
+  it('show_feature opens the feature, then says whether it needs explaining', async () => {
+    const explained = { annotations: [{ status: 'ok' }], unexplained: [] };
+    let explanation: object = { annotations: [], unexplained: [NODE] };
+    const { call, seen } = await connect(({ path }) => (path === '/api/page/show-feature' ? { body: { opened: true, onScreen: 1 } } : { body: explanation }));
+    const first = JSON.parse((await call('show_feature', { key: FEATURE })).text);
+    expect(seen.map((s) => `${s.method} ${s.path}`)).toEqual(['POST /api/page/show-feature', `GET /api/features/${enc(FEATURE)}/explanation`]);
+    expect(seen[0].body).toEqual({ key: FEATURE });
+    expect(first).toEqual({ explainFirst: expect.stringContaining('Explain it before you answer'), opened: true, onScreen: 1 });
+    explanation = explained;
+    expect(JSON.parse((await call('show_feature', { key: FEATURE })).text)).toEqual({ opened: true, onScreen: 1 });
   });
 
   it("returns the server's message when a rule is broken, and refuses bad input before calling", async () => {
@@ -109,5 +126,22 @@ describe('the Doppelganger MCP server', () => {
     expect((await call('select', { name: 'No feature' })).isError).toBe(true);
     expect((await call('run_tests', { ids: [] })).isError).toBe(true);
     expect(seen).toHaveLength(1);
+  });
+});
+
+describe('the explain-first reminder', () => {
+  it('is quiet for a feature that is explained, or has nothing to explain', () => {
+    expect(explainReminder({ annotations: [{ status: 'ok' }, { status: 'stale' }], unexplained: [] })).toBeNull();
+    expect(explainReminder({ annotations: [], unexplained: [] })).toBeNull();
+  });
+
+  it('names what is missing and what to do, for new functions and for changed code', () => {
+    expect(explainReminder({ annotations: [], unexplained: ['a', 'b'] })).toBe(
+      'This feature is not fully explained: 2 functions with no stage and part yet. Explain it before you answer: read get_glossary and add a term only when nothing fits, then annotate each function in explanation.unexplained with one stage and one part, then set_title for each stage the feature uses.',
+    );
+    const changed = explainReminder({ annotations: [{ status: 'check' }], unexplained: [] })!;
+    expect(changed).toContain('1 explanation marked check because the code changed');
+    expect(changed).toContain('read the code of the ones marked check and annotate them again');
+    expect(changed).not.toContain('explanation.unexplained');
   });
 });
