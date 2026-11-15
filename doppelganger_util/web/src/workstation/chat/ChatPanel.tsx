@@ -13,7 +13,7 @@ const SUGGESTIONS = ['Explain Delete a to-do', 'What happens when I log in?', 'A
  * The agent panel: a conversation with Claude Code working on the app, through
  * Doppelganger's tools. Citations in its replies light up the graph when clicked.
  */
-export function ChatPanel({ onClose, graph }: { onClose: () => void; graph: Graph | null }) {
+export function ChatPanel({ onClose, graph, width }: { onClose: () => void; graph: Graph | null; width?: number }) {
   const state = useChat();
   const features = useFeatures();
   const explanations = useExplanations();
@@ -51,7 +51,7 @@ export function ChatPanel({ onClose, graph }: { onClose: () => void; graph: Grap
   const valid = (citation: Citation) => citationHolds(citation, graph, features, explanations);
 
   return (
-    <aside className="ws-chat" aria-label="Agent">
+    <aside className="ws-chat" aria-label="Agent" style={width ? { width } : undefined}>
       <header className="ws-chat-head">
         <select
           className="ws-chat-sessions"

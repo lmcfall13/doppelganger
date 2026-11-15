@@ -455,3 +455,33 @@
   border-radius: 2px;
   background: currentColor;
 }
+
+/* The bar between the page and the agent panel: drag it left and right */
+.chat-splitter {
+  flex: none;
+  width: 9px;
+  margin: 0 -4px;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  cursor: col-resize;
+  touch-action: none;
+  outline: none;
+}
+.chat-splitter > span {
+  width: 3px;
+  height: 44px;
+  border-radius: 2px;
+  background: var(--line);
+  transition: background 0.15s, height 0.15s;
+}
+.chat-splitter:hover > span,
+.chat-splitter:focus-visible > span,
+.chat-splitter.ws-dragging > span {
+  height: 64px;
+  background: var(--focus);
+}
+body.ws-resizing.ws-resizing-x,
+body.ws-resizing.ws-resizing-x * {
+  cursor: col-resize !important;
+}
