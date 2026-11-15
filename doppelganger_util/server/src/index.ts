@@ -1,6 +1,6 @@
 import path from 'node:path';
 import {
-  extract,
+  extractWithFingerprints,
   featuresFile,
   findNumberedTests,
   findRoutes,
@@ -18,6 +18,7 @@ import { createAppProxy } from './appProxy';
 import { readDatabase } from './database';
 import { createFeatureService } from './featureView';
 import { createGraphService } from './graphService';
+import { createKnowledgeService } from './knowledge/service';
 import { createHttpServer } from './http';
 import { startMiniApp } from './miniApp';
 import { createTestRunner } from './miniAppTests';
@@ -31,15 +32,20 @@ const packageDirs = target.packages.map((pkg) => path.join(repoRoot, target.root
 const appRoot = path.join(repoRoot, miniApp.root);
 const clientDir = path.join(appRoot, miniApp.client);
 
+// Fingerprints of each function's code, from the latest extraction. Kept in memory only.
+let fingerprints: Record<string, string> = {};
 const service = createGraphService({
-  build: () => toJson(extract({ repoRoot, ...target })),
+  build: () => {
+    const extraction = extractWithFingerprints({ repoRoot, ...target });
+    fingerprints = extraction.fingerprints;
+    return toJson(extraction.graph);
+  },
   outFile: graphFile,
 });
 service.subscribe(() => console.log(`graph changed, rewrote ${path.relative(repoRoot, graphFile)}`));
 
 console.log('extracting the graph...');
 await service.refresh();
-watchFolders(packageDirs, () => void service.refresh());
 
 let parsed: { text: string; graph: Graph } | undefined;
 function currentGraph(): Graph {
@@ -58,9 +64,18 @@ const features = createFeatureService({
   context: () => ({ graph: currentGraph(), tables: findTables({ repoRoot, root: target.root, packages: target.packages, graph: currentGraph() }) }),
   store: createSqliteFeatureStore(db),
 });
-watchFolders([clientDir], () => features.refresh());
 // A route only counts if a handler serves it, so a graph change can change them.
 service.subscribe(() => features.refresh());
+
+// Explanations follow the code: after any change, the rules in knowledge/reconcile.ts run
+// again. An edit can change a fingerprint without changing graph.json, so they run after
+// every extraction, not only when the graph text changes.
+const knowledge = createKnowledgeService({ db, graph: currentGraph, fingerprints: () => fingerprints, features });
+watchFolders(packageDirs, () => void service.refresh().then(() => knowledge.reconcile()));
+watchFolders([clientDir], () => {
+  features.refresh();
+  knowledge.reconcile();
+});
 
 const tests = createTestRunner({
   appRoot,
@@ -71,6 +86,7 @@ const tests = createTestRunner({
 
 const api = createApi({
   features,
+  knowledge,
   tests,
   database: () => readDatabase(path.join(appRoot, miniApp.dbFile)),
   pagePorts: [4001],
@@ -82,7 +98,10 @@ const app = createAppProxy({ port: miniApp.clientPort });
 // Local only: the page and the graph are for this machine.
 createHttpServer(service, webDir, {
   handle: api,
-  features,
+  streams: [
+    { event: 'features', current: features.current, subscribe: features.subscribe },
+    { event: 'explanations', current: knowledge.current, subscribe: knowledge.subscribe },
+  ],
   fallback: app.handle,
   upgrade: app.upgrade,
 }).listen(port, '127.0.0.1', () => {

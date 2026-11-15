@@ -105,6 +105,95 @@ export interface FeatureView extends Feature {
   tables: string[];
 }
 
+// Explanations and operations, kept in Doppelganger's database
+// (vault/Decisions/0023 and vault/Specs/Agent Tools and Storage Spec.md).
+// They point into the graph by node ID and never change it.
+
+/** A glossary term's permanent ID, such as `t4`. */
+export type TermId = string;
+
+/** One term in the project glossary. A stage has no `stages`; a part lists the stages it may sit under. */
+export interface GlossaryTerm {
+  id: TermId;
+  name: string;
+  explanation: string;
+  stages: TermId[];
+}
+
+/** ok: as written. check: the function's code changed since. stale: gone from the code or from this feature. */
+export type AnnotationStatus = 'ok' | 'check' | 'stale';
+
+/** One function as it appears in one feature. */
+export interface Annotation {
+  node: string;
+  stage: TermId;
+  part: TermId;
+  /** Crucial in this feature, shown with ★. */
+  key: boolean;
+  note: string;
+  status: AnnotationStatus;
+}
+
+/** An edge between two nodes. Its kind (`calls` or `next`) is read from the graph. */
+export interface EdgeRef {
+  from: string;
+  to: string;
+}
+
+/** A named group of nodes and edges, such as the outcome "Not found". check: one of its nodes is gone. */
+export interface Selection {
+  id: string;
+  name: string;
+  text: string;
+  nodes: string[];
+  edges: EdgeRef[];
+  status: 'ok' | 'check';
+}
+
+export type ProposalStatus = 'open' | 'approved' | 'done' | 'cancelled';
+
+/**
+ * A node a proposal adds or removes. An added node's ID is the one it will have once
+ * written, `file#name`, so it is a ghost until the code has it. A removed node stays in
+ * the graph, marked, until the code no longer has it.
+ */
+export interface ProposedNode {
+  id: string;
+  name: string;
+  file: string;
+  change: 'add' | 'remove';
+}
+
+export interface ProposedEdge extends EdgeRef {
+  kind: 'calls' | 'next';
+  change: 'add' | 'remove';
+}
+
+/** Drawn over the graph. It never changes the graph: only the code changing does. */
+export interface Proposal {
+  id: string;
+  feature: FeatureKey;
+  status: ProposalStatus;
+  nodes: ProposedNode[];
+  edges: ProposedEdge[];
+}
+
+/** Everything explained about one feature. */
+export interface FeatureExplanation {
+  key: FeatureKey;
+  stageTitles: Record<TermId, string>;
+  partTitles: Record<TermId, string>;
+  annotations: Annotation[];
+  selections: Selection[];
+  proposals: Proposal[];
+}
+
+/** Everything in the explanation layer, as sent to the page. Features with nothing explained are left out. */
+export interface Explanations {
+  glossary: GlossaryTerm[];
+  features: Record<FeatureKey, FeatureExplanation>;
+}
+
 // Tests belong to the mini-app. These describe what Doppelganger reads from them.
 // Each test's header states its data, read from the code as plain values.
 

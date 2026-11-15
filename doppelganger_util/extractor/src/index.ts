@@ -1,4 +1,4 @@
-export { extract, type ExtractOptions } from './extract';
+export { extract, extractWithFingerprints, type ExtractOptions, type Extraction } from './extract';
 export { toJson } from './serialize';
 export { findRoutes, type RouteOptions } from './routes';
 export { findTables, type TableOptions } from './tables';

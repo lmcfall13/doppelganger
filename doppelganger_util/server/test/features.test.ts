@@ -220,7 +220,7 @@ describe('the API', () => {
     };
     const database = () => ({ file: 'x', missing: true, tables: [] });
     const handle = createApi({ features, tests, database, pagePorts: [4001] });
-    const server = createHttpServer(service, path.dirname(file), { handle, features });
+    const server = createHttpServer(service, path.dirname(file), { handle, streams: [{ event: 'features', current: features.current, subscribe: features.subscribe }] });
     await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
     cleanup.push(() => {
       server.closeAllConnections();
