@@ -52,7 +52,7 @@ glossary     id PK (permanent), stages [..] (empty = it is a stage, else the sta
              name, explanation
 
 annotation   feature_key, node_id, stage_id, part_id, key, note, status ok|check|stale,
-             body_at_write                     -- PK (feature_key, node_id)
+             fingerprint                       -- PK (feature_key, node_id)
 
 selection    id, feature_key, name, text, nodes [..], edges [..], status ok|check
 
@@ -64,10 +64,14 @@ proposal     id, feature_key, status open|approved|done|cancelled,
   in different features.
 - **The glossary is per project.** A part can sit under more than one stage, such as "Data access"
   under Identify, Authorize and Do.
-- **`body_at_write`** is the function's code as it was when the annotation was written. When the
-  graph is rebuilt, the current code is compared with it, which is how 0023's rules are applied:
-  a function renamed or moved with the same code keeps its fields, and one whose code changed is
-  marked check, because the explanation may no longer be true.
+- **`fingerprint`** is a short fingerprint of the function's code, taken when the annotation was
+  written. The node ID is the file and the name, so a rename or a move changes it, and the file holds
+  only the code as it is now. When the graph is rebuilt, each function's code is fingerprinted again
+  and compared, which is how 0023's rules are applied:
+  - a new ID whose fingerprint matches a vanished one is the same function renamed or moved, and the
+    annotation moves to the new ID
+  - the same ID with a different fingerprint means the code was edited, and the annotation is marked
+    check
 - **Ghost nodes** from a proposal can be annotated with their proposal ID as `node_id`, so they appear
   in the Story and Parts zooms too.
 
@@ -179,9 +183,8 @@ out of git.
 
 | # | Question |
 |---|---|
-| 1 | Whether `body_at_write` keeps the function's code itself or a fingerprint of it |
-| 2 | How the front end reads Claude's session transcripts, and what happens when their format changes |
-| 3 | Whether intentions are modes (bug fix, feature implementation, refactor) that change how proposals work, or only what the agent checks before it calls a task done |
+| 1 | How the front end reads Claude's session transcripts, and what happens when their format changes |
+| 2 | Whether intentions are modes (bug fix, feature implementation, refactor) that change how proposals work, or only what the agent checks before it calls a task done |
 
 ## Done when
 
