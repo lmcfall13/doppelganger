@@ -29,9 +29,10 @@ is decided ([[0023 Features are explained by stage and part, with a project glos
   - Proposed changes and questions are operations.
   - Constraints and notes are explanations.
   - The three task scales were first named at [[Meeting 2026-10-14]].
-- **2026-11-14:** Operations drafted in [[Agent Tools and Storage Spec]]: `show_feature`, `cite`,
-  `select`, `propose` and `cancel_proposal`. Asking questions and showing failures were dropped,
-  because proposals and citations cover them. Intentions are still open.
+- **2026-11-14:** Operations drafted in [[Agent Tools and Storage Spec]]: `show_feature`,
+  `select`, `propose` and `cancel_proposal`, plus citations written into chat messages. Asking
+  questions and showing failures were dropped, because
+  proposals and citations cover them. Intentions are still open.
 
 ---
 

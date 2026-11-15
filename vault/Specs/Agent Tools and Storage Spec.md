@@ -45,7 +45,8 @@ separate from the mini-app's database.
 Lists are JSON columns, not tables of their own.
 
 ```
-feature      key PK, description, tests [..], layout {..}, stage_titles {stage_id: title}
+feature      key PK, description, tests [..], layout {..},
+             stage_titles {stage_id: title}, part_titles {part_id: title}
 
 glossary     id PK (permanent), stages [..] (empty = it is a stage, else the stages it sits under),
              name, explanation
@@ -63,9 +64,10 @@ proposal     id, feature_key, status open|approved|done|cancelled,
   in different features.
 - **The glossary is per project.** A part can sit under more than one stage, such as "Data access"
   under Identify, Authorize and Do.
-- **`body_at_write`** is what the function looked like when the annotation was written. It is what
-  0023's rules check against: renamed with the same body keeps its fields, an edited body is marked
-  check.
+- **`body_at_write`** is the function's code as it was when the annotation was written. When the
+  graph is rebuilt, the current code is compared with it, which is how 0023's rules are applied:
+  a function renamed or moved with the same code keeps its fields, and one whose code changed is
+  marked check, because the explanation may no longer be true.
 - **Ghost nodes** from a proposal can be annotated with their proposal ID as `node_id`, so they appear
   in the Story and Parts zooms too.
 
@@ -76,7 +78,7 @@ Nothing is stored per zoom.
 | Zoom | Boxes from | Labels from |
 |---|---|---|
 | Story | each distinct `stage` in the feature's annotations | `feature.stage_titles`, with the glossary explanation on hover |
-| Parts | each distinct `part` inside its stage | the glossary name |
+| Parts | each distinct `part` inside its stage | `feature.part_titles`, with the glossary name and explanation on hover |
 | Code | each annotation row | the function, ★ where `key` is set |
 
 The arrows at every zoom come from the graph's `calls` and `next` edges.
@@ -96,17 +98,32 @@ The MCP server wraps the HTTP API, so the page and the agent change the same rec
 - `set_feature(key, {description, tests})`. This exists today as the PATCH.
 - `glossary_add`, `glossary_update`, `glossary_remove`. Removing a term in use is refused.
 - `annotate(feature, node, {stage, part, key, note})`. Glossary terms only.
-- `set_stage_title(feature, stage, title)`.
+- `set_title(feature, term, title)`: the feature's own label for a stage or a part.
 
 **Operations**
 
 | Tool | Does | Stored |
 |---|---|---|
 | `show_feature(key)` | Opens the feature in the graph, feature details and tests, and outlines its button in the app when it is on screen | No |
-| `cite(feature, nodes, edges)` | Returns an ID the agent puts in its chat message as linked text. Clicking the text opens the feature and highlights those nodes and edges once | With the chat message, not the database |
 | `select(feature, name, text, nodes, edges)` | Saves a named group, such as the outcome "Not found". Also update and delete | `selection` |
 | `propose(feature, nodes, edges)` | Ghost nodes and proposed edges over the real graph | `proposal` |
 | `cancel_proposal(id)` | The agent withdraws a proposal | `proposal.status` |
+
+## The chat, and citations in it
+
+**The chat history is Claude's own session history.** The agent panel runs Claude, which already
+writes each session's transcript. Doppelgänger reads those transcripts directly and keeps no copy of
+its own.
+
+**Citations are not a tool.** The agent writes them into its message text, following a fixed
+format that the skill teaches it. The front end parses them out of the text and draws each as a link.
+Clicking one opens the feature and highlights those nodes and edges once.
+
+- **The format:** a Markdown link with its own scheme, values URL-encoded because node IDs hold
+  characters such as `#`, `'` and `(`:
+  `[the ownership check](dg:cite?feature=<key>&nodes=<id>,<id>&edges=<from>><to>)`
+- **Stored nowhere else.** A citation exists only in the message text, so it is in the transcript.
+- **A citation that no longer matches,** such as one whose node is gone, shows as plain text.
 
 ## Proposals
 
@@ -154,25 +171,25 @@ a to-do. It could come later as a proposed way to reach one.
    imported once, and the API does not change.
 2. The other tables, and the endpoints behind the explanation and operation tools.
 3. The MCP server over the API ([[Connect the agent through an MCP and a skill]]).
-4. An export command that writes the database as sorted JSON, so the state can still be committed
-   and reviewed. The repo ignores `*.sqlite`, so the database file itself is not shared through git.
+
+**Not shared for now.** Each teammate's database is local. The repo ignores `*.sqlite`, so it stays
+out of git.
 
 ## Open questions
 
 | # | Question |
 |---|---|
-| 1 | Whether `body_at_write` keeps the function's text or a fingerprint of it |
-| 2 | Where chat history, and the citations in it, are kept |
-| 3 | How teammates share and merge the database: the export alone, or something more |
-| 4 | Whether Parts boxes get per-feature titles like Story boxes (`part_titles`) |
-| 5 | How a proposal links to an intention, once intentions are designed |
+| 1 | Whether `body_at_write` keeps the function's code itself or a fingerprint of it |
+| 2 | How the front end reads Claude's session transcripts, and what happens when their format changes |
+| 3 | Whether intentions are modes (bug fix, feature implementation, refactor) that change how proposals work, or only what the agent checks before it calls a task done |
 
 ## Done when
 
 - The six features live in the database, and the page works as it does now.
 - The agent, through the MCP, can read features and tests, run tests, and write the glossary and
   annotations.
-- `cite` links in the chat highlight the graph once when clicked.
+- Citations written in the agent's messages show as links, and highlight the graph once when
+  clicked.
 - A proposal shows as ghost nodes and coloured edges, and can be approved or cancelled. After
   approval, it closes once the rebuilt graph contains it.
 - Naming a feature in the chat opens it, and outlines its button when it is on screen.
