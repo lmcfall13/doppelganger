@@ -26,7 +26,7 @@ export interface CanvasEdge {
 export interface Frame {
   id: string;
   label: string;
-  kind: 'folder' | 'package';
+  kind: 'folder' | 'package' | 'stage';
   outer: boolean;
   x: number;
   y: number;

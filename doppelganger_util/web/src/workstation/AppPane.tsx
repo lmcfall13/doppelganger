@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import type { FeatureView, Interaction } from '@doppelganger/extractor/schema';
 import { ActionPicker } from './ActionPicker';
 import { FeatureCard } from './FeatureCard';
@@ -24,6 +24,8 @@ interface Props {
   feature?: FeatureView;
   onCloseFeature: () => void;
   onSaveDescription: (text: string) => Promise<boolean>;
+  /** Shown on the feature card, under its facts. */
+  featureExtra?: ReactNode;
 }
 
 interface Box {
@@ -33,7 +35,7 @@ interface Box {
   height: number;
 }
 
-export function AppPane({ interactions, featureOf, onPick, feature, onCloseFeature, onSaveDescription }: Props) {
+export function AppPane({ interactions, featureOf, onPick, feature, onCloseFeature, onSaveDescription, featureExtra }: Props) {
   const [answering, setAnswering] = useState(false);
   const [reloads, setReloads] = useState(0);
   const [sticky, setSticky] = useState(false);
@@ -203,7 +205,9 @@ export function AppPane({ interactions, featureOf, onPick, feature, onCloseFeatu
             onResize={(deltaY) => setCardHeight((height) => clamp(height - deltaY, 96, (paneRef.current?.clientHeight ?? 800) - 260))}
           />
           <div className="ws-card-slot">
-            <FeatureCard feature={feature} onClose={onCloseFeature} onSaveDescription={onSaveDescription} />
+            <FeatureCard feature={feature} onClose={onCloseFeature} onSaveDescription={onSaveDescription}>
+              {featureExtra}
+            </FeatureCard>
           </div>
         </>
       )}

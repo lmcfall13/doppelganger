@@ -1,8 +1,16 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ReactFlowProvider, useReactFlow } from '@xyflow/react';
 import { featureNodes, featureSubgraph } from '@doppelganger/extractor/queries';
-import type { FeatureKey, Graph, TestId, TestInfo, TestList, TestResult, TestStep } from '@doppelganger/extractor/schema';
-import { useFeatures } from '../useFeatures';
+import type { EdgeRef, FeatureKey, Graph, Proposal, TestId, TestInfo, TestList, TestResult, TestStep } from '@doppelganger/extractor/schema';
+import { useExplanations, useFeatures } from '../useFeatures';
+import { api, seg } from './api';
+import { publish, subscribe } from './bus';
+import { FeatureExplained } from './FeatureExplained';
+import type { CodeExplain } from './graph/nodes';
+import { withProposals, type ProposalInput } from './graph/proposal';
+import { zoomHighlight, zoomView, type Zoom } from './graph/zoom';
+import { ProposalBar } from './ProposalBar';
+import { GlossaryTab } from './dock/GlossaryTab';
 import { AppPane } from './AppPane';
 import { GraphCanvas } from './graph/GraphCanvas';
 import { ReplayDot } from './graph/ReplayDot';
@@ -29,6 +37,12 @@ interface WorkstationProps {
   layout: WorkstationLayout;
 }
 
+const ZOOMS: { id: Zoom; label: string; hint: string }[] = [
+  { id: 'story', label: 'Story', hint: 'One box per stage, for anyone' },
+  { id: 'parts', label: 'Parts', hint: 'One box per part, inside its stage' },
+  { id: 'code', label: 'Code', hint: 'Each function, with ★ on the key ones' },
+];
+
 export function Workstation(props: WorkstationProps) {
   return (
     <ReactFlowProvider>
@@ -40,12 +54,18 @@ export function Workstation(props: WorkstationProps) {
 function WorkstationView({ graph, layout }: WorkstationProps) {
   const rf = useReactFlow();
   const features = useFeatures();
+  const explanations = useExplanations();
 
   const [featureKey, setFeatureKey] = useState<FeatureKey | null>(null);
   // Only the open feature's path, until Show all is switched on.
   const [showAll, setShowAll] = useState(false);
   const [dockTab, setDockTab] = useState<DockTab>('tests');
   const [selectedNode, setSelectedNode] = useState<string | null>(null);
+  // Story, Parts or Code. Story and Parts need the feature to be explained.
+  const [zoom, setZoom] = useState<Zoom>('code');
+  // Nodes and edges lit up over the feature: a selection until clicked again, or a
+  // citation from the agent, which fades after a moment.
+  const [spot, setSpot] = useState<{ nodes: string[]; edges: EdgeRef[]; key: number; selection?: string; transient?: boolean } | null>(null);
   const [testList, setTestList] = useState<TestList | null>(null);
   // Results last only as long as this page: they are never stored.
   const [results, setResults] = useState<Record<TestId, TestResult | undefined>>({});
@@ -92,6 +112,7 @@ function WorkstationView({ graph, layout }: WorkstationProps) {
     setFeatureKey(null);
     setSelectedNode(null);
     setShowAll(false);
+    setSpot(null);
   }, []);
 
   // Escape closes the node details first, then a replay, then the feature.
@@ -99,12 +120,13 @@ function WorkstationView({ graph, layout }: WorkstationProps) {
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== 'Escape') return;
       if (selectedNode) setSelectedNode(null);
+      else if (spot) setSpot(null);
       else if (replay) setReplay(null);
       else if (featureKey) closeFeature();
     };
     addEventListener('keydown', onKey);
     return () => removeEventListener('keydown', onKey);
-  }, [selectedNode, replay, featureKey, closeFeature]);
+  }, [selectedNode, spot, replay, featureKey, closeFeature]);
 
   const loadTests = useCallback(() => {
     fetch('/api/tests')
@@ -124,6 +146,9 @@ function WorkstationView({ graph, layout }: WorkstationProps) {
 
   const feature = features.find((item) => item.key === featureKey);
   const featureSet = feature ? subgraphs.get(feature.key) : undefined;
+  const explanation = featureKey ? explanations.features[featureKey] : undefined;
+  const liveProposals = useMemo(() => (explanation?.proposals ?? []).filter((p) => p.status === 'open' || p.status === 'approved'), [explanation]);
+  const explained = !!explanation?.annotations.some((a) => a.status !== 'stale');
 
   // The graph and features are live: drop selections that no longer exist.
   useEffect(() => {
@@ -139,17 +164,49 @@ function WorkstationView({ graph, layout }: WorkstationProps) {
     return set;
   }, [replay, graph]);
 
-  const shown = useMemo(
+  const visible = useMemo(
     () => (replaySet ? visibleGraph(allNodes, allEdges, replaySet, false) : visibleGraph(allNodes, allEdges, featureSet, showAll)),
     [allNodes, allEdges, replaySet, featureSet, showAll],
   );
 
-  const highlight = useMemo(() => {
+  // Live proposals are drawn over the open feature: ghosts, new edges, and marked removals.
+  const shown = useMemo(
+    () => (feature && !replay ? withProposals(visible.nodes, visible.edges, liveProposals) : { ...visible, nodeMarks: new Map(), edgeMarks: new Map() }),
+    [feature, replay, visible, liveProposals],
+  );
+
+  const currentZoom: Zoom = feature && !replay && !showAll && explained ? zoom : 'code';
+  const zoomed = useMemo(
+    () => (currentZoom === 'code' ? null : zoomView(shown.nodes, shown.edges, explanation, explanations.glossary, currentZoom)),
+    [currentZoom, shown, explanation, explanations.glossary],
+  );
+
+  // How each function is explained in the open feature, for its node at the Code zoom.
+  const explain = useMemo(() => {
+    const out = new Map<string, CodeExplain>();
+    if (!explanation) return out;
+    const name = (id: string) => explanations.glossary.find((term) => term.id === id)?.name ?? id;
+    for (const a of explanation.annotations) {
+      if (a.status === 'stale') continue;
+      out.set(a.node, { line: `${explanation.stageTitles[a.stage] || name(a.stage)} › ${explanation.partTitles[a.part] || name(a.part)}`, key: a.key, status: a.status });
+    }
+    return out;
+  }, [explanation, explanations.glossary]);
+
+  const fullHighlight = useMemo(() => {
     if (replay) return { nodes: reached.nodes, edges: reached.edges };
     if (!featureSet) return null;
-    const edges = new Set(allEdges.filter((edge) => featureSet.has(edge.source) && featureSet.has(edge.target)).map((edge) => edge.id));
-    return { nodes: featureSet, edges };
-  }, [replay, reached, featureSet, allEdges]);
+    if (spot) {
+      const byEnds = new Map(shown.edges.map((edge) => [`${edge.source}>${edge.target}`, edge.id]));
+      const edges = new Set(spot.edges.map((edge) => byEnds.get(`${edge.from}>${edge.to}`)).filter((id): id is string => !!id));
+      return { nodes: new Set(spot.nodes), edges };
+    }
+    const nodes = new Set([...featureSet, ...shown.nodeMarks.keys()]);
+    const edges = new Set(shown.edges.filter((edge) => nodes.has(edge.source) && nodes.has(edge.target)).map((edge) => edge.id));
+    return { nodes, edges };
+  }, [replay, reached, featureSet, spot, shown]);
+  // At the Story and Parts zooms, what is lit is boxes and the edges between them.
+  const highlight = useMemo(() => (zoomed && fullHighlight ? zoomHighlight(zoomed, shown.edges, fullHighlight) : fullHighlight), [zoomed, fullHighlight, shown]);
 
   const message = replay
     ? replay.plan.visits.length === 0
@@ -195,7 +252,7 @@ function WorkstationView({ graph, layout }: WorkstationProps) {
   // The bottom panel's height. The graph takes the rest.
   const [dockHeight, setDockHeight] = useStoredSize('dg.workstation.testsHeight', 272);
   const refit = useRef<() => void>(() => {});
-  refit.current = () => fit(featureSet ? [...featureSet] : []);
+  refit.current = () => fit(highlight ? [...highlight.nodes] : []);
   useEffect(() => {
     const canvas = graphPaneRef.current?.querySelector('.ws-canvas');
     if (!canvas) return;
@@ -223,9 +280,72 @@ function WorkstationView({ graph, layout }: WorkstationProps) {
     (key: FeatureKey) => {
       setSelectedNode(null);
       setShowAll(false);
+      setSpot(null);
       setFeatureKey(key);
     },
     [],
+  );
+
+  // A citation in the agent's message: open its feature and light up what it points at.
+  useEffect(
+    () =>
+      subscribe('cite', ({ feature: key, nodes, edges }) => {
+        if (!features.some((item) => item.key === key)) return;
+        if (key !== featureKey) openFeature(key);
+        setReplay(null);
+        setSpot({ nodes, edges, key: Date.now(), transient: true });
+      }),
+    [features, featureKey, openFeature],
+  );
+
+  // A citation fades; a selection stays until clicked again.
+  useEffect(() => {
+    if (!spot?.transient) return;
+    const timer = setTimeout(() => setSpot((current) => (current?.key === spot.key ? null : current)), 2800);
+    return () => clearTimeout(timer);
+  }, [spot]);
+
+  // Bring what was just lit up into view, once it is drawn.
+  const litIds = useRef<string[]>([]);
+  litIds.current = highlight ? [...highlight.nodes] : [];
+  useEffect(() => {
+    if (!spot) return;
+    const timer = setTimeout(() => fit(litIds.current), 160);
+    return () => clearTimeout(timer);
+  }, [spot?.key, fit]);
+
+  const toggleSelection = useCallback(
+    (id: string) => {
+      const selection = explanation?.selections.find((item) => item.id === id);
+      if (!selection) return;
+      setSpot((current) => (current?.selection === id ? null : { nodes: selection.nodes, edges: selection.edges, key: Date.now(), selection: id }));
+    },
+    [explanation],
+  );
+
+  const approve = useCallback(
+    async (proposal: Proposal) => {
+      const answer = await api<Proposal>('POST', `/api/proposals/${seg(proposal.id)}/approve`);
+      if (!answer.ok) return notify(answer.error);
+      publish('approved', { id: proposal.id, feature: proposal.feature });
+      notify(`Approved ${proposal.id}. The agent will change the code to match.`);
+    },
+    [notify],
+  );
+  const cancel = useCallback(
+    async (proposal: Proposal) => {
+      const answer = await api<Proposal>('POST', `/api/proposals/${seg(proposal.id)}/cancel`);
+      notify(answer.ok ? `Cancelled ${proposal.id}` : answer.error);
+    },
+    [notify],
+  );
+  const revise = useCallback(
+    async (proposal: Proposal, input: ProposalInput) => {
+      const answer = await api<Proposal>('PATCH', `/api/proposals/${seg(proposal.id)}`, input);
+      notify(answer.ok ? `Saved ${proposal.id}` : answer.error);
+      return answer.ok;
+    },
+    [notify],
   );
 
   // Every interaction in the app, and the feature each belongs to, for inspecting the app.
@@ -288,17 +408,50 @@ function WorkstationView({ graph, layout }: WorkstationProps) {
   return (
     <div className={`ws-root${layout.app ? '' : ' ws-no-app'}${layout.graph ? '' : ' ws-no-graph'}${layout.dock ? '' : ' ws-no-dock'}`}>
       <FlowDefs />
-      <AppPane interactions={interactions} featureOf={featureOf} onPick={openFeature} feature={feature} onCloseFeature={closeFeature} onSaveDescription={saveDescription} />
+      <AppPane
+        interactions={interactions}
+        featureOf={featureOf}
+        onPick={openFeature}
+        feature={feature}
+        onCloseFeature={closeFeature}
+        onSaveDescription={saveDescription}
+        featureExtra={
+          feature && <FeatureExplained explanation={explanation} functions={featureSet?.size ?? 0} activeSelection={spot?.selection ?? null} onSelection={toggleSelection} />
+        }
+      />
 
       <section className="ws-graph-pane" ref={graphPaneRef} style={{ ['--ws-dock-h' as string]: `${dockHeight}px` }}>
         <GraphCanvas
           nodes={shown.nodes}
           edges={shown.edges}
+          zoom={zoomed}
           highlight={highlight}
+          explain={currentZoom === 'code' ? explain : undefined}
+          marks={{ nodes: shown.nodeMarks, edges: shown.edgeMarks }}
           showAll={showAll}
           onShowAll={feature ? setShowAll : undefined}
           message={message}
-          dim={!!replay}
+          dim={!!replay || !!spot}
+          toolbar={
+            feature && !replay && !showAll && shown.nodes.length > 0 ? (
+              <div className="ws-seg ws-zoom ws-glass" role="tablist" aria-label="Zoom">
+                {ZOOMS.map(({ id, label, hint }) => (
+                  <button
+                    key={id}
+                    type="button"
+                    role="tab"
+                    aria-selected={currentZoom === id}
+                    disabled={id !== 'code' && !explained}
+                    title={id !== 'code' && !explained ? 'Not explained yet: ask the agent to explain this feature' : hint}
+                    onClick={() => setZoom(id)}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+            ) : null
+          }
+          onBoxClick={() => setZoom((z) => (z === 'story' ? 'parts' : 'code'))}
           overlay={
             replay && replay.plan.visits.length > 0 ? (
               <ReplayDot
@@ -352,6 +505,7 @@ function WorkstationView({ graph, layout }: WorkstationProps) {
               </div>
             </div>
           )}
+          {feature && !replay && <ProposalBar proposals={liveProposals} graph={graph} onApprove={approve} onCancel={cancel} onRevise={revise} />}
           {selectedNode && (
             <Inspector
               key={selectedNode}
@@ -362,6 +516,8 @@ function WorkstationView({ graph, layout }: WorkstationProps) {
               onClose={() => setSelectedNode(null)}
               onOpenNode={setSelectedNode}
               onOpenFeature={openFeature}
+              explanation={explanation}
+              glossary={explanations.glossary}
             />
           )}
         </GraphCanvas>
@@ -396,8 +552,10 @@ function WorkstationView({ graph, layout }: WorkstationProps) {
               onRun={(id) => void runTests([id])}
               onReplay={startReplay}
             />
-          ) : (
+          ) : dockTab === 'database' ? (
             <DatabaseTab key={featureKey ?? 'all'} tables={feature ? feature.tables : null} />
+          ) : (
+            <GlossaryTab explanations={explanations} feature={featureKey ?? undefined} />
           )}
         </Dock>
       </section>
