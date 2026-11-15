@@ -1,9 +1,9 @@
 ---
 type: task
-status: todo
-owner:
+status: review
+owner: jerry
 lane: agent
-week:
+week: 2026-W46
 due:
 blocked_by: []
 pr:
@@ -41,6 +41,14 @@ feature card.
   ([[Design the intention and operation levels]]).
 - **2026-11-14:** The full tool list, and the database behind it, are drafted in
   [[Agent Tools and Storage Spec]].
+- **2026-11-14:** Built ([[0025 The agent runs through the Claude Agent SDK, with an MCP server over the API]]):
+  - `4301668`: the `@doppelganger/mcp` server with the spec's 16 tools, and the skill.
+  - `7a57e2a`: the agent panel runs Claude Code through the Agent SDK, with streaming, past
+    conversations and citations.
+  - `aaa64f7`: `show_feature` opens the feature and outlines its button in the app.
+  - **Tried for real** on a copy: the agent opened Delete a to-do, cited `deleteTodo`, proposed
+    `isBlank` for Add a to-do, and after Approve edited `todoService.ts`, ran T002, and the proposal
+    closed as done. The edit was reverted afterwards.
 
 ---
 

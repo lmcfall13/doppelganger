@@ -1,6 +1,6 @@
 ---
 type: spec
-status: draft
+status: active
 updated: 2026-11-14
 ---
 
@@ -12,6 +12,11 @@ The agent's work on the graph has three levels: intentions (the task scale), exp
 spec covers operations and storage. Intentions are not modes: a bug fix, a feature and a refactor
 all use the same tools, and proposals work the same way in each
 ([[Design the intention and operation levels]]).
+
+**Built on 2026-11-14.** The storage choices are in [[0024 Doppelganger's knowledge is in a local SQLite database, seeded from features.json]] and the agent's in
+[[0025 The agent runs through the Claude Agent SDK, with an MCP server over the API]]. The code: `doppelganger_util/server/src/store/` (tables),
+`server/src/knowledge/` (rules), `server/src/agent/` (the chat), `doppelganger_util/mcp` (the tools),
+and `server/agent-plugin/` (the skill).
 
 ## What is stored today
 
@@ -73,8 +78,9 @@ proposal     id, feature_key, status open|approved|done|cancelled,
     annotation moves to the new ID
   - the same ID with a different fingerprint means the code was edited, and the annotation is marked
     check
-- **Ghost nodes** from a proposal can be annotated with their proposal ID as `node_id`, so they appear
-  in the Story and Parts zooms too.
+- **Ghost nodes** from a proposal can be annotated, with the ID the node will have (`file#name`) as
+  `node_id`, so they appear in the Story and Parts zooms too. Once the code has the node, the
+  annotation is already on it.
 
 ### What each zoom is drawn from
 
@@ -128,9 +134,11 @@ themselves are not parsed, because their format is internal to Claude Code and c
 format that the skill teaches it. The front end parses them out of the text and draws each as a link.
 Clicking one opens the feature and highlights those nodes and edges once.
 
-- **The format:** a Markdown link with its own scheme, values URL-encoded because node IDs hold
-  characters such as `#`, `'` and `(`:
+- **The format:** a Markdown link with its own scheme, each feature key and node ID URL-encoded on
+  its own because they hold characters such as `#`, `'` and `(`, with a plain `>` between an edge's
+  two IDs:
   `[the ownership check](dg:cite?feature=<key>&nodes=<id>,<id>&edges=<from>><to>)`
+- **A `dg:` link that can't be read** shows as plain text, never as a link the browser follows.
 - **Stored nowhere else.** A citation exists only in the message text, so it is in the transcript.
 - **A citation that no longer matches,** such as one whose node is gone, shows as plain text.
 
@@ -148,8 +156,8 @@ Clicking one opens the feature and highlights those nodes and edges once.
 - **No rationale field.** The agent explains in the chat, and can cite.
 - **Two buttons, Approve and Cancel.** The user can edit the proposal first, then approve it. The
   agent can cancel too, with `cancel_proposal`.
-- **Approve makes the agent change the code.** It is done when the rebuilt graph holds what the
-  proposal adds and no longer holds what it removes.
+- **Approve makes the agent change the code:** the page sends the agent a message in the chat. It
+  is done when the rebuilt graph holds what the proposal adds and no longer holds what it removes.
 
 ```
 open ──Approve──▶ approved ──graph rebuilt with it──▶ done
@@ -182,9 +190,9 @@ a to-do. It could come later as a proposed way to reach one.
 
 ## Migration
 
-1. A SQLite version behind the existing `FeatureStore` interface, which is already the only code
-   that touches `features.json` ([[0019 Features are stored in features.json]]). The six records are
-   imported once, and the API does not change.
+1. A SQLite version behind the existing `FeatureStore` interface, which was already the only code
+   that touched `features.json`. The six records are imported once from it, and the API does not
+   change.
 2. The other tables, and the endpoints behind the explanation and operation tools.
 3. The MCP server over the API ([[Connect the agent through an MCP and a skill]]).
 

@@ -1,7 +1,7 @@
 ---
 type: decision
 status: accepted
-updated: 2026-11-03
+updated: 2026-11-14
 decided-by: jerry
 ---
 
@@ -19,8 +19,8 @@ owns the state, and the file as the truth with a thin server in front of it.
   - **`doppelganger_util/graph.json`** holds the process graph. Agents read it directly. It is
     committed, so `git log -p doppelganger_util/graph.json` shows how the graph changed with the
     code. Nothing is pushed automatically.
-  - **`doppelganger_util/features.json`** holds what Doppelgänger knows that the code does not: each
-    feature's description, tests and layout ([[0019 Features are stored in features.json]]).
+  - **What Doppelgänger knows that the code does not** was first `doppelganger_util/features.json`.
+    Since 2026-11-14 it is a local database, with `features.json` kept as its seed ([[0024 Doppelganger's knowledge is in a local SQLite database, seeded from features.json]]).
 - **The graph server (`doppelganger_util/server`) watches the app.** On start it extracts once.
   Then it watches the server package (for the graph) and the client package (for interactions and
   routes), recomputes about 200 ms after changes settle, and rewrites `graph.json` only when its

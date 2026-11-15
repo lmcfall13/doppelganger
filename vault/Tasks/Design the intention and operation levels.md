@@ -33,6 +33,9 @@ is decided ([[0023 Features are explained by stage and part, with a project glos
   `select`, `propose` and `cancel_proposal`, plus citations written into chat messages. Asking
   questions and showing failures were dropped, because
   proposals and citations cover them.
+- **2026-11-14:** Operations are built ([[0025 The agent runs through the Claude Agent SDK, with an MCP server over the API]]).
+  That decision also records that intentions are not modes. Whether that closes this task is for a
+  person to say.
 - **2026-11-14:** Intentions are not modes. A bug fix, a feature and a refactor use the same tools,
   and proposals work the same way in each.
 

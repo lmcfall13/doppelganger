@@ -12,13 +12,21 @@ The Doppelgänger tool: the interface a person and an agent use to work on the m
 - **Data:** characterized by the mini-app's own tests and stored in its own database. Doppelgänger
   reads and runs them, and never holds them.
 
+On top of the graph, the agent explains features (stages and parts from a project glossary, drawn
+at the Story, Parts and Code zooms) and proposes changes, drawn over the graph until approved.
+What Doppelgänger knows that the code doesn't is in its own database. Specs:
+`vault/Specs/Agent Tools and Storage Spec.md`.
+
 | Folder or file | What it is |
 |---|---|
 | `extractor/` | Reads TypeScript with ts-morph: the graph, the interactions, their routes and the numbered tests |
-| `server/` | Serves the page and the API on `http://localhost:4000`, and starts the mini-app |
+| `server/` | Serves the page and the API on `http://localhost:4000`, starts the mini-app, and runs the agent panel |
+| `server/agent-plugin/` | The doppelganger skill the agent loads |
+| `mcp/` | The MCP server: the agent's tools, each one call to the API |
 | `web/` | The page: Stack Overview and Workstation |
 | `graph.json` | The toy server's process graph. Committed, and checked by a test |
-| `features.json` | One record per feature: description, test numbers and layout |
+| `features.json` | The seed: fills an empty database once, never written |
+| `doppelganger.sqlite` | Doppelgänger's database: features, the glossary, annotations, selections and proposals. Local, ignored by git |
 
 What the graph contains: `vault/Specs/Graph and Feature Spec.md`. Why it is built this way:
 decisions 0012–0014 in `vault/Decisions/`.
@@ -30,9 +38,19 @@ Needs Node 22.13 or later. From the repo root, after `npm install`:
 ```bash
 npm run dg             # build the page and start everything on http://localhost:4000
 npm run dg:graph       # rewrite graph.json once, without the server
-npm run dg:test        # extractor, server and page tests
-npm run dg:typecheck   # all three packages
+npm run dg:test        # extractor, server, MCP and page tests
+npm run dg:typecheck   # all four packages
+npm run dg:mcp         # the MCP server on its own, over stdio (DG_URL says where the API is)
 ```
+
+**The database** is created on the first start and filled from `features.json`. Delete
+`doppelganger.sqlite` to start over from the seed. `DG_STORE=<file>` uses another database file, such
+as a scratch one for a test run.
+
+**The agent panel** (Ctrl+I, ⌘I on a Mac) runs Claude Code in `examples/todo-app` with your own
+Claude Code login, so log in to Claude Code first. Every message is billed to that account. The
+agent can read, search, edit and write files inside the app's folder and use Doppelgänger's tools;
+it has no shell. Past conversations are Claude Code's own sessions for that folder.
 
 `npm run dg` also starts the mini-app's server on port 3000 and its Expo web client on port 8081,
 and stops them when you press Ctrl+C. The page serves the app from its own port under
@@ -64,6 +82,19 @@ page and the app are on different origins there.
 | `GET /api/tests` | The mini-app's numbered tests |
 | `POST /api/tests/run` | Run some by number, with `{ "ids": ["T001"] }`. Results are returned, not stored |
 | `GET /api/database` | The mini-app's database, read-only |
+| `GET /api/explanations` | The glossary and every feature's explanation |
+| `GET, POST /api/glossary`; `PATCH, DELETE /api/glossary/:id` | The project glossary. A term in use can't be removed |
+| `GET /api/features/:key/explanation` | One feature's explanation, and what isn't explained yet |
+| `PUT, DELETE /api/features/:key/annotations/:node` | A function's stage, part, key and note in that feature |
+| `PUT /api/features/:key/titles/:term` | A stage's or part's title in that feature |
+| `POST /api/features/:key/selections`; `PATCH, DELETE /api/selections/:id` | Named groups of nodes and edges |
+| `POST /api/features/:key/proposals`; `PATCH /api/proposals/:id`; `POST /api/proposals/:id/approve`, `/cancel` | Proposals |
+| `GET /api/nodes/:id` | A node's source, callers, callees and features |
+| `POST /api/page/show-feature` | Opens a feature on the open page and says how many of its buttons are on screen |
+| `POST /api/chat`; `POST /api/chat/stop`; `GET /api/chat/sessions[/:id]` | The agent panel |
+
+The page keeps in step over `GET /events`: `graph`, `features` and `explanations` whole on connect and
+after every change, plus `chat` and `command` messages.
 
 ## Tests
 
