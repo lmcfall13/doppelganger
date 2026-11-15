@@ -8,6 +8,7 @@ import {
   graphFile,
   miniApp,
   repoRoot,
+  storeFile,
   target,
   toJson,
 } from '@doppelganger/extractor';
@@ -15,12 +16,13 @@ import type { Graph } from '@doppelganger/extractor/schema';
 import { createApi } from './api';
 import { createAppProxy } from './appProxy';
 import { readDatabase } from './database';
-import { createFeatureStore } from './featureStore';
 import { createFeatureService } from './featureView';
 import { createGraphService } from './graphService';
 import { createHttpServer } from './http';
 import { startMiniApp } from './miniApp';
 import { createTestRunner } from './miniAppTests';
+import { openDatabase } from './store/db';
+import { createSqliteFeatureStore, seedFeatures } from './store/features';
 import { watchFolders } from './watch';
 
 const port = Number(process.env.PORT ?? 4000);
@@ -46,11 +48,15 @@ function currentGraph(): Graph {
   return parsed.graph;
 }
 
+const db = openDatabase(storeFile);
+const seeded = seedFeatures(db, featuresFile);
+if (seeded) console.log(`filled ${path.relative(repoRoot, storeFile)} with ${seeded} features from ${path.relative(repoRoot, featuresFile)}`);
+
 console.log("reading the app's interactions and their routes...");
 const features = createFeatureService({
   interactions: () => findRoutes({ repoRoot, root: miniApp.root, client: miniApp.client, graph: currentGraph() }),
   context: () => ({ graph: currentGraph(), tables: findTables({ repoRoot, root: target.root, packages: target.packages, graph: currentGraph() }) }),
-  store: createFeatureStore(featuresFile),
+  store: createSqliteFeatureStore(db),
 });
 watchFolders([clientDir], () => features.refresh());
 // A route only counts if a handler serves it, so a graph change can change them.
