@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Interaction } from '@doppelganger/extractor/schema';
-import { matchObjects, plainEvent, type ChainLink } from '../../src/workstation/inspect';
+import { matchObjects, plainEvent, unbuiltTarget, type ChainLink } from '../../src/workstation/inspect';
 
 // The interactions the real app's code has, and chains read from the real app in a browser.
 const at = (file: string, component: string, element: string, name: string, event: string, nameFrom: Interaction['nameFrom'], data: string[] = []): Interaction => ({
@@ -111,5 +111,24 @@ describe('events in words', () => {
     expect(plainEvent('onPress')).toBe('press');
     expect(plainEvent('onSubmitEditing')).toBe('submit with Enter');
     expect(plainEvent('onSwipeLeft')).toBe('swipe left');
+  });
+});
+
+describe('a button named by the text inside it, as built apps write them', () => {
+  const home = [
+    at('src/screens/HomeScreen.tsx', 'HomeScreen', 'Pressable', 'Grocery list', 'onPress', 'text'),
+    at('src/screens/HomeScreen.tsx', 'HomeScreen', 'Pressable', 'Invite a friend', 'onPress', 'text'),
+  ];
+  const pressed = (text: string, handlers = ['onPress']) => [link('Text', [], null, text), link('Pressable', handlers, null, text), link('View', [], null, 'Home Grocery list Invite a friend'), link('HomeScreen')];
+
+  it('matches the one that was clicked, not its neighbour', () => {
+    expect(matchObjects(pressed('Invite a friend'), home).map((object) => object.name)).toEqual(['Invite a friend']);
+    expect(matchObjects(pressed('Grocery list'), home).map((object) => object.name)).toEqual(['Grocery list']);
+  });
+
+  it('finds a button that runs no code, and its screen, so it can be built', () => {
+    expect(matchObjects(pressed('Share', []), home)).toEqual([]);
+    expect(unbuiltTarget(pressed('Share', []))).toEqual({ screen: 'Home', text: 'Share', element: 'Pressable' });
+    expect(unbuiltTarget([link('Text', [], null, 'Home'), link('HomeScreen')])).toBeNull();
   });
 });

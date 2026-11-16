@@ -654,6 +654,25 @@ to {
 .ws-root .ws-node.role-implements {
   --ws-role: var(--ws-r-implements);
 }
+/* A feature's client path: code in the app itself, coloured by what it is (decision 0026). */
+.ws-root .ws-node.client-event {
+  --ws-role: #e5487a;
+}
+.ws-root .ws-node.client-function {
+  --ws-role: var(--ws-r-plain);
+}
+.ws-root .ws-node.client-state {
+  --ws-role: #d4900a;
+}
+.ws-root .ws-node.client-effect {
+  --ws-role: #14a3a3;
+}
+.ws-root .ws-node.client-navigate {
+  --ws-role: #8b5cf6;
+}
+.ws-root .ws-node.client-request {
+  --ws-role: var(--ws-r-handler);
+}
 .ws-root .ws-node:hover {
   transform: translateY(-1px);
   box-shadow: 0 0 0 0.5px var(--ws-line-2), 0 2px 4px rgba(0, 0, 0, 0.04), 0 12px 24px -10px rgba(0, 0, 0, 0.18);
@@ -2435,4 +2454,125 @@ body.ws-resizing iframe {
   order: 3;
   font: 11.5px/1.4 var(--ws-mono, ui-monospace, monospace);
   color: var(--ws-ink-2, #48484d);
+}
+
+/* A button that isn't built yet: offered instead of an empty graph (decision 0027). */
+.ws-root .ws-unbuilt {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 5;
+  max-width: 420px;
+  padding: 20px 22px;
+  border-radius: 14px;
+  border: 1px dashed #8b5cf6;
+  background: var(--ws-surface);
+  box-shadow: var(--ws-shadow);
+}
+.ws-root .ws-unbuilt h3 {
+  margin: 6px 0 8px;
+  font-size: 17px;
+}
+.ws-root .ws-unbuilt p {
+  margin: 0 0 14px;
+  color: var(--ws-ink-2);
+}
+.ws-root .ws-picker-unbuilt p {
+  margin: 4px 0 8px;
+  color: var(--ws-ink-3);
+  font-size: 12.5px;
+}
+.ws-root .ws-picker-build {
+  color: #8b5cf6;
+  font-weight: 600;
+}
+.ws-root .ws-unbuilt.ws-unbuilt-low {
+  top: auto;
+  bottom: 16px;
+  transform: translateX(-50%);
+}
+
+/* A screen opened from Build: the graph shows the code behind every button on it. */
+.ws-root .ws-screen-banner {
+  position: absolute;
+  top: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  max-width: calc(100% - 24px);
+  padding: 8px 10px 8px 14px;
+  border-radius: 12px;
+  border: 1px solid rgba(139, 92, 246, 0.45);
+  background: var(--ws-surface);
+  box-shadow: var(--ws-shadow-sm);
+  font-size: 13px;
+  white-space: nowrap;
+}
+.ws-root .ws-screen-banner code {
+  font: 11.5px var(--ws-mono);
+  color: var(--ws-ink-3);
+}
+.ws-root .ws-banner-close {
+  border: 0;
+  background: none;
+  color: var(--ws-ink-3);
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+/* Always inspecting (apps built here): a chip instead of the Inspect switch, and a screen picker. */
+.ws-root .ws-inspect-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px;
+  border-radius: 99px;
+  background: var(--ws-signal-soft);
+  color: var(--ws-signal);
+  font-size: 12px;
+  font-weight: 600;
+}
+.ws-root .ws-inspect-chip::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.ws-root .ws-screen-pick {
+  padding: 4px 8px;
+  border: 1px solid var(--ws-line-2);
+  border-radius: 8px;
+  background: var(--ws-surface-2);
+  color: var(--ws-ink);
+  font: 12.5px var(--ws-font);
+}
+
+/* A line from each button in the phone to its node in the graph (ButtonLinks.tsx). Drawn in
+   page coordinates over both panes, and never in the way of a click. */
+.ws-button-links {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  pointer-events: none;
+  z-index: 8;
+  overflow: visible;
+}
+.ws-button-links path {
+  fill: none;
+  stroke: #e5487a;
+  stroke-width: 2;
+  stroke-dasharray: 5 4;
+  opacity: 0.75;
+}
+.ws-button-links circle {
+  fill: #e5487a;
+  stroke: #fff;
+  stroke-width: 1.5;
 }

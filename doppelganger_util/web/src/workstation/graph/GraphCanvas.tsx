@@ -129,6 +129,7 @@ export function GraphCanvas({
             label: n.label,
             on,
             selected: selectedNode === n.id,
+            client: n.client,
           },
         };
       });
@@ -144,7 +145,7 @@ export function GraphCanvas({
         type: 'code',
         selectable: false,
         focusable: false,
-        data: { kind: e.kind, on: !!highlight?.edges.has(e.id) },
+        data: { kind: e.kind, on: !!highlight?.edges.has(e.id), client: e.client },
       })),
     [codeEdges, highlight],
   );

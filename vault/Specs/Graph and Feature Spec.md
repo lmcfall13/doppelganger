@@ -344,7 +344,7 @@ All in `npm run dg:test`.
 | 2 | How a new test gets mapped to its features automatically |
 | 3 | How a feature's record follows it when its key changes (a renamed handler or label) |
 | 4 | Where the project glossary and a feature's explanation are stored ([[0023 Features are explained by stage and part, with a project glossary]]) |
-| 5 | Whether client-side code (state, navigation) should appear in a feature's subgraph, for features like Open stats that never reach the server |
+| 5 | ~~Whether client-side code (state, navigation) should appear in a feature's subgraph~~ Proposed: yes, as a per-feature client path, not in `graph.json` ([[0026 A feature's client path is read from the code, beside the server graph]]) |
 
 Settled since the first version: who owns the description (one per feature, edited by a person or
 written by the agent, [[0019 Features are stored in features.json]]), the path format (replaced by

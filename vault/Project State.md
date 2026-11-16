@@ -1,7 +1,7 @@
 ---
 type: state
 status: active
-updated: 2026-11-13
+updated: 2026-11-14
 ---
 
 # Project State
@@ -68,6 +68,28 @@ Each one becomes a note in [[Decisions]] once it is made.
 - **Next:** [[Connect the agent through an MCP and a skill]], then [[Add constraints]] and
   [[Add end-to-end tests that press buttons]].
 
+### Building apps in Doppelgänger (Luke)
+- **Built** (2026-11-14) on branch `Luke-new-app`, not merged
+  ([[Start a new app from scratch in Doppelganger]],
+  [[0024 Apps are started in Doppelganger, written from templates and read back from code]]).
+  The page opens on the Composer, which builds `apps/<slug>/` from an Expo template. The Build tab
+  shows the running app and its screen graph. Adding a screen or a link writes code.
+- **Checked:** `npm run dg:test` passes, and the flow was tried by hand: create, link, add a screen,
+  switch to the to-do app and back.
+- **Agent writer** (2026-11-14): click a screen, describe it, and the Claude Code CLI rewrites that
+  file ([[0025 The agent writes a screen through the Claude Code CLI]]). Tested with fakes, and one
+  real run confirmed on 2026-11-14 (a habit checklist on Today, 13 seconds, worked in the phone).
+- **Workstation for any app** (2026-11-14): it reads whichever app is open. A built app's buttons
+  show as features, but its graph is empty because only server code is graphed (0010).
+- **Client path** (2026-11-14): a feature shows the code it runs in the app, then wires its
+  requests into the server graph ([[0026 A feature's client path is read from the code, beside the server graph]]).
+  `graph.json` is unchanged.
+- **Logic graph** (2026-11-14): prototype of building with the graph. Double-click a screen on
+  Build, draw Button / Set state / Show state / Go to screen / Scaffold nodes, then Build
+  ([[0027 A screen's logic graph is a draft that Build writes into marked blocks]]). Worked end to
+  end on a Counter app.
+- **Next:** agree 0024–0027 with the team. Then data pins, so a scaffold gets the value it should.
+
 ### Process graph
 - **Built** (2026-10-24): the extractor ([[Build the process graph extractor]]) and the Stack
   Overview ([[Build the Stack Overview]]), both in `review`. The toy server's graph is unchanged:
@@ -88,9 +110,9 @@ Each one becomes a note in [[Decisions]] once it is made.
 
 ### Deferred
 - **Decode, and client code as graph nodes** ([[0010 Backend first, frontend and decode deferred]]).
+  Level 1 (screens) is now built from the graph for built apps (0024); level 2 is still deferred.
   The Figma mockups in *CS329 Designs* are kept as reference. [[Explore how users build a graph]]
   and [[Review startup interfaces for graph editors]] are parked.
-- **The Composer** (Urja's start screen) is held off until its function is clear.
 
 ## Blocked
 

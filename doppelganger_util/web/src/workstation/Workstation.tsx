@@ -1,15 +1,17 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ReactFlowProvider, useReactFlow } from '@xyflow/react';
-import { featureNodes, featureSubgraph } from '@doppelganger/extractor/queries';
+import { featureNodes, featureSubgraph, mergePaths } from '@doppelganger/extractor/queries';
 import type { FeatureKey, Graph, TestId, TestInfo, TestList, TestResult, TestStep } from '@doppelganger/extractor/schema';
 import { useFeatures } from '../useFeatures';
 import { AppPane } from './AppPane';
+import { ButtonLinks } from './ButtonLinks';
+import type { UnbuiltTarget } from './inspect';
 import { GraphCanvas } from './graph/GraphCanvas';
 import { ReplayDot } from './graph/ReplayDot';
 import { replayOrder, replayPlan, type ReplayPlan } from './replay';
 import { nodeLabel } from './labels';
 import { FIT_PAD, FIT_PAD_FOCUS, FlowDefs } from './graph/FlowDefs';
-import { canvasEdges, canvasNodes, visibleGraph } from './graph/model';
+import { canvasEdges, canvasNodes, clientCanvas, visibleGraph } from './graph/model';
 import { Inspector } from './Inspector';
 import { clamp, Splitter, useStoredSize } from './Splitter';
 import { DatabaseTab } from './dock/DatabaseTab';
@@ -27,6 +29,19 @@ export interface WorkstationLayout {
 interface WorkstationProps {
   graph: Graph;
   layout: WorkstationLayout;
+  /** Set for an app built in Doppelgänger: opens the Build tab on a button that isn't built yet. */
+  onStartBuilding?: (target: UnbuiltTarget) => void;
+  /** The built app's screens, to tell when a button opens one that doesn't exist yet. */
+  screenNames?: string[];
+  /** A screen opened from the Build tab: the graph shows the code behind every button on it. */
+  screen?: { name: string; title: string; file: string | null } | null;
+  onCloseScreen?: () => void;
+  /** Shown now. The Workstation stays loaded on other tabs, and draws nothing over them. */
+  active?: boolean;
+  /** The phone only inspects; the screen picker chooses what it shows. For apps built here. */
+  alwaysInspect?: boolean;
+  screens?: { name: string; title: string }[];
+  onPickScreen?: (name: string) => void;
 }
 
 export function Workstation(props: WorkstationProps) {
@@ -37,7 +52,8 @@ export function Workstation(props: WorkstationProps) {
   );
 }
 
-function WorkstationView({ graph, layout }: WorkstationProps) {
+function WorkstationView(props: WorkstationProps) {
+  const { graph, layout } = props;
   const rf = useReactFlow();
   const features = useFeatures();
 
@@ -94,6 +110,17 @@ function WorkstationView({ graph, layout }: WorkstationProps) {
     setShowAll(false);
   }, []);
 
+  // Another screen starts fresh, showing the code behind every button on it. The same screen
+  // keeps whatever was open: the Workstation stays loaded between tabs.
+  const screenName = props.screen?.name ?? null;
+  const lastScreen = useRef(screenName);
+  useEffect(() => {
+    if (lastScreen.current === screenName) return;
+    lastScreen.current = screenName;
+    closeFeature();
+    setReplay(null);
+  }, [screenName, closeFeature]);
+
   // Escape closes the node details first, then a replay, then the feature.
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -123,7 +150,28 @@ function WorkstationView({ graph, layout }: WorkstationProps) {
   );
 
   const feature = features.find((item) => item.key === featureKey);
-  const featureSet = feature ? subgraphs.get(feature.key) : undefined;
+  // With no feature open, a screen opened from Build shows every feature whose trigger is on it.
+  const screen = props.screen ?? null;
+  const screenFeatures = useMemo(() => (screen ? features.filter((item) => item.triggers.some((trigger) => trigger.file === screen.file)) : []), [screen, features]);
+  const focus = useMemo(() => (feature ? [feature] : screenFeatures), [feature, screenFeatures]);
+  const featureSet = useMemo(() => {
+    if (focus.length === 0) return undefined;
+    const set = new Set<string>();
+    for (const item of focus) for (const id of subgraphs.get(item.key) ?? []) set.add(id);
+    return set;
+  }, [focus, subgraphs]);
+  // The code the focus runs in the app itself, drawn before its server subgraph (decision 0026). A
+  // screen also shows buttons that run nothing yet, so every button on it is there.
+  const client = useMemo(() => {
+    const path = mergePaths(focus.map((item) => item.client));
+    const worth = feature ? path.edges.length > 0 : Object.keys(path.nodes).length > 0;
+    return worth ? clientCanvas(path, graph) : null;
+  }, [focus, feature, graph]);
+  // Everything the open feature runs: its client path and its server subgraph.
+  const focusSet = useMemo(() => {
+    if (!featureSet && !client) return undefined;
+    return new Set([...(client?.nodes.map((node) => node.id) ?? []), ...(featureSet ?? [])]);
+  }, [featureSet, client]);
 
   // The graph and features are live: drop selections that no longer exist.
   useEffect(() => {
@@ -139,27 +187,44 @@ function WorkstationView({ graph, layout }: WorkstationProps) {
     return set;
   }, [replay, graph]);
 
-  const shown = useMemo(
-    () => (replaySet ? visibleGraph(allNodes, allEdges, replaySet, false) : visibleGraph(allNodes, allEdges, featureSet, showAll)),
-    [allNodes, allEdges, replaySet, featureSet, showAll],
-  );
+  const shown = useMemo(() => {
+    if (replaySet) return visibleGraph(allNodes, allEdges, replaySet, false);
+    const server = visibleGraph(allNodes, allEdges, featureSet ?? (client ? new Set<string>() : undefined), showAll);
+    return client ? { nodes: [...client.nodes, ...server.nodes], edges: [...client.edges, ...server.edges] } : server;
+  }, [allNodes, allEdges, replaySet, featureSet, showAll, client]);
 
   const highlight = useMemo(() => {
     if (replay) return { nodes: reached.nodes, edges: reached.edges };
-    if (!featureSet) return null;
-    const edges = new Set(allEdges.filter((edge) => featureSet.has(edge.source) && featureSet.has(edge.target)).map((edge) => edge.id));
-    return { nodes: featureSet, edges };
-  }, [replay, reached, featureSet, allEdges]);
+    if (!focusSet) return null;
+    const edges = new Set(allEdges.filter((edge) => focusSet.has(edge.source) && focusSet.has(edge.target)).map((edge) => edge.id));
+    for (const edge of client?.edges ?? []) edges.add(edge.id);
+    return { nodes: focusSet, edges };
+  }, [replay, reached, focusSet, allEdges, client]);
 
   const message = replay
     ? replay.plan.visits.length === 0
       ? 'No handler ran for this request, so there is nothing to replay.'
       : null
-    : !feature
+    : !feature && screen && screenFeatures.length === 0
+      ? `${screen.title} has no buttons yet. Design it on the Build tab.`
+      : !feature && !screen
       ? 'Inspect something in the app to see the code it runs.'
       : shown.nodes.length === 0
-        ? "This feature doesn't reach the server."
+        ? "This feature doesn't run any code the graph can follow yet."
         : null;
+
+  // A button whose code does nothing yet, in an app built here: offer to build it instead of an empty graph.
+  const unbuiltFeature = useMemo<UnbuiltTarget | null>(() => {
+    if (!props.onStartBuilding || !feature || replay) return null;
+    const trigger = feature.triggers[0];
+    if (!trigger || !/Screen$/.test(trigger.component)) return null;
+    const target = { screen: trigger.component.replace(/Screen$/, ''), text: trigger.name, element: trigger.element };
+    // It opens a screen the app doesn't have.
+    const missing = Object.values(feature.client.nodes).find(n => n.kind === 'navigate' && props.screenNames && !props.screenNames.includes(n.label));
+    if (missing) return { ...target, missingScreen: missing.label };
+    if (feature.routes.length > 0 || feature.client.edges.length > 0) return null;
+    return target;
+  }, [props.onStartBuilding, props.screenNames, feature, replay]);
 
   const startReplay = useCallback(
     (test: TestInfo, index: number) => {
@@ -195,7 +260,7 @@ function WorkstationView({ graph, layout }: WorkstationProps) {
   // The bottom panel's height. The graph takes the rest.
   const [dockHeight, setDockHeight] = useStoredSize('dg.workstation.testsHeight', 272);
   const refit = useRef<() => void>(() => {});
-  refit.current = () => fit(featureSet ? [...featureSet] : []);
+  refit.current = () => fit(focusSet ? [...focusSet] : []);
   useEffect(() => {
     const canvas = graphPaneRef.current?.querySelector('.ws-canvas');
     if (!canvas) return;
@@ -230,6 +295,11 @@ function WorkstationView({ graph, layout }: WorkstationProps) {
 
   // Every interaction in the app, and the feature each belongs to, for inspecting the app.
   const interactions = useMemo(() => features.flatMap((item) => item.triggers), [features]);
+  // The buttons whose node the graph shows, for the lines from the phone to the graph.
+  const shownEvents = useMemo(
+    () => Object.fromEntries(shown.nodes.filter((node) => node.client === 'event').map((node) => [node.id.slice('client:'.length), node.id])),
+    [shown],
+  );
   const featureByTrigger = useMemo(() => {
     const out = new Map<string, (typeof features)[number]>();
     for (const item of features) for (const trigger of item.triggers) out.set(trigger.key, item);
@@ -288,7 +358,26 @@ function WorkstationView({ graph, layout }: WorkstationProps) {
   return (
     <div className={`ws-root${layout.app ? '' : ' ws-no-app'}${layout.graph ? '' : ' ws-no-graph'}${layout.dock ? '' : ' ws-no-dock'}`}>
       <FlowDefs />
-      <AppPane interactions={interactions} featureOf={featureOf} onPick={openFeature} feature={feature} onCloseFeature={closeFeature} onSaveDescription={saveDescription} />
+      <ButtonLinks
+        interactions={interactions}
+        targets={shownEvents}
+        frame=".ws-app-pane .ws-app-frame"
+        canvas=".ws-graph-pane .ws-canvas"
+        hidden={props.active === false || !!replay || !layout.app || !layout.graph}
+      />
+      <AppPane
+        interactions={interactions}
+        featureOf={featureOf}
+        onPick={openFeature}
+        feature={feature}
+        onCloseFeature={closeFeature}
+        onSaveDescription={saveDescription}
+        onStartBuilding={props.onStartBuilding}
+        alwaysInspect={props.alwaysInspect}
+        screens={props.screens}
+        screen={props.screen?.name ?? null}
+        onPickScreen={props.onPickScreen}
+      />
 
       <section className="ws-graph-pane" ref={graphPaneRef} style={{ ['--ws-dock-h' as string]: `${dockHeight}px` }}>
         <GraphCanvas
@@ -296,8 +385,8 @@ function WorkstationView({ graph, layout }: WorkstationProps) {
           edges={shown.edges}
           highlight={highlight}
           showAll={showAll}
-          onShowAll={feature ? setShowAll : undefined}
-          message={message}
+          onShowAll={feature || screen ? setShowAll : undefined}
+          message={unbuiltFeature && !unbuiltFeature.missingScreen ? null : message}
           dim={!!replay}
           overlay={
             replay && replay.plan.visits.length > 0 ? (
@@ -311,9 +400,24 @@ function WorkstationView({ graph, layout }: WorkstationProps) {
             ) : null
           }
           selectedNode={selectedNode}
-          onNodeClick={setSelectedNode}
+          // Client-path nodes are not server processes, so the Inspector has nothing to open for them yet.
+          onNodeClick={(id) => graph.nodes[id] && setSelectedNode(id)}
           onPaneClick={() => setSelectedNode(null)}
         >
+          {unbuiltFeature && props.onStartBuilding ? <UnbuiltCard target={unbuiltFeature} onStart={props.onStartBuilding} /> : null}
+          {screen && !feature && !replay ? (
+            <div className="ws-screen-banner" role="status">
+              <span>
+                <span className="ws-eyebrow">Screen</span> <b>{screen.title}</b> <code>{screen.file}</code>
+              </span>
+              <span className="ws-muted">
+                {screenFeatures.length} button{screenFeatures.length === 1 ? '' : 's'} · inspect one to see only its code
+              </span>
+              <button type="button" className="ws-banner-close" aria-label="Stop showing this screen" onClick={props.onCloseScreen}>
+                ×
+              </button>
+            </div>
+          ) : null}
           {replay && (
             <div className="ws-replay-banner" role="status">
               <div>
@@ -405,6 +509,37 @@ function WorkstationView({ graph, layout }: WorkstationProps) {
       <div className={`ws-toast${toast.show ? ' ws-show' : ''}`} role="status">
         {toast.text}
       </div>
+    </div>
+  );
+}
+
+/** Shown in place of an empty graph when a button is on the screen but nothing runs when it is pressed. */
+export function UnbuiltCard({ target, onStart }: { target: UnbuiltTarget; onStart: (target: UnbuiltTarget) => void }) {
+  return (
+    <div className={`ws-unbuilt${target.missingScreen ? ' ws-unbuilt-low' : ''}`} role="status">
+      <div className="ws-eyebrow">Not built yet</div>
+      {target.missingScreen ? (
+        <>
+          <h3>
+            “{target.text}” opens {target.missingScreen}, which doesn’t exist yet
+          </h3>
+          <p>Pressing it now goes nowhere. Start building it: Doppelgänger adds the {target.missingScreen} screen and opens its logic graph.</p>
+          <button type="button" className="ws-btn ws-primary" onClick={() => onStart(target)}>
+            Create {target.missingScreen} and build it →
+          </button>
+        </>
+      ) : (
+        <>
+          <h3>“{target.text}” doesn’t do anything yet</h3>
+          <p>
+            Nothing runs when it is pressed. Start building it: Doppelgänger opens the {target.screen} screen’s logic graph with this button on it, ready to wire
+            to what should happen.
+          </p>
+          <button type="button" className="ws-btn ws-primary" onClick={() => onStart(target)}>
+            Start building it →
+          </button>
+        </>
+      )}
     </div>
   );
 }

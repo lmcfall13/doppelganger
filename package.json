@@ -3,7 +3,8 @@
   "private": true,
   "workspaces": [
     "examples/todo-app/*",
-    "doppelganger_util/*"
+    "doppelganger_util/*",
+    "apps/*"
   ],
   "scripts": {
     "todo:server": "npm run dev -w @todo/server",

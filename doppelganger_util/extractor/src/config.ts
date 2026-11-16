@@ -22,3 +22,8 @@ export const miniApp = {
   /** Relative to root. */
   dbFile: 'server/todo.sqlite',
 };
+
+// Apps built inside Doppelganger, one folder each (apps/<slug>/), and the
+// templates a new app and its screens start from.
+export const appsRoot = 'apps';
+export const templatesDir = path.join(repoRoot, 'doppelganger_util', 'templates');

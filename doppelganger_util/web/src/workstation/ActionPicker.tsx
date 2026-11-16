@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import type { FeatureView } from '@doppelganger/extractor/schema';
-import { plainEvent, type InspectedObject } from './inspect';
+import { plainEvent, type InspectedObject, type UnbuiltTarget } from './inspect';
 import { featureLabel } from './labels';
 
 interface Props {
@@ -8,13 +8,16 @@ interface Props {
   x: number;
   y: number;
   objects: InspectedObject[];
+  /** A button that runs no code, which can be built. Only for apps built in Doppelgänger. */
+  unbuilt: UnbuiltTarget | null;
+  onStartBuilding: (target: UnbuiltTarget) => void;
   featureOf: (interactionKey: string) => FeatureView | undefined;
   onPick: (featureKey: string) => void;
   onClose: () => void;
 }
 
 /** The object that was clicked, and what can be done to it. Picking an action opens its feature. */
-export function ActionPicker({ x, y, objects, featureOf, onPick, onClose }: Props) {
+export function ActionPicker({ x, y, objects, unbuilt, onStartBuilding, featureOf, onPick, onClose }: Props) {
   // Opens at the click, moved in as far as it takes to stay inside the phone's screen.
   const ref = useRef<HTMLDivElement>(null);
   const [place, setPlace] = useState({ left: x, top: y });
@@ -32,7 +35,17 @@ export function ActionPicker({ x, y, objects, featureOf, onPick, onClose }: Prop
     <>
       <div className="ws-picker-backdrop" onClick={onClose} />
       <div ref={ref} className="ws-picker" role="dialog" aria-label="Actions" style={place}>
-        {objects.length === 0 ? (
+        {objects.length === 0 && unbuilt ? (
+          <section className="ws-picker-unbuilt">
+            <h4>
+              {unbuilt.text} <span className="ws-muted">{unbuilt.element} in {unbuilt.screen}Screen</span>
+            </h4>
+            <p>Not built yet: nothing runs when it is pressed.</p>
+            <button type="button" className="ws-picker-action ws-picker-build" onClick={() => onStartBuilding(unbuilt)}>
+              Start building it →
+            </button>
+          </section>
+        ) : objects.length === 0 ? (
           <p className="ws-picker-none">This isn't an interaction in the app's code.</p>
         ) : (
           objects.map((object) => (

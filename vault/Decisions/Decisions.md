@@ -62,6 +62,21 @@ merged.
 - [[0023 Features are explained by stage and part, with a project glossary]]: `accepted`. The agent
   explains a feature by setting each function's stage and part from a per-project glossary, and by
   naming selections such as outcomes. Drawn at three zooms: Story, Parts and Code.
+- [[0024 Apps are started in Doppelganger, written from templates and read back from code]]:
+  `proposed`. New apps live in `apps/<slug>/`, start from an Expo template, and are changed by
+  templates. Screens and links are read back from the code. One app runs at a time.
+- [[0025 The agent writes a screen through the Claude Code CLI]]: `proposed`. `claude -p` with the
+  person's own login, file tools only, one screen per run. Other files are put back, problems are
+  reported, and one Undo is kept.
+- [[0026 A feature's client path is read from the code, beside the server graph]]: `proposed`. The
+  route finder records the code a button runs in the app (functions, state, effects, navigation,
+  requests). Never stored; `graph.json` unchanged. Requests wire into the server graph.
+- [[0027 A screen's logic graph is a draft that Build writes into marked blocks]]: `proposed`.
+  Level 2: Button, Set state, Show state, Go to screen and Scaffold nodes with exec wires. Build
+  writes two marked blocks from templates; the agent fills in scaffolds; the screen is read back.
+- [[0028 A screen's description is its purpose, and a person's edit is the truth]]: `proposed`.
+  Each screen has a description in `.doppelganger/screens.json`, generated when it is made and
+  marked `person` once edited. Generating never replaces a person's; the agent works to it.
 
 ---
 
