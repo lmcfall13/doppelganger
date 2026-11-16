@@ -2,14 +2,16 @@
 
 ## Results:
 
-| Run Number | Real Time | User Time | Sys Time  | Passed? | Github Repo Link                          | Notes                                                                  |
-|------------|-----------|-----------|-----------|---------|-------------------------------------------|------------------------------------------------------------------------|
+| Run Number | Real Time | User Time | Sys Time  | Passed? |  Repo Name |   Input Tokens |   Output Tokens | Github Repo Link                          | Notes                                                                  |
+|------------|-----------|-----------|-----------|---------|---------|---------|---------|-------------------------------------------|------------------------------------------------------------------------|
 | 1          | 1m51.280s | 1m24.676s | 0m37.994s | Yes     | https://github.com/babel/babel/pull/13928 | Claude Code run without Doppelganger graph                             |
 | 2          | 1m09.135s | 0m24.981s | 0m17.852s | Yes     | https://github.com/babel/babel/pull/13928 | Claude Code with access to Doppelganger graph                          |
 | 3          | 0m56.508s | 0m11.561s | 0m16.389s | Yes     | https://github.com/babel/babel/pull/13928 | Claude Code with access to Doppelganger graph                          |
 | 4          | 1m47.943s | 1m37.975s | 0m40.007  | Yes     | https://github.com/babel/babel/pull/13928 | Claude Code without access to Doppelganger graph                       |
 | 5          | 0m40.393s | 0m10.295s | 0m16.361  | Yes     | https://github.com/babel/babel/pull/13928 | Claude Code without access to Doppelganger graph                       |
 | 6          | 1m36.216s | 1m20/475s | 0m33.142s | Yes     | https://github.com/babel/babel/pull/13928 | Claude Code with access to Doppelganger graph, restarted Claude module |
+| 7          | 0m35.324s | 0m6.183s | 0m10.130s | Yes     | docusaurus-10130 | Claude Code with graph |
+| 7          | 0m53.508s | 20.208s | 12.489s | Yes     | docusaurus-10130 | Claude Code with graph |
 
 
 
