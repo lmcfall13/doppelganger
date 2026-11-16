@@ -1,7 +1,7 @@
 ---
 type: decision
 status: accepted
-updated: 2026-11-13
+updated: 2026-11-14
 decided-by: jerry
 ---
 
@@ -110,7 +110,7 @@ Delete a to-do
 | Function body edited | Fields kept, marked "check" |
 | A selection loses a node | The selection is marked "check" |
 
-**Not decided yet:** where the glossary and the annotations are stored.
+**Stored** in Doppelgänger's database, and kept true to the code by fingerprint ([[0024 Doppelganger's knowledge is in a local SQLite database, seeded from features.json]]).
 
 ## Alternatives considered
 

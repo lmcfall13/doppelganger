@@ -17,6 +17,7 @@ interface Props {
 const TABS: { id: DockTab; label: string }[] = [
   { id: 'tests', label: 'Tests' },
   { id: 'database', label: 'Database' },
+  { id: 'glossary', label: 'Glossary' },
 ];
 
 export function Dock({ tab, onTab, feature, testCount, busy, canRun, onRunAll, children }: Props) {
@@ -38,7 +39,7 @@ export function Dock({ tab, onTab, feature, testCount, busy, canRun, onRunAll, c
           {feature ? (
             <b className={feature.description ? undefined : 'ws-muted'}>{feature.description || 'No description yet'}</b>
           ) : (
-            <span className="ws-desc">{tab === 'tests' ? 'All tests' : 'All tables'}</span>
+            <span className="ws-desc">{tab === 'tests' ? 'All tests' : tab === 'database' ? 'All tables' : 'Project glossary'}</span>
           )}
           {tab === 'tests' && canRun && (
             <button className="ws-btn ws-sm ws-primary" onClick={onRunAll} disabled={busy}>

@@ -65,7 +65,7 @@ export function clientCanvas(path: ClientPath, graph: Graph): { nodes: CanvasNod
 export interface Frame {
   id: string;
   label: string;
-  kind: 'folder' | 'package';
+  kind: 'folder' | 'package' | 'stage';
   outer: boolean;
   x: number;
   y: number;

@@ -5,14 +5,14 @@ updated: 2026-11-14
 decided-by: luke
 ---
 
-# 0027 A screen's logic graph is a draft that Build writes into marked blocks
+# 0029 A screen's logic graph is a draft that Build writes into marked blocks
 
 ## Context
 
 The final project is building apps with the graph. Level 1 (screens and links) could already be
-built ([[0024 Apps are started in Doppelganger, written from templates and read back from code]]),
+built ([[0026 Apps are started in Doppelganger, written from templates and read back from code]]),
 and a feature's client path could be read back from code
-([[0026 A feature's client path is read from the code, beside the server graph]]). What was missing
+([[0028 A feature's client path is read from the code, beside the server graph]]). What was missing
 was level 2: drawing what happens on a screen and getting code from it. Luke's design direction
 puts typed nodes, Unreal-style execution pins and scaffold nodes at the centre, with a prototype
 mode where agents do the heavy lifting.
@@ -39,7 +39,7 @@ mode where agents do the heavy lifting.
   aren't built), its state, which screens it opens and which open it, and a link to its code in
   the Workstation. With nothing selected it shows the app. The agent prompt for the selected screen
   stays docked under the screen map, apart from the inspector (Luke, 2026-11-15). The inspector's
-  name and description are editable ([[0028 A screen's description is its purpose, and a person's edit is the truth]]).
+  name and description are editable ([[0030 A screen's description is its purpose, and a person's edit is the truth]]).
 - **Linking screens is visual on Build.** Each screen has a labelled ⊕ link pin. While a link is
   dragged, every other screen shows it can take it, and dropping anywhere on a screen links it.
   Dropping on empty space asks for a name and makes a new screen already linked. A screen nothing
@@ -87,7 +87,7 @@ mode where agents do the heavy lifting.
     survives.
   - A scaffold becomes a function stub outside the block, named from its description and marked
     `// Doppelgänger scaffold: …`. It is written once. The agent
-    ([[0025 The agent writes a screen through the Claude Code CLI]]) then writes the body of each
+    ([[0027 The agent writes a screen through the Claude Code CLI]]) then writes the body of each
     stub that is still empty. Later builds keep what it wrote.
 
 - **A button that isn't built yet leads to building it.** In the Workstation of a built app:

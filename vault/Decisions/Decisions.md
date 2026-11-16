@@ -1,7 +1,7 @@
 ---
 type: map
 status: active
-updated: 2026-11-13
+updated: 2026-11-14
 ---
 
 # Decisions
@@ -13,7 +13,7 @@ and add it to the list below in the same edit.
 `status` is `proposed` or `accepted`. **When a decision stops being true, delete it.** The decision
 that replaces it says what it replaced. Git history keeps the old text. Numbers are never reused,
 so a gap in the list is a deleted decision. 0015 is in use on the `Tim-evals` branch, which is not
-merged.
+merged. 0019 (features stored in `features.json`) was replaced by 0024.
 
 ## Decisions
 
@@ -40,7 +40,8 @@ merged.
   TypeScript: the server for the graph, the client for interactions and routes, and the tests for
   their headers.
 - [[0013 The graph file is the source of truth, served and watched on port 4000]]: `accepted`.
-  `graph.json` and `features.json` are the truth. Port 4000 serves the page, the API and the app.
+  `graph.json` is the graph's truth, and what the code doesn't say is in Doppelgänger's database
+  (0024). Port 4000 serves the page, the API and the app.
 - [[0014 Stack Overview is a collapsible React Flow page]]: `accepted`. React Flow and ELK,
   collapsing by the levels in 0008, colored by role. The second tab.
 - [[0016 Workstation is a self-contained tab over the live graph]]: `accepted`. The first tab: the
@@ -51,8 +52,6 @@ merged.
 - [[0018 Routes and tables are read from the code, never stored]]: `accepted`. The route finder
   follows a handler to `request(…)` calls. Chosen over watching requests. Tables come from literal
   SQL.
-- [[0019 Features are stored in features.json]]: `accepted`. One record per feature: description,
-  test numbers, layout. Written only through the API.
 - [[0020 The mini-app owns its tests, written as headers of data]]: `accepted`. Numbered
   integration and unit tests with headers of data, run on demand by number, results never stored.
 - [[0021 Test steps record which functions ran, and Replay shows only those]]: `accepted`. V8
@@ -62,21 +61,28 @@ merged.
 - [[0023 Features are explained by stage and part, with a project glossary]]: `accepted`. The agent
   explains a feature by setting each function's stage and part from a per-project glossary, and by
   naming selections such as outcomes. Drawn at three zooms: Story, Parts and Code.
-- [[0024 Apps are started in Doppelganger, written from templates and read back from code]]:
+- [[0024 Doppelganger's knowledge is in a local SQLite database, seeded from features.json]]: `accepted`. Features, the glossary, annotations, selections and proposals in
+  `doppelganger_util/doppelganger.sqlite`, local and git-ignored. `features.json` is a read-only
+  seed. Annotations follow the code by fingerprint. Replaces 0019.
+- [[0025 The agent runs through the Claude Agent SDK, with an MCP server over the API]]: `accepted`. The agent panel runs Claude Code in the app's folder, with
+  the doppelganger skill and the `@doppelganger/mcp` server over the API. No shell; chat history is
+  Claude Code's own sessions; citations are `dg:cite` links. Intentions are not modes.
+- [[0026 Apps are started in Doppelganger, written from templates and read back from code]]:
   `proposed`. New apps live in `apps/<slug>/`, start from an Expo template, and are changed by
   templates. Screens and links are read back from the code. One app runs at a time.
-- [[0025 The agent writes a screen through the Claude Code CLI]]: `proposed`. `claude -p` with the
-  person's own login, file tools only, one screen per run. Other files are put back, problems are
-  reported, and one Undo is kept.
-- [[0026 A feature's client path is read from the code, beside the server graph]]: `proposed`. The
+- [[0027 The agent writes a screen through the Claude Code CLI]]: `proposed`. `claude -p` with the
+  person's own login, file tools only, one screen per run plus any new screens it needs, which
+  Doppelgänger adds to the app. Other files are put back, problems are reported, and one Undo is kept.
+- [[0028 A feature's client path is read from the code, beside the server graph]]: `proposed`. The
   route finder records the code a button runs in the app (functions, state, effects, navigation,
   requests). Never stored; `graph.json` unchanged. Requests wire into the server graph.
-- [[0027 A screen's logic graph is a draft that Build writes into marked blocks]]: `proposed`.
+- [[0029 A screen's logic graph is a draft that Build writes into marked blocks]]: `proposed`.
   Level 2: Button, Set state, Show state, Go to screen and Scaffold nodes with exec wires. Build
   writes two marked blocks from templates; the agent fills in scaffolds; the screen is read back.
-- [[0028 A screen's description is its purpose, and a person's edit is the truth]]: `proposed`.
+- [[0030 A screen's description is its purpose, and a person's edit is the truth]]: `proposed`.
   Each screen has a description in `.doppelganger/screens.json`, generated when it is made and
   marked `person` once edited. Generating never replaces a person's; the agent works to it.
+
 
 ---
 

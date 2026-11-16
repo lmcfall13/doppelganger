@@ -5,7 +5,7 @@ updated: 2026-11-14
 decided-by: luke
 ---
 
-# 0024 Apps are started in Doppelganger, written from templates and read back from code
+# 0026 Apps are started in Doppelganger, written from templates and read back from code
 
 ## Context
 
@@ -36,11 +36,12 @@ clear. Starting a new app is that function.
   the open app (`doppelganger_util/server/src/appRunner.ts`). Opening another app stops this one
   first. `DG_APP=<slug>` opens a built app at start instead of the to-do app.
 - **The Workstation reads whichever app is open** (`doppelganger_util/server/src/workspace.ts`).
-  Opening an app rebuilds its graph, features, tests and database, and the page's live feed
-  switches to them. The to-do app keeps its files in `doppelganger_util/`
+  Opening an app rebuilds its graph, features and explanations, tests, database and agent chat,
+  and the page's live feed, the API and the MCP tools switch to them. The to-do app keeps its
+  files in `doppelganger_util/`
   ([[0013 The graph file is the source of truth, served and watched on port 4000]],
-  [[0019 Features are stored in features.json]]). A built app keeps its `graph.json` and
-  `features.json` in its own `.doppelganger/` folder, so they travel with it.
+  [[0024 Doppelganger's knowledge is in a local SQLite database, seeded from features.json]]). A built app keeps its `graph.json` and its own SQLite store
+  (`doppelganger.sqlite`, git-ignored) in its own `.doppelganger/` folder, so they travel with it.
 - **The page opens on the Composer** ("New app"): describe the app, confirm its name and first
   screens, then build. Apps built here get a **Build** tab: the phone, and a graph of screens and
   links (level 1, app states). The Stack Overview is shown only for the to-do app, the one app

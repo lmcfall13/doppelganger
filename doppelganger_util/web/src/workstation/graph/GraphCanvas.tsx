@@ -11,18 +11,26 @@ import {
 } from '@xyflow/react';
 import { layoutGraph, type Positions } from '../layout';
 import { Icon } from '../icons';
-import { CodeNodeView, FrameNodeView, type CodeFlowNode, type FrameFlowNode } from './nodes';
+import { BoxNodeView, CodeNodeView, FrameNodeView, type BoxFlowNode, type CodeExplain, type CodeFlowNode, type FrameFlowNode, type ProposalMark } from './nodes';
 import { CodeEdgeView, type CodeFlowEdge } from './edges';
 import { FIT_OPTIONS, FIT_PAD, FIT_PAD_FOCUS } from './FlowDefs';
-import { NODE_H, NODE_W, framesFor, type CanvasEdge, type CanvasNode } from './model';
+import { NODE_H, NODE_W, framesFor, type CanvasEdge, type CanvasNode, type Frame } from './model';
+import { BOX_H, BOX_W, type ZoomView } from './zoom';
 
-const nodeTypes: NodeTypes = { code: CodeNodeView, frame: FrameNodeView };
+const nodeTypes: NodeTypes = { code: CodeNodeView, frame: FrameNodeView, box: BoxNodeView };
 const edgeTypes: EdgeTypes = { code: CodeEdgeView };
 
 interface Props {
   nodes: CanvasNode[];
   edges: CanvasEdge[];
+  /** At the Story and Parts zooms, boxes are drawn instead of functions. */
+  zoom?: ZoomView | null;
+  /** IDs of what is lit: functions and edges, or at a zoom, boxes and merged edges. */
   highlight: { nodes: Set<string>; edges: Set<string> } | null;
+  /** How each function is explained in the open feature. */
+  explain?: Map<string, CodeExplain>;
+  /** Proposals drawn over the graph. */
+  marks?: { nodes: Map<string, ProposalMark>; edges: Map<string, ProposalMark> };
   /** The Show all switch. Hidden when there is no feature to show. */
   showAll: boolean;
   onShowAll?: (on: boolean) => void;
@@ -32,8 +40,11 @@ interface Props {
   dim?: boolean;
   /** Drawn in the graph's own coordinates, over the edges. */
   overlay?: ReactNode;
+  /** Controls along the top-left edge, such as the zoom switch. */
+  toolbar?: ReactNode;
   selectedNode: string | null;
   onNodeClick: (id: string) => void;
+  onBoxClick?: (id: string) => void;
   onPaneClick: () => void;
   children?: ReactNode;
 }
@@ -41,14 +52,19 @@ interface Props {
 export function GraphCanvas({
   nodes: codeNodes,
   edges: codeEdges,
+  zoom,
   highlight,
+  explain,
+  marks,
   showAll,
   onShowAll,
   message,
   dim,
   overlay,
+  toolbar,
   selectedNode,
   onNodeClick,
+  onBoxClick,
   onPaneClick,
   children,
 }: Props) {
@@ -60,21 +76,27 @@ export function GraphCanvas({
 
   useEffect(() => {
     let alive = true;
-    layoutGraph(
-      codeNodes.map(n => ({ id: n.id, width: NODE_W, height: NODE_H, group: `${n.node.package}/${n.folder}` })),
-      codeEdges,
-    ).then(p => alive && setPositions(p));
+    const laidOut = zoom
+      ? layoutGraph(
+          zoom.boxes.map((b) => ({ id: b.id, width: BOX_W, height: BOX_H, group: b.group ?? b.id })),
+          zoom.edges,
+        )
+      : layoutGraph(
+          codeNodes.map((n) => ({ id: n.id, width: NODE_W, height: NODE_H, group: `${n.node.package}/${n.folder}` })),
+          codeEdges,
+        );
+    laidOut.then((p) => alive && setPositions(p));
     return () => {
       alive = false;
     };
-  }, [codeNodes, codeEdges]);
+  }, [codeNodes, codeEdges, zoom]);
 
   const fitCurrent = useCallback(
     (duration = 500) => {
       const h = highlightRef.current;
       rf.fitView(
         h?.nodes.size
-          ? { duration, padding: FIT_PAD_FOCUS, maxZoom: 1.08, nodes: [...h.nodes].map(id => ({ id })) }
+          ? { duration, padding: FIT_PAD_FOCUS, maxZoom: 1.08, nodes: [...h.nodes].map((id) => ({ id })) }
           : { duration, padding: FIT_PAD },
       );
     },
@@ -96,11 +118,32 @@ export function GraphCanvas({
     };
   }, [fitCurrent]);
 
-  const frames = useMemo(() => (positions ? framesFor(codeNodes, positions) : []), [codeNodes, positions]);
-
-  const nodes = useMemo<(CodeFlowNode | FrameFlowNode)[]>(() => {
+  const frames = useMemo<Frame[]>(() => {
     if (!positions) return [];
-    const frameNodes: FrameFlowNode[] = frames.map(f => ({
+    if (!zoom) return framesFor(codeNodes, positions);
+    // At the Parts zoom, a frame around each stage's parts.
+    const out: Frame[] = [];
+    const groups = new Map<string, { label: string; ids: string[] }>();
+    for (const box of zoom.boxes) {
+      if (!box.group || !positions.has(box.id)) continue;
+      const entry = groups.get(box.group) ?? { label: box.groupLabel ?? '', ids: [] };
+      entry.ids.push(box.id);
+      groups.set(box.group, entry);
+    }
+    for (const [id, { label, ids }] of groups) {
+      const ps = ids.map((box) => positions.get(box)!);
+      const x0 = Math.min(...ps.map((p) => p.x));
+      const y0 = Math.min(...ps.map((p) => p.y));
+      const x1 = Math.max(...ps.map((p) => p.x + BOX_W));
+      const y1 = Math.max(...ps.map((p) => p.y + BOX_H));
+      out.push({ id: `frame:${id}`, label, kind: 'stage', outer: false, x: x0 - 18, y: y0 - 40, w: x1 - x0 + 36, h: y1 - y0 + 58 });
+    }
+    return out;
+  }, [codeNodes, positions, zoom]);
+
+  const nodes = useMemo<(CodeFlowNode | FrameFlowNode | BoxFlowNode)[]>(() => {
+    if (!positions) return [];
+    const frameNodes: FrameFlowNode[] = frames.map((f) => ({
       id: f.id,
       type: 'frame',
       position: { x: f.x, y: f.y },
@@ -112,9 +155,27 @@ export function GraphCanvas({
       selectable: false,
       focusable: false,
     }));
+    if (zoom) {
+      const boxes: BoxFlowNode[] = zoom.boxes
+        .filter((b) => positions.has(b.id))
+        .map((b) => {
+          const on = !!highlight?.nodes.has(b.id);
+          return {
+            id: b.id,
+            type: 'box',
+            position: positions.get(b.id)!,
+            width: BOX_W,
+            height: BOX_H,
+            draggable: false,
+            className: highlight && !on ? 'ws-off' : undefined,
+            data: { box: b, on },
+          };
+        });
+      return [...frameNodes, ...boxes];
+    }
     const code: CodeFlowNode[] = codeNodes
-      .filter(n => positions.has(n.id))
-      .map(n => {
+      .filter((n) => positions.has(n.id))
+      .map((n) => {
         const on = !!highlight?.nodes.has(n.id);
         return {
           id: n.id,
@@ -130,24 +191,37 @@ export function GraphCanvas({
             on,
             selected: selectedNode === n.id,
             client: n.client,
+            explain: explain?.get(n.id),
+            proposal: marks?.nodes.get(n.id),
+
           },
         };
       });
     return [...frameNodes, ...code];
-  }, [positions, frames, codeNodes, highlight, selectedNode]);
+  }, [positions, frames, codeNodes, zoom, highlight, selectedNode, explain, marks]);
 
   const edges = useMemo<CodeFlowEdge[]>(
     () =>
-      codeEdges.map(e => ({
-        id: e.id,
-        source: e.source,
-        target: e.target,
-        type: 'code',
-        selectable: false,
-        focusable: false,
-        data: { kind: e.kind, on: !!highlight?.edges.has(e.id), client: e.client },
-      })),
-    [codeEdges, highlight],
+      zoom
+        ? zoom.edges.map((e) => ({
+            id: e.id,
+            source: e.source,
+            target: e.target,
+            type: 'code',
+            selectable: false,
+            focusable: false,
+            data: { kind: e.kind, on: !!highlight?.edges.has(e.id), count: e.count },
+          }))
+        : codeEdges.map((e) => ({
+            id: e.id,
+            source: e.source,
+            target: e.target,
+            type: 'code',
+            selectable: false,
+            focusable: false,
+            data: { kind: e.kind, on: !!highlight?.edges.has(e.id), proposal: marks?.edges.get(e.id), client: e.client },
+          })),
+    [codeEdges, zoom, highlight, marks],
   );
 
   // A new set of nodes gets a new layout: fit the view to it once it is drawn.
@@ -158,6 +232,7 @@ export function GraphCanvas({
   }, [positions, fitCurrent]);
 
   const cls = ['ws-canvas', highlight && (showAll || dim) && 'ws-g-dim'].filter(Boolean).join(' ');
+  const drawn = zoom ? zoom.boxes.length : codeNodes.length;
 
   return (
     <div className={cls} ref={wrapRef}>
@@ -167,7 +242,10 @@ export function GraphCanvas({
           edges={edges}
           nodeTypes={nodeTypes}
           edgeTypes={edgeTypes}
-          onNodeClick={(_, n) => n.type === 'code' && onNodeClick(n.id)}
+          onNodeClick={(_, n) => {
+            if (n.type === 'code') onNodeClick(n.id);
+            else if (n.type === 'box') onBoxClick?.(n.id);
+          }}
           onPaneClick={onPaneClick}
           nodesDraggable={false}
           nodesConnectable={false}
@@ -180,28 +258,33 @@ export function GraphCanvas({
         >
           <Background variant={BackgroundVariant.Dots} gap={24} size={1.1} color="var(--ws-grid)" />
           {overlay && <ViewportPortal>{overlay}</ViewportPortal>}
+          {toolbar && (
+            <Panel position="top-left" className="ws-corner ws-corner-top">
+              {toolbar}
+            </Panel>
+          )}
           <Panel position="bottom-left" className="ws-corner">
-            {codeNodes.length > 0 && (
-            <div className="ws-ctrls ws-glass">
-              <button onClick={() => rf.zoomIn({ duration: 250 })} aria-label="Zoom in">
-                <Icon.plus />
-              </button>
-              <button onClick={() => rf.zoomOut({ duration: 250 })} aria-label="Zoom out">
-                <Icon.minus />
-              </button>
-              <button onClick={() => fitCurrent()} aria-label="Fit to view">
-                <Icon.fit />
-              </button>
-            </div>
+            {drawn > 0 && (
+              <div className="ws-ctrls ws-glass">
+                <button onClick={() => rf.zoomIn({ duration: 250 })} aria-label="Zoom in">
+                  <Icon.plus />
+                </button>
+                <button onClick={() => rf.zoomOut({ duration: 250 })} aria-label="Zoom out">
+                  <Icon.minus />
+                </button>
+                <button onClick={() => fitCurrent()} aria-label="Fit to view">
+                  <Icon.fit />
+                </button>
+              </div>
             )}
             {onShowAll && (
               <label className="ws-switch ws-path-toggle ws-glass">
-                <input type="checkbox" checked={showAll} onChange={e => onShowAll(e.target.checked)} />
+                <input type="checkbox" checked={showAll} onChange={(e) => onShowAll(e.target.checked)} />
                 Show all
               </label>
             )}
           </Panel>
-          {codeNodes.length > 0 && (
+          {drawn > 0 && (
             <Panel position="bottom-center" className="ws-canvas-hint">
               Drag to pan, scroll to zoom
             </Panel>

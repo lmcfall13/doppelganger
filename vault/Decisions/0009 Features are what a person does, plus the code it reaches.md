@@ -1,7 +1,7 @@
 ---
 type: decision
 status: accepted
-updated: 2026-11-03
+updated: 2026-11-14
 decided-by: jerry
 ---
 
@@ -27,7 +27,7 @@ belongs to, and one press can call two routes: pressing Log in calls `POST /auth
   ([[0017 Features are keyed by the function an interaction runs]]).
 - **A feature has five parts:**
   1. **A description** in plain words, one per feature. It is stored in Doppelgänger and a person
-     can edit it; the agent will write it too ([[0019 Features are stored in features.json]]).
+     can edit it; the agent will write it too ([[0024 Doppelganger's knowledge is in a local SQLite database, seeded from features.json]]).
   2. **Its triggers:** the interactions that run it, such as the Log in button and Enter in the
      username field.
   3. **Its tests,** by number. They are real tests that live in the mini-app

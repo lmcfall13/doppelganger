@@ -5,7 +5,11 @@ export const repoRoot = path.resolve(fileURLToPath(new URL('../../../', import.m
 
 export const graphFile = path.join(repoRoot, 'doppelganger_util', 'graph.json');
 
+/** The committed seed: read once to fill an empty database, never written. */
 export const featuresFile = path.join(repoRoot, 'doppelganger_util', 'features.json');
+
+/** Doppelganger's own database. Local to each machine, ignored by git. */
+export const storeFile = path.join(repoRoot, 'doppelganger_util', 'doppelganger.sqlite');
 
 // The app the graph is built from. Backend first, so only the server package
 // (vault/Decisions/0010 Backend first, frontend and decode deferred.md).

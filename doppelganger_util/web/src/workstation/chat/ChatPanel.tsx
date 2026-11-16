@@ -1,22 +1,24 @@
-import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { Fragment, useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import type { ChatPart, ChatSession, Explanations, FeatureView, Graph } from '@doppelganger/extractor/schema';
+import { useExplanations, useFeatures } from '../../useFeatures';
+import { publish } from '../bus';
 import { Icon } from '../icons';
+import { parseMessage, type Citation, type Inline } from './citations';
+import { chat, useChat } from './store';
 import './chat.css';
 
-interface Message {
-  id: number;
-  from: 'you' | 'agent';
-  text: string;
-}
+const SUGGESTIONS = ['Explain Delete a to-do', 'What happens when I log in?', 'Add a due date to each to-do'];
 
-const SUGGESTIONS = ['Add a due date to each to-do', 'Hide finished to-dos', 'Rename "My todos" to "Tasks"'];
-
-// Nothing is wired to an agent yet, so every request gets the same honest reply.
-const REPLY = "Noted. The agent isn't connected yet, so nothing changed. Once it is, the plan and the code it touches will show up here and light up on the graph.";
-
-export function ChatPanel({ onClose }: { onClose: () => void }) {
-  const [messages, setMessages] = useState<Message[]>([]);
+/**
+ * The agent panel: a conversation with Claude Code working on the app, through
+ * Doppelganger's tools. Citations in its replies light up the graph when clicked.
+ */
+export function ChatPanel({ onClose, graph, width }: { onClose: () => void; graph: Graph | null; width?: number }) {
+  const state = useChat();
+  const features = useFeatures();
+  const explanations = useExplanations();
   const [draft, setDraft] = useState('');
-  const [thinking, setThinking] = useState(false);
+  const [sessions, setSessions] = useState<ChatSession[]>([]);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
 
@@ -24,23 +26,18 @@ export function ChatPanel({ onClose }: { onClose: () => void }) {
 
   useEffect(() => {
     listRef.current?.scrollTo({ top: listRef.current.scrollHeight, behavior: 'smooth' });
-  }, [messages, thinking]);
+  }, [state.turns, state.live, state.running]);
 
+  // Past conversations, refreshed whenever a turn ends.
   useEffect(() => {
-    if (!thinking) return;
-    const t = setTimeout(() => {
-      setMessages(m => [...m, { id: Date.now(), from: 'agent', text: REPLY }]);
-      setThinking(false);
-    }, 700);
-    return () => clearTimeout(t);
-  }, [thinking]);
+    if (!state.running) void chat.sessions().then(setSessions);
+  }, [state.running]);
 
   const send = (text = draft) => {
     const body = text.trim();
-    if (!body || thinking) return;
-    setMessages(m => [...m, { id: Date.now(), from: 'you', text: body }]);
+    if (!body) return;
+    void chat.send(body);
     setDraft('');
-    setThinking(true);
   };
 
   const onKey = (e: KeyboardEvent<HTMLTextAreaElement>) => {
@@ -51,22 +48,43 @@ export function ChatPanel({ onClose }: { onClose: () => void }) {
     }
   };
 
+  const valid = (citation: Citation) => citationHolds(citation, graph, features, explanations);
+
   return (
-    <aside className="ws-chat" aria-label="Agent">
+    <aside className="ws-chat" aria-label="Agent" style={width ? { width } : undefined}>
       <header className="ws-chat-head">
-        <span>Agent</span>
-        <button type="button" className="ws-chat-icon" onClick={onClose} aria-label="Close agent">
-          <Icon.close />
-        </button>
+        <select
+          className="ws-chat-sessions"
+          aria-label="Conversation"
+          value={state.session ?? ''}
+          disabled={state.running}
+          onChange={(e) => (e.target.value ? void chat.open(e.target.value) : chat.newChat())}
+        >
+          <option value="">New conversation</option>
+          {state.session && !sessions.some((s) => s.id === state.session) && <option value={state.session}>This conversation</option>}
+          {sessions.map((session) => (
+            <option key={session.id} value={session.id}>
+              {session.title.length > 48 ? `${session.title.slice(0, 47)}…` : session.title}
+            </option>
+          ))}
+        </select>
+        <div className="ws-chat-head-actions">
+          <button type="button" className="ws-chat-icon" onClick={() => chat.newChat()} disabled={state.running} aria-label="New conversation" title="New conversation">
+            <Icon.plus />
+          </button>
+          <button type="button" className="ws-chat-icon" onClick={onClose} aria-label="Close agent">
+            <Icon.close />
+          </button>
+        </div>
       </header>
 
       <div className="ws-chat-list" ref={listRef}>
-        {messages.length === 0 ? (
+        {state.turns.length === 0 && !state.running ? (
           <div className="ws-chat-empty">
-            <p className="ws-chat-hello">Describe a change to your app.</p>
-            <p>It will show which features and functions it touches before anything changes.</p>
+            <p className="ws-chat-hello">Ask about the app, or for a change.</p>
+            <p>The agent explains features on the graph, and proposes changes there before it writes any code.</p>
             <div className="ws-chat-sugs">
-              {SUGGESTIONS.map(s => (
+              {SUGGESTIONS.map((s) => (
                 <button key={s} type="button" onClick={() => send(s)}>
                   {s}
                 </button>
@@ -74,24 +92,34 @@ export function ChatPanel({ onClose }: { onClose: () => void }) {
             </div>
           </div>
         ) : (
-          messages.map(m => (
-            <div key={m.id} className={`ws-msg ws-msg-${m.from}`}>
-              {m.text}
-            </div>
-          ))
+          state.turns.map((turn, i) =>
+            turn.role === 'user' ? (
+              <div key={i} className="ws-msg ws-msg-you">
+                {turn.parts.map((part) => (part.kind === 'text' ? part.text : '')).join('\n')}
+              </div>
+            ) : (
+              <AgentTurn key={i} parts={turn.parts} valid={valid} />
+            ),
+          )
         )}
-        {thinking && (
-          <div className="ws-msg ws-msg-agent ws-msg-typing" aria-label="Thinking">
+        {state.live && (
+          <div className="ws-msg ws-msg-agent ws-msg-rich">
+            <Message text={state.live} valid={valid} />
+          </div>
+        )}
+        {state.running && !state.live && (
+          <div className="ws-msg ws-msg-agent ws-msg-typing" aria-label="Working">
             <i />
             <i />
             <i />
           </div>
         )}
+        {state.error && <div className="ws-chat-error">{state.error}</div>}
       </div>
 
       <form
         className="ws-chat-box"
-        onSubmit={e => {
+        onSubmit={(e) => {
           e.preventDefault();
           send();
         }}
@@ -100,15 +128,103 @@ export function ChatPanel({ onClose }: { onClose: () => void }) {
           ref={inputRef}
           rows={2}
           value={draft}
-          placeholder="Ask for a change…"
-          aria-label="Describe a change"
-          onChange={e => setDraft(e.target.value)}
+          placeholder={state.running ? 'The agent is working. Your message will wait for it.' : 'Ask about the app, or for a change…'}
+          aria-label="Message the agent"
+          onChange={(e) => setDraft(e.target.value)}
           onKeyDown={onKey}
         />
-        <button type="submit" className="ws-chat-send" disabled={!draft.trim() || thinking} aria-label="Send">
-          <Icon.arrowUp />
-        </button>
+        {state.running ? (
+          <button type="button" className="ws-chat-send ws-chat-stop" onClick={() => void chat.stop()} aria-label="Stop" title="Stop">
+            <span className="ws-chat-stop-square" />
+          </button>
+        ) : (
+          <button type="submit" className="ws-chat-send" disabled={!draft.trim()} aria-label="Send">
+            <Icon.arrowUp />
+          </button>
+        )}
       </form>
     </aside>
   );
+}
+
+/** One reply from the agent: what it wrote, with the tools it used in between as small chips. */
+function AgentTurn({ parts, valid }: { parts: ChatPart[]; valid: (c: Citation) => boolean }) {
+  return (
+    <div className="ws-agent-turn">
+      {parts.map((part, i) =>
+        part.kind === 'text' ? (
+          <div key={i} className="ws-msg ws-msg-agent ws-msg-rich">
+            <Message text={part.text} valid={valid} />
+          </div>
+        ) : (
+          <div key={i} className="ws-tool-chip" title={part.summary ? `${part.name}: ${part.summary}` : part.name}>
+            <span>{part.name}</span>
+            {part.summary && <code>{part.summary}</code>}
+          </div>
+        ),
+      )}
+    </div>
+  );
+}
+
+function Message({ text, valid }: { text: string; valid: (c: Citation) => boolean }) {
+  return (
+    <>
+      {parseMessage(text).map((block, i) =>
+        block.kind === 'code' ? (
+          <pre key={i}>
+            <code>{block.text}</code>
+          </pre>
+        ) : block.kind === 'list' ? (
+          <ul key={i}>
+            {block.items.map((item, j) => (
+              <li key={j}>{inlines(item, valid)}</li>
+            ))}
+          </ul>
+        ) : (
+          <p key={i}>{inlines(block.inlines, valid)}</p>
+        ),
+      )}
+    </>
+  );
+}
+
+function inlines(items: Inline[], valid: (c: Citation) => boolean): ReactNode {
+  return items.map((item, i) => {
+    switch (item.kind) {
+      case 'code':
+        return <code key={i}>{item.text}</code>;
+      case 'strong':
+        return <strong key={i}>{item.text}</strong>;
+      case 'link':
+        return (
+          <a key={i} href={item.href} target="_blank" rel="noreferrer noopener">
+            {item.text}
+          </a>
+        );
+      case 'cite':
+        // A citation whose feature or nodes are gone reads as plain text.
+        return valid(item.citation) ? (
+          <button key={i} type="button" className="ws-cite" onClick={() => publish('cite', item.citation)} title="Show on the graph">
+            {item.text}
+          </button>
+        ) : (
+          <Fragment key={i}>{item.text}</Fragment>
+        );
+      default:
+        return <Fragment key={i}>{item.text}</Fragment>;
+    }
+  });
+}
+
+/** Whether a citation still points at something: its feature exists, and so does each node (or a live proposal's ghost). */
+export function citationHolds(citation: Citation, graph: Graph | null, features: FeatureView[], explanations: Explanations): boolean {
+  if (!graph || !features.some((feature) => feature.key === citation.feature)) return false;
+  const ghosts = new Set(
+    (explanations.features[citation.feature]?.proposals ?? [])
+      .filter((p) => p.status === 'open' || p.status === 'approved')
+      .flatMap((p) => p.nodes.filter((n) => n.change === 'add').map((n) => n.id)),
+  );
+  const exists = (id: string) => id in graph.nodes || ghosts.has(id);
+  return citation.nodes.every(exists) && citation.edges.every((edge) => exists(edge.from) && exists(edge.to));
 }

@@ -3,7 +3,7 @@ import type { Interaction } from '@doppelganger/extractor/schema';
 import { matchObjects, readChain } from './inspect';
 
 // A line from each button in the phone to the node it belongs to in the graph beside it.
-// In the Workstation that is the interaction's `event` node (decision 0026); on Build it
+// In the Workstation that is the interaction's `event` node (decision 0028); on Build it
 // is the screen the button opens. The buttons are found the way Inspect finds
 // them (React's development record, matched to the interactions read from the code), so
 // a line only appears when that match is certain. Lines follow the phone and the graph

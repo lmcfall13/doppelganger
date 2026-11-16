@@ -7,7 +7,7 @@ week: 2026-W45
 due:
 blocked_by: []
 pr:
-updated: 2026-11-03
+updated: 2026-11-14
 ---
 
 # Define the feature annotation format
@@ -33,7 +33,7 @@ Delete a to-do, Mark a to-do done, Log out, Open stats) match the table in
   - **Keys:** `c078b46` parses interactions, and `5ed28a6` keys features by the function they run
     ([[0017 Features are keyed by the function an interaction runs]]).
   - **Storage:** `59b4cf1` stores features in `features.json` and serves them through the API, and
-    `bf0b695` seeds the six records ([[0019 Features are stored in features.json]]).
+    `bf0b695` seeds the six records (decision 0019, since replaced by [[0024 Doppelganger's knowledge is in a local SQLite database, seeded from features.json]]).
   - **Computed parts:** `a265a83` finds each interaction's routes, and `946968d` works out each
     feature's tables ([[0018 Routes and tables are read from the code, never stored]]).
 

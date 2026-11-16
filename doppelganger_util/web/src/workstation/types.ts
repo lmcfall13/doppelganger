@@ -1,6 +1,6 @@
 import type { TestInfo, TestKind, TestResult } from '@doppelganger/extractor/schema';
 
-export type DockTab = 'tests' | 'database';
+export type DockTab = 'tests' | 'database' | 'glossary';
 
 /** A test's state on screen. `running` and results exist only for this page load. */
 export type TestState = TestResult['status'] | 'running';

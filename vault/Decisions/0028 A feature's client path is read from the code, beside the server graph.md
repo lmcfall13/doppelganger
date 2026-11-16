@@ -5,14 +5,14 @@ updated: 2026-11-14
 decided-by: luke
 ---
 
-# 0026 A feature's client path is read from the code, beside the server graph
+# 0028 A feature's client path is read from the code, beside the server graph
 
 ## Context
 
 The graph holds only server code ([[0010 Backend first, frontend and decode deferred]]). So a
 feature that stays in the app showed nothing: Open stats and Log out in the to-do app, and every
 button in an app built in Doppelgänger, which has no server
-([[0024 Apps are started in Doppelganger, written from templates and read back from code]]). This
+([[0026 Apps are started in Doppelganger, written from templates and read back from code]]). This
 was open question 5 in [[Graph and Feature Spec]]. The route finder already walked this code, from a
 button's handler through calls, props, context and state, to find the requests. It only kept the
 routes.

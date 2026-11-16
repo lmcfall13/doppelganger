@@ -1,0 +1,261 @@
+import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import { z } from 'zod';
+import { ApiFailure, segment, type Api } from './client';
+
+// The agent's tools, as listed in vault/Specs/Agent Tools and Storage Spec.md.
+// Each tool checks its input and makes one call to the API; the rules live in the
+// server. Results come back as JSON text, and a broken rule comes back as an error
+// with the server's message, so the agent can correct itself.
+
+const edge = z.object({ from: z.string().describe('Node ID the edge starts at'), to: z.string().describe('Node ID it ends at') });
+
+const proposedNode = z.discriminatedUnion('change', [
+  z.object({
+    change: z.literal('add'),
+    name: z.string().describe("The function's qualified name as it will be written, such as validateTitle or createSqliteStore.findTodo"),
+    file: z.string().describe('The file it will be in, relative to the app root, such as server/src/services/todoService.ts'),
+  }),
+  z.object({ change: z.literal('remove'), id: z.string().describe('The ID of an existing node in the feature') }),
+]);
+
+const proposedEdge = edge.extend({
+  kind: z.enum(['calls', 'next']).describe('calls: A calls B and B returns. next: Express hands the request from A to B'),
+  change: z.enum(['add', 'remove']),
+});
+
+/** The parts of a feature's explanation that say whether it still needs explaining. */
+interface ExplanationSummary {
+  unexplained?: string[];
+  annotations?: { status: string }[];
+}
+
+/**
+ * What the agent should do before answering, when a feature it visits is not fully
+ * explained: functions with no stage and part, or explanations whose code has changed.
+ * Null when there is nothing to do. The skill asks for the same; this says it at the moment.
+ */
+export function explainReminder(explanation: ExplanationSummary): string | null {
+  const missing = explanation.unexplained?.length ?? 0;
+  const check = (explanation.annotations ?? []).filter((annotation) => annotation.status === 'check').length;
+  if (missing === 0 && check === 0) return null;
+  const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
+  const what = [
+    missing > 0 ? `${plural(missing, 'function')} with no stage and part yet` : null,
+    check > 0 ? `${plural(check, 'explanation')} marked check because the code changed` : null,
+  ].filter(Boolean);
+  const steps = [
+    'read get_glossary and add a term only when nothing fits',
+    missing > 0 ? 'annotate each function in explanation.unexplained with one stage and one part' : null,
+    check > 0 ? 'read the code of the ones marked check and annotate them again' : null,
+    'set_title for each stage the feature uses',
+  ].filter(Boolean);
+  return `This feature is not fully explained: ${what.join(' and ')}. Explain it before you answer: ${steps.join(', then ')}.`;
+}
+
+export function createDoppelgangerServer(api: Api): McpServer {
+  const server = new McpServer({ name: 'doppelganger', version: '0.0.0' });
+
+  const result = (value: unknown) => ({ content: [{ type: 'text' as const, text: JSON.stringify(value, null, 2) }] });
+  const failure = (error: unknown) => ({
+    isError: true,
+    content: [{ type: 'text' as const, text: error instanceof ApiFailure ? `${error.status}: ${error.message}` : String(error) }],
+  });
+  const call = async (work: () => Promise<unknown>) => {
+    try {
+      return result(await work());
+    } catch (error) {
+      return failure(error);
+    }
+  };
+
+  // Read
+
+  server.registerTool(
+    'list_features',
+    {
+      description:
+        "Every feature of the app: what a person can do, keyed by the function its triggers run. Each has a description, status (current, new or stale), triggers (the buttons and keys that run it), the server routes it reaches, the database tables its code touches, and its test numbers.",
+    },
+    () => call(() => api('GET', '/api/features')),
+  );
+
+  server.registerTool(
+    'get_feature',
+    {
+      description:
+        "One feature, plus its explanation: the stage and part of each function in its subgraph, stage and part titles, selections, proposals, and `unexplained`, the functions in its subgraph that have no stage and part yet. When the feature needs explaining, `explainFirst` says what to do before answering.",
+      inputSchema: { key: z.string().describe('The feature key, from list_features') },
+    },
+    ({ key }) =>
+      call(async () => {
+        const features = await api<{ key: string }[]>('GET', '/api/features');
+        const feature = features.find((f) => f.key === key);
+        if (!feature) throw new ApiFailure(404, `No feature with the key ${key}`);
+        const explanation = await api<ExplanationSummary>('GET', `/api/features/${segment(key)}/explanation`);
+        const reminder = explainReminder(explanation);
+        return { ...(reminder ? { explainFirst: reminder } : {}), ...feature, explanation };
+      }),
+  );
+
+  server.registerTool(
+    'get_node',
+    {
+      description: 'One function in the process graph: its file, lines, role, source code, the nodes that call it or hand to it, the nodes it calls or hands to, and the features whose subgraph includes it.',
+      inputSchema: { id: z.string().describe('The node ID, such as server/src/services/todoService.ts#deleteTodo') },
+    },
+    ({ id }) => call(() => api('GET', `/api/nodes/${segment(id)}`)),
+  );
+
+  server.registerTool(
+    'list_tests',
+    { description: "The mini-app's numbered tests (T001, T002, ...), with each test's header: who exists first, the requests it sends and what it expects back." },
+    () => call(() => api('GET', '/api/tests')),
+  );
+
+  server.registerTool(
+    'run_tests',
+    {
+      description: 'Runs tests by number and returns each result: passed or failed, the failure, what came back for each step, and which functions each step ran.',
+      inputSchema: { ids: z.array(z.string()).min(1).describe('Test numbers, such as ["T001"]') },
+    },
+    ({ ids }) => call(() => api('POST', '/api/tests/run', { ids })),
+  );
+
+  server.registerTool(
+    'get_glossary',
+    { description: "The project glossary: stages, and the parts allowed under each (a part lists its stages), each with a permanent ID, a plain explanation, and what uses it." },
+    () => call(() => api('GET', '/api/glossary')),
+  );
+
+  // Write explanations
+
+  server.registerTool(
+    'set_feature',
+    {
+      description: "Sets a feature's description in plain words, and which tests belong to it.",
+      inputSchema: {
+        key: z.string(),
+        description: z.string().optional().describe('One plain sentence, such as "Delete a to-do"'),
+        tests: z.array(z.string()).optional().describe('Test numbers that check this feature'),
+      },
+    },
+    ({ key, ...patch }) => call(() => api('PATCH', `/api/features/${segment(key)}`, patch)),
+  );
+
+  server.registerTool(
+    'glossary_add',
+    {
+      description: 'Adds a term to the project glossary. Leave stages empty for a stage; give the stage IDs a part may sit under for a part. Add a term only when nothing in the glossary fits.',
+      inputSchema: {
+        name: z.string().describe('Short, plain, such as "Authorize" or "Ownership rule"'),
+        explanation: z.string().describe('One plain sentence saying what it means'),
+        stages: z.array(z.string()).optional().describe('For a part: the IDs of the stages it may sit under'),
+      },
+    },
+    (input) => call(() => api('POST', '/api/glossary', input)),
+  );
+
+  server.registerTool(
+    'glossary_update',
+    {
+      description: 'Changes a glossary term. A stage stays a stage and a part stays a part.',
+      inputSchema: { id: z.string(), name: z.string().optional(), explanation: z.string().optional(), stages: z.array(z.string()).optional() },
+    },
+    ({ id, ...patch }) => call(() => api('PATCH', `/api/glossary/${segment(id)}`, patch)),
+  );
+
+  server.registerTool(
+    'glossary_remove',
+    { description: 'Removes a glossary term that no function uses and no part sits under.', inputSchema: { id: z.string() } },
+    ({ id }) => call(() => api('DELETE', `/api/glossary/${segment(id)}`)),
+  );
+
+  server.registerTool(
+    'annotate',
+    {
+      description:
+        "Explains one function in one feature: its stage and part (glossary IDs, the part listed under that stage), whether it is key (crucial in this feature), and an optional note. Every function in a feature's subgraph needs one. The same function can be explained differently in different features.",
+      inputSchema: {
+        feature: z.string().describe('The feature key'),
+        node: z.string().describe("A node ID in the feature's subgraph, or a node a live proposal adds"),
+        stage: z.string().describe('A stage ID from the glossary'),
+        part: z.string().describe('A part ID from the glossary, listed under that stage'),
+        key: z.boolean().optional(),
+        note: z.string().optional().describe('Free text about this function in this feature'),
+      },
+    },
+    ({ feature, node, ...input }) => call(() => api('PUT', `/api/features/${segment(feature)}/annotations/${segment(node)}`, input)),
+  );
+
+  server.registerTool(
+    'set_title',
+    {
+      description: 'Sets the plain-words label a stage or part has in one feature, such as "Check the to-do is yours" for Authorize in Delete a to-do. An empty title removes it.',
+      inputSchema: { feature: z.string(), term: z.string().describe('A stage or part ID'), title: z.string() },
+    },
+    ({ feature, term, title }) => call(() => api('PUT', `/api/features/${segment(feature)}/titles/${segment(term)}`, { title })),
+  );
+
+  // Operations
+
+  server.registerTool(
+    'show_feature',
+    {
+      description:
+        "Opens a feature in the user's Workstation: the graph, feature details and tests. If one of its buttons is on screen in the app, it is outlined. Returns onScreen, how many were found; when it is 0, tell the user where in the app to find the feature, such as which screen and what has to happen first. When the feature needs explaining, `explainFirst` says what to do before answering.",
+      inputSchema: { key: z.string() },
+    },
+    ({ key }) =>
+      call(async () => {
+        const shown = await api<Record<string, unknown>>('POST', '/api/page/show-feature', { key });
+        const reminder = explainReminder(await api<ExplanationSummary>('GET', `/api/features/${segment(key)}/explanation`));
+        return reminder ? { explainFirst: reminder, ...shown } : shown;
+      }),
+  );
+
+  server.registerTool(
+    'select',
+    {
+      description:
+        'Saves a named group of nodes and edges in a feature, such as the outcome "Not found", or updates or removes one. Give feature and name to create; id to update; id and remove to delete.',
+      inputSchema: {
+        feature: z.string().optional(),
+        id: z.string().optional(),
+        name: z.string().optional(),
+        text: z.string().optional().describe('What the group is, in plain words'),
+        nodes: z.array(z.string()).optional(),
+        edges: z.array(edge).optional(),
+        remove: z.boolean().optional(),
+      },
+    },
+    ({ feature, id, remove, ...fields }) =>
+      call(async () => {
+        if (id && remove) return api('DELETE', `/api/selections/${segment(id)}`);
+        if (id) return api('PATCH', `/api/selections/${segment(id)}`, fields);
+        if (!feature || !fields.name) throw new ApiFailure(400, 'To create a selection, give feature and name');
+        return api('POST', `/api/features/${segment(feature)}/selections`, fields);
+      }),
+  );
+
+  server.registerTool(
+    'propose',
+    {
+      description:
+        "Proposes a change to a feature's graph: nodes and edges to add or remove. It is drawn over the graph for the user, with Approve and Cancel, and never changes the graph or the code by itself. An added node's ID becomes file#name. Removing a node also removes its edges. Explain the proposal in your message. After the user approves, change the code to match it.",
+      inputSchema: {
+        feature: z.string(),
+        nodes: z.array(proposedNode).optional(),
+        edges: z.array(proposedEdge).optional(),
+      },
+    },
+    ({ feature, nodes, edges }) => call(() => api('POST', `/api/features/${segment(feature)}/proposals`, { nodes, edges })),
+  );
+
+  server.registerTool(
+    'cancel_proposal',
+    { description: 'Withdraws a proposal that is open or approved.', inputSchema: { id: z.string() } },
+    ({ id }) => call(() => api('POST', `/api/proposals/${segment(id)}/cancel`)),
+  );
+
+  return server;
+}

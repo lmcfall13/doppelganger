@@ -3,10 +3,12 @@ import { appsApi, useApps, type AppInfo, type Screen } from './apps';
 import { BuildView } from './builder/BuildView';
 import { StackOverview } from './StackOverview';
 import { useGraph, type Connection } from './useGraph';
+import { subscribe } from './workstation/bus';
 import { ChatPanel } from './workstation/chat/ChatPanel';
 import { Composer } from './workstation/composer/Composer';
 import type { UnbuiltTarget } from './workstation/inspect';
 import { Icon } from './workstation/icons';
+import { clamp, Splitter, useStoredSize } from './workstation/Splitter';
 import { Workstation, type WorkstationLayout } from './workstation/Workstation';
 
 type Tab = 'start' | 'build' | 'stack' | 'workstation';
@@ -74,7 +76,10 @@ export function App() {
       .catch((e: Error) => window.alert(e.message))
       .finally(() => setOpening(null));
   };
-  const [chatOpen, setChatOpen] = useState(false);
+  // The agent panel starts open, at the width it was last dragged to.
+  const [chatOpen, setChatOpen] = useState(true);
+  const [chatWidth, setChatWidth] = useStoredSize('dg.chatWidth', 420);
+
   const [layout, setLayout] = useState<WorkstationLayout>({ app: true, graph: true, dock: true });
   const toggle = (pane: keyof WorkstationLayout) => setLayout(l => ({ ...l, [pane]: !l[pane] }));
   // The last open pane can't be closed, or the Workstation would be empty.
@@ -98,6 +103,9 @@ export function App() {
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [tab]);
+
+  // Approving a proposal sends the agent a message: show the panel, so its work is seen.
+  useEffect(() => subscribe('approved', () => setChatOpen(true)), []);
 
   return (
     <div className="app">
@@ -208,7 +216,17 @@ export function App() {
             </div>
           ) : null}
         </main>
-        {chatOpen ? <ChatPanel onClose={() => setChatOpen(false)} /> : null}
+        {chatOpen ? (
+          <>
+            <Splitter
+              orientation="vertical"
+              className="chat-splitter"
+              label="Drag to resize the agent panel"
+              onResize={(deltaX) => setChatWidth((width) => clamp(width - deltaX, CHAT_MIN, window.innerWidth - MAIN_MIN))}
+            />
+            <ChatPanel onClose={() => setChatOpen(false)} graph={graph} width={clamp(chatWidth, CHAT_MIN, window.innerWidth - MAIN_MIN)} />
+          </>
+        ) : null}
       </div>
     </div>
   );
@@ -226,6 +244,10 @@ function TabButton(props: { current: boolean; onClick: () => void; children: Rea
     </button>
   );
 }
+
+/** The agent panel's narrowest width, and the least the page beside it keeps. */
+const CHAT_MIN = 300;
+const MAIN_MIN = 640;
 
 const IS_MAC = typeof navigator !== 'undefined' && /mac|iphone|ipad/i.test(navigator.platform);
 // Cursor's keys where the browser lets a page take them; ⌥⌘J would open Chrome's console.

@@ -1,7 +1,7 @@
 ---
 type: spec
 status: active
-updated: 2026-11-13
+updated: 2026-11-14
 ---
 
 # Graph and Feature Spec
@@ -18,8 +18,8 @@ fixed in [[0008 Graph schema v0]], the feature model in
 | Layer | Holds | Built by |
 |---|---|---|
 | **Process graph** | Processes and the hand-offs between them. Nothing else | Extracted from the server's code, deterministically |
-| **Features** | What a person can do in the app: description, triggers, tests, graph mapping. Constraints later | Triggers and graph mapping read from code. Description and tests stored in `features.json` |
-| **Explanations** | Per feature, each function's stage, part, key and note, plus named selections such as outcomes | Written by the agent, using the terms in the project glossary. Where they are stored is not decided |
+| **Features** | What a person can do in the app: description, triggers, tests, graph mapping. Constraints later | Triggers and graph mapping read from code. Description and tests stored in Doppelgänger's database |
+| **Explanations** | Per feature, each function's stage, part, key and note, plus named selections such as outcomes | Written by the agent, using the terms in the project glossary, and stored in Doppelgänger's database |
 | **Data** | What tests put in and expect back, what a run returned, the tables a feature touches | Test headers in the mini-app, test runs, and the SQL in the code. Never a node |
 
 The graph never holds features, explanations or data. They point *into* the graph by node ID.
@@ -179,9 +179,9 @@ something a person does to an object in the app. It has five parts:
 
 | # | Part | Where it comes from |
 |---|---|---|
-| 1 | **Description.** One per feature, in plain words | `doppelganger_util/features.json`, written from the feature card or by the agent ([[0019 Features are stored in features.json]]) |
+| 1 | **Description.** One per feature, in plain words | Doppelgänger's database, written from the feature card or by the agent ([[0024 Doppelganger's knowledge is in a local SQLite database, seeded from features.json]]) |
 | 2 | **Triggers.** The interactions that run it | Read from the client's JSX ([[0017 Features are keyed by the function an interaction runs]]) |
-| 3 | **Tests,** by number | Numbers in `features.json`, pointing at the mini-app's tests ([[0020 The mini-app owns its tests, written as headers of data]]) |
+| 3 | **Tests,** by number | Numbers in Doppelgänger's database, pointing at the mini-app's tests ([[0020 The mini-app owns its tests, written as headers of data]]) |
 | 4 | **Graph mapping** | Computed: its routes from the client, then the reachable set below ([[0018 Routes and tables are read from the code, never stored]]) |
 | 5 | **Constraints** | Not built ([[Add constraints]]) |
 
@@ -343,11 +343,10 @@ All in `npm run dg:test`.
 | 1 | The format of a constraint, and how it links to tests ([[Add constraints]]) |
 | 2 | How a new test gets mapped to its features automatically |
 | 3 | How a feature's record follows it when its key changes (a renamed handler or label) |
-| 4 | Where the project glossary and a feature's explanation are stored ([[0023 Features are explained by stage and part, with a project glossary]]) |
-| 5 | ~~Whether client-side code (state, navigation) should appear in a feature's subgraph~~ Proposed: yes, as a per-feature client path, not in `graph.json` ([[0026 A feature's client path is read from the code, beside the server graph]]) |
+| 4 | ~~Whether client-side code (state, navigation) should appear in a feature's subgraph, for features like Open stats that never reach the server~~ Proposed: yes, as a per-feature client path, not in `graph.json` ([[0028 A feature's client path is read from the code, beside the server graph]]) |
 
 Settled since the first version: who owns the description (one per feature, edited by a person or
-written by the agent, [[0019 Features are stored in features.json]]), the path format (replaced by
+written by the agent), where features, the glossary and explanations are stored ([[0024 Doppelganger's knowledge is in a local SQLite database, seeded from features.json]]), the path format (replaced by
 recorded runs, [[0021 Test steps record which functions ran, and Replay shows only those]]), and
 how features are grouped (by the function they run,
 [[0017 Features are keyed by the function an interaction runs]]), and whether tables say read or

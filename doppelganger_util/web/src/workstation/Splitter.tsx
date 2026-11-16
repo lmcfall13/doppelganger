@@ -2,46 +2,56 @@ import { useCallback, useState, type KeyboardEvent, type PointerEvent } from 're
 
 interface Props {
   label: string;
-  /** Called with how far the pointer moved down, in pixels, since the last call. */
-  onResize: (deltaY: number) => void;
+  /**
+   * Called with how far the pointer moved since the last call, in pixels: down for a
+   * horizontal bar, right for a vertical one.
+   */
+  onResize: (delta: number) => void;
+  /** A horizontal bar (the default) drags up and down; a vertical one drags left and right. */
+  orientation?: 'horizontal' | 'vertical';
   className?: string;
 }
 
-/** A bar between two panels that drags up and down to change their sizes. */
-export function Splitter({ label, onResize, className }: Props) {
-  const [lastY, setLastY] = useState<number | null>(null);
+/** A bar between two panels that drags to change their sizes. */
+export function Splitter({ label, onResize, orientation = 'horizontal', className }: Props) {
+  const [last, setLast] = useState<number | null>(null);
+  const vertical = orientation === 'vertical';
+  const at = (event: PointerEvent<HTMLDivElement>) => (vertical ? event.clientX : event.clientY);
 
   const end = useCallback((event: PointerEvent<HTMLDivElement>) => {
-    setLastY(null);
+    setLast(null);
     event.currentTarget.releasePointerCapture?.(event.pointerId);
-    document.body.classList.remove('ws-resizing');
+    document.body.classList.remove('ws-resizing', 'ws-resizing-x');
   }, []);
 
   return (
     <div
       role="separator"
-      aria-orientation="horizontal"
+      aria-orientation={orientation}
       aria-label={label}
       title={label}
       tabIndex={0}
-      className={`ws-splitter${lastY !== null ? ' ws-dragging' : ''}${className ? ` ${className}` : ''}`}
+      className={`ws-splitter${vertical ? ' ws-splitter-x' : ''}${last !== null ? ' ws-dragging' : ''}${className ? ` ${className}` : ''}`}
       onPointerDown={(event) => {
         event.preventDefault();
         event.currentTarget.setPointerCapture(event.pointerId);
         // The app's frame would swallow the pointer while dragging over it.
         document.body.classList.add('ws-resizing');
-        setLastY(event.clientY);
+        if (vertical) document.body.classList.add('ws-resizing-x');
+        setLast(at(event));
       }}
       onPointerMove={(event) => {
-        if (lastY === null) return;
-        onResize(event.clientY - lastY);
-        setLastY(event.clientY);
+        if (last === null) return;
+        onResize(at(event) - last);
+        setLast(at(event));
       }}
       onPointerUp={end}
       onPointerCancel={end}
       onKeyDown={(event: KeyboardEvent<HTMLDivElement>) => {
-        if (event.key === 'ArrowUp') onResize(-16);
-        else if (event.key === 'ArrowDown') onResize(16);
+        const back = vertical ? 'ArrowLeft' : 'ArrowUp';
+        const forward = vertical ? 'ArrowRight' : 'ArrowDown';
+        if (event.key === back) onResize(-16);
+        else if (event.key === forward) onResize(16);
         else return;
         event.preventDefault();
       }}

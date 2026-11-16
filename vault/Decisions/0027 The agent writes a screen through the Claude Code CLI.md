@@ -5,12 +5,12 @@ updated: 2026-11-15
 decided-by: luke
 ---
 
-# 0025 The agent writes a screen through the Claude Code CLI
+# 0027 The agent writes a screen through the Claude Code CLI
 
 ## Context
 
 Templates can only write blank screens and buttons
-([[0024 Apps are started in Doppelganger, written from templates and read back from code]]).
+([[0026 Apps are started in Doppelganger, written from templates and read back from code]]).
 Prototype mode needs an agent to write what a screen actually shows. The team has no API key in the
 repo, and each person already has a coding-agent CLI signed in to their own account.
 
@@ -32,7 +32,7 @@ repo, and each person already has a coding-agent CLI signed in to their own acco
   profile, the agent built it as a view swapped in with state inside the invite screen, because it
   was only allowed one file, so the map never showed it. Doppelgänger then:
   - adds each new screen file to the screen list itself, and has its description written
-    ([[0028 A screen's description is its purpose, and a person's edit is the truth]]),
+    ([[0030 A screen's description is its purpose, and a person's edit is the truth]]),
   - puts back any other file the agent changed or added,
   - reports plainly if the screen lost a link, lost the line new links go above, or no longer
     typechecks,
@@ -62,8 +62,10 @@ repo, and each person already has a coding-agent CLI signed in to their own acco
   When the login has no credit, the panel says so and says to run `/login`.
 - A run takes tens of seconds and holds the request open (the timeout is 240 seconds). The first
   real run took 13 seconds.
-- Revisit when the agent connects through the MCP ([[Connect the agent through an MCP and a skill]]):
-  the agent's operations may replace this one-screen call.
+- There are now two agents. The agent panel runs Claude Code through the Agent SDK, with the skill
+  and the MCP server ([[0025 The agent runs through the Claude Agent SDK, with an MCP server over the API]]). This one is the Build tab's screen writer, a separate `claude -p` call.
+  Open: whether the screen writer should run through the same SDK backend, or become one of the
+  panel's operations.
 
 ---
 

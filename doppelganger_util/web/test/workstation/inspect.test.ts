@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Interaction } from '@doppelganger/extractor/schema';
-import { matchObjects, plainEvent, unbuiltTarget, type ChainLink } from '../../src/workstation/inspect';
+import { matchObjects, plainEvent, triggers, unbuiltTarget, type ChainLink } from '../../src/workstation/inspect';
 
 // The interactions the real app's code has, and chains read from the real app in a browser.
 const at = (file: string, component: string, element: string, name: string, event: string, nameFrom: Interaction['nameFrom'], data: string[] = []): Interaction => ({
@@ -130,5 +130,22 @@ describe('a button named by the text inside it, as built apps write them', () =>
     expect(matchObjects(pressed('Share', []), home)).toEqual([]);
     expect(unbuiltTarget(pressed('Share', []))).toEqual({ screen: 'Home', text: 'Share', element: 'Pressable' });
     expect(unbuiltTarget([link('Text', [], null, 'Home'), link('HomeScreen')])).toBeNull();
+  });
+});
+
+describe('finding a feature in the app (Inspect in reverse)', () => {
+  const [del, toggle, add, field] = interactions;
+
+  it("matches a feature's own trigger and not its neighbour in the same row", () => {
+    expect(triggers(deleteButton, interactions, [del])).toBe(true);
+    expect(triggers(toggleRow, interactions, [del])).toBe(false);
+    expect(triggers(toggleRow, interactions, [toggle])).toBe(true);
+    expect(triggers(deleteButton, interactions, [toggle])).toBe(false);
+  });
+
+  it('matches every trigger of a feature, such as the Add button and Enter in the field', () => {
+    expect(triggers(addButton, interactions, [add, field])).toBe(true);
+    expect(triggers(titleField, interactions, [add, field])).toBe(true);
+    expect(triggers(addButton, interactions, [])).toBe(false);
   });
 });

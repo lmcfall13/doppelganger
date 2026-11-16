@@ -5,7 +5,7 @@ updated: 2026-11-15
 decided-by: luke
 ---
 
-# 0028 A screen's description is its purpose, and a person's edit is the truth
+# 0030 A screen's description is its purpose, and a person's edit is the truth
 
 ## Context
 
@@ -17,9 +17,9 @@ generated, and a person's edit should be marked as truth.
 ## Decision
 
 - **Every screen of a built app has a description: what a person uses it for.** It is kept in the
-  app's `.doppelganger/screens.json`, keyed by route name, beside the logic drafts. This follows
-  [[0019 Features are stored in features.json]]: Doppelgänger stores only what the code cannot
-  say. Every screen list the server sends carries it (`ScreenInfo` in
+  app's `.doppelganger/screens.json`, keyed by route name, beside the logic drafts. Doppelgänger
+  stores only what the code cannot say. Not yet in the app's SQLite store, which
+  [[0024 Doppelganger's knowledge is in a local SQLite database, seeded from features.json]] made the home for that knowledge: moving it there is open. Every screen list the server sends carries it (`ScreenInfo` in
   `doppelganger_util/server/src/builtApps.ts`).
 - **A description records where it came from.**
   - `generated`: the agent wrote it when the screen was made, as a best guess.
@@ -32,7 +32,7 @@ generated, and a person's edit should be marked as truth.
   the inspector asks to confirm first. A description someone saves while the agent is still
   writing wins.
 - **The agent works to it.** When the agent writes a screen
-  ([[0025 The agent writes a screen through the Claude Code CLI]]), a person's description is given
+  ([[0027 The agent writes a screen through the Claude Code CLI]]), a person's description is given
   as the requirement it must not work against. A generated one is given as a best guess.
 - **The name is editable too.** Renaming changes the title in `src/screens/index.ts` and, while it
   still reads the old title, the screen's heading. The route name stays, so links and the

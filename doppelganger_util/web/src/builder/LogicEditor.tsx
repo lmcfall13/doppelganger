@@ -290,7 +290,7 @@ function LogicNodeView({ id, data, selected }: NodeProps<LogicFlowNode>) {
   );
 }
 
-/** What Build did, and the screen read back from its code: each button's client path (0026). */
+/** What Build did, and the screen read back from its code: each button's client path (0028). */
 function BuildReport({ result, app, screen }: { result: BuildResult; app: AppInfo; screen: Screen }) {
   const [features, setFeatures] = useState<FeatureView[] | null>(null);
   useEffect(() => {

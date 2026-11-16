@@ -67,7 +67,7 @@ export interface RouteProblem extends Unresolved {
 
 // A feature's client path: the code a person's action runs in the app itself, read
 // from the code by the route finder as it walks to the requests. Never stored.
-// What each kind means: vault/Decisions/0026.
+// What each kind means: vault/Decisions/0028.
 
 /**
  * event: the interaction itself, where the path starts. function: a function it runs.
@@ -143,6 +143,122 @@ export interface FeatureView extends Feature {
   /** The code its triggers run in the app, merged. Computed each time, never stored. Empty when stale. */
   client: ClientPath;
 }
+
+// Explanations and operations, kept in Doppelganger's database
+// (vault/Decisions/0023 and vault/Specs/Agent Tools and Storage Spec.md).
+// They point into the graph by node ID and never change it.
+
+/** A glossary term's permanent ID, such as `t4`. */
+export type TermId = string;
+
+/** One term in the project glossary. A stage has no `stages`; a part lists the stages it may sit under. */
+export interface GlossaryTerm {
+  id: TermId;
+  name: string;
+  explanation: string;
+  stages: TermId[];
+}
+
+/** ok: as written. check: the function's code changed since. stale: gone from the code or from this feature. */
+export type AnnotationStatus = 'ok' | 'check' | 'stale';
+
+/** One function as it appears in one feature. */
+export interface Annotation {
+  node: string;
+  stage: TermId;
+  part: TermId;
+  /** Crucial in this feature, shown with ★. */
+  key: boolean;
+  note: string;
+  status: AnnotationStatus;
+}
+
+/** An edge between two nodes. Its kind (`calls` or `next`) is read from the graph. */
+export interface EdgeRef {
+  from: string;
+  to: string;
+}
+
+/** A named group of nodes and edges, such as the outcome "Not found". check: one of its nodes is gone. */
+export interface Selection {
+  id: string;
+  name: string;
+  text: string;
+  nodes: string[];
+  edges: EdgeRef[];
+  status: 'ok' | 'check';
+}
+
+export type ProposalStatus = 'open' | 'approved' | 'done' | 'cancelled';
+
+/**
+ * A node a proposal adds or removes. An added node's ID is the one it will have once
+ * written, `file#name`, so it is a ghost until the code has it. A removed node stays in
+ * the graph, marked, until the code no longer has it.
+ */
+export interface ProposedNode {
+  id: string;
+  name: string;
+  file: string;
+  change: 'add' | 'remove';
+}
+
+export interface ProposedEdge extends EdgeRef {
+  kind: 'calls' | 'next';
+  change: 'add' | 'remove';
+}
+
+/** Drawn over the graph. It never changes the graph: only the code changing does. */
+export interface Proposal {
+  id: string;
+  feature: FeatureKey;
+  status: ProposalStatus;
+  nodes: ProposedNode[];
+  edges: ProposedEdge[];
+}
+
+/** Everything explained about one feature. */
+export interface FeatureExplanation {
+  key: FeatureKey;
+  stageTitles: Record<TermId, string>;
+  partTitles: Record<TermId, string>;
+  annotations: Annotation[];
+  selections: Selection[];
+  proposals: Proposal[];
+}
+
+/** Everything in the explanation layer, as sent to the page. Features with nothing explained are left out. */
+export interface Explanations {
+  glossary: GlossaryTerm[];
+  features: Record<FeatureKey, FeatureExplanation>;
+}
+
+// The agent panel's chat. The conversation is Claude Code's own session; the server
+// passes it to the page in these shapes and keeps no copy.
+
+/** Part of a message: text the agent or the user wrote, or a tool the agent used. */
+export type ChatPart = { kind: 'text'; text: string } | { kind: 'tool'; name: string; summary: string };
+
+export interface ChatTurn {
+  role: 'user' | 'assistant';
+  parts: ChatPart[];
+}
+
+/** A past conversation, newest first in a list. */
+export interface ChatSession {
+  id: string;
+  title: string;
+  /** Milliseconds since the epoch. */
+  updated: number;
+}
+
+/** What the server streams to the page while the agent works, as `chat` events. */
+export type ChatEvent =
+  | { type: 'start'; session: string | null; text: string }
+  | { type: 'session'; session: string }
+  | { type: 'delta'; session: string; text: string }
+  | { type: 'part'; session: string; part: ChatPart }
+  | { type: 'done'; session: string | null; error?: string };
 
 // Tests belong to the mini-app. These describe what Doppelganger reads from them.
 // Each test's header states its data, read from the code as plain values.
@@ -226,7 +342,7 @@ export interface DatabaseDump {
 
 // Logic drafts: what a person draws on a screen's logic graph (level 2) before it is
 // built into code. Kept in the app's .doppelganger/drafts/<Screen>.json. After a build
-// the code is the truth, and the screen's client paths are read back from it (0026, 0027).
+// the code is the truth, and the screen's client paths are read back from it (0028, 0029).
 
 /**
  * button: an element on the screen that starts a flow. setState: change a value the screen keeps.

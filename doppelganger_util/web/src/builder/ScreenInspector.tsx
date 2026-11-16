@@ -6,7 +6,7 @@ import type { AppInfo, Screen, ScreenMap } from '../apps';
 // and how it joins the rest of the app. The structure is read from the code (the screen
 // map and the features in its file). The name and the description can be edited here.
 // A description someone writes is the truth about what the screen is for; a generated
-// one is a guess until someone edits it (decision 0028).
+// one is a guess until someone edits it (decision 0030).
 
 export interface InspectorActions {
   rename: (name: string, title: string) => Promise<unknown>;
