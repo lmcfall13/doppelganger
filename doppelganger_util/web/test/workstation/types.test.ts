@@ -63,7 +63,12 @@ describe('the card under the phone', () => {
 
   it("shows a feature that doesn't reach the server with no routes or tables", () => {
     const facts = featureFacts(feature({ description: 'Open stats', routes: [], tables: [], tests: ['T008', 'T009'] }));
-    expect(facts).toMatchObject({ routes: [], tables: [], tests: 2 });
+    expect(facts).toMatchObject({ routes: [], tables: [], tests: 2, noServer: "Doesn't reach the server" });
+  });
+
+  it("says the requests couldn't be read when some were unresolved", () => {
+    const unresolved = [{ line: 3, code: 'fetch(url)', why: 'dynamic path' }] as unknown as FeatureView['unresolved'];
+    expect(featureFacts(feature({ unresolved })).noServer).toBe("Its requests couldn't be read");
   });
 });
 

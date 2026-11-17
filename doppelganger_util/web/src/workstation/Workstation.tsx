@@ -219,7 +219,9 @@ function WorkstationView({ graph, layout }: WorkstationProps) {
     : !feature
       ? 'Inspect something in the app to see the code it runs.'
       : shown.nodes.length === 0
-        ? "This feature doesn't reach the server."
+        ? feature.unresolved.length
+          ? "Its requests couldn't be read."
+          : "This feature doesn't reach the server."
         : null;
 
   const startReplay = useCallback(

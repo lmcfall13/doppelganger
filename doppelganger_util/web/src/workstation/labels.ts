@@ -19,6 +19,11 @@ export function featureLabel(feature: FeatureView): string {
   return feature.description || feature.triggers[0]?.name || feature.key;
 }
 
+/** Why a feature has no server code: it doesn't reach the server, or its requests couldn't be read. */
+export function noServerReason(feature: FeatureView): string {
+  return feature.unresolved.length ? "Its requests couldn't be read" : "Doesn't reach the server";
+}
+
 export interface FeatureFacts {
   title: string;
   described: boolean;
@@ -28,6 +33,8 @@ export interface FeatureFacts {
   routes: string[];
   tables: string[];
   tests: number;
+  /** What to say when there is no server code. */
+  noServer: string;
   /** Only what applies: not saved yet, gone from the code, requests that couldn't be read. */
   notes: string[];
 }
@@ -49,6 +56,7 @@ export function featureFacts(feature: FeatureView): FeatureFacts {
     routes: feature.routes,
     tables: feature.tables,
     tests: feature.tests.length,
+    noServer: noServerReason(feature),
     notes,
   };
 }

@@ -86,7 +86,7 @@ export function FeatureCard({ feature, onClose, onSaveDescription, children }: P
           <Icon.close />
         </button>
       </header>
-      {!facts.routes.length && !facts.tables.length && <p className="ws-feature-empty">Doesn't reach the server</p>}
+      {!facts.routes.length && !facts.tables.length && <p className="ws-feature-empty">{facts.noServer}</p>}
       {facts.tests > 0 ? (
         <dl className="ws-facts">
           <dt>Tests</dt>
