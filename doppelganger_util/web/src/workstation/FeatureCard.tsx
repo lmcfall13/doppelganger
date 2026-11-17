@@ -91,9 +91,9 @@ export function FeatureCard({ feature, onClose, onSaveDescription, children }: P
           <dt>Tests</dt>
           <dd>{`${facts.tests} ${facts.tests === 1 ? 'test' : 'tests'}`}</dd>
         </dl>
-      ) : !facts.routes.length && !facts.tables.length ? (
-        <p className="ws-feature-empty">No server code or tests yet.</p>
-      ) : null}
+      ) : (
+        <p className="ws-feature-empty">No tests yet</p>
+      )}
       <details className="ws-feature-details">
         <summary>Details</summary>
         <dl className="ws-facts">
