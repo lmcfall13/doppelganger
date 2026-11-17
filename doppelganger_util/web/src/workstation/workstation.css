@@ -2142,14 +2142,6 @@ to {
   text-align: center;
   pointer-events: none;
 }
-.ws-root .ws-graph-message p {
-  margin: 0;
-}
-.ws-root .ws-graph-message .ws-graph-hint {
-  margin-top: 6px;
-  font-size: 12px;
-  opacity: 0.8;
-}
 
 /* Live preview header: a title and two buttons on one row */
 .ws-root .ws-pane-bar {
