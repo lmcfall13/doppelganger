@@ -1,15 +1,17 @@
-import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { Graph, GraphNode, InteractionRoutes } from '@doppelganger/extractor/schema';
 import { createApi } from '../src/api';
-import { createFeatureStore } from '../src/featureStore';
 import { buildFeatureView, createFeatureService } from '../src/featureView';
 import { createGraphService } from '../src/graphService';
 import { createHttpServer } from '../src/http';
 import { TestRunBusy, UnknownTests } from '../src/miniAppTests';
+import { nextId, openDatabase, schemaVersion } from '../src/store/db';
+import { createSqliteFeatureStore, seedFeatures } from '../src/store/features';
+import { MIGRATIONS } from '../src/store/schema';
 
 const cleanup: (() => void)[] = [];
 afterEach(() => {
@@ -17,6 +19,7 @@ afterEach(() => {
 });
 
 const tempFile = () => path.join(mkdtempSync(path.join(tmpdir(), 'dg-features-')), 'features.json');
+const memoryStore = () => createSqliteFeatureStore(openDatabase(':memory:'));
 
 const interaction = (key: string, routes: string[] = [], handler: string | null = null): InteractionRoutes => ({
   handler,
@@ -33,30 +36,61 @@ const interaction = (key: string, routes: string[] = [], handler: string | null 
   data: [],
 });
 
+describe('the database', () => {
+  it('brings a new database to the latest schema version, and opens an existing one without change', () => {
+    const file = path.join(mkdtempSync(path.join(tmpdir(), 'dg-db-')), 'store.sqlite');
+    const db = openDatabase(file);
+    expect(schemaVersion(db)).toBe(MIGRATIONS.length);
+    createSqliteFeatureStore(db).update('a', { description: 'A' });
+    db.close();
+    const again = openDatabase(file);
+    expect(schemaVersion(again)).toBe(MIGRATIONS.length);
+    expect(createSqliteFeatureStore(again).read().features.a.description).toBe('A');
+    again.close();
+  });
+
+  it('hands out IDs that are never reused', () => {
+    const db = openDatabase(':memory:');
+    expect([nextId(db, 't'), nextId(db, 't'), nextId(db, 'p'), nextId(db, 't')]).toEqual(['t1', 't2', 'p1', 't3']);
+  });
+});
+
 describe('the feature store', () => {
-  it('creates a record with defaults and writes sorted, stable text', () => {
-    const file = tempFile();
-    const store = createFeatureStore(file);
+  it('creates a record with defaults', () => {
+    const store = memoryStore();
     expect(store.read()).toEqual({ features: {} });
-
     store.update('b', { description: 'B' });
-    store.update('a', { tests: ['T001'], layout: { z: { x: 1, y: 2 }, y: { x: 3, y: 4 } } });
+    store.update('a', { tests: ['T001'], layout: { z: { x: 1, y: 2 } } });
+    expect(store.read().features).toEqual({
+      a: { description: '', tests: ['T001'], layout: { z: { x: 1, y: 2 } } },
+      b: { description: 'B', tests: [], layout: {} },
+    });
+  });
 
-    expect(readFileSync(file, 'utf8')).toBe(`${JSON.stringify(
-      {
-        features: {
-          a: { description: '', tests: ['T001'], layout: { y: { x: 3, y: 4 }, z: { x: 1, y: 2 } } },
-          b: { description: 'B', tests: [], layout: {} },
-        },
-      },
-      null,
-      2,
-    )}\n`);
-    expect(existsSync(`${file}.tmp`)).toBe(false);
+  it('fills an empty database from the seed once, and never writes the seed', () => {
+    const seed = tempFile();
+    writeFileSync(seed, JSON.stringify({ features: { a: { description: 'A', tests: ['T001'], layout: {} } } }));
+    const before = statSync(seed).mtimeMs;
+    const db = openDatabase(':memory:');
+    expect(seedFeatures(db, seed)).toBe(1);
+    const store = createSqliteFeatureStore(db);
+    expect(store.read().features.a).toEqual({ description: 'A', tests: ['T001'], layout: {} });
+
+    store.update('a', { description: 'Changed' });
+    expect(seedFeatures(db, seed)).toBe(0);
+    expect(store.read().features.a.description).toBe('Changed');
+    expect(JSON.parse(readFileSync(seed, 'utf8')).features.a.description).toBe('A');
+    expect(statSync(seed).mtimeMs).toBe(before);
+  });
+
+  it('starts empty when there is no seed', () => {
+    const db = openDatabase(':memory:');
+    expect(seedFeatures(db, path.join(tmpdir(), 'no-such-features.json'))).toBe(0);
+    expect(createSqliteFeatureStore(db).read()).toEqual({ features: {} });
   });
 
   it('leaves other records and other fields alone', () => {
-    const store = createFeatureStore(tempFile());
+    const store = memoryStore();
     store.update('a', { description: 'A', tests: ['T001'] });
     store.update('b', { description: 'B' });
     store.update('a', { layout: { n: { x: 1, y: 2 } } });
@@ -120,14 +154,16 @@ describe('the feature view', () => {
     expect(view[1].tables).toEqual([]);
   });
 
-  it('computes routes from the source, and never reads or writes them in the file', () => {
-    const file = tempFile();
-    writeFileSync(file, JSON.stringify({ features: { a: { description: 'A', routes: ['GET /old'], tests: [], layout: {} } } }));
-    const store = createFeatureStore(file);
+  it('computes routes from the source, and never stores them, even from an old seed', () => {
+    const seed = tempFile();
+    writeFileSync(seed, JSON.stringify({ features: { a: { description: 'A', routes: ['GET /old'], tests: [], layout: {} } } }));
+    const db = openDatabase(':memory:');
+    seedFeatures(db, seed);
+    const store = createSqliteFeatureStore(db);
     const service = createFeatureService({ interactions: () => [interaction('a', ['GET /new'])], store });
     expect(service.view()[0].routes).toEqual(['GET /new']);
     service.update('a', { description: 'Changed' });
-    expect(readFileSync(file, 'utf8')).not.toContain('routes');
+    expect(JSON.stringify(store.read())).not.toContain('routes');
   });
 
   it('gives a stale feature no routes', () => {
@@ -136,7 +172,7 @@ describe('the feature view', () => {
   });
 
   it('tells subscribers only when the view changes', () => {
-    const service = createFeatureService({ interactions: () => [interaction('a')], store: createFeatureStore(tempFile()) });
+    const service = createFeatureService({ interactions: () => [interaction('a')], store: memoryStore() });
     const seen: string[] = [];
     cleanup.push(service.subscribe((json) => seen.push(json)));
 
@@ -153,7 +189,7 @@ describe('the feature view', () => {
         if (broken) throw new Error('mid-edit');
         return [interaction('a')];
       },
-      store: createFeatureStore(tempFile()),
+      store: memoryStore(),
       log: () => {},
     });
     broken = true;
@@ -165,8 +201,8 @@ describe('the feature view', () => {
 describe('the API', () => {
   async function start() {
     const file = tempFile();
-    writeFileSync(file, '{"features":{}}');
-    const features = createFeatureService({ interactions: () => [interaction('m/A.tsx#A/Button[Go]/onPress', ['GET /todos'])], store: createFeatureStore(file) });
+    const store = memoryStore();
+    const features = createFeatureService({ interactions: () => [interaction('m/A.tsx#A/Button[Go]/onPress', ['GET /todos'])], store });
     const outFile = path.join(path.dirname(file), 'graph.json');
     const service = createGraphService({ build: () => '{}\n', outFile, log: () => {} });
     const tests = {
@@ -184,21 +220,21 @@ describe('the API', () => {
     };
     const database = () => ({ file: 'x', missing: true, tables: [] });
     const handle = createApi({ features, tests, database, pagePorts: [4001] });
-    const server = createHttpServer(service, path.dirname(file), { handle, features });
+    const server = createHttpServer(service, path.dirname(file), { handle, streams: [{ event: 'features', current: features.current, subscribe: features.subscribe }] });
     await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
     cleanup.push(() => {
       server.closeAllConnections();
       server.close();
     });
     const port = (server.address() as AddressInfo).port;
-    return { base: `http://127.0.0.1:${port}`, port, file };
+    return { base: `http://127.0.0.1:${port}`, port, store };
   }
 
   const key = encodeURIComponent('m/A.tsx#A/Button[Go]/onPress');
   const json = { 'content-type': 'application/json' };
 
   it('lists features and saves a change', async () => {
-    const { base, file } = await start();
+    const { base, store } = await start();
     const before = await (await fetch(`${base}/api/features`)).json();
     expect(before[0].status).toBe('new');
 
@@ -209,7 +245,7 @@ describe('the API', () => {
     });
     expect(res.status).toBe(200);
     expect(await res.json()).toMatchObject({ status: 'current', description: 'Go', routes: ['GET /todos'], tests: ['T001'] });
-    expect(JSON.parse(readFileSync(file, 'utf8')).features['m/A.tsx#A/Button[Go]/onPress'].description).toBe('Go');
+    expect(store.read().features['m/A.tsx#A/Button[Go]/onPress'].description).toBe('Go');
   });
 
   it.each([

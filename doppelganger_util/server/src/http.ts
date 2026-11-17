@@ -16,15 +16,34 @@ const TYPES: Record<string, string> = {
 };
 
 // GET /graph.json  the current graph
-// GET /events      server-sent events: `graph` with the full graph on connect and on every change
+// GET /events      server-sent events: `graph` with the full graph on connect and on every
+//                  change, then each of `extras.streams` the same way, plus one-off messages
 // GET /            the built page (doppelganger_util/web/dist/index.html)
 // GET /__dg/*      the page's files
 // anything else    `extras.fallback` (the real app), or 404
+
+/** A named piece of state the page keeps in step with, such as `features` or `explanations`. */
+export interface EventStream {
+  event: string;
+  /** The whole state as text, sent on connect. */
+  current(): string;
+  /** Called with the whole new state whenever it changes. */
+  subscribe(listener: (text: string) => void): () => void;
+}
+
+/** One-off events, such as `chat` and `command`. Sent to the pages connected now and never replayed. */
+export interface MessageSource {
+  subscribe(listener: (event: string, text: string) => void): () => void;
+  /** Told how many pages are connected, whenever that changes. */
+  connected?(count: number): void;
+}
+
 export interface HttpExtras {
   /** Handles a request and returns true, or returns false to leave it alone. */
   handle?: (req: IncomingMessage, res: ServerResponse, pathname: string) => boolean;
-  /** Text sent as a `features` event on connect and on every change. */
-  features?: { current(): string; subscribe(listener: (json: string) => void): () => void };
+  /** Sent in this order after the graph, on connect and on every change. */
+  streams?: EventStream[];
+  messages?: MessageSource;
   /** Takes every request nothing else claimed. */
   fallback?: (req: IncomingMessage, res: ServerResponse, pathname: string) => boolean;
   /** Takes websocket upgrades. Without it they are refused. */
@@ -36,8 +55,13 @@ export function createHttpServer(service: GraphService, webDir: string, extras: 
   service.subscribe((json) => {
     for (const client of clients) sendGraph(client, json);
   });
-  extras.features?.subscribe((json) => {
-    for (const client of clients) sendEvent(client, 'features', json);
+  for (const stream of extras.streams ?? []) {
+    stream.subscribe((text) => {
+      for (const client of clients) sendEvent(client, stream.event, text);
+    });
+  }
+  extras.messages?.subscribe((event, text) => {
+    for (const client of clients) sendEvent(client, event, text);
   });
 
   const server = createServer((req, res) => {
@@ -58,9 +82,13 @@ export function createHttpServer(service: GraphService, webDir: string, extras: 
         connection: 'keep-alive',
       });
       sendGraph(res, service.current());
-      if (extras.features) sendEvent(res, 'features', extras.features.current());
+      for (const stream of extras.streams ?? []) sendEvent(res, stream.event, stream.current());
       clients.add(res);
-      req.on('close', () => clients.delete(res));
+      extras.messages?.connected?.(clients.size);
+      req.on('close', () => {
+        clients.delete(res);
+        extras.messages?.connected?.(clients.size);
+      });
       return;
     }
 

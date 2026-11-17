@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import type { FeatureView } from '@doppelganger/extractor/schema';
 import { Icon } from './icons';
 import { featureFacts } from './labels';
@@ -8,10 +8,12 @@ interface Props {
   onClose: () => void;
   /** Saves a new description. Resolves true once it is saved. */
   onSaveDescription: (text: string) => Promise<boolean>;
+  /** More about the feature, such as how much of it is explained. */
+  children?: ReactNode;
 }
 
 /** The open feature, under the phone: what it is, its key, and what it reaches. */
-export function FeatureCard({ feature, onClose, onSaveDescription }: Props) {
+export function FeatureCard({ feature, onClose, onSaveDescription, children }: Props) {
   const facts = featureFacts(feature);
   const [copied, setCopied] = useState(false);
   const [draft, setDraft] = useState<string | null>(null);
@@ -126,6 +128,7 @@ export function FeatureCard({ feature, onClose, onSaveDescription }: Props) {
           )}
         </dl>
       </details>
+      {children}
       {facts.notes.map((note) => (
         <p key={note} className="ws-feature-note">
           {note}

@@ -1,48 +1,41 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { DatabaseDump, Feature } from '@doppelganger/extractor/schema';
+import { ApiError, isLocalHost, isObject, LOCAL_NAMES, match, readJson, safeUrl, send, stringList, type RouteContext, type Routes } from './api/common';
+import { knowledgeRoutes } from './api/knowledge';
 import type { FeatureService } from './featureView';
+import { KnowledgeError, type KnowledgeService } from './knowledge/service';
 import { TestRunBusy, UnknownTests, type TestRunner } from './miniAppTests';
 
-// The one surface for reading and changing Doppelganger's data. The page uses it
-// now, and the agent's tools will wrap it later.
+export { isLocalHost } from './api/common';
+
+// The one surface for reading and changing Doppelganger's data. The page and the
+// agent's MCP tools both use it, so they always change the same records.
 //
 // GET   /api/features        every feature, merged with what the source says today
 // PATCH /api/features/:key   change a feature's description, tests or layout
 // GET   /api/tests           the mini-app's numbered tests
 // POST  /api/tests/run       run some by number; the results are returned, not stored
 // GET   /api/database        the mini-app's database, read-only
+// The explanation layer's routes are listed in api/knowledge.ts.
 
 export interface ApiOptions {
   features: FeatureService;
   tests: TestRunner;
   database: () => DatabaseDump;
+  knowledge?: KnowledgeService;
+  /** More groups of routes, tried in order after these. */
+  routes?: Routes[];
   /** Ports the page may be served from, besides this server's own. */
   pagePorts?: number[];
 }
 
-const MAX_BODY = 1024 * 1024;
-const LOCAL_NAMES = new Set(['localhost', '127.0.0.1']);
-
-// Any web page can send requests to localhost. A page that rebinds its own
-// domain to this machine arrives with a Host other than these names.
-export function isLocalHost(req: IncomingMessage): boolean {
-  return LOCAL_NAMES.has((req.headers.host ?? '').replace(/:\d+$/, ''));
-}
-
-class ApiError extends Error {
-  constructor(
-    readonly status: number,
-    message: string,
-  ) {
-    super(message);
-  }
-}
-
 export function createApi(options: ApiOptions) {
+  const groups: Routes[] = [coreRoutes, ...(options.knowledge ? [knowledgeRoutes(options.knowledge)] : []), ...(options.routes ?? [])];
+
   return function handle(req: IncomingMessage, res: ServerResponse, pathname: string): boolean {
     if (pathname !== '/api' && !pathname.startsWith('/api/')) return false;
     void respond(req, res, pathname).catch((error: unknown) => {
-      const status = error instanceof ApiError ? error.status : 500;
+      const status = error instanceof ApiError || error instanceof KnowledgeError ? error.status : 500;
       if (status === 500) console.error(error);
       send(res, status, { error: error instanceof Error ? error.message : String(error) });
     });
@@ -50,31 +43,45 @@ export function createApi(options: ApiOptions) {
   };
 
   async function respond(req: IncomingMessage, res: ServerResponse, pathname: string) {
-    checkHost(req);
+    if (!isLocalHost(req)) throw new ApiError(403, 'This server only answers to localhost');
     const method = req.method ?? 'GET';
+    const context: RouteContext = {
+      req,
+      res,
+      method,
+      pathname,
+      checkOrigin: () => checkOrigin(req),
+      checkWrite: () => {
+        checkOrigin(req);
+        if (!/^application\/json\b/.test(req.headers['content-type'] ?? '')) throw new ApiError(415, 'Send application/json');
+      },
+    };
+    for (const group of groups) if (await group(context)) return;
+    throw new ApiError(404, `Nothing at ${method} ${pathname}`);
+  }
 
+  async function coreRoutes({ req, res, method, pathname, checkWrite }: RouteContext): Promise<boolean> {
     if (pathname === '/api/features' && method === 'GET') {
       send(res, 200, options.features.view());
-      return;
+      return true;
     }
 
-    const featureMatch = /^\/api\/features\/([^/]+)$/.exec(pathname);
-    if (featureMatch && method === 'PATCH') {
-      checkWrite(req);
-      const key = decodeKey(featureMatch[1]);
-      if (!options.features.has(key)) throw new ApiError(404, `No feature with the key ${key}`);
+    const feature = match('/api/features/:key', pathname);
+    if (feature && method === 'PATCH') {
+      checkWrite();
+      if (!options.features.has(feature.key)) throw new ApiError(404, `No feature with the key ${feature.key}`);
       const patch = validatePatch(await readJson(req));
-      send(res, 200, options.features.update(key, patch));
-      return;
+      send(res, 200, options.features.update(feature.key, patch));
+      return true;
     }
 
     if (pathname === '/api/tests' && method === 'GET') {
       send(res, 200, options.tests.list());
-      return;
+      return true;
     }
 
     if (pathname === '/api/tests/run' && method === 'POST') {
-      checkWrite(req);
+      checkWrite();
       const body = await readJson(req);
       const ids = stringList(isObject(body) ? body.ids : undefined, 'ids');
       if (ids.length === 0) throw new ApiError(400, 'ids is empty');
@@ -85,19 +92,15 @@ export function createApi(options: ApiOptions) {
         if (error instanceof TestRunBusy) throw new ApiError(409, error.message);
         throw error;
       }
-      return;
+      return true;
     }
 
     if (pathname === '/api/database' && method === 'GET') {
       send(res, 200, options.database());
-      return;
+      return true;
     }
 
-    throw new ApiError(404, `Nothing at ${method} ${pathname}`);
-  }
-
-  function checkHost(req: IncomingMessage) {
-    if (!isLocalHost(req)) throw new ApiError(403, 'This server only answers to localhost');
+    return false;
   }
 
   // Browsers send Origin on a cross-site write, and it can't be faked from a
@@ -110,13 +113,6 @@ export function createApi(options: ApiOptions) {
       if (!url || !LOCAL_NAMES.has(url.hostname) || !ports.has(url.port)) {
         throw new ApiError(403, `Writes from ${origin} are not allowed`);
       }
-    }
-  }
-
-  function checkWrite(req: IncomingMessage) {
-    checkOrigin(req);
-    if (!/^application\/json\b/.test(req.headers['content-type'] ?? '')) {
-      throw new ApiError(415, 'Send application/json');
     }
   }
 
@@ -142,13 +138,6 @@ export function createApi(options: ApiOptions) {
   }
 }
 
-function stringList(value: unknown, field: string): string[] {
-  if (!Array.isArray(value) || !value.every((item) => typeof item === 'string')) {
-    throw new ApiError(400, `${field} must be a list of strings`);
-  }
-  return value as string[];
-}
-
 function layout(value: unknown): Feature['layout'] {
   if (!isObject(value)) throw new ApiError(400, 'layout must be an object');
   for (const position of Object.values(value)) {
@@ -157,44 +146,4 @@ function layout(value: unknown): Feature['layout'] {
     }
   }
   return value as Feature['layout'];
-}
-
-function isObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
-function decodeKey(segment: string): string {
-  try {
-    return decodeURIComponent(segment);
-  } catch {
-    throw new ApiError(400, 'The key is not valid URL encoding');
-  }
-}
-
-function safeUrl(text: string): URL | null {
-  try {
-    return new URL(text);
-  } catch {
-    return null;
-  }
-}
-
-async function readJson(req: IncomingMessage): Promise<unknown> {
-  const chunks: Buffer[] = [];
-  let size = 0;
-  for await (const chunk of req as AsyncIterable<Buffer>) {
-    size += chunk.length;
-    if (size > MAX_BODY) throw new ApiError(413, 'The body is too large');
-    chunks.push(chunk);
-  }
-  try {
-    return JSON.parse(Buffer.concat(chunks).toString('utf8'));
-  } catch {
-    throw new ApiError(400, 'The body is not valid JSON');
-  }
-}
-
-function send(res: ServerResponse, status: number, body: unknown) {
-  res.writeHead(status, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' });
-  res.end(JSON.stringify(body));
 }

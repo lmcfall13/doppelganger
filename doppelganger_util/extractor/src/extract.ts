@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import path from 'node:path';
 import {
   Node,
@@ -25,9 +26,20 @@ export interface ExtractOptions {
   packages: string[];
 }
 
+/** The graph, plus a fingerprint of each process's code, which is never written to graph.json. */
+export interface Extraction {
+  graph: Graph;
+  fingerprints: Record<string, string>;
+}
+
 export function extract(options: ExtractOptions): Graph {
+  return extractWithFingerprints(options).graph;
+}
+
+export function extractWithFingerprints(options: ExtractOptions): Extraction {
   const appRoot = path.resolve(options.repoRoot, options.root);
   const ids = new Set<string>();
+  const fingerprints: Record<string, string> = {};
   const graph: Graph = {
     root: options.root.split(path.sep).join('/'),
     packages: [...options.packages],
@@ -50,6 +62,7 @@ export function extract(options: ExtractOptions): Graph {
       };
       if (proc.entry !== undefined) node.entry = proc.entry;
       graph.nodes[proc.id] = node;
+      fingerprints[proc.id] = fingerprint(proc.node);
     }
     copyEdges(found.calls, graph.calls);
     copyEdges(found.next, graph.next);
@@ -59,7 +72,24 @@ export function extract(options: ExtractOptions): Graph {
   }
 
   assignPhases(graph);
-  return graph;
+  return { graph, fingerprints };
+}
+
+/**
+ * A short hash of a process's parameters and body, with whitespace collapsed. The name
+ * is left out, so a function renamed or moved without other changes keeps its
+ * fingerprint, and any edit to its code changes it. Module-level code hashes its file.
+ */
+export function fingerprint(node: Node): string {
+  let text: string;
+  if (Node.isSourceFile(node)) {
+    text = node.getFullText();
+  } else {
+    const params = Node.isParametered(node) ? node.getParameters().map((param) => param.getText()).join(',') : '';
+    const body = Node.isBodied(node) || Node.isBodyable(node) ? node.getBody() : undefined;
+    text = `(${params})${(body ?? node).getText()}`;
+  }
+  return createHash('sha256').update(text.replace(/\s+/g, ' ').trim()).digest('hex').slice(0, 16);
 }
 
 const VERBS = new Set(['get', 'post', 'put', 'patch', 'delete']);

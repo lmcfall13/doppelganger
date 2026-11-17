@@ -2478,3 +2478,291 @@ body.ws-resizing iframe {
   font: 11.5px/1.4 var(--ws-mono, ui-monospace, monospace);
   color: var(--ws-ink-2, #48484d);
 }
+
+/* Explanations and proposals (vault/Specs/Agent Tools and Storage Spec.md) */
+.ws-root {
+  --ws-propose: #7c4dff;
+  --ws-propose-soft: rgba(124, 77, 255, 0.1);
+}
+@media (prefers-color-scheme: dark) {
+  .ws-root:not([data-theme='light'] *) {
+    --ws-propose: #a688ff;
+    --ws-propose-soft: rgba(166, 136, 255, 0.16);
+  }
+}
+[data-theme='dark'] .ws-root {
+  --ws-propose: #a688ff;
+  --ws-propose-soft: rgba(166, 136, 255, 0.16);
+}
+
+/* The Story / Parts / Code switch, top-left of the canvas */
+.ws-root .ws-corner-top {
+  margin-top: 12px;
+}
+.ws-root .ws-zoom {
+  padding: 3px;
+  border-radius: 12px;
+}
+.ws-root .ws-zoom button:disabled {
+  color: var(--ws-ink-4);
+  cursor: not-allowed;
+}
+
+/* A stage or part box at the Story and Parts zooms */
+.ws-root .ws-box {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+  padding: 0 14px;
+  background: var(--ws-surface);
+  border-radius: 12px;
+  box-shadow: 0 0 0 0.5px var(--ws-line-2), 0 1px 2px rgba(0, 0, 0, 0.04), 0 6px 14px -8px rgba(0, 0, 0, 0.14);
+  transition: opacity 0.4s var(--ws-ease), filter 0.4s, box-shadow 0.3s var(--ws-ease), transform 0.3s var(--ws-ease);
+  cursor: zoom-in;
+}
+.ws-root .ws-box:hover {
+  transform: translateY(-1px);
+}
+.ws-root .ws-box-label {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ws-ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ws-root .ws-box-sub,
+.ws-root .ws-box-meta {
+  font-size: 10.5px;
+  color: var(--ws-ink-3);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ws-root .ws-box-stage {
+  box-shadow: inset 3px 0 0 var(--ws-signal), 0 0 0 0.5px var(--ws-line-2), 0 6px 14px -8px rgba(0, 0, 0, 0.14);
+}
+.ws-root .ws-box-unexplained {
+  background: var(--ws-surface-2);
+  box-shadow: 0 0 0 1px var(--ws-line-2);
+  border: 1px dashed var(--ws-line-2);
+}
+.ws-root .ws-box-unexplained .ws-box-label {
+  color: var(--ws-ink-3);
+  font-weight: 500;
+}
+.ws-root .ws-box.ws-on {
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--ws-signal) 45%, transparent), 0 6px 16px -8px color-mix(in srgb, var(--ws-signal) 45%, transparent);
+}
+.ws-root .ws-g-dim .ws-box:not(.ws-on) {
+  opacity: 0.3;
+  filter: saturate(0);
+}
+.ws-root .ws-canvas .react-flow__node-box {
+  cursor: zoom-in;
+}
+
+/* Badges on a function: the code changed since it was explained, or a proposal marks it */
+.ws-root .ws-nb.ws-check {
+  color: var(--ws-caution);
+}
+.ws-root .ws-nb.ws-proposed {
+  color: var(--ws-propose);
+}
+.ws-root .ws-nb.ws-proposed-gone {
+  color: var(--ws-fault);
+}
+
+/* A proposal over the graph: a ghost it adds, an existing node it removes */
+.ws-root .ws-node.ws-ghost {
+  background: var(--ws-propose-soft);
+  box-shadow: 0 0 0 1.5px var(--ws-propose);
+  border: 1px dashed var(--ws-propose);
+  --ws-role: var(--ws-propose);
+}
+.ws-root .ws-node.ws-ghost .ws-n-name,
+.ws-root .ws-node.ws-ghost .ws-n-meta {
+  color: var(--ws-propose);
+}
+.ws-root .ws-node.ws-removed {
+  opacity: 0.62;
+  box-shadow: 0 0 0 1.5px var(--ws-fault);
+}
+.ws-root .ws-node.ws-removed .ws-n-name {
+  text-decoration: line-through;
+  text-decoration-color: var(--ws-fault);
+}
+.ws-root .ws-edge.ws-e-add {
+  stroke: var(--ws-propose);
+  stroke-width: 1.8;
+  opacity: 1;
+}
+.ws-root .ws-edge.ws-e-remove {
+  stroke: var(--ws-fault);
+  stroke-width: 1.5;
+  opacity: 0.8;
+}
+.ws-root .ws-arrow.ws-add {
+  fill: var(--ws-propose);
+}
+.ws-root .ws-arrow.ws-remove {
+  fill: var(--ws-fault);
+}
+.ws-root .ws-elabel.ws-e-remove-mark {
+  fill: var(--ws-fault);
+}
+
+/* The proposal bar, over the canvas */
+.ws-root .ws-proposals {
+  position: absolute;
+  top: 60px;
+  left: 12px;
+  z-index: 6;
+  display: grid;
+  gap: 8px;
+  max-width: min(520px, calc(100% - 24px));
+}
+.ws-root .ws-proposal {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--ws-surface);
+  box-shadow: inset 3px 0 0 var(--ws-propose), 0 4px 16px rgba(0, 0, 0, 0.12);
+  font-size: 12.5px;
+}
+.ws-root .ws-proposal-text {
+  flex: 1;
+  min-width: 0;
+}
+.ws-root .ws-proposal-summary {
+  color: var(--ws-ink-2);
+  margin-top: 2px;
+}
+.ws-root .ws-proposal-actions {
+  display: flex;
+  gap: 6px;
+  flex: none;
+}
+.ws-root .ws-proposal-items {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 4px;
+}
+.ws-root .ws-proposal-items li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+.ws-root .ws-proposal-items code {
+  font-size: 11.5px;
+}
+.ws-root .ws-proposal-name {
+  font: 500 11.5px var(--ws-mono);
+  padding: 2px 6px;
+  border-radius: 6px;
+  border: 1px solid var(--ws-line-2);
+  background: var(--ws-surface-2);
+  color: var(--ws-ink);
+}
+
+/* How much of the feature is explained, and its named outcomes, on the feature card */
+.ws-root .ws-explained {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--ws-line);
+}
+.ws-root .ws-selections {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.ws-root .ws-fchip.ws-active {
+  background: var(--ws-signal);
+  color: var(--ws-on-accent);
+}
+.ws-root .ws-fchip.ws-check {
+  box-shadow: inset 0 0 0 1px var(--ws-caution);
+}
+.ws-root .ws-check-note {
+  color: var(--ws-caution);
+}
+
+/* In the node details: how the function is explained in the open feature */
+.ws-root .ws-ins-explain h4 {
+  color: var(--ws-signal-ink);
+}
+
+/* The project glossary tab */
+.ws-root .ws-glossary {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 12px;
+  padding: 12px 16px;
+  font-size: 12.5px;
+}
+.ws-root .ws-gl-stage {
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--ws-surface-2);
+  box-shadow: 0 0 0 0.5px var(--ws-line-2);
+}
+.ws-root .ws-gl-stage header {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.ws-root .ws-gl-stage h4 {
+  margin: 0;
+  font-size: 13px;
+}
+.ws-root .ws-gl-stage p {
+  margin: 4px 0 6px;
+  color: var(--ws-ink-2);
+}
+.ws-root .ws-gl-stage ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+.ws-root .ws-gl-stage li div {
+  color: var(--ws-ink-2);
+}
+.ws-root .ws-gl-stage .ws-in-feature,
+.ws-root .ws-gl-stage.ws-in-feature h4 {
+  color: var(--ws-signal-ink);
+}
+.ws-root .ws-unused {
+  color: var(--ws-caution);
+  font-size: 11px;
+  font-weight: 600;
+}
+.ws-root .ws-empty {
+  padding: 16px;
+  color: var(--ws-ink-3);
+}
+
+/* show_feature: the feature's buttons outlined in the app */
+.ws-root .ws-trigger-box {
+  position: absolute;
+  border-radius: 10px;
+  border: 2.5px solid var(--ws-caution);
+  box-shadow: 0 0 0 4px var(--ws-caution-soft);
+  pointer-events: none;
+  animation: ws-trigger-in 0.5s var(--ws-ease) 2;
+}
+@keyframes ws-trigger-in {
+  50% {
+    box-shadow: 0 0 0 10px var(--ws-caution-soft);
+  }
+}

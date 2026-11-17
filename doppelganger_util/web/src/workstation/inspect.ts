@@ -96,6 +96,36 @@ export function matchObjects(chain: ChainLink[], interactions: Interaction[]): I
   return [];
 }
 
+/**
+ * Whether an element, by what React rendered it from, triggers any of `wanted`. It is
+ * matched against all of the app's interactions, as Inspect does, so a row's Delete
+ * button is not mistaken for the row's toggle, which is named only by its handler.
+ */
+export function triggers(chain: ChainLink[], all: Interaction[], wanted: Interaction[]): boolean {
+  const keys = new Set(wanted.map((interaction) => interaction.key));
+  return matchObjects(chain, all).some((object) => object.actions.some((action) => keys.has(action.key)));
+}
+
+/**
+ * Inspect in reverse: the elements in the app that trigger a feature and can be seen
+ * now. Screens the app has left stay in the page, hidden, so only visible elements
+ * count. Only the outermost element of each match is kept.
+ */
+export function findTriggerElements(doc: Document, all: Interaction[], wanted: Interaction[]): Element[] {
+  if (wanted.length === 0 || !doc.body) return [];
+  const hits = Array.from(doc.body.querySelectorAll('*')).filter((element) => triggers(readChain(element), all, wanted));
+  return hits.filter((element) => !hits.some((other) => other !== element && other.contains(element))).filter(isVisible);
+}
+
+function isVisible(element: Element): boolean {
+  const rect = element.getBoundingClientRect();
+  if (rect.width === 0 || rect.height === 0) return false;
+  const view = element.ownerDocument.defaultView;
+  if (view && (rect.bottom <= 0 || rect.right <= 0 || rect.top >= view.innerHeight || rect.left >= view.innerWidth)) return false;
+  const check = (element as Element & { checkVisibility?: (options?: object) => boolean }).checkVisibility;
+  return check ? check.call(element, { checkOpacity: true, checkVisibilityCSS: true }) : true;
+}
+
 function textMatches(interaction: Interaction, link: ChainLink): boolean {
   if (interaction.nameFrom === 'label') {
     if (link.label === null) return false;

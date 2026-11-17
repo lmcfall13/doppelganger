@@ -1,4 +1,4 @@
-import type { FeatureKey, FeatureView, Graph } from '@doppelganger/extractor/schema';
+import type { FeatureExplanation, FeatureKey, FeatureView, GlossaryTerm, Graph } from '@doppelganger/extractor/schema';
 import { featureLabel, fileRef, nodeLabel } from './labels';
 import { folderOf, roleFamily } from '../collapse';
 import { Icon } from './icons';
@@ -11,6 +11,9 @@ interface Props {
   onClose: () => void;
   onOpenNode: (id: string) => void;
   onOpenFeature: (key: FeatureKey) => void;
+  /** The open feature's explanation, to show how this function is explained in it. */
+  explanation?: FeatureExplanation;
+  glossary?: GlossaryTerm[];
 }
 
 const into = (map: Record<string, string[]>, id: string) => Object.keys(map).filter(from => map[from].includes(id));
@@ -23,6 +26,8 @@ export function Inspector({
   onClose,
   onOpenNode,
   onOpenFeature,
+  explanation,
+  glossary = [],
 }: Props) {
   const n = graph.nodes[nodeId];
   if (!n) return null;
@@ -34,6 +39,9 @@ export function Inspector({
   const handsTo = known(graph.next[nodeId] ?? []);
   const handedFrom = known(into(graph.next, nodeId));
   const usedBy = features.filter(f => subgraphs.get(f.key)?.has(nodeId));
+  const note = explanation?.annotations.find(a => a.node === nodeId);
+  const term = (id: string) => glossary.find(t => t.id === id)?.name ?? id;
+  const titled = (id: string, titles: Record<string, string>) => (titles[id] ? `${titles[id]} (${term(id)})` : term(id));
 
   const links = (ids: string[]) =>
     ids.length ? (
@@ -62,6 +70,28 @@ export function Inspector({
           <Icon.close />
         </button>
       </div>
+
+      {note && explanation && (
+        <div className="ws-ins-sec ws-ins-explain">
+          <h4>In this feature</h4>
+          <dl className="ws-kv">
+            <dt>Stage</dt>
+            <dd>{titled(note.stage, explanation.stageTitles)}</dd>
+            <dt>Part</dt>
+            <dd>{titled(note.part, explanation.partTitles)}</dd>
+            <dt>Key</dt>
+            <dd>{note.key ? '★ Crucial in this feature' : <span className="ws-muted">No</span>}</dd>
+            {note.note && (
+              <>
+                <dt>Note</dt>
+                <dd>{note.note}</dd>
+              </>
+            )}
+          </dl>
+          {note.status === 'check' && <p className="ws-check-note">The code changed after this was explained.</p>}
+          {note.status === 'stale' && <p className="ws-muted">This function is no longer in the feature.</p>}
+        </div>
+      )}
 
       <div className="ws-ins-sec">
         <dl className="ws-kv">

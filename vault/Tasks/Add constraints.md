@@ -7,7 +7,7 @@ week:
 due:
 blocked_by: []
 pr:
-updated: 2026-11-03
+updated: 2026-11-13
 ---
 
 # Add constraints
@@ -24,6 +24,9 @@ first one, linked to a numbered test that checks it.
 
 - **2026-11-03:** Created. The access rule has no test now. Its old test was removed when the tests
   were cut to two ([[0020 The mini-app owns its tests, written as headers of data]]).
+- **2026-11-13:** Constraints belong to the explanation level, on top of the dependency graph
+  ([[0023 Features are explained by stage and part, with a project glossary]]). How they are encoded
+  is still open.
 
 ---
 

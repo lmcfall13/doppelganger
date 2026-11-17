@@ -211,3 +211,277 @@
     animation: none;
   }
 }
+
+/* The conversation picker and actions in the header */
+.ws-chat-sessions {
+  min-width: 0;
+  max-width: 230px;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--ink);
+  background: transparent;
+  border: 0;
+  border-radius: 8px;
+  padding: 4px 6px;
+  margin-left: -6px;
+  cursor: pointer;
+}
+.ws-chat-sessions:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--ink) 6%, transparent);
+}
+.ws-chat-head-actions {
+  display: flex;
+  gap: 2px;
+}
+.ws-chat-icon:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+/* The agent's replies: rich text, and the tools it used as small chips */
+.ws-agent-turn {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}
+.ws-msg-rich {
+  white-space: normal;
+}
+.ws-msg-rich p {
+  margin: 0;
+}
+.ws-msg-rich p + p,
+.ws-msg-rich p + ul,
+.ws-msg-rich ul + p,
+.ws-msg-rich pre + p,
+.ws-msg-rich p + pre {
+  margin-top: 8px;
+}
+.ws-msg-rich ul {
+  margin: 0;
+  padding-left: 18px;
+}
+.ws-msg-rich code {
+  font: 12px var(--mono);
+  padding: 1px 4px;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--ink) 7%, transparent);
+}
+.ws-msg-rich pre {
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: 8px;
+  overflow: auto;
+  background: color-mix(in srgb, var(--ink) 7%, transparent);
+}
+.ws-msg-rich pre code {
+  padding: 0;
+  background: none;
+}
+.ws-msg-rich a {
+  color: var(--focus);
+}
+.ws-cite {
+  font: inherit;
+  color: var(--focus);
+  background: color-mix(in srgb, var(--focus) 10%, transparent);
+  border: 0;
+  border-radius: 5px;
+  padding: 0 4px;
+  cursor: pointer;
+  text-decoration: underline dotted;
+  text-underline-offset: 3px;
+}
+.ws-cite:hover {
+  background: color-mix(in srgb, var(--focus) 18%, transparent);
+}
+.ws-tool-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 88%;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  color: var(--muted);
+  border: 1px solid var(--line);
+}
+.ws-tool-chip span {
+  font-weight: 600;
+}
+.ws-tool-chip code {
+  font: 11px var(--mono);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ws-chat-error {
+  align-self: stretch;
+  padding: 8px 12px;
+  border-radius: 10px;
+  font-size: 12.5px;
+  color: #b42318;
+  background: rgba(224, 53, 43, 0.08);
+}
+
+/* Stop, in place of Send while the agent works */
+.ws-chat-stop-square {
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  background: currentColor;
+}
+
+/* The conversation picker and actions in the header */
+.ws-chat-sessions {
+  min-width: 0;
+  max-width: 230px;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--ink);
+  background: transparent;
+  border: 0;
+  border-radius: 8px;
+  padding: 4px 6px;
+  margin-left: -6px;
+  cursor: pointer;
+}
+.ws-chat-sessions:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--ink) 6%, transparent);
+}
+.ws-chat-head-actions {
+  display: flex;
+  gap: 2px;
+}
+.ws-chat-icon:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+/* The agent's replies: rich text, and the tools it used as small chips */
+.ws-agent-turn {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}
+.ws-msg-rich {
+  white-space: normal;
+}
+.ws-msg-rich p {
+  margin: 0;
+}
+.ws-msg-rich p + p,
+.ws-msg-rich p + ul,
+.ws-msg-rich ul + p,
+.ws-msg-rich pre + p,
+.ws-msg-rich p + pre {
+  margin-top: 8px;
+}
+.ws-msg-rich ul {
+  margin: 0;
+  padding-left: 18px;
+}
+.ws-msg-rich code {
+  font: 12px var(--mono);
+  padding: 1px 4px;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--ink) 7%, transparent);
+}
+.ws-msg-rich pre {
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: 8px;
+  overflow: auto;
+  background: color-mix(in srgb, var(--ink) 7%, transparent);
+}
+.ws-msg-rich pre code {
+  padding: 0;
+  background: none;
+}
+.ws-msg-rich a {
+  color: var(--focus);
+}
+.ws-cite {
+  font: inherit;
+  color: var(--focus);
+  background: color-mix(in srgb, var(--focus) 10%, transparent);
+  border: 0;
+  border-radius: 5px;
+  padding: 0 4px;
+  cursor: pointer;
+  text-decoration: underline dotted;
+  text-underline-offset: 3px;
+}
+.ws-cite:hover {
+  background: color-mix(in srgb, var(--focus) 18%, transparent);
+}
+.ws-tool-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 88%;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  color: var(--muted);
+  border: 1px solid var(--line);
+}
+.ws-tool-chip span {
+  font-weight: 600;
+}
+.ws-tool-chip code {
+  font: 11px var(--mono);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ws-chat-error {
+  align-self: stretch;
+  padding: 8px 12px;
+  border-radius: 10px;
+  font-size: 12.5px;
+  color: #b42318;
+  background: rgba(224, 53, 43, 0.08);
+}
+
+/* Stop, in place of Send while the agent works */
+.ws-chat-stop-square {
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  background: currentColor;
+}
+
+/* The bar between the page and the agent panel: drag it left and right */
+.chat-splitter {
+  flex: none;
+  width: 9px;
+  margin: 0 -4px;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  cursor: col-resize;
+  touch-action: none;
+  outline: none;
+}
+.chat-splitter > span {
+  width: 3px;
+  height: 44px;
+  border-radius: 2px;
+  background: var(--line);
+  transition: background 0.15s, height 0.15s;
+}
+.chat-splitter:hover > span,
+.chat-splitter:focus-visible > span,
+.chat-splitter.ws-dragging > span {
+  height: 64px;
+  background: var(--focus);
+}
+body.ws-resizing.ws-resizing-x,
+body.ws-resizing.ws-resizing-x * {
+  cursor: col-resize !important;
+}
