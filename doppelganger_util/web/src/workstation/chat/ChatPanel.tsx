@@ -7,7 +7,7 @@ import { parseMessage, type Citation, type Inline } from './citations';
 import { chat, useChat } from './store';
 import './chat.css';
 
-const SUGGESTIONS = ['Explain Delete a to-do', 'What happens when I log in?', 'Add a due date to each to-do'];
+const SUGGESTIONS = ['Explain the open feature', 'Which tests cover it?', 'What does it read or write?'];
 
 /**
  * The agent panel: a conversation with Claude Code working on the app, through
