@@ -1,7 +1,7 @@
 ---
 type: note
 status: active
-updated: 2026-11-15
+updated: 2026-11-17
 ---
 
 # Glossary
@@ -105,7 +105,7 @@ pins each term down. Add terms as they come up. To change a definition, record t
 | **Replay** | Sending a dot through the subgraph along the processes one test step actually ran |
 | **Step recorder** | `doppelganger_util/server/src/stepRecorder.ts`, loaded into the test process to record which functions each step ran |
 | **Composer** | The "New app" tab, the page's first screen: describe an app, confirm its name and first screens, and build it ([[0026 Apps are started in Doppelganger, written from templates and read back from code]]) |
-| **Built app** | An app made in Doppelgänger, in `apps/<slug>/`. The to-do app is the *example app* |
+| **Built app** | An app made in Doppelgänger, in the apps folder outside the repo (`../doppelganger-apps/<slug>/`, or `DG_APPS_DIR`). The to-do app is the *example app* |
 | **Build** | The tab for a built app: the running app in the phone, and its screen graph |
 | **Screen graph** | A built app's screens as nodes and its links as wires, read from `src/screens/index.ts` and each screen's `navigation.navigate(…)` calls |
 | **Link** | A button on one screen that opens another. Drawn as a wire, written as `navigation.navigate('Name')` |

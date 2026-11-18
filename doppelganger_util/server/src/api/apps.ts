@@ -4,7 +4,8 @@ import { AppError, type BuiltApps } from '../builtApps';
 import { PortTaken } from '../miniApp';
 import { ApiError, isObject, match, readJson, readObject, send, stringList, type Routes } from './common';
 
-// Apps built in Doppelganger (apps/<slug>/). The to-do app is listed too, so it can be reopened.
+// Apps built in Doppelganger, in the apps folder outside the repo (appsDir in extractor/src/config.ts).
+// The to-do app is listed too, so it can be reopened.
 //
 // GET   /api/apps                      every app, which one is open, and whether the phone can load it
 // POST  /api/apps                      make one from { name, description?, screens? } and open it

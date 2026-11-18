@@ -7,10 +7,14 @@ import type { LogicDraft } from '@doppelganger/extractor/schema';
 import { AgentFailed, type AgentBackend, type AgentRun } from './agent';
 import { buildLogic, ELEMENTS_END, ELEMENTS_START, LOGIC_END, LOGIC_START, LogicError } from './logic';
 
-// Apps built inside Doppelganger. Each one is a folder under apps/, started from
+// Apps built inside Doppelganger. Each one is a folder in the apps folder, outside
+// the repo (appsDir in extractor/src/config.ts), started from
 // doppelganger_util/templates/expo-app and changed only through the functions
 // here, which write ordinary code. What the app contains is then read back from
 // that code (findScreens), never kept on the side.
+//
+// The apps folder is an npm workspace of its own, with its own node_modules, so Expo,
+// Babel and TypeScript find the app's packages the usual way.
 
 export interface AppInfo {
   slug: string;
@@ -36,8 +40,10 @@ export const LINKS_MARKER = '{/* Doppelgänger adds links to other screens here 
 
 export interface BuiltAppsOptions {
   repoRoot: string;
-  /** Relative to repoRoot. */
-  appsRoot: string;
+  /** The apps folder, absolute. Outside the repo, so apps people make are never committed. */
+  appsDir: string;
+  /** Installs the apps folder's packages. Defaults to npm install; tests pass a stand-in. */
+  install?: (appsDir: string) => Promise<void>;
   templateDir: string;
   /** The to-do app, listed first so it can be reopened. */
   example: AppInfo;
@@ -97,7 +103,7 @@ export interface WriteResult {
 }
 
 export function createBuiltApps(options: BuiltAppsOptions) {
-  const appsDir = path.join(options.repoRoot, options.appsRoot);
+  const { appsDir } = options;
   const dirOf = (app: AppInfo) => path.join(options.repoRoot, app.root);
 
   function list(): AppInfo[] {
@@ -115,7 +121,7 @@ export function createBuiltApps(options: BuiltAppsOptions) {
       slug,
       name: config.expo?.name ?? slug,
       description: config.expo?.extra?.doppelganger?.description ?? '',
-      root: path.posix.join(options.appsRoot, slug),
+      root: path.relative(options.repoRoot, path.join(appsDir, slug)).split(path.sep).join('/'),
       kind: 'built',
     };
   }
@@ -136,8 +142,9 @@ export function createBuiltApps(options: BuiltAppsOptions) {
     const name = input.name.trim();
     const slug = slugify(name);
     if (!slug) throw new AppError(400, 'Give the app a name with at least one letter or number');
-    if (list().some((app) => app.slug === slug)) throw new AppError(409, `There is already an app at ${options.appsRoot}/${slug}`);
+    if (list().some((app) => app.slug === slug)) throw new AppError(409, `There is already an app at ${path.join(appsDir, slug)}`);
 
+    workspaceRoot();
     const dir = path.join(appsDir, slug);
     cpSync(options.templateDir, dir, { recursive: true });
     const pkgFile = path.join(dir, 'package.json');
@@ -153,6 +160,34 @@ export function createBuiltApps(options: BuiltAppsOptions) {
     const titles = (input.screens ?? []).map((title) => title.trim()).filter(Boolean);
     for (const title of titles.length ? titles : ['Home']) addScreen(slug, title);
     return app;
+  }
+
+  /** The apps folder's own package.json: every app in it is a workspace. */
+  function workspaceRoot() {
+    mkdirSync(appsDir, { recursive: true });
+    const file = path.join(appsDir, 'package.json');
+    if (!existsSync(file)) {
+      writeFileSync(file, `${JSON.stringify({ name: 'doppelganger-apps', private: true, workspaces: ['*'] }, null, 2)}\n`);
+    }
+  }
+
+  // One install at a time: two apps made in a row share one node_modules.
+  let installing: Promise<void> = Promise.resolve();
+  /**
+   * Makes sure the app's packages are installed before it starts: the first app installs
+   * Expo and React Native into the apps folder, and each new one is linked in.
+   */
+  function install(slug: string): Promise<void> {
+    const app = builtApp(slug);
+    const ready = () => existsSync(path.join(appsDir, 'node_modules', 'expo', 'package.json')) && existsSync(path.join(appsDir, 'node_modules', '@apps', slug));
+    const next = installing.then(async () => {
+      if (ready()) return;
+      workspaceRoot();
+      await (options.install ?? npmInstall)(appsDir);
+      if (!ready()) throw new AppError(500, `Installing ${app.name}'s packages in ${appsDir} did not finish`);
+    });
+    installing = next.catch(() => undefined);
+    return next;
   }
 
   function screens(slug: string): ScreenMap {
@@ -499,6 +534,8 @@ export function createBuiltApps(options: BuiltAppsOptions) {
     list,
     get,
     create,
+    install,
+    appsDir: () => appsDir,
     // Every screen list that leaves here carries each screen's description.
     screens: (slug: string) => withMeta(slug, screens(slug)),
     addScreen: (slug: string, title: string) => withMeta(slug, addScreen(slug, title)),
@@ -535,6 +572,17 @@ function readTree(dir: string, prefix = ''): Map<string, string> {
     else if (/\.(tsx?|jsx?|json|md)$/.test(entry.name)) files.set(rel, readFileSync(path.join(dir, rel), 'utf8'));
   }
   return files;
+}
+
+/** npm install in the apps folder, preferring what npm already has cached from the repo's own install. */
+function npmInstall(appsDir: string): Promise<void> {
+  const npm = process.platform === 'win32' ? 'npm.cmd' : 'npm';
+  return new Promise((resolve, reject) => {
+    execFile(npm, ['install', '--prefer-offline', '--no-audit', '--no-fund'], { cwd: appsDir, timeout: 600_000, maxBuffer: 16 * 1024 * 1024 }, (error, _stdout, stderr) => {
+      if (error) reject(new AppError(500, `npm install in ${appsDir} failed: ${stderr.trim().split('\n').slice(-3).join(' ') || error.message}`));
+      else resolve();
+    });
+  });
 }
 
 function runTsc(repoRoot: string, appDir: string): Promise<string[]> {

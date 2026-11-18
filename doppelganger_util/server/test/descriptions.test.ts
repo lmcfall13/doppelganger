@@ -23,7 +23,7 @@ function setup(answer: (request: AgentRequest) => Promise<string>) {
     },
   };
   const repoRoot = mkdtempSync(path.join(tmpdir(), 'dg-describe-'));
-  const built = createBuiltApps({ repoRoot, appsRoot: 'apps', templateDir: path.join(templatesDir, 'expo-app'), example, agent, typecheck: async () => [] });
+  const built = createBuiltApps({ repoRoot, appsDir: path.join(repoRoot, 'apps'), templateDir: path.join(templatesDir, 'expo-app'), example, agent, typecheck: async () => [] });
   return { built, asked, runs, repoRoot };
 }
 

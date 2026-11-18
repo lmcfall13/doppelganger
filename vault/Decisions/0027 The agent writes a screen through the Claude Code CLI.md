@@ -21,7 +21,7 @@ repo, and each person already has a coding-agent CLI signed in to their own acco
   `claude -p … --output-format json`, signed in with the person's own login. No key lives in the
   repo. `DG_AGENT=none` turns it off, and `DG_AGENT_MODEL` picks the model (`sonnet` by default).
 - **It is locked down:** file tools only (Read, Edit, Write, Glob, Grep), no shell and no web, edits
-  only inside `apps/<slug>/`, and the person's user settings (hooks, plugins) are not loaded.
+  only inside the app's folder, and the person's user settings (hooks, plugins) are not loaded.
   Settings passed down from a parent Claude session are dropped, so the CLI uses the person's own
   login.
 - **One screen per run, plus any new screens it needs.** On the Build tab, click a screen, describe

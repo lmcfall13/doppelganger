@@ -13,7 +13,7 @@ function setup(agent: AgentBackend, typeErrors: string[] = []) {
   const repoRoot = mkdtempSync(path.join(tmpdir(), 'dg-agent-'));
   const built = createBuiltApps({
     repoRoot,
-    appsRoot: 'apps',
+    appsDir: path.join(repoRoot, 'apps'),
     templateDir: path.join(templatesDir, 'expo-app'),
     example,
     agent,

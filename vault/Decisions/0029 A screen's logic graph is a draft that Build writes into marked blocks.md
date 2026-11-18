@@ -76,7 +76,7 @@ mode where agents do the heavy lifting.
   - **Show state:** an element that shows a value.
   - **Go to screen.**
   - **Scaffold:** a step described in words, with no code yet.
-- **The graph is a draft until Build.** It is saved in `apps/<slug>/.doppelganger/drafts/<Screen>.json`.
+- **The graph is a draft until Build.** It is saved in the app's `.doppelganger/drafts/<Screen>.json`.
   After a build, the code is the truth, and the panel under the graph reads the screen back from
   its code. Read-back uses the client path, so a person can see the build did what they drew.
 - **Build writes from templates, then the agent fills in the scaffolds**

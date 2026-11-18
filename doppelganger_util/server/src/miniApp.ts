@@ -1,4 +1,5 @@
 import { execFileSync, spawn, type ChildProcess } from 'node:child_process';
+import { existsSync } from 'node:fs';
 import { connect } from 'node:net';
 import path from 'node:path';
 
@@ -50,7 +51,7 @@ export async function startMiniApp(options: MiniAppOptions): Promise<() => void>
 
   if (!(await taken(options.clientPort, 'the mini-app'))) {
     children.push(
-      run(`${name} app`, [path.join(modules, 'expo', 'bin', 'cli'), 'start', '--port', String(options.clientPort), '--offline'], {
+      run(`${name} app`, [expoCli(path.join(appRoot, options.client), modules), 'start', '--port', String(options.clientPort), '--offline'], {
         cwd: path.join(appRoot, options.client),
         env: { BROWSER: 'none', PORT: undefined },
         log,
@@ -74,6 +75,19 @@ export async function startMiniApp(options: MiniAppOptions): Promise<() => void>
   process.once('exit', stop);
   for (const signal of signals) process.once(signal, onSignal);
   return stop;
+}
+
+/**
+ * The Expo CLI the app installed: the nearest node_modules above its folder, as Node would
+ * find it. An app built in Doppelganger lives outside the repo with its own; the to-do app
+ * uses the repo's.
+ */
+function expoCli(dir: string, fallback: string): string {
+  for (let at = dir; ; at = path.dirname(at)) {
+    const cli = path.join(at, 'node_modules', 'expo', 'bin', 'cli');
+    if (existsSync(cli)) return cli;
+    if (path.dirname(at) === at) return path.join(fallback, 'expo', 'bin', 'cli');
+  }
 }
 
 /** Resolves once nothing answers on the port, or false after the timeout. */

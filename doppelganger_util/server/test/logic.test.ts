@@ -12,7 +12,7 @@ const example: AppInfo = { slug: 'todo-app', name: 'To-do app', description: '',
 /** A fresh screen file, as the template writes it. */
 function screen(): string {
   const repoRoot = mkdtempSync(path.join(tmpdir(), 'dg-logic-'));
-  const built = createBuiltApps({ repoRoot, appsRoot: 'apps', templateDir: path.join(templatesDir, 'expo-app'), example });
+  const built = createBuiltApps({ repoRoot, appsDir: path.join(repoRoot, 'apps'), templateDir: path.join(templatesDir, 'expo-app'), example });
   built.create({ name: 'Counter', screens: ['Home', 'Done'] });
   return readFileSync(path.join(repoRoot, 'apps/counter/src/screens/HomeScreen.tsx'), 'utf8');
 }
@@ -103,7 +103,7 @@ describe('Build on a screen', () => {
     const repoRoot = mkdtempSync(path.join(tmpdir(), 'dg-build-'));
     const built = createBuiltApps({
       repoRoot,
-      appsRoot: 'apps',
+      appsDir: path.join(repoRoot, 'apps'),
       templateDir: path.join(templatesDir, 'expo-app'),
       example,
       typecheck: async () => [],

@@ -8,8 +8,8 @@ import './composer.css';
 // The page's start screen. It lists the projects there are (the to-do app and every
 // app built here) and offers a new one. The new-app flow is Urja's Composer
 // (origin/Urja), made real: describe the app, say what it is called and which
-// screens it starts with, and Doppelgänger writes apps/<slug>/ from its template and
-// starts it. Nothing is generated from the description yet: an agent fills in the
+// screens it starts with, and Doppelgänger writes the app's folder (outside the repo,
+// in ../doppelganger-apps/<slug>/) from its template and starts it. Nothing is generated from the description yet: an agent fills in the
 // plan later, and the person can still change it.
 
 const SUGGESTIONS = [

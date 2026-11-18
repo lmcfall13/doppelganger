@@ -32,7 +32,7 @@ import './build.css';
 
 // Build: work on an app made in Doppelgänger. The phone runs the real app; the
 // graph is its screens (level 1, app states) and the buttons that open one from
-// another. Adding a screen or drawing a wire writes code in apps/<slug>/, and
+// another. Adding a screen or drawing a wire writes code in the app's folder, and
 // the graph is read back from that code, so a hand edit shows up here too. A
 // screen file written outside Doppelgänger's own flow, and not in the app's
 // screen list yet, shows as a dashed card that can be added to the app.

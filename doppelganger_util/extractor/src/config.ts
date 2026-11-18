@@ -27,7 +27,9 @@ export const miniApp = {
   dbFile: 'server/todo.sqlite',
 };
 
-// Apps built inside Doppelganger, one folder each (apps/<slug>/), and the
-// templates a new app and its screens start from.
-export const appsRoot = 'apps';
+// Apps built in Doppelganger, one folder each, kept outside the repo so the apps people
+// make never land in the team's commits. Beside the repo by default, in
+// ../doppelganger-apps/<slug>/; DG_APPS_DIR points elsewhere. Also the templates a new
+// app and its screens start from.
+export const appsDir = process.env.DG_APPS_DIR ? path.resolve(process.env.DG_APPS_DIR) : path.join(path.dirname(repoRoot), 'doppelganger-apps');
 export const templatesDir = path.join(repoRoot, 'doppelganger_util', 'templates');

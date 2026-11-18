@@ -1,7 +1,7 @@
 ---
 type: decision
 status: proposed
-updated: 2026-11-14
+updated: 2026-11-17
 decided-by: luke
 ---
 
@@ -18,10 +18,17 @@ clear. Starting a new app is that function.
 
 ## Decision
 
-- **A new app is a folder under `apps/<slug>/`**, an npm workspace beside `examples/`. It starts
+- **A new app is a folder outside the repo**, in `../doppelganger-apps/<slug>/` beside it, or
+  wherever `DG_APPS_DIR` points (`appsDir` in `doppelganger_util/extractor/src/config.ts`). Luke,
+  2026-11-17: apps people make in Doppelgänger should never land in the team's repo. It starts
   from `doppelganger_util/templates/expo-app/`: an Expo client with React Navigation and no server
-  ([[0002 Toy app stack is React Native and Node]]). It needs no `npm install`, because every
-  dependency is already at the repo root.
+  ([[0002 Toy app stack is React Native and Node]]).
+- **The apps folder is an npm workspace of its own,** with its own `node_modules`, so Expo, Babel
+  and TypeScript find an app's packages the usual way. Before a built app first starts,
+  Doppelgänger runs `npm install --prefer-offline` there: the first app installs Expo and React
+  Native (mostly from npm's cache, filled by the repo's own install), and each later one is only
+  linked in. Until 2026-11-17 apps were under `apps/<slug>/` in the repo, as a workspace of the
+  repo itself.
 - **The code is the only record of what the app contains.** Doppelgänger writes ordinary code and
   reads the app back from it (`doppelganger_util/extractor/src/screens.ts`), the same way as
   [[0018 Routes and tables are read from the code, never stored]]:

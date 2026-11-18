@@ -4,7 +4,7 @@ export { findRoutes, type RouteOptions } from './routes';
 export { findTables, type TableOptions } from './tables';
 export { findNumberedTests, type TestOptions } from './tests';
 export { extractInteractions, NOT_ACTIONS, type InteractionOptions } from './interactions';
-export { appsRoot, featuresFile, graphFile, miniApp, repoRoot, storeFile, target, templatesDir } from './config';
+export { appsDir, featuresFile, graphFile, miniApp, repoRoot, storeFile, target, templatesDir } from './config';
 export { findScreens, registryEntries, REGISTRY, SCREENS_DIR, type Screen, type ScreenMap, type UnlistedScreen } from './screens';
 export * from './queries';
 export type * from './schema';

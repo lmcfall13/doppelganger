@@ -68,7 +68,7 @@ merged. 0019 (features stored in `features.json`) was replaced by 0024.
   the doppelganger skill and the `@doppelganger/mcp` server over the API. No shell; chat history is
   Claude Code's own sessions; citations are `dg:cite` links. Intentions are not modes.
 - [[0026 Apps are started in Doppelganger, written from templates and read back from code]]:
-  `proposed`. New apps live in `apps/<slug>/`, start from an Expo template, and are changed by
+  `proposed`. New apps live outside the repo, in `../doppelganger-apps/<slug>/`, start from an Expo template, and are changed by
   templates. Screens and links are read back from the code. One app runs at a time.
 - [[0027 The agent writes a screen through the Claude Code CLI]]: `proposed`. `claude -p` with the
   person's own login, file tools only, one screen per run plus any new screens it needs, which

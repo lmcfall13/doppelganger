@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -9,7 +9,7 @@ const example: AppInfo = { slug: 'todo-app', name: 'To-do app', description: '',
 
 function apps() {
   const repoRoot = mkdtempSync(path.join(tmpdir(), 'dg-apps-'));
-  return { repoRoot, built: createBuiltApps({ repoRoot, appsRoot: 'apps', templateDir: path.join(templatesDir, 'expo-app'), example }) };
+  return { repoRoot, built: createBuiltApps({ repoRoot, appsDir: path.join(repoRoot, 'apps'), templateDir: path.join(templatesDir, 'expo-app'), example }) };
 }
 
 describe('apps built in Doppelganger', () => {
@@ -71,6 +71,50 @@ describe('apps built in Doppelganger', () => {
     const file = path.join(repoRoot, 'apps/groceries/src/screens/ListScreen.tsx');
     writeFileSync(file, readFileSync(file, 'utf8').replace(LINKS_MARKER, ''));
     expect(status(() => built.addLink('groceries', 'List', 'AddItem'))).toBe(409);
+  });
+});
+
+describe('the apps folder, outside the repo', () => {
+  function outside() {
+    const base = mkdtempSync(path.join(tmpdir(), 'dg-outside-'));
+    const repoRoot = path.join(base, 'doppelganger');
+    const appsDir = path.join(base, 'doppelganger-apps');
+    mkdirSync(repoRoot);
+    const installs: string[] = [];
+    // Stands in for npm install: puts Expo and each app's workspace link where npm would.
+    const install = async (dir: string) => {
+      installs.push(dir);
+      mkdirSync(path.join(dir, 'node_modules', 'expo'), { recursive: true });
+      writeFileSync(path.join(dir, 'node_modules', 'expo', 'package.json'), '{}');
+      for (const slug of readdirSync(dir).filter((name) => existsSync(path.join(dir, name, 'app.json')))) {
+        mkdirSync(path.join(dir, 'node_modules', '@apps', slug), { recursive: true });
+      }
+    };
+    const built = createBuiltApps({ repoRoot, appsDir, install, templateDir: path.join(templatesDir, 'expo-app'), example });
+    return { repoRoot, appsDir, installs, built };
+  }
+
+  it('makes the app beside the repo, never inside it', () => {
+    const { repoRoot, appsDir, built } = outside();
+    const app = built.create({ name: 'Groceries', screens: ['List'] });
+
+    expect(app.root).toBe('../doppelganger-apps/groceries');
+    expect(existsSync(path.join(appsDir, 'groceries', 'src/screens/ListScreen.tsx'))).toBe(true);
+    expect(existsSync(path.join(repoRoot, 'apps'))).toBe(false);
+    expect(JSON.parse(readFileSync(path.join(appsDir, 'package.json'), 'utf8')).workspaces).toEqual(['*']);
+    expect(built.list().map((each) => each.slug)).toEqual(['todo-app', 'groceries']);
+  });
+
+  it('installs packages once for a new app, and not again once it is linked', async () => {
+    const { appsDir, installs, built } = outside();
+    built.create({ name: 'Groceries', screens: ['List'] });
+    await built.install('groceries');
+    await built.install('groceries');
+    expect(installs).toEqual([appsDir]);
+
+    built.create({ name: 'Habits', screens: ['Today'] });
+    await built.install('habits');
+    expect(installs).toHaveLength(2);
   });
 });
 

@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { appsRoot, featuresFile, graphFile, miniApp, repoRoot, storeFile, target, templatesDir } from '@doppelganger/extractor';
+import { appsDir, featuresFile, graphFile, miniApp, repoRoot, storeFile, target, templatesDir } from '@doppelganger/extractor';
 import { claudeCli } from './agent';
 import { createChatService } from './agent/chat';
 import { createApi } from './api';
@@ -33,7 +33,7 @@ const exampleLayout: AppLayout = {
 // The agent that writes a built app's screens from the Build tab: the Claude Code CLI with
 // the person's own login. DG_AGENT=none turns it off.
 const agent = process.env.DG_AGENT === 'none' ? undefined : claudeCli({ model: process.env.DG_AGENT_MODEL ?? 'sonnet' });
-const builtApps = createBuiltApps({ repoRoot, appsRoot, templateDir: path.join(templatesDir, 'expo-app'), example: exampleApp, agent });
+const builtApps = createBuiltApps({ repoRoot, appsDir, templateDir: path.join(templatesDir, 'expo-app'), example: exampleApp, agent });
 
 // One-off messages and commands to the open Workstation pages.
 const channel = createPageChannel();
@@ -59,6 +59,8 @@ const runner = createAppRunner({
   repoRoot,
   clientPort: miniApp.clientPort,
   example: { slug: exampleApp.slug, client: miniApp.client, serverPort: miniApp.serverPort, dbFile: miniApp.dbFile },
+  // A built app's packages are installed in the apps folder before it first starts.
+  beforeStart: (app) => (app.kind === 'built' ? builtApps.install(app.slug) : undefined),
   async onStart(app) {
     if (app.slug === open.app().slug) return;
     open.switchTo(await openWorkspace(app, layoutOf(app, repoRoot, exampleLayout), repoRoot, chatFor));

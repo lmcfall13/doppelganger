@@ -9,6 +9,8 @@ export interface AppRunnerOptions {
   clientPort: number;
   /** How to start the to-do app, which has a server and a client folder. */
   example: { slug: string; client: string; serverPort: number; dbFile: string };
+  /** Runs before an app starts, such as installing its packages. */
+  beforeStart?: (app: AppInfo) => Promise<void> | void;
   /** Runs after an app starts and before open() resolves, such as reading its graph. */
   onStart?: (app: AppInfo) => Promise<void> | void;
   log?: (message: string) => void;
@@ -32,6 +34,7 @@ export function createAppRunner(options: AppRunnerOptions) {
       }
     }
     const example = app.slug === options.example.slug;
+    await options.beforeStart?.(app);
     log(`starting ${app.name} from ${app.root}`);
     stop = await startMiniApp({
       repoRoot: options.repoRoot,

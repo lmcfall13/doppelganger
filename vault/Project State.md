@@ -1,7 +1,7 @@
 ---
 type: state
 status: active
-updated: 2026-11-14
+updated: 2026-11-17
 ---
 
 # Project State
@@ -85,7 +85,8 @@ Each one becomes a note in [[Decisions]] once it is made.
 - **Built** (2026-11-14) on branch `Luke-new-app`, not merged
   ([[Start a new app from scratch in Doppelganger]],
   [[0026 Apps are started in Doppelganger, written from templates and read back from code]]).
-  The page opens on the Composer, which builds `apps/<slug>/` from an Expo template. The Build tab
+  The page opens on the Composer, which builds the app in `../doppelganger-apps/<slug>/`, outside
+  the repo, from an Expo template. The Build tab
   shows the running app and its screen graph. Adding a screen or a link writes code.
 - **Checked:** `npm run dg:test` passes, and the flow was tried by hand: create, link, add a screen,
   switch to the to-do app and back.
