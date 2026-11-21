@@ -43,6 +43,20 @@ project:
 New project copies `doppelganger_util/templates/project`. The copy has a Home screen, `GET /health`,
 T001, and package names `@<slug>/…`, filled in on copy (`doppelganger_util/server/src/projects.ts`).
 
+### Importing an existing app (not built)
+
+New project is the only way a project is made today. Each project is saved as a folder in
+`projects/<slug>/`, beside `projects/todo-app/`, and the list of projects finds it there.
+
+Importing an app that wasn't made from the template is not built, and is outside this work. It is
+onboarding, and much harder than New project:
+- **Where it goes:** the app still goes in `projects/<slug>/`, beside the to-do app, in the layout
+  above (`mobile/`, `server/`, `shared/`), with package names no other project uses.
+- **Adapters:** apps are written in ways Build and the graph don't read, such as tabs, nested
+  navigators, file-based routing (expo-router), a login that swaps the navigator's screens, or a
+  server that isn't Express. Each needs an adapter, and which adapters are needed is not worked
+  out.
+
 ## Screens on Build
 
 | Status | Means | Where it comes from |
@@ -53,6 +67,11 @@ T001, and package names `@<slug>/…`, filled in on copy (`doppelganger_util/ser
 
 After every change to the phone app, the rows are brought in step with the code
 (`doppelganger_util/server/src/screens.ts`).
+
+Build reads a link only from a direct `navigation.navigate('X')` call. Other ways the code moves
+between screens aren't read. The to-do app's sign-in is one: it swaps the navigator's screens, so
+Login shows no link. A screen with no link either way says there is no record of how it links to
+other pages. Build doesn't mark any screen as the one the app opens first.
 
 A screen's description says what a person uses it for. Written by a person, it is the truth. One
 written by the agent is a guess, and the agent's is refused once a person has written one.

@@ -107,6 +107,7 @@ Each one becomes a note in [[Decisions]] once it is made.
   - the hand-off to the agent panel
   - scopes
   - `@doppelganger/mcp-build`
+  - Build marks no screen as opening first, and a screen with no recorded links says so (`250f649`)
 - **Checked:**
   - `npm run dg:test` and `npm run todo:test` pass, and the typechecks are clean.
   - On a copy at port 4100: a new project (Counter) was made, started and typechecked, and its T001
@@ -123,6 +124,9 @@ Each one becomes a note in [[Decisions]] once it is made.
   `review`.
 - **Next:** Jerry decides when `Jerry` goes to `main`. Sharing Build screens and descriptions
   between teammates is not designed (each person's database is local).
+- **Not in this lane:** importing an existing app. It is onboarding, needs adapters, and is not
+  built ([[Projects and Build Spec]]). Imported apps would go in `projects/<slug>/`, beside the
+  to-do app.
 
 ### Process graph
 - **Built** (2026-10-24): the extractor ([[Build the process graph extractor]]) and the Stack

@@ -54,6 +54,9 @@ screen's description in `screens.json`, now in the database with the same rule).
   always-on inspect and lines from buttons went with it.
 - **A logic graph per screen** (0029). Not taken: it was a second way to change code that skipped
   proposals, and it overlapped the Workstation.
+- **Reading the other ways an app moves between screens,** with more rules or with the agent. Not
+  taken: Build shows only what it reads for certain. Apps written other ways need adapters (see
+  importing an existing app in [[Projects and Build Spec]]).
 
 ## Consequences
 
@@ -61,7 +64,12 @@ screen's description in `screens.json`, now in the database with the same rule).
   before any code is written.
 - The agent must register a screen under the route name it was given, or Build shows a new built
   screen beside the proposed one.
-- Login-style screens, which swap the navigator's stack instead of navigating, show no link.
+- Build reads a link only from a direct `navigation.navigate` call. A login-style screen, which
+  swaps the navigator's screens instead of navigating, shows no link, and its card says there is
+  no record of how it links to other pages.
+- Build doesn't say which screen the app opens first. It used to mark the first screen written in
+  the navigator, which is wrong when the navigator switches screens on a value such as a login
+  token: the to-do app opens on Login, but My todos was marked.
 
 ---
 
