@@ -35,7 +35,7 @@ function makeGraph(nodes = ['h', 'svc', 'store', 'conv', 'other']): Graph {
 const FEATURE = 'm/Row.tsx#Row/Pressable[Delete]/onPress';
 const interaction: InteractionRoutes = {
   handler: null, routes: ['DELETE /todos/:id'], unresolved: [], key: FEATURE, file: 'm/Row.tsx', line: 1,
-  component: 'Row', element: 'Pressable', name: 'Delete', nameFrom: 'label', event: 'onPress', data: [],
+  component: 'Row', element: 'Pressable', name: 'Delete', nameFrom: 'label', event: 'onPress', data: [], client: { nodes: {}, edges: [] },
 };
 
 function setup() {

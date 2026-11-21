@@ -190,8 +190,10 @@ export function GraphCanvas({
             label: n.label,
             on,
             selected: selectedNode === n.id,
+            client: n.client,
             explain: explain?.get(n.id),
             proposal: marks?.nodes.get(n.id),
+
           },
         };
       });
@@ -217,7 +219,7 @@ export function GraphCanvas({
             type: 'code',
             selectable: false,
             focusable: false,
-            data: { kind: e.kind, on: !!highlight?.edges.has(e.id), proposal: marks?.edges.get(e.id) },
+            data: { kind: e.kind, on: !!highlight?.edges.has(e.id), proposal: marks?.edges.get(e.id), client: e.client },
           })),
     [codeEdges, zoom, highlight, marks],
   );

@@ -48,6 +48,8 @@ describe('the rules', () => {
       'Row/Button[Save]/onPress',
       'Row/Button[Save]/onPress~2',
       'Row/Pressable[#3]/onPress',
+      'Row/Pressable[#5]/onPress',
+      'Row/Pressable[Open]/onPress',
       'Row/Pressable[Remove]/onPress',
       'Row/Pressable[save]/onPress',
       'Row/TextInput[Note]/onSubmitEditing',
@@ -63,6 +65,7 @@ describe('the rules', () => {
   it('records a name from text and from position', () => {
     expect(interactions.find((interaction) => interaction.name === 'Send')?.nameFrom).toBe('text');
     expect(interactions.find((interaction) => interaction.name === '#3')?.nameFrom).toBe('position');
+    expect(interactions.find((interaction) => interaction.name === 'Open')?.nameFrom).toBe('text');
   });
 
   it('separates a template label into its fixed name and its data', () => {

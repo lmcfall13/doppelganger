@@ -1,0 +1,12 @@
+{
+  "expo": {
+    "name": "__APP_NAME__",
+    "slug": "__SLUG__",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "extra": {
+      "doppelganger": { "description": "__DESCRIPTION__" }
+    }
+  }
+}

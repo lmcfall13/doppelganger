@@ -1,4 +1,6 @@
-import { featureSubgraph } from '@doppelganger/extractor/queries';
+import { featureSubgraph, mergePaths } from '@doppelganger/extractor/queries';
+
+export { mergePaths };
 import type { Feature, FeatureFile, FeatureKey, FeatureView, Graph, Interaction, InteractionRoutes, RouteProblem } from '@doppelganger/extractor/schema';
 import { emptyFeature, type FeatureStore } from './featureStore';
 
@@ -34,9 +36,11 @@ export function buildFeatureView(interactions: InteractionRoutes[], file: Featur
       routes,
       unresolved: distinct(triggers.flatMap((trigger) => trigger.unresolved)),
       tables: context ? tablesOf(context, routes) : [],
+      client: mergePaths(triggers.map((trigger) => trigger.client)),
     };
   });
 }
+
 
 function tablesOf(context: TableContext, routes: string[]): string[] {
   const tables = new Set<string>();

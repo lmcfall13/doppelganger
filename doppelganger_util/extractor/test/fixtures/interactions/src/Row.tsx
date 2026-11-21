@@ -18,6 +18,12 @@ export function Row(props: { title: string; label: string; onRemove(): void; onS
       <Button title="Save" onPress={save} />
       {/* A web element, named by its text. */}
       <button onClick={save}>Send</button>
+      {/* Fixed text nested inside, the way a React Native button is written. */}
+      <Pressable onPress={() => save()}>
+        <Text>Open</Text>
+      </Pressable>
+      {/* Text shown only sometimes is not a name. */}
+      <Pressable onPress={() => save()}>{props.title && <Text>Done</Text>}</Pressable>
     </>
   );
 

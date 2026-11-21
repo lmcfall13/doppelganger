@@ -10,8 +10,19 @@ export interface ChainLink {
   handlers: string[];
   /** The first text among title, accessibilityLabel, aria-label and placeholder. */
   label: string | null;
-  /** Children, when they are plain text, such as <button>Send</button>. */
+  /** The text inside it, as in <button>Send</button> or <Pressable><Text>Send</Text></Pressable>. */
   text: string | null;
+}
+
+/** Where an element that runs no code sits, so a person can start building it. */
+export interface UnbuiltTarget {
+  /** The screen's route name: `Home` for HomeScreen. */
+  screen: string;
+  /** The text on it, which identifies it in the screen's code. */
+  text: string;
+  element: string;
+  /** Set when the button opens a screen the app doesn't have yet: building starts by creating it. */
+  missingScreen?: string;
 }
 
 export interface InspectedObject {
@@ -48,10 +59,38 @@ export function readChain(element: Element): ChainLink[] {
       name,
       handlers: Object.keys(props).filter((prop) => /^on[A-Z]/.test(prop) && typeof props[prop] === 'function'),
       label,
-      text: typeof props.children === 'string' ? props.children : null,
+      text: textOf(props.children),
     });
   }
   return chain;
+}
+
+/** Every piece of text in a React children tree, joined the way the extractor joins JSX text. */
+function textOf(children: unknown): string | null {
+  const parts: string[] = [];
+  const visit = (node: unknown, depth: number) => {
+    if (depth > 8 || node === null || node === undefined || typeof node === 'boolean') return;
+    if (typeof node === 'string' || typeof node === 'number') return void parts.push(String(node).trim());
+    if (Array.isArray(node)) return node.forEach((child) => visit(child, depth + 1));
+    if (typeof node === 'object' && 'props' in node) visit((node as { props?: { children?: unknown } }).props?.children, depth + 1);
+  };
+  visit(children, 0);
+  const text = parts.filter(Boolean).join(' ').replace(/\s+/g, ' ');
+  return text || null;
+}
+
+const PRESSABLE = /^(Pressable|Button|TouchableOpacity|TouchableHighlight|button)$/;
+
+/**
+ * The button the person clicked, when it runs no code: the nearest pressable element with
+ * text, inside a screen component. Null when the click wasn't on such a button.
+ */
+export function unbuiltTarget(chain: ChainLink[]): UnbuiltTarget | null {
+  const at = chain.findIndex((link) => PRESSABLE.test(link.name) && (link.text || link.label));
+  if (at < 0) return null;
+  const screen = chain.slice(at + 1).find((link) => /Screen$/.test(link.name) && link.name !== 'Screen');
+  if (!screen) return null;
+  return { screen: screen.name.replace(/Screen$/, ''), text: (chain[at].label ?? chain[at].text)!, element: chain[at].name };
 }
 
 function nameOf(type: unknown): string | null {
@@ -132,7 +171,8 @@ function textMatches(interaction: Interaction, link: ChainLink): boolean {
     // `Delete ${todo.title}` keeps "Delete": the rest of the label is data.
     return interaction.data.length > 0 ? link.label.includes(interaction.name) : link.label === interaction.name;
   }
-  if (interaction.nameFrom === 'text') return link.text?.trim() === interaction.name;
+  // Text in the code may sit beside values shown at run time, as in "Total: {count}".
+  if (interaction.nameFrom === 'text') return !!link.text && (link.text === interaction.name || link.text.startsWith(`${interaction.name} `));
   return false;
 }
 

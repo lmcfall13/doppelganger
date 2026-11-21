@@ -343,7 +343,7 @@ All in `npm run dg:test`.
 | 1 | The format of a constraint, and how it links to tests ([[Add constraints]]) |
 | 2 | How a new test gets mapped to its features automatically |
 | 3 | How a feature's record follows it when its key changes (a renamed handler or label) |
-| 4 | Whether client-side code (state, navigation) should appear in a feature's subgraph, for features like Open stats that never reach the server |
+| 4 | ~~Whether client-side code (state, navigation) should appear in a feature's subgraph, for features like Open stats that never reach the server~~ Proposed: yes, as a per-feature client path, not in `graph.json` ([[0028 A feature's client path is read from the code, beside the server graph]]) |
 
 Settled since the first version: who owns the description (one per feature, edited by a person or
 written by the agent), where features, the glossary and explanations are stored ([[0024 Doppelganger's knowledge is in a local SQLite database, seeded from features.json]]), the path format (replaced by

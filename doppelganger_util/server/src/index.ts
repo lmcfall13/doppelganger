@@ -1,113 +1,82 @@
 import path from 'node:path';
-import {
-  extractWithFingerprints,
-  featuresFile,
-  findNumberedTests,
-  findRoutes,
-  findTables,
-  graphFile,
-  miniApp,
-  repoRoot,
-  storeFile,
-  target,
-  toJson,
-} from '@doppelganger/extractor';
-import type { Graph } from '@doppelganger/extractor/schema';
+import { appsDir, featuresFile, graphFile, miniApp, repoRoot, storeFile, target, templatesDir } from '@doppelganger/extractor';
+import { claudeCli } from './agent';
 import { createChatService } from './agent/chat';
 import { createApi } from './api';
+import { appRoutes } from './api/apps';
 import { chatRoutes } from './api/chat';
 import { pageRoutes } from './api/page';
 import { createAppProxy } from './appProxy';
-import { readDatabase } from './database';
-import { createFeatureService } from './featureView';
-import { createGraphService } from './graphService';
-import { createKnowledgeService } from './knowledge/service';
+import { createAppRunner } from './appRunner';
+import { createBuiltApps, type AppInfo } from './builtApps';
 import { createHttpServer } from './http';
-import { startMiniApp } from './miniApp';
-import { createTestRunner } from './miniAppTests';
 import { createPageChannel } from './pageChannel';
-import { openDatabase } from './store/db';
-import { createSqliteFeatureStore, seedFeatures } from './store/features';
-import { watchFolders } from './watch';
+import { createSwitchable, layoutOf, openWorkspace, type AppLayout } from './workspace';
 
 const port = Number(process.env.PORT ?? 4000);
 const webDir = path.join(repoRoot, 'doppelganger_util', 'web', 'dist');
-const packageDirs = target.packages.map((pkg) => path.join(repoRoot, target.root, pkg));
-const appRoot = path.join(repoRoot, miniApp.root);
-const clientDir = path.join(appRoot, miniApp.client);
 
-// Fingerprints of each function's code, from the latest extraction. Kept in memory only.
-let fingerprints: Record<string, string> = {};
-const service = createGraphService({
-  build: () => {
-    const extraction = extractWithFingerprints({ repoRoot, ...target });
-    fingerprints = extraction.fingerprints;
-    return toJson(extraction.graph);
-  },
-  outFile: graphFile,
-});
-service.subscribe(() => console.log(`graph changed, rewrote ${path.relative(repoRoot, graphFile)}`));
+// Apps built in Doppelganger sit beside the to-do app, and one app runs at a time.
+const exampleApp: AppInfo = { slug: 'todo-app', name: 'To-do app', description: 'The toy app the graph is built from', root: miniApp.root, kind: 'example' };
+const exampleLayout: AppLayout = {
+  root: target.root,
+  packages: target.packages,
+  client: miniApp.client,
+  testPackages: miniApp.testPackages,
+  graphFile,
+  featuresFile,
+  // DG_STORE points at another database, such as a scratch one for a test run.
+  storeFile: process.env.DG_STORE ? path.resolve(process.env.DG_STORE) : storeFile,
+  dbFile: path.join(repoRoot, miniApp.root, miniApp.dbFile),
+};
 
-console.log('extracting the graph...');
-await service.refresh();
-
-let parsed: { text: string; graph: Graph } | undefined;
-function currentGraph(): Graph {
-  const text = service.current();
-  if (parsed?.text !== text) parsed = { text, graph: JSON.parse(text) as Graph };
-  return parsed.graph;
-}
-
-// DG_STORE points at another database, such as a scratch one for a test run.
-const dbFile = process.env.DG_STORE ? path.resolve(process.env.DG_STORE) : storeFile;
-const db = openDatabase(dbFile);
-const seeded = seedFeatures(db, featuresFile);
-if (seeded) console.log(`filled ${path.relative(repoRoot, dbFile)} with ${seeded} features from ${path.relative(repoRoot, featuresFile)}`);
-
-console.log("reading the app's interactions and their routes...");
-const features = createFeatureService({
-  interactions: () => findRoutes({ repoRoot, root: miniApp.root, client: miniApp.client, graph: currentGraph() }),
-  context: () => ({ graph: currentGraph(), tables: findTables({ repoRoot, root: target.root, packages: target.packages, graph: currentGraph() }) }),
-  store: createSqliteFeatureStore(db),
-});
-// A route only counts if a handler serves it, so a graph change can change them.
-service.subscribe(() => features.refresh());
-
-// Explanations follow the code: after any change, the rules in knowledge/reconcile.ts run
-// again. An edit can change a fingerprint without changing graph.json, so they run after
-// every extraction, not only when the graph text changes.
-const knowledge = createKnowledgeService({ db, graph: currentGraph, fingerprints: () => fingerprints, features });
-watchFolders(packageDirs, () => void service.refresh().then(() => knowledge.reconcile()));
-watchFolders([clientDir], () => {
-  features.refresh();
-  knowledge.reconcile();
-});
-
-const tests = createTestRunner({
-  appRoot,
-  vitest: path.join(repoRoot, 'node_modules', 'vitest', 'vitest.mjs'),
-  list: () => findNumberedTests({ repoRoot, root: miniApp.root, packages: miniApp.testPackages }),
-  graph: currentGraph,
-});
+// The agent that writes a built app's screens from the Build tab: the Claude Code CLI with
+// the person's own login. DG_AGENT=none turns it off.
+const agent = process.env.DG_AGENT === 'none' ? undefined : claudeCli({ model: process.env.DG_AGENT_MODEL ?? 'sonnet' });
+const builtApps = createBuiltApps({ repoRoot, appsDir, templateDir: path.join(templatesDir, 'expo-app'), example: exampleApp, agent });
 
 // One-off messages and commands to the open Workstation pages.
 const channel = createPageChannel();
 
-// The agent panel: Claude Code in the app's folder, with the skill and the MCP server.
-const chat = createChatService({
-  appRoot,
-  pluginDir: path.join(repoRoot, 'doppelganger_util', 'server', 'agent-plugin'),
-  mcpEntry: path.join(repoRoot, 'doppelganger_util', 'mcp', 'src', 'index.ts'),
-  apiUrl: `http://127.0.0.1:${port}`,
-  emit: (event) => channel.send('chat', event),
+// The agent panel: Claude Code in the open app's folder, with the skill and the MCP server.
+const chatFor = (appRoot: string) =>
+  createChatService({
+    appRoot,
+    pluginDir: path.join(repoRoot, 'doppelganger_util', 'server', 'agent-plugin'),
+    mcpEntry: path.join(repoRoot, 'doppelganger_util', 'mcp', 'src', 'index.ts'),
+    apiUrl: `http://127.0.0.1:${port}`,
+    emit: (event) => channel.send('chat', event),
+  });
+
+// The Workstation reads whichever app is open: its graph, features and explanations, tests,
+// database and chat. DG_APP=<slug> opens an app built in Doppelganger instead of the to-do app.
+const first = builtApps.get(process.env.DG_APP ?? exampleApp.slug);
+console.log(`reading ${first.name}'s graph and interactions...`);
+const open = createSwitchable(await openWorkspace(first, layoutOf(first, repoRoot, exampleLayout), repoRoot, chatFor));
+open.graph.subscribe(() => console.log(`${open.app().name}'s graph changed`));
+
+const runner = createAppRunner({
+  repoRoot,
+  clientPort: miniApp.clientPort,
+  example: { slug: exampleApp.slug, client: miniApp.client, serverPort: miniApp.serverPort, dbFile: miniApp.dbFile },
+  // A built app's packages are installed in the apps folder before it first starts.
+  beforeStart: (app) => (app.kind === 'built' ? builtApps.install(app.slug) : undefined),
+  async onStart(app) {
+    if (app.slug === open.app().slug) return;
+    open.switchTo(await openWorkspace(app, layoutOf(app, repoRoot, exampleLayout), repoRoot, chatFor));
+  },
 });
 
 const api = createApi({
-  features,
-  knowledge,
-  tests,
-  database: () => readDatabase(path.join(appRoot, miniApp.dbFile)),
-  routes: [pageRoutes({ channel, features, graph: currentGraph, repoRoot }), chatRoutes(chat)],
+  features: open.features,
+  knowledge: open.knowledge,
+  tests: open.tests,
+  database: open.database,
+  routes: [
+    pageRoutes({ channel, features: open.features, graph: open.currentGraph, repoRoot }),
+    chatRoutes(open.chat),
+    ...(process.env.DG_NO_APP ? [] : [appRoutes({ built: builtApps, runner })]),
+  ],
   pagePorts: [4001],
 });
 
@@ -115,29 +84,21 @@ const api = createApi({
 const app = createAppProxy({ port: miniApp.clientPort });
 
 // Local only: the page and the graph are for this machine.
-createHttpServer(service, webDir, {
+createHttpServer(open.graph, webDir, {
   handle: api,
   streams: [
-    { event: 'features', current: features.current, subscribe: features.subscribe },
-    { event: 'explanations', current: knowledge.current, subscribe: knowledge.subscribe },
+    { event: 'features', current: () => open.features.current(), subscribe: (listener) => open.features.subscribe(listener) },
+    { event: 'explanations', current: () => open.knowledge.current(), subscribe: (listener) => open.knowledge.subscribe(listener) },
   ],
   messages: channel,
   fallback: app.handle,
   upgrade: app.upgrade,
 }).listen(port, '127.0.0.1', () => {
   console.log(`Doppelganger on http://localhost:${port}, with the app at http://localhost:${port}/app/`);
-  console.log(`watching ${[...packageDirs, clientDir].map((dir) => path.relative(repoRoot, dir)).join(', ')}`);
 });
 
 if (process.env.DG_NO_APP) {
   console.log('DG_NO_APP is set, so the mini-app was not started');
 } else {
-  await startMiniApp({
-    repoRoot,
-    root: miniApp.root,
-    client: miniApp.client,
-    serverPort: miniApp.serverPort,
-    clientPort: miniApp.clientPort,
-    dbFile: miniApp.dbFile,
-  });
+  await runner.open(first, true);
 }

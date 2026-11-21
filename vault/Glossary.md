@@ -1,7 +1,7 @@
 ---
 type: note
 status: active
-updated: 2026-11-14
+updated: 2026-11-17
 ---
 
 # Glossary
@@ -96,7 +96,7 @@ pins each term down. Add terms as they come up. To change a definition, record t
 | Term | Meaning |
 |---|---|
 | **Graph server** | `doppelganger_util/server`, on `http://localhost:4000`. Watches the app, rewrites `graph.json`, serves the page, the API and the app, and runs the mini-app's tests ([[0013 The graph file is the source of truth, served and watched on port 4000]]) |
-| **Workstation** | The first tab: the live app, the open feature's card, its subgraph, and its tests and tables ([[0016 Workstation is a self-contained tab over the live graph]]) |
+| **Workstation** | The tab for the open app, the to-do app or a built app: the live app, the open feature's card, its subgraph, and its tests and tables ([[0016 Workstation is a self-contained tab over the live graph]]) |
 | **Stack Overview** | The second tab: the whole process graph, collapsible by level ([[0014 Stack Overview is a collapsible React Flow page]]) |
 | **Live preview** | The Workstation's pane showing the real mini-app, served under `/app/` on port 4000 |
 | **Inspect** | Holding Alt (⌥ on a Mac), or switching Inspect on, and clicking an object in the live preview to see its actions ([[0022 The app is served on the page's port so it can be inspected]]) |
@@ -104,7 +104,19 @@ pins each term down. Add terms as they come up. To change a definition, record t
 | **Feature card** | The panel under the phone for the open feature: description, key, triggers, routes, tables, tests and notes |
 | **Replay** | Sending a dot through the subgraph along the processes one test step actually ran |
 | **Step recorder** | `doppelganger_util/server/src/stepRecorder.ts`, loaded into the test process to record which functions each step ran |
-| **Agent panel** | The Workstation's side panel for the agent. A placeholder until the agent connects through an MCP server and a skill |
+| **Composer** | The "New app" tab, the page's first screen: describe an app, confirm its name and first screens, and build it ([[0026 Apps are started in Doppelganger, written from templates and read back from code]]) |
+| **Built app** | An app made in Doppelgänger, in the apps folder outside the repo (`../doppelganger-apps/<slug>/`, or `DG_APPS_DIR`). The to-do app is the *example app* |
+| **Build** | The tab for a built app: the running app in the phone, and its screen graph |
+| **Screen graph** | A built app's screens as nodes and its links as wires, read from `src/screens/index.ts` and each screen's `navigation.navigate(…)` calls |
+| **Link** | A button on one screen that opens another. Drawn as a wire, written as `navigation.navigate('Name')` |
+| **Client path** | The code a feature runs in the app itself, from the button to its requests: `event`, `function`, `state`, `effect`, `navigate` and `request` nodes. Read from the code, never stored ([[0028 A feature's client path is read from the code, beside the server graph]]) |
+| **Logic graph** | A screen's level-2 graph on the Build tab: Button, Set state, Show state, Go to screen and Scaffold nodes joined by execution wires. A draft until Build ([[0029 A screen's logic graph is a draft that Build writes into marked blocks]]) |
+| **Execution wire** | A wire between execution pins (the large pins in a node's header): when one step finishes, the next runs |
+| **Scaffold node** | A step described in words, with no code until Build: it becomes a marked function stub that the agent writes |
+| **Screen description** | What a person uses a screen for. `generated` until someone edits it, then `person`: the truth, kept and given to the agent as the requirement ([[0030 A screen's description is its purpose, and a person's edit is the truth]]) |
+| **Agent writer** | The Build tab's panel for a selected screen: describe it, and the agent rewrites that one file, making any new screen it needs ([[0027 The agent writes a screen through the Claude Code CLI]]) |
+| **Unlisted screen** | A `<Name>Screen.tsx` file in `src/screens` that the screen list (`src/screens/index.ts`) doesn't include, so the app can't open it. A dashed card on the map, with **Add to app** ([[0027 The agent writes a screen through the Claude Code CLI]]) |
+| **Agent panel** | The side panel for the agent: Claude Code in the open app's folder, through the Agent SDK, with the doppelganger skill and MCP server ([[0025 The agent runs through the Claude Agent SDK, with an MCP server over the API]]). Not the *agent writer* |
 
 ## Evaluation and fixtures
 
