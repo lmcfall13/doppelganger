@@ -135,13 +135,8 @@ function WorkstationView({ graph, layout }: WorkstationProps) {
     return () => removeEventListener('keydown', onKey);
   }, [selectedNode, spot, replay, featureKey, scopeId, closeFeature]);
 
-  const loadTests = useCallback(() => {
-    fetch('/api/tests')
-      .then((res) => res.json() as Promise<TestList>)
-      .then(setTestList, () => notify("Could not read the app's tests"));
-  }, [notify]);
-
-  useEffect(loadTests, [loadTests]);
+  // The numbered tests come on the live `tests` stream, sent again whenever a test file changes.
+  useEffect(() => onEvent('tests', (data) => setTestList(JSON.parse(data) as TestList)), []);
 
   const allNodes = useMemo(() => canvasNodes(graph), [graph]);
   const allEdges = useMemo(() => canvasEdges(graph, new Set(allNodes.map((node) => node.id))), [graph, allNodes]);
@@ -465,10 +460,9 @@ function WorkstationView({ graph, layout }: WorkstationProps) {
         notify('The graph server did not answer');
       } finally {
         setRunning([]);
-        loadTests();
       }
     },
-    [notify, loadTests],
+    [notify],
   );
 
   const failing = scopedTests.filter((test) => states[test.id] === 'failed').length;

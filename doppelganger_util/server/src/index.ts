@@ -79,6 +79,7 @@ createHttpServer(open.graph, webDir, {
     { event: 'features', current: () => open.features.current(), subscribe: (listener) => open.features.subscribe(listener) },
     { event: 'explanations', current: () => open.knowledge.current(), subscribe: (listener) => open.knowledge.subscribe(listener) },
     { event: 'screens', current: () => open.screens.current(), subscribe: (listener) => open.screens.subscribe(listener) },
+    { event: 'tests', current: () => open.tests.current(), subscribe: (listener) => open.tests.subscribe(listener) },
   ],
   messages: channel,
   fallback: app.handle,

@@ -28,8 +28,8 @@ owns the state, and the file as the truth with a thin server in front of it.
 - **It runs on `http://localhost:4000`, bound to this machine only:**
   - `/` is the page, and its built files are under `/__dg/`.
   - `GET /graph.json` returns the graph.
-  - `GET /events` is a server-sent event stream. It sends `graph` and `features` on connect and
-    after every change.
+  - `GET /events` is a server-sent event stream. It sends `graph`, `features`, `explanations`,
+    `screens` and `tests` on connect and after every change.
   - `/api/…` reads and changes features, lists and runs the mini-app's tests, and shows its
     database (`doppelganger_util/README.md` lists every request).
   - Every other path is the real app, served from the same port so the page can inspect it

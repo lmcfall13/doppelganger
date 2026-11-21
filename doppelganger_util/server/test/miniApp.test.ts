@@ -1,14 +1,15 @@
-import { mkdtempSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { DatabaseSync } from 'node:sqlite';
 import { describe, expect, it } from 'vitest';
 import type { TestList } from '@doppelganger/extractor/schema';
-import { repoRoot } from '@doppelganger/extractor';
+import { findNumberedTests, repoRoot } from '@doppelganger/extractor';
 import { readDatabase } from '../src/database';
 import type { Graph } from '@doppelganger/extractor/schema';
 import { createTestRunner, ranToNodes, TestRunBusy, UnknownTests } from '../src/miniAppTests';
+import { watchFolders } from '../src/watch';
 
 const vitest = path.join(repoRoot, 'node_modules', 'vitest', 'vitest.mjs');
 const appRoot = path.dirname(fileURLToPath(new URL('./fixtures/miniapp/pkg/', import.meta.url)));
@@ -17,6 +18,33 @@ const list = (): TestList => ({
   unnumbered: [],
   duplicates: [],
   unstructured: [],
+});
+
+describe('the list of tests, as a live stream', () => {
+  it('sends the list again when a numbered test is added, and not when nothing changed', async () => {
+    const dir = mkdtempSync(path.join(tmpdir(), 'dg-tests-'));
+    mkdirSync(path.join(dir, 'server', 'test'), { recursive: true });
+    mkdirSync(path.join(dir, 'shared', 'test'), { recursive: true });
+    writeFileSync(path.join(dir, 'server/test/health.test.ts'), "it('T001 The server answers', () => {});\n");
+    const runner = createTestRunner({ appRoot: dir, vitest, list: () => findNumberedTests({ repoRoot: dir, root: '.', packages: ['server', 'shared'] }) });
+    const ids = (json: string) => (JSON.parse(json) as TestList).tests.map((test) => test.id);
+    expect(ids(runner.current())).toEqual(['T001']);
+
+    const sent: string[] = [];
+    runner.subscribe((json) => sent.push(json));
+    runner.refresh();
+    expect(sent).toEqual([]);
+
+    // As the workspace does: a change under a test package reads the list again.
+    const arrived = new Promise<string>((resolve) => runner.subscribe(resolve));
+    const stop = watchFolders([path.join(dir, 'server'), path.join(dir, 'shared')], () => runner.refresh(), 50);
+    try {
+      writeFileSync(path.join(dir, 'shared/test/types.test.ts'), "it('T002 Types are shared', () => {});\n");
+      expect(ids(await arrived)).toEqual(['T001', 'T002']);
+    } finally {
+      stop();
+    }
+  });
 });
 
 describe('running tests', () => {

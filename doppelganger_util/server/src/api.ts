@@ -21,7 +21,8 @@ export { isLocalHost } from './api/common';
 
 export interface ApiOptions {
   features: FeatureService;
-  tests: TestRunner;
+  /** Only listing and running: the page follows the list on the `tests` stream instead. */
+  tests: Pick<TestRunner, 'list' | 'run'>;
   database: () => DatabaseDump;
   knowledge?: KnowledgeService;
   /** More groups of routes, tried in order after these. */

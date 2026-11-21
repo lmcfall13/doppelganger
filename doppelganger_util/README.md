@@ -114,8 +114,9 @@ page and the app are on different origins there.
 | `POST /api/page/show-feature` | Opens a feature on the open page and says how many of its buttons are on screen |
 | `POST /api/chat`; `POST /api/chat/stop`; `GET /api/chat/sessions[/:id]` | The agent panel |
 
-The page keeps in step over `GET /events`: `graph`, `features` and `explanations` whole on connect and
-after every change, plus `chat` and `command` messages.
+The page keeps in step over `GET /events`: `graph`, `features`, `explanations`, `screens` and `tests`
+whole on connect and after every change, plus `chat` and `command` messages. `tests` is the list of
+numbered tests, read again whenever a file in `server/` or `shared/` changes.
 
 ## Tests
 

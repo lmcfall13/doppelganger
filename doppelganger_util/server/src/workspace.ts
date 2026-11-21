@@ -94,14 +94,20 @@ export async function openWorkspace(
   });
 
   const packageDirs = layout.packages.map((pkg) => path.join(projectDir, pkg)).filter((dir) => existsSync(dir));
+  // Tests can also live in a package the graph isn't built from (shared/), so it is watched too.
+  const testOnlyDirs = layout.testPackages.map((pkg) => path.join(projectDir, pkg)).filter((dir) => existsSync(dir) && !packageDirs.includes(dir));
   const clientDir = path.join(projectDir, layout.client);
-  const stopGraph = watchFolders(packageDirs, () => void graph.refresh().then(() => knowledge.reconcile()));
+  const stopGraph = watchFolders(packageDirs, () => {
+    tests.refresh();
+    void graph.refresh().then(() => knowledge.reconcile());
+  });
+  const stopTests = watchFolders(testOnlyDirs, () => tests.refresh());
   const stopClient = watchFolders([clientDir], () => {
     features.refresh();
     knowledge.reconcile();
     screens.reconcile();
   });
-  log(`reading ${project.name}: watching ${[...packageDirs, clientDir].map((dir) => path.relative(repoRoot, dir) || '.').join(', ')}`);
+  log(`reading ${project.name}: watching ${[...packageDirs, ...testOnlyDirs, clientDir].map((dir) => path.relative(repoRoot, dir) || '.').join(', ')}`);
 
   const chat = chatFor(projectDir);
   return {
@@ -119,6 +125,7 @@ export async function openWorkspace(
     chat,
     close() {
       stopGraph();
+      stopTests();
       stopClient();
       unsubscribe();
       void chat.stop().catch(() => undefined);
@@ -139,7 +146,7 @@ export function serverDatabase(serverDir: string): string | null {
   return files[0] ?? null;
 }
 
-/** Something whose changes the page listens to: graph, features, explanations, screens. */
+/** Something whose changes the page listens to: graph, features, explanations, screens, tests. */
 interface Stream {
   current(): string;
   subscribe(listener: (json: string) => void): () => void;
@@ -148,7 +155,7 @@ interface Stream {
 /**
  * The services the page, the API and the MCP tools use, following whichever workspace is
  * open. Each call goes to the open one. Switching sends the new project's graph, features,
- * explanations and screens to every listener.
+ * explanations, screens and tests to every listener.
  */
 export function createSwitchable(first: Workspace) {
   let current = first;
@@ -157,9 +164,10 @@ export function createSwitchable(first: Workspace) {
     features: (ws: Workspace): Stream => ws.features,
     knowledge: (ws: Workspace): Stream => ws.knowledge,
     screens: (ws: Workspace): Stream => ws.screens,
+    tests: (ws: Workspace): Stream => ws.tests,
   };
   type Name = keyof typeof streams;
-  const listeners: Record<Name, Set<(json: string) => void>> = { graph: new Set(), features: new Set(), knowledge: new Set(), screens: new Set() };
+  const listeners: Record<Name, Set<(json: string) => void>> = { graph: new Set(), features: new Set(), knowledge: new Set(), screens: new Set(), tests: new Set() };
 
   function hook(ws: Workspace) {
     const offs = (Object.keys(streams) as Name[]).map((name) => streams[name](ws).subscribe((json) => listeners[name].forEach((listener) => listener(json))));
@@ -189,7 +197,7 @@ export function createSwitchable(first: Workspace) {
     features: follow((ws) => ws.features, 'features'),
     knowledge: follow((ws) => ws.knowledge, 'knowledge'),
     screens: follow((ws) => ws.screens, 'screens'),
-    tests: follow((ws) => ws.tests),
+    tests: follow((ws) => ws.tests, 'tests'),
     chat: follow((ws) => ws.chat),
     currentGraph: () => current.currentGraph(),
     database: () => current.database(),

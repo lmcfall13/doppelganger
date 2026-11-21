@@ -110,6 +110,7 @@ Each one becomes a note in [[Decisions]] once it is made.
   - Build marks no screen as opening first, and a screen with no recorded links says so (`250f649`)
   - Build's links are records only, never read from the code; schema version 3 dropped the ones
     that were (`19af096`)
+  - the test list is a live stream, so a new test shows in the Workstation without a refresh
 - **Checked:**
   - `npm run dg:test` and `npm run todo:test` pass, and the typechecks are clean.
   - On a copy at port 4100: a new project (Counter) was made, started and typechecked, and its T001
