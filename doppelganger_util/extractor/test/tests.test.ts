@@ -9,8 +9,8 @@ const fixtures = path.dirname(fileURLToPath(new URL('./fixtures/numbered/', impo
 describe('the real mini-app', () => {
   const list = findNumberedTests({ repoRoot, root: todoApp.root, packages: todoApp.testPackages });
 
-  it('has T001 to T004, all numbered, none repeated, and all with headers', () => {
-    expect(list.tests.map((test) => test.id)).toEqual(['T001', 'T002', 'T003', 'T004']);
+  it('has T001 to T006, all numbered, none repeated, and all with headers', () => {
+    expect(list.tests.map((test) => test.id)).toEqual(['T001', 'T002', 'T003', 'T004', 'T005', 'T006']);
     expect(list.unnumbered).toEqual([]);
     expect(list.duplicates).toEqual([]);
     expect(list.unstructured).toEqual([]);
@@ -39,7 +39,7 @@ describe('the real mini-app', () => {
 
   it('knows which package and file each test lives in', () => {
     expect(list.tests[0]).toMatchObject({ id: 'T001', package: 'server', file: 'server/test/auth.test.ts' });
-    expect(list.tests.map((test) => test.kind)).toEqual(['integration', 'integration', 'integration', 'unit']);
+    expect(list.tests.map((test) => test.kind)).toEqual(['integration', 'integration', 'integration', 'unit', 'integration', 'integration']);
     expect(list.tests[1]).toMatchObject({
       id: 'T002',
       name: 'Rejects a todo with an empty title',
@@ -48,6 +48,8 @@ describe('the real mini-app', () => {
     });
     expect(list.tests[2]).toMatchObject({ id: 'T003', name: 'Login needs the right password', file: 'server/test/auth.test.ts' });
     expect(list.tests[3]).toMatchObject({ id: 'T004', package: 'server', file: 'server/test/migration.test.ts' });
+    expect(list.tests[4]).toMatchObject({ id: 'T005', name: 'Adding a todo is safe from SQL injection', file: 'server/test/todos.test.ts' });
+    expect(list.tests[5]).toMatchObject({ id: 'T006', name: 'Changing a todo is safe from SQL injection', file: 'server/test/todos.test.ts' });
   });
 });
 
