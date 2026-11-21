@@ -42,6 +42,7 @@ changes ([[Agent Tools and Storage Spec]]).
 
 ## Consequences
 
+- Since 2026-11-20 the panel also has Build's tools, a second MCP server ([[0035 Build's tools are a second MCP server]]), and works in the open project's folder ([[0031 Projects are folders in projects, one open at a time, with the same layout]]).
 - Every message in the panel is billed to the teammate's Claude account.
 - An agent turn that needs a command the tools don't cover can't do it; it says so instead.
 - Conversations live in Claude Code's session store for the app's folder, on each machine.

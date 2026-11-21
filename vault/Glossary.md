@@ -1,7 +1,7 @@
 ---
 type: note
 status: active
-updated: 2026-11-17
+updated: 2026-11-20
 ---
 
 # Glossary
@@ -81,7 +81,7 @@ pins each term down. Add terms as they come up. To change a definition, record t
 |---|---|
 | **Data layer** | What tests put in and expect back, what a run returned, and the tables a feature touches. Never a node |
 | **Test number** | A test's permanent id, `T` and three digits (`T002`). Features point at tests by number |
-| **Test header** | The data a test is written as: `integrationTest({ id, name, given, steps, check? })` or `unitTest({ id, name, call, input, expect, check? })`, from `examples/todo-app/server/test/spec.ts`. The header is what runs, and Doppelgänger reads it from the code |
+| **Test header** | The data a test is written as: `integrationTest({ id, name, given, steps, check? })` or `unitTest({ id, name, call, input, expect, check? })`, from `projects/todo-app/server/test/spec.ts`. The header is what runs, and Doppelgänger reads it from the code |
 | **Integration test** | A test that sends requests to the API in steps, on its own in-memory database |
 | **Unit test** | A test that calls one function with fixed input and checks what it returns |
 | **End-to-end test** | A test that presses buttons in the app. Not built yet |
@@ -104,28 +104,31 @@ pins each term down. Add terms as they come up. To change a definition, record t
 | **Feature card** | The panel under the phone for the open feature: description, key, triggers, routes, tables, tests and notes |
 | **Replay** | Sending a dot through the subgraph along the processes one test step actually ran |
 | **Step recorder** | `doppelganger_util/server/src/stepRecorder.ts`, loaded into the test process to record which functions each step ran |
-| **Composer** | The "New app" tab, the page's first screen: describe an app, confirm its name and first screens, and build it ([[0026 Apps are started in Doppelganger, written from templates and read back from code]]) |
-| **Built app** | An app made in Doppelgänger, in the apps folder outside the repo (`../doppelganger-apps/<slug>/`, or `DG_APPS_DIR`). The to-do app is the *example app* |
-| **Build** | The tab for a built app: the running app in the phone, and its screen graph |
-| **Screen graph** | A built app's screens as nodes and its links as wires, read from `src/screens/index.ts` and each screen's `navigation.navigate(…)` calls |
-| **Link** | A button on one screen that opens another. Drawn as a wire, written as `navigation.navigate('Name')` |
-| **Client path** | The code a feature runs in the app itself, from the button to its requests: `event`, `function`, `state`, `effect`, `navigate` and `request` nodes. Read from the code, never stored ([[0028 A feature's client path is read from the code, beside the server graph]]) |
-| **Logic graph** | A screen's level-2 graph on the Build tab: Button, Set state, Show state, Go to screen and Scaffold nodes joined by execution wires. A draft until Build ([[0029 A screen's logic graph is a draft that Build writes into marked blocks]]) |
-| **Execution wire** | A wire between execution pins (the large pins in a node's header): when one step finishes, the next runs |
-| **Scaffold node** | A step described in words, with no code until Build: it becomes a marked function stub that the agent writes |
-| **Screen description** | What a person uses a screen for. `generated` until someone edits it, then `person`: the truth, kept and given to the agent as the requirement ([[0030 A screen's description is its purpose, and a person's edit is the truth]]) |
-| **Agent writer** | The Build tab's panel for a selected screen: describe it, and the agent rewrites that one file, making any new screen it needs ([[0027 The agent writes a screen through the Claude Code CLI]]) |
-| **Unlisted screen** | A `<Name>Screen.tsx` file in `src/screens` that the screen list (`src/screens/index.ts`) doesn't include, so the app can't open it. A dashed card on the map, with **Add to app** ([[0027 The agent writes a screen through the Claude Code CLI]]) |
-| **Agent panel** | The side panel for the agent: Claude Code in the open app's folder, through the Agent SDK, with the doppelganger skill and MCP server ([[0025 The agent runs through the Claude Agent SDK, with an MCP server over the API]]). Not the *agent writer* |
+| **Project** | One app Doppelgänger works on: a folder in `projects/`, with a React Native app in `mobile/`, an Express server in `server/` and shared types in `shared/`. One is open at a time ([[0031 Projects are folders in projects, one open at a time, with the same layout]]) |
+| **Projects folder** | `projects/` in the repo, beside `doppelganger_util/`. Every folder in it with a `mobile/package.json` is a project; the to-do app is `projects/todo-app` |
+| **Project switcher** | The menu at the top left of the page: the open project, the others, All projects and New project |
+| **Composer** | The Projects tab, the page's first screen: the list of projects, and New project, which asks for a description, a name and the screens, then makes the project from `doppelganger_util/templates/project` |
+| **Build** | The tab where a project's screens and links are designed: the running app in the phone, and its screen map ([[0033 Build designs proposed screens, and only the agent writes code]]) |
+| **Screen map** | Build's graph: a project's screens as cards and its links as wires. Built ones are read from `mobile/src/navigation/RootNavigator.tsx` and each screen's `navigation.navigate(…)` calls; proposed ones come from the database |
+| **Proposed screen** | A screen drawn on Build and kept in the database, not in the code yet. Dashed, in the proposal colour. Building it hands it to the agent |
+| **Built screen** | A screen the navigator registers as a `<Stack.Screen>`. Double-clicking it opens the Workstation |
+| **Gone screen** | A screen that was built and has left the code. Faded on the map until someone forgets it |
+| **Link** | A button on one screen that opens another: written as `navigation.navigate('Name')`, drawn as a wire. Proposed, built or gone like a screen |
+| **Route name** | A screen's identifier, such as `HabitDetails`: what `navigate` takes and what the navigator registers. Made from the title when the screen is drawn, and kept when it is renamed |
+| **Hand-off** | The message Build sends the agent panel when a person builds a proposed screen or link: what to build, its route name, what it is for, and to choose a scope and propose first (`doppelganger_util/server/src/handoff.ts`) |
+| **Screen description** | What a person uses a screen for. `generated` when the agent wrote it; `person` once someone writes it, and then the truth, given to the agent as the requirement ([[0033 Build designs proposed screens, and only the agent writes code]]) |
+| **Unlisted screen** | A `*Screen.tsx` file in `mobile/src/screens` whose component the navigator doesn't use, so the app can't open it. A dashed card on the map, with **Add to app** |
+| **Scope** | The part of the graph the agent chose to show with `set_scope`, when no feature covers the work: a title, node IDs (none to start from scratch) and the Build screen it is for. Proposals can be drawn over it ([[0034 The agent chooses what the graph shows with a scope]]) |
+| **Agent panel** | The side panel for the agent: Claude Code in the open project's folder, through the Agent SDK, with the doppelganger skill and two MCP servers, the graph's and Build's ([[0025 The agent runs through the Claude Agent SDK, with an MCP server over the API]], [[0035 Build's tools are a second MCP server]]) |
 
 ## Evaluation and fixtures
 
 | Term | Meaning |
 |---|---|
-| **Serialization** | How the graph is written down. On disk it is `doppelganger_util/graph.json` ([[0013 The graph file is the source of truth, served and watched on port 4000]]). How it is put in the agent's context is still open |
+| **Serialization** | How the graph is written down. On disk it is each project's `.doppelganger/graph.json` ([[0013 The graph file is the source of truth, served and watched on port 4000]]). How it is put in the agent's context is still open |
 | **Round trip** | Decode a graph G into code, then encode that code back into G′. The G vs. G′ diff measures graph–code fidelity |
-| **Toy app** | The multi-user todo app in `examples/todo-app/` (Expo client + Express server) that the first graph is built from. It is a test fixture, not the product ([[Toy App Spec]]) |
-| **Mini-app** | The app Doppelgänger runs, inspects and tests. Today it is the toy app |
+| **Toy app** | The multi-user todo app in `projects/todo-app/` (Expo client + Express server) that the first graph is built from. It is a test fixture, not the product ([[Toy App Spec]]) |
+| **Mini-app** | The app Doppelgänger runs, inspects and tests: the open project. At first it was only the toy app |
 | **Reference graph** | A hand-drawn graph for a task, treated as ground truth |
 | **Project inception** | An eval setting: build a small web app starting from an empty graph. First priority |
 | **Scoped extension** | An eval setting: add one component to an existing small app and change nothing else. Only if time permits |

@@ -11,7 +11,7 @@ useful?" but "what code lets us test every graph feature, while staying small en
 hand?" Stack: React Native and Node ([[0002 Toy app stack is React Native and Node]]). Setup:
 [[0003 Toy app setup]].
 
-**Built on 2026-10-11** in `examples/todo-app/`, as the multi-user todo app below. The "Where each
+**Built on 2026-10-11** in `projects/todo-app/`, as the multi-user todo app below. The "Where each
 feature lives" section maps every graph feature to the file that contains it. The "Open choices"
 table is kept as the record of what was weighed.
 
@@ -75,7 +75,7 @@ Swapping the storage backend was held back too, but SQLite has been added
 
 ## Where each feature lives
 
-Paths are relative to `examples/todo-app/`. This is the checklist the first extracted graph gets
+Paths are relative to `projects/todo-app/`. This is the checklist the first extracted graph gets
 compared against.
 
 | Graph feature | Where it lives |

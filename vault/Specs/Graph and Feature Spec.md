@@ -1,13 +1,13 @@
 ---
 type: spec
 status: active
-updated: 2026-11-14
+updated: 2026-11-20
 ---
 
 # Graph and Feature Spec
 
 **What the shared engineering state is made of, and how it is built from code.** The target is the
-toy app in `examples/todo-app/`. The process graph holds its server only. Its client is read for
+toy app in `projects/todo-app/`. The process graph holds its server only. Its client is read for
 features but not graphed ([[0010 Backend first, frontend and decode deferred]]). The schema is
 fixed in [[0008 Graph schema v0]], the feature model in
 [[0009 Features are what a person does, plus the code it reaches]], and explanations in
@@ -26,7 +26,7 @@ The graph never holds features, explanations or data. They point *into* the grap
 
 ## The process graph
 
-It is extracted by `doppelganger_util/extractor` and written to `doppelganger_util/graph.json`
+It is extracted by `doppelganger_util/extractor` and written to `projects/todo-app/.doppelganger/graph.json` (each project has its own, [[0031 Projects are folders in projects, one open at a time, with the same layout]])
 ([[0012 The tool is TypeScript-only, built on ts-morph]]).
 
 ### One node kind: `process`
@@ -222,7 +222,7 @@ shows up through a test's data, not through the graph.
 
 ### The toy app's features
 
-Six features, read from `examples/todo-app/mobile/` (8 interactions):
+Six features, read from `projects/todo-app/mobile/` (8 interactions):
 
 | Feature | Triggers | Routes | Nodes | Tables | Tests |
 |---|---|---|---|---|---|
@@ -324,7 +324,7 @@ All in `npm run dg:test`.
 1. **The expectations test.** The extractor's output equals the expected graph above
    (`doppelganger_util/extractor/test/extract.test.ts`).
 2. **The determinism test.** Two runs give byte-identical output.
-3. **The freshness test.** The committed `doppelganger_util/graph.json` equals a fresh run.
+3. **The freshness test.** The committed `projects/todo-app/.doppelganger/graph.json` equals a fresh run.
 4. **The interactions test.** The toy client gives exactly its 8 interactions, with their keys and
    where each name came from (`doppelganger_util/extractor/test/interactions.test.ts`).
 5. **The routes test.** Each interaction's routes and handler on the toy app, which match what the
@@ -343,7 +343,7 @@ All in `npm run dg:test`.
 | 1 | The format of a constraint, and how it links to tests ([[Add constraints]]) |
 | 2 | How a new test gets mapped to its features automatically |
 | 3 | How a feature's record follows it when its key changes (a renamed handler or label) |
-| 4 | ~~Whether client-side code (state, navigation) should appear in a feature's subgraph, for features like Open stats that never reach the server~~ Proposed: yes, as a per-feature client path, not in `graph.json` ([[0028 A feature's client path is read from the code, beside the server graph]]) |
+| 4 | ~~Whether client-side code (state, navigation) should appear in a feature's subgraph, for features like Open stats that never reach the server~~ Settled: no. The graph stays the server's functions, and screens and links are designed on Build ([[0033 Build designs proposed screens, and only the agent writes code]]) |
 
 Settled since the first version: who owns the description (one per feature, edited by a person or
 written by the agent), where features, the glossary and explanations are stored ([[0024 Doppelganger's knowledge is in a local SQLite database, seeded from features.json]]), the path format (replaced by

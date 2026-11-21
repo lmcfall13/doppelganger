@@ -1,7 +1,7 @@
 ---
 type: spec
 status: active
-updated: 2026-11-15
+updated: 2026-11-20
 ---
 
 # Agent Tools and Storage Spec
@@ -24,8 +24,8 @@ Two committed files. Everything else is worked out from the code on each request
 
 | File | Written by | Holds |
 |---|---|---|
-| `doppelganger_util/graph.json` | the extractor, again whenever the source changes | the server's functions, `calls` and `next` edges, and code it could not follow |
-| `doppelganger_util/features.json` | `featureStore.ts`, through `PATCH /api/features/:key` | per feature: `description`, `tests`, `layout` |
+| `doppelganger_util/graph.json` (now each project's `.doppelganger/graph.json`) | the extractor, again whenever the source changes | the server's functions, `calls` and `next` edges, and code it could not follow |
+| `doppelganger_util/features.json` (now each project's `.doppelganger/features.json`, a read-only seed) | `featureStore.ts`, through `PATCH /api/features/:key` | per feature: `description`, `tests`, `layout` |
 
 - **Computed, never stored:** triggers, routes, subgraphs, tables and status
   ([[0018 Routes and tables are read from the code, never stored]]), the test list, test results and
@@ -45,6 +45,13 @@ proposals.
 
 **Engine:** SQLite through `node:sqlite`, which `database.ts` already uses, in a file of its own,
 separate from the mini-app's database.
+
+**Since 2026-11-20 (schema version 2):** the database holds every project. Every table below has a
+`project_id` in its key, and there are four more tables: `project`, `screen`, `screen_link` and
+`scope`. A proposal belongs to a feature or a scope. The tables are in
+`doppelganger_util/server/src/store/schema.ts`
+([[0032 One database holds every project's knowledge, keyed by project]]); the Build tables are
+described in [[Projects and Build Spec]].
 
 ### Five tables
 
@@ -117,8 +124,12 @@ The MCP server wraps the HTTP API, so the page and the agent change the same rec
 |---|---|---|
 | `show_feature(key)` | Opens the feature in the graph, feature details and tests, and outlines its button in the app when it is on screen | No |
 | `select(feature, name, text, nodes, edges)` | Saves a named group, such as the outcome "Not found". Also update and delete | `selection` |
-| `propose(feature, nodes, edges)` | Nodes and edges to add or remove, drawn over the real graph | `proposal` |
+| `set_scope(title, nodes, screen?)` | When no feature covers the work: the nodes to show (none to start from scratch), opened in place of a feature ([[0034 The agent chooses what the graph shows with a scope]]) | `scope` |
+| `propose(feature or scope, nodes, edges)` | Nodes and edges to add or remove, drawn over the real graph. Over a scope, only its own nodes can be removed | `proposal` |
 | `cancel_proposal(id)` | The agent withdraws a proposal | `proposal.status` |
+
+**Build's tools** are a second MCP server, `doppelganger_util/mcp-build`, attached to the same panel
+([[0035 Build's tools are a second MCP server]]). They are listed in [[Projects and Build Spec]].
 
 ## The chat, and citations in it
 
@@ -158,7 +169,10 @@ Clicking one opens the feature and highlights those nodes and edges once.
   - nodes to add: ghost nodes
   - edges to add: a different colour
   - nodes and edges to remove: marked for removal, such as struck through
-- **No rationale field.** The agent explains in the chat, and can cite.
+- **Over a feature or a scope, exactly one.** A scope is the part of the graph the agent chose with
+  `set_scope` when no feature covers the work, such as a screen that isn't built yet.
+- **No rationale field.** The agent explains in the chat, and can cite (`scope=<id>` in place of
+  `feature=<key>` inside a scope).
 - **Two buttons, Approve and Cancel.** The user can edit the proposal first, then approve it. The
   agent can cancel too, with `cancel_proposal`.
 - **Approve makes the agent change the code:** the page sends the agent a message in the chat. It

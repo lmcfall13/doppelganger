@@ -14,7 +14,7 @@ updated: 2026-10-24
 
 **Why:** Every other part of the plan points into the process graph ([[0008 Graph schema v0]]).
 
-**Done when:** Running the extractor on `examples/todo-app/server/` produces exactly the expected
+**Done when:** Running the extractor on `projects/todo-app/server/` produces exactly the expected
 output in [[Graph and Feature Spec]] (29 processes, 24 `calls`, 4 `next`, 0 unresolved, with every
 attribute filled in), two runs produce byte-identical output, and both checks run as tests.
 `code-to-graph/` is deleted in the same change.

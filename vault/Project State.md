@@ -1,7 +1,7 @@
 ---
 type: state
 status: active
-updated: 2026-11-17
+updated: 2026-11-20
 ---
 
 # Project State
@@ -9,10 +9,11 @@ updated: 2026-11-17
 **What is true right now.** Overwrite your section when it changes. Do not append. History goes in
 [[Log]] and reasons go in [[Decisions]].
 
-## This week: 2026-W46 (week of Nov 9)
+## This week: 2026-W47 (week of Nov 16)
 
-**Goal:** design what the agent adds on top of the graph, then connect the agent. Both done on
-2026-11-14, in `Jerry`, not yet in `main`.
+**Goal:** work on more than the to-do app. Luke's PR #8 (Build) was reviewed on 2026-11-20,
+merged into `Jerry` and reworked there to the agreed story ([[Projects and Build Spec]]). Not yet
+in `main`.
 
 1. **The feature model is settled.** A feature is something a person does to an object, keyed by
    the function it runs. Its routes, subgraph and tables are computed, never stored
@@ -37,8 +38,19 @@ updated: 2026-11-17
    **Operations are built:** show a feature, select, propose (drawn over the graph, with Approve and
    Cancel) and cancel a proposal, as MCP tools ([[Agent Tools and Storage Spec]]). Intentions are
    not modes: every task uses the same tools.
-6. **The agent panel works:** Claude Code in the app's folder, with the doppelganger skill and MCP
-   server, no shell, and citations in its replies that light up the graph ([[0025 The agent runs through the Claude Agent SDK, with an MCP server over the API]]).
+6. **The agent panel works:** Claude Code in the open project's folder, with the doppelganger skill
+   and two MCP servers, no shell, and citations in its replies that light up the graph ([[0025 The agent runs through the Claude Agent SDK, with an MCP server over the API]],
+   [[0035 Build's tools are a second MCP server]]).
+7. **Projects are folders in `projects/`,** one open at a time, all with the to-do app's layout. The
+   page opens on the list; a switcher changes project
+   ([[0031 Projects are folders in projects, one open at a time, with the same layout]]). Every
+   project's knowledge is in the one database, under its id
+   ([[0032 One database holds every project's knowledge, keyed by project]]).
+8. **Build designs screens; only the agent writes code.** Drawing proposes; the code decides what is
+   built. Building a proposed screen hands it to the agent panel
+   ([[0033 Build designs proposed screens, and only the agent writes code]]). With no feature for
+   the work, the agent chooses what the graph shows with a scope
+   ([[0034 The agent chooses what the graph shows with a scope]]).
 
 **Final report and presentation: Tue Dec 1.**
 
@@ -50,7 +62,7 @@ Each one becomes a note in [[Decisions]] once it is made.
 |---|---|---|
 | 1 | Stack for the Doppelgänger tool | **Decided:** TypeScript only, ts-morph, in `doppelganger_util/` ([[0012 The tool is TypeScript-only, built on ts-morph]]) |
 | 2 | Stack for the target apps | **Toy app decided:** React Native + Node ([[0002 Toy app stack is React Native and Node]]). **Open:** whether the ten eval tasks use the same stack |
-| 3 | The graph's file format, and how it is shown to the agent | **File decided:** `doppelganger_util/graph.json` ([[0013 The graph file is the source of truth, served and watched on port 4000]]). **Built:** the agent reaches the graph, features and tests through an MCP server and a skill ([[0025 The agent runs through the Claude Agent SDK, with an MCP server over the API]]) |
+| 3 | The graph's file format, and how it is shown to the agent | **File decided:** each project's `.doppelganger/graph.json` ([[0013 The graph file is the source of truth, served and watched on port 4000]]). **Built:** the agent reaches the graph, features and tests through an MCP server and a skill ([[0025 The agent runs through the Claude Agent SDK, with an MCP server over the API]]) |
 | 4 | The feature format | **Decided:** [[0009 Features are what a person does, plus the code it reaches]], [[0017 Features are keyed by the function an interaction runs]], [[0024 Doppelganger's knowledge is in a local SQLite database, seeded from features.json]], [[0020 The mini-app owns its tests, written as headers of data]], and explanations in [[0023 Features are explained by stage and part, with a project glossary]]. **Open:** constraints ([[Add constraints]]) |
 | 5 | The team's work split for the new plan | Open. The encode/decode pairs no longer apply |
 | 6 | Where the repo is hosted, and who owns it | **Decided:** `lmcfall13/doppelganger`. **Open:** confirm every teammate can push |
@@ -81,42 +93,51 @@ Each one becomes a note in [[Decisions]] once it is made.
 - **Next:** merge into `main` when Jerry says so, then [[Add constraints]] and
   [[Add end-to-end tests that press buttons]]. Sharing the database between teammates is not designed.
 
-### Building apps in Doppelgänger (Luke)
-- **Built** (2026-11-14) on branch `Luke-new-app`, not merged
-  ([[Start a new app from scratch in Doppelganger]],
-  [[0026 Apps are started in Doppelganger, written from templates and read back from code]]).
-  The page opens on the Composer, which builds the app in `../doppelganger-apps/<slug>/`, outside
-  the repo, from an Expo template. The Build tab
-  shows the running app and its screen graph. Adding a screen or a link writes code.
-- **Checked:** `npm run dg:test` passes, and the flow was tried by hand: create, link, add a screen,
-  switch to the to-do app and back.
-- **Agent writer** (2026-11-14): click a screen, describe it, and the Claude Code CLI rewrites that
-  file ([[0027 The agent writes a screen through the Claude Code CLI]]). Tested with fakes, and one
-  real run confirmed on 2026-11-14 (a habit checklist on Today, 13 seconds, worked in the phone).
-- **Workstation for any app** (2026-11-14): it reads whichever app is open. A built app's buttons
-  show as features, but its graph is empty because only server code is graphed (0010).
-- **Client path** (2026-11-14): a feature shows the code it runs in the app, then wires its
-  requests into the server graph ([[0028 A feature's client path is read from the code, beside the server graph]]).
-  `graph.json` is unchanged.
-- **Logic graph** (2026-11-14): prototype of building with the graph. Double-click a screen on
-  Build, draw Button / Set state / Show state / Go to screen / Scaffold nodes, then Build
-  ([[0029 A screen's logic graph is a draft that Build writes into marked blocks]]). Worked end to
-  end on a Counter app.
-- **Next:** agree 0026–0030 with the team. Then data pins, so a scaffold gets the value it should.
+### Projects and Build
+- **PR #8** (Luke's Build tab) was reviewed on 2026-11-20 and merged into `Jerry` (`4c479e9`). The
+  parts the review turned down were taken out, and the rest reworked on `Jerry`
+  ([[0031 Projects are folders in projects, one open at a time, with the same layout]] to
+  [[0035 Build's tools are a second MCP server]], which replace Luke's 0026 to 0030). PR #8 itself
+  is still open on GitHub; pushing `Jerry` to `main` will show it as merged.
+- **Built** on `Jerry` (2026-11-20):
+  - projects in `projects/`, New project from `doppelganger_util/templates/project`, and the
+    switcher
+  - schema version 2, with a project in every key
+  - Build on proposed, built and gone screens, read from the navigator
+  - the hand-off to the agent panel
+  - scopes
+  - `@doppelganger/mcp-build`
+- **Checked:**
+  - `npm run dg:test` and `npm run todo:test` pass, and the typechecks are clean.
+  - On a copy at port 4100: a new project (Counter) was made, started and typechecked, and its T001
+    passed. Build showed its Home as built and a drawn Stats as proposed, with no file written.
+    Double-clicking Stats sent the hand-off; double-clicking Home opened the Workstation. The to-do
+    app showed Login, Todos and Stats. A scope opened with its banner, and took a proposal.
+  - One real agent run built Counter's Stats screen from Build. The agent set a scope on
+    `createApp` and proposed a tap store, routes and service. After Approve it wrote them, the
+    screen and the link, and Build showed both built; the code typechecked and its 3 tests passed.
+    The proposal stayed `approved`, because it drew calls from the router function instead of its
+    handlers; the skill now says handlers are their own nodes.
+- **Owners:** Luke owns `doppelganger_util/mcp-build`
+  ([[Wrap the Build tools as an MCP server]]). [[Show the agent's scope in the Workstation]] is in
+  `review`.
+- **Next:** Jerry decides when `Jerry` goes to `main`. Sharing Build screens and descriptions
+  between teammates is not designed (each person's database is local).
 
 ### Process graph
 - **Built** (2026-10-24): the extractor ([[Build the process graph extractor]]) and the Stack
-  Overview ([[Build the Stack Overview]]), both in `review`. The toy server's graph is unchanged:
-  29 processes, 24 `calls`, 4 `next`, 0 unresolved ([[Graph and Feature Spec]]).
+  Overview ([[Build the Stack Overview]]), both in `review`. The toy server's graph, since passwords
+  were added: 34 processes, 30 `calls`, 4 `next`, 0 unresolved ([[Graph and Feature Spec]]).
 
 ### Toy app (the mini-app)
-- **Built** (2026-10-11) in `examples/todo-app/`, with a SQLite store since 2026-10-24
+- **Built** (2026-10-11) in `projects/todo-app/`, with a SQLite store since 2026-10-24
   ([[0011 The toy app stores data in SQLite]]). [[Build the toy app]] and
   [[Add a SQLite store to the toy app]] are in `review`.
-- **Two tests:** T001 (login is safe from SQL injection) and T002 (rejects an empty title). More are
+- **Four tests:** T001 (login is safe from SQL injection), T002 (rejects an empty title), T003
+  (login needs the right password) and T004 (an old database gets a password column). More are
   added one at a time.
-- **Two known holes in stub auth:** no password, and a token that never expires
-  ([[Toy App Spec]], [[Test the two authentication holes]]).
+- **Passwords** were added to login (edits from 2026-11-15, committed on 2026-11-20 as `73857bd`).
+  The token still never expires ([[Toy App Spec]], [[Test the two authentication holes]]).
 
 ### Evaluation
 - [[Set up encode and decode evals]] is still open. Decode is deferred, so the encode side comes
@@ -124,7 +145,8 @@ Each one becomes a note in [[Decisions]] once it is made.
 
 ### Deferred
 - **Decode, and client code as graph nodes** ([[0010 Backend first, frontend and decode deferred]]).
-  Level 1 (screens) is now built from the graph for built apps (0026); level 2 is still deferred.
+  Screens are now designed on Build ([[0033 Build designs proposed screens, and only the agent writes code]]);
+  client code is still not in the process graph.
   The Figma mockups in *CS329 Designs* are kept as reference. [[Explore how users build a graph]]
   and [[Review startup interfaces for graph editors]] are parked.
 

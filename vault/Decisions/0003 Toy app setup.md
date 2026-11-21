@@ -19,7 +19,7 @@ choice here was made for the same reason: **the toy app exists so we can build a
 - **React Navigation, not Expo Router.** Screens are registered explicitly, and `navigate()`
   calls appear in the code as visible edges. Expo Router creates routes from file names, so those
   edges would be implied and invisible to the extractor. Expo's own template instructs agents to
-  use Expo Router, and `examples/todo-app/mobile/AGENTS.md` overrides that.
+  use Expo Router, and `projects/todo-app/mobile/AGENTS.md` overrides that.
 - **Express** with explicit route registration. Coding models also write Express reliably, which
   matters for decode.
 - **Storage behind a `Store` interface.** It started as in-memory `Map`s, the smallest option.

@@ -92,6 +92,9 @@ Before you change code that adds, removes or rewires server functions, show the 
 removed nodes and edges struck through. It never changes the graph or the code by itself.
 
 - An added node's ID becomes `file#name`, so give the name and file it will really have.
+- Each route handler is its own node, named after its router, method and path, such as
+  `server/src/routes/todoRoutes.ts#todoRoutes.post('/')`. Add the handlers you will write as nodes,
+  and draw the calls a request makes from the handler, not from the router function.
 - Removing a node also removes its edges.
 - Explain the proposal in your message, and cite what it touches.
 - Do not edit the code until the user approves. The user may edit the proposal first.

@@ -67,22 +67,21 @@ merged. 0019 (features stored in `features.json`) was replaced by 0024.
 - [[0025 The agent runs through the Claude Agent SDK, with an MCP server over the API]]: `accepted`. The agent panel runs Claude Code in the app's folder, with
   the doppelganger skill and the `@doppelganger/mcp` server over the API. No shell; chat history is
   Claude Code's own sessions; citations are `dg:cite` links. Intentions are not modes.
-- [[0026 Apps are started in Doppelganger, written from templates and read back from code]]:
-  `proposed`. New apps live outside the repo, in `../doppelganger-apps/<slug>/`, start from an Expo template, and are changed by
-  templates. Screens and links are read back from the code. One app runs at a time.
-- [[0027 The agent writes a screen through the Claude Code CLI]]: `proposed`. `claude -p` with the
-  person's own login, file tools only, one screen per run plus any new screens it needs, which
-  Doppelgänger adds to the app. Other files are put back, problems are reported, and one Undo is kept.
-- [[0028 A feature's client path is read from the code, beside the server graph]]: `proposed`. The
-  route finder records the code a button runs in the app (functions, state, effects, navigation,
-  requests). Never stored; `graph.json` unchanged. Requests wire into the server graph.
-- [[0029 A screen's logic graph is a draft that Build writes into marked blocks]]: `proposed`.
-  Level 2: Button, Set state, Show state, Go to screen and Scaffold nodes with exec wires. Build
-  writes two marked blocks from templates; the agent fills in scaffolds; the screen is read back.
-- [[0030 A screen's description is its purpose, and a person's edit is the truth]]: `proposed`.
-  Each screen has a description in `.doppelganger/screens.json`, generated when it is made and
-  marked `person` once edited. Generating never replaces a person's; the agent works to it.
-
+- [[0031 Projects are folders in projects, one open at a time, with the same layout]]: `accepted`.
+  Every project is a folder in `projects/` in the repo, with the to-do app's layout (mobile,
+  server, shared). New project copies `templates/project`. One open at a time, on the same ports;
+  a switcher changes project. Replaces 0026.
+- [[0032 One database holds every project's knowledge, keyed by project]]: `accepted`. Schema
+  version 2: a `project` table and a `project_id` in every key, plus `screen`, `screen_link` and
+  `scope`. Version 1 rows became `todo-app`. Amends 0024.
+- [[0033 Build designs proposed screens, and only the agent writes code]]: `accepted`. Drawing on
+  Build proposes; the code decides what is built or gone. Building hands the work to the
+  Workstation's agent, which proposes before it writes. A person's screen description is the
+  truth. Replaces 0027, 0028, 0029 and 0030.
+- [[0034 The agent chooses what the graph shows with a scope]]: `accepted`. With no feature for
+  the work, `set_scope` picks the nodes to show (or none). Proposals go over a feature or a scope.
+- [[0035 Build's tools are a second MCP server]]: `accepted`. `@doppelganger/mcp-build`, attached
+  to the agent panel beside `@doppelganger/mcp`, owned by Luke. Amends 0025.
 
 ---
 
