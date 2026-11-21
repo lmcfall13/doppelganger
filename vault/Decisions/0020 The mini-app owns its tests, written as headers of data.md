@@ -18,7 +18,7 @@ its own tests in the page.
 
 - **Tests live in the mini-app.** Doppelgänger reads them, maps them to features by number and runs
   them on demand. It never defines tests and never stores results.
-- **Every test is written through a helper in `examples/todo-app/server/test/spec.ts`,** with a header
+- **Every test is written through a helper in `projects/todo-app/server/test/spec.ts`,** with a header
   of data. The header is what runs.
   - `integrationTest({ id, name, given, steps, check? })` sends requests to the API in order.
     `given` lists users, and each user's todos, created first. Each step has `as` (whose token to

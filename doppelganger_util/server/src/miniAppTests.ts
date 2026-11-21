@@ -10,10 +10,19 @@ import type { RanFunction } from './stepRecorder';
 const RECORDER = fileURLToPath(new URL('./stepRecorder.ts', import.meta.url));
 
 // Runs the mini-app's own tests on demand and hands back what happened.
-// Results are never written anywhere.
+// Results are never written anywhere. The list of numbered tests is also a live stream, like
+// the graph and the features: `refresh` reads the test files again after a change, and the
+// page hears about it only when the list is different.
 
 export interface TestRunner {
+  /** The numbered tests, read from the files now. */
   list(): TestList;
+  /** The list as `refresh` last read it, as JSON: what the page's `tests` stream holds. */
+  current(): string;
+  /** Called with the list each time `refresh` finds it changed. */
+  subscribe(listener: (json: string) => void): () => void;
+  /** Reads the test files again, and tells listeners if the list changed. */
+  refresh(): void;
   /** Rejects with TestRunBusy during another run and UnknownTests for a number that doesn't exist. */
   run(ids: TestId[]): Promise<TestResult[]>;
 }
@@ -34,9 +43,22 @@ export function createTestRunner(options: {
   graph?: () => Graph;
 }): TestRunner {
   let running = false;
+  let text = JSON.stringify(options.list());
+  const listeners = new Set<(json: string) => void>();
 
   return {
     list: options.list,
+    current: () => text,
+    subscribe(listener) {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+    refresh() {
+      const next = JSON.stringify(options.list());
+      if (next === text) return;
+      text = next;
+      for (const listener of listeners) listener(text);
+    },
     async run(ids) {
       if (running) throw new TestRunBusy('Tests are already running');
       const known = new Map(options.list().tests.map((test) => [test.id, test]));

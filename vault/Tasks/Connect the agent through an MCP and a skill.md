@@ -29,7 +29,7 @@ feature card.
   `PATCH /api/features/:key`, `GET /api/tests`, `POST /api/tests/run`). The skill tells the agent
   that tests live in the mini-app, are numbered, and run on demand.
 - **2026-11-03:** The rules for an agent building the mini-app go in this skill, not in
-  `examples/todo-app/mobile/AGENTS.md`:
+  `projects/todo-app/mobile/AGENTS.md`:
   - send every request through `request(method, path)`, or the route finder reports it unresolved
   - put actions on built-in elements
   - write each test with `integrationTest` or `unitTest` and the next free `T###` number, or it is
@@ -52,7 +52,7 @@ feature card.
 
 - **2026-11-15:** The skill is now generic: it says nothing about one app, so the 2026-11-03 rule
   that the mini-app's rules go in it no longer holds. Those rules are removed from the skill. The
-  toy app's rules stay with the app and the README (`examples/todo-app/mobile/AGENTS.md`,
+  toy app's rules stay with the app and the README (`projects/todo-app/mobile/AGENTS.md`,
   `doppelganger_util/README.md`). The agent runs with no settings files, so it doesn't see them;
   how one app's rules reach the agent is open.
 - **2026-11-15:** The agent explains every feature it visits: the skill says to, and `get_feature` and

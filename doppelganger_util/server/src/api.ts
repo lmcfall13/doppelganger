@@ -16,11 +16,13 @@ export { isLocalHost } from './api/common';
 // GET   /api/tests           the mini-app's numbered tests
 // POST  /api/tests/run       run some by number; the results are returned, not stored
 // GET   /api/database        the mini-app's database, read-only
-// The explanation layer's routes are listed in api/knowledge.ts.
+// The explanation layer's routes are listed in api/knowledge.ts, the agent panel's in
+// api/chat.ts, the projects' in api/projects.ts and the Build tab's in api/screens.ts.
 
 export interface ApiOptions {
   features: FeatureService;
-  tests: TestRunner;
+  /** Only listing and running: the page follows the list on the `tests` stream instead. */
+  tests: Pick<TestRunner, 'list' | 'run'>;
   database: () => DatabaseDump;
   knowledge?: KnowledgeService;
   /** More groups of routes, tried in order after these. */

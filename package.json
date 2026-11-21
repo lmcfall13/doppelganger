@@ -2,7 +2,7 @@
   "name": "doppelganger",
   "private": true,
   "workspaces": [
-    "examples/todo-app/*",
+    "projects/*/*",
     "doppelganger_util/*"
   ],
   "scripts": {
@@ -16,8 +16,9 @@
     "dg:web": "npm run dev -w @doppelganger/web",
     "dg:build": "npm run build -w @doppelganger/web",
     "dg:mcp": "npm start -w @doppelganger/mcp",
-    "dg:test": "npm test -w @doppelganger/extractor -w @doppelganger/server -w @doppelganger/mcp -w @doppelganger/web",
-    "dg:typecheck": "npm run typecheck -w @doppelganger/extractor -w @doppelganger/server -w @doppelganger/mcp -w @doppelganger/web"
+    "dg:mcp-build": "npm start -w @doppelganger/mcp-build",
+    "dg:test": "npm test -w @doppelganger/extractor -w @doppelganger/server -w @doppelganger/mcp -w @doppelganger/mcp-build -w @doppelganger/web",
+    "dg:typecheck": "npm run typecheck -w @doppelganger/extractor -w @doppelganger/server -w @doppelganger/mcp -w @doppelganger/mcp-build -w @doppelganger/web"
   },
   "devDependencies": {
     "typescript": "~6.0.3",

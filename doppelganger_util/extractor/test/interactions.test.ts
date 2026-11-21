@@ -1,21 +1,22 @@
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { miniApp, repoRoot } from '../src/config';
+import { repoRoot, todoApp } from '../src/config';
 import { extractInteractions } from '../src/interactions';
 
 const fixtures = path.dirname(fileURLToPath(new URL('./fixtures/interactions/', import.meta.url)));
 
 describe('the real todo app', () => {
-  const interactions = extractInteractions({ repoRoot, root: miniApp.root, client: miniApp.client });
+  const interactions = extractInteractions({ repoRoot, root: todoApp.root, client: todoApp.client });
 
-  it('has exactly the 8 interactions a person can perform', () => {
+  it('has exactly the 9 interactions a person can perform', () => {
     expect(interactions.map((interaction) => interaction.key)).toEqual([
       'mobile/src/components/AddTodoForm.tsx#AddTodoForm/Button[Add]/onPress',
       'mobile/src/components/AddTodoForm.tsx#AddTodoForm/TextInput[New todo]/onSubmitEditing',
       'mobile/src/components/TodoItem.tsx#TodoItem/Pressable[Delete]/onPress',
       'mobile/src/components/TodoItem.tsx#TodoItem/Pressable[onToggle]/onPress',
       'mobile/src/screens/LoginScreen.tsx#LoginScreen/Button[Log in]/onPress',
+      'mobile/src/screens/LoginScreen.tsx#LoginScreen/TextInput[Password]/onSubmitEditing',
       'mobile/src/screens/LoginScreen.tsx#LoginScreen/TextInput[Username]/onSubmitEditing',
       'mobile/src/screens/TodoListScreen.tsx#TodoListScreen/Button[Log out]/onPress',
       'mobile/src/screens/TodoListScreen.tsx#TodoListScreen/Button[Stats]/onPress',
@@ -23,7 +24,7 @@ describe('the real todo app', () => {
   });
 
   it.runIf(process.platform === 'win32')('finds them however the path to the repo is capitalized', () => {
-    const lower = extractInteractions({ repoRoot: repoRoot.toLowerCase(), root: miniApp.root, client: miniApp.client });
+    const lower = extractInteractions({ repoRoot: repoRoot.toLowerCase(), root: todoApp.root, client: todoApp.client });
     expect(lower.map((interaction) => interaction.key)).toEqual(interactions.map((interaction) => interaction.key));
   });
 
@@ -48,6 +49,8 @@ describe('the rules', () => {
       'Row/Button[Save]/onPress',
       'Row/Button[Save]/onPress~2',
       'Row/Pressable[#3]/onPress',
+      'Row/Pressable[#5]/onPress',
+      'Row/Pressable[Open]/onPress',
       'Row/Pressable[Remove]/onPress',
       'Row/Pressable[save]/onPress',
       'Row/TextInput[Note]/onSubmitEditing',
@@ -63,6 +66,7 @@ describe('the rules', () => {
   it('records a name from text and from position', () => {
     expect(interactions.find((interaction) => interaction.name === 'Send')?.nameFrom).toBe('text');
     expect(interactions.find((interaction) => interaction.name === '#3')?.nameFrom).toBe('position');
+    expect(interactions.find((interaction) => interaction.name === 'Open')?.nameFrom).toBe('text');
   });
 
   it('separates a template label into its fixed name and its data', () => {

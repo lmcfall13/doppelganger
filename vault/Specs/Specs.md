@@ -1,7 +1,7 @@
 ---
 type: map
 status: active
-updated: 2026-11-14
+updated: 2026-11-20
 ---
 
 # Specs
@@ -14,8 +14,10 @@ the spec links to it.
   layer, with the exact graph and the six features expected for the toy app. `active`.
 - [[Agent Tools and Storage Spec]]: the operations level, the MCP tools, the agent panel, and
   Doppelgänger's database. Built on 2026-11-14. `active`.
+- [[Projects and Build Spec]]: projects as folders in `projects/`, the Build tab's proposed and
+  built screens, the hand-off to the agent, and Build's tools. Built on 2026-11-20. `active`.
 - [[Toy App Spec]]: the app the first graph is built from, which Doppelgänger runs as the mini-app.
-  Built 2026-10-11 in `examples/todo-app/`, with its tests and its known security holes.
+  Built 2026-10-11 in `projects/todo-app/`, with its tests and its known security holes.
 
 ---
 

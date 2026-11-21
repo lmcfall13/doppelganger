@@ -1,9 +1,10 @@
 import { readFileSync } from 'node:fs';
+import { todoApp } from '../src/config';
 import { describe, expect, it } from 'vitest';
 import { featureNodes, featureSubgraph, findEntryNode } from '../src/queries';
 import type { Graph } from '../src/schema';
 
-const graph: Graph = JSON.parse(readFileSync(new URL('../../graph.json', import.meta.url), 'utf8'));
+const graph: Graph = JSON.parse(readFileSync(todoApp.graphFile, 'utf8'));
 
 const entry = (route: string) => {
   const id = Object.keys(graph.nodes).find((node) => graph.nodes[node].entry === route);
@@ -39,9 +40,13 @@ describe('featureNodes', () => {
     expect(labels(featureNodes(graph, entry('POST /auth/login')))).toEqual([
       'POST /auth/login',
       'createUser',
+      'findPasswordHash',
       'findUserByUsername',
+      'hashPassword',
       'insertUser',
       'login',
+      'setPasswordHash',
+      'verifyPassword',
     ]);
   });
 

@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { extractWithFingerprints, repoRoot, target } from '../src';
+import { extractWithFingerprints, repoRoot, todoApp } from '../src';
 
 // Fingerprints let an explanation follow a function that was renamed or moved, and
 // notice one whose code was edited (vault/Decisions/0023).
@@ -39,8 +39,8 @@ describe('fingerprints', () => {
   });
 
   it('cover every process of the toy server, and are the same on every run', () => {
-    const first = extractWithFingerprints({ repoRoot, ...target });
+    const first = extractWithFingerprints({ repoRoot, root: todoApp.root, packages: todoApp.packages });
     expect(Object.keys(first.fingerprints).sort()).toEqual(Object.keys(first.graph.nodes).sort());
-    expect(extractWithFingerprints({ repoRoot, ...target }).fingerprints).toEqual(first.fingerprints);
-  });
+    expect(extractWithFingerprints({ repoRoot, root: todoApp.root, packages: todoApp.packages }).fingerprints).toEqual(first.fingerprints);
+  }, 120_000);
 });

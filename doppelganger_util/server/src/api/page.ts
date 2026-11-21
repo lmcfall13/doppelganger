@@ -12,6 +12,7 @@ import { ApiError, isObject, match, readJson, readObject, send, text, type Route
 //                               button in the app if it is on screen. Answers
 //                               {opened, onScreen} once the page replies, or
 //                               {opened: false, reason} when no page answers.
+// POST /api/page/show-scope     {scope}: opens a scope the agent set on the page
 // POST /api/page/replies/:id    a page answering a command
 // GET  /api/nodes/:id           a node, its source lines, callers, callees and the features that use it
 
@@ -30,6 +31,14 @@ export function pageRoutes(options: { channel: PageChannel; features: FeatureSer
         const onScreen = isObject(reply) && typeof reply.onScreen === 'number' ? reply.onScreen : 0;
         send(res, 200, { opened: true, onScreen });
       }
+      return true;
+    }
+
+    if (pathname === '/api/page/show-scope' && method === 'POST') {
+      checkWrite();
+      const scope = text(await readObject(req), 'scope', true);
+      const reply = await options.channel.request({ type: 'show-scope', scope });
+      send(res, 200, reply === null ? { opened: false, reason: 'No Workstation page is open, or none answered in time' } : { opened: true });
       return true;
     }
 

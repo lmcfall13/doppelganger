@@ -2,20 +2,21 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { miniApp, repoRoot } from '../src/config';
+import { repoRoot, todoApp } from '../src/config';
 import { findRoutes } from '../src/routes';
 import type { Graph } from '../src/schema';
 
-const graph: Graph = JSON.parse(readFileSync(new URL('../../graph.json', import.meta.url), 'utf8'));
+const graph: Graph = JSON.parse(readFileSync(todoApp.graphFile, 'utf8'));
 
 describe('the real todo app', () => {
-  const found = findRoutes({ repoRoot, root: miniApp.root, client: miniApp.client, graph });
+  const found = findRoutes({ repoRoot, root: todoApp.root, client: todoApp.client, graph });
   const routes = Object.fromEntries(found.map((item) => [item.key.slice(item.key.indexOf('#') + 1), item.routes]));
 
   // What the app really sent when each interaction was performed in a browser.
   it('finds the same routes the app really sends', () => {
     expect(routes).toEqual({
       'LoginScreen/Button[Log in]/onPress': ['GET /todos', 'POST /auth/login'],
+      'LoginScreen/TextInput[Password]/onSubmitEditing': ['GET /todos', 'POST /auth/login'],
       'LoginScreen/TextInput[Username]/onSubmitEditing': ['GET /todos', 'POST /auth/login'],
       'AddTodoForm/Button[Add]/onPress': ['POST /todos'],
       'AddTodoForm/TextInput[New todo]/onSubmitEditing': ['POST /todos'],
@@ -30,6 +31,7 @@ describe('the real todo app', () => {
     const handlers = Object.fromEntries(found.map((item) => [item.key.slice(item.key.indexOf('#') + 1), item.handler]));
     expect(handlers).toEqual({
       'LoginScreen/Button[Log in]/onPress': 'mobile/src/screens/LoginScreen.tsx#LoginScreen.submit',
+      'LoginScreen/TextInput[Password]/onSubmitEditing': 'mobile/src/screens/LoginScreen.tsx#LoginScreen.submit',
       'LoginScreen/TextInput[Username]/onSubmitEditing': 'mobile/src/screens/LoginScreen.tsx#LoginScreen.submit',
       'AddTodoForm/Button[Add]/onPress': 'mobile/src/components/AddTodoForm.tsx#AddTodoForm.submit',
       'AddTodoForm/TextInput[New todo]/onSubmitEditing': 'mobile/src/components/AddTodoForm.tsx#AddTodoForm.submit',
@@ -45,7 +47,7 @@ describe('the real todo app', () => {
   });
 
   it('gives the same result on every run', () => {
-    expect(findRoutes({ repoRoot, root: miniApp.root, client: miniApp.client, graph })).toEqual(found);
+    expect(findRoutes({ repoRoot, root: todoApp.root, client: todoApp.client, graph })).toEqual(found);
   });
 });
 

@@ -114,6 +114,19 @@ describe('events in words', () => {
   });
 });
 
+describe('a button named by the text inside it', () => {
+  const home = [
+    at('src/screens/HomeScreen.tsx', 'HomeScreen', 'Pressable', 'Grocery list', 'onPress', 'text'),
+    at('src/screens/HomeScreen.tsx', 'HomeScreen', 'Pressable', 'Invite a friend', 'onPress', 'text'),
+  ];
+  const pressed = (text: string) => [link('Text', [], null, text), link('Pressable', ['onPress'], null, text), link('View', [], null, 'Home Grocery list Invite a friend'), link('HomeScreen')];
+
+  it('matches the one that was clicked, not its neighbour', () => {
+    expect(matchObjects(pressed('Invite a friend'), home).map((object) => object.name)).toEqual(['Invite a friend']);
+    expect(matchObjects(pressed('Grocery list'), home).map((object) => object.name)).toEqual(['Grocery list']);
+  });
+});
+
 describe('finding a feature in the app (Inspect in reverse)', () => {
   const [del, toggle, add, field] = interactions;
 

@@ -41,8 +41,8 @@ const interaction: InteractionRoutes = {
 function setup() {
   const db = openDatabase(':memory:');
   const state = { graph: makeGraph(), fingerprints: { h: 'f-h', svc: 'f-svc', store: 'f-store', conv: 'f-conv', other: 'f-other' } as Record<string, string> };
-  const features = createFeatureService({ interactions: () => [interaction], store: createSqliteFeatureStore(db) });
-  const knowledge = createKnowledgeService({ db, graph: () => state.graph, fingerprints: () => state.fingerprints, features });
+  const features = createFeatureService({ interactions: () => [interaction], store: createSqliteFeatureStore(db, 'todo-app') });
+  const knowledge = createKnowledgeService({ db, project: 'todo-app', graph: () => state.graph, fingerprints: () => state.fingerprints, features });
   const identify = knowledge.addTerm({ name: 'Identify', explanation: 'Working out who is asking' });
   const doIt = knowledge.addTerm({ name: 'Do', explanation: 'The action itself' });
   const access = knowledge.addTerm({ name: 'Data access', explanation: 'Reads and writes stored data', stages: [identify.id, doIt.id] });
@@ -186,7 +186,7 @@ describe('the reconcile rules', () => {
   });
 
   it('leaves annotations on a live proposal\'s ghost nodes alone, and finishes an approved proposal the graph now matches', () => {
-    const proposal: Proposal = { id: 'p1', feature: 'f', status: 'approved', nodes: [{ id: 'server/a.ts#validate', name: 'validate', file: 'server/a.ts', change: 'add' }], edges: [] };
+    const proposal: Proposal = { id: 'p1', feature: 'f', scope: null, status: 'approved', nodes: [{ id: 'server/a.ts#validate', name: 'validate', file: 'server/a.ts', change: 'add' }], edges: [] };
     const ghost = reconcile(input({ annotations: [row('server/a.ts#validate', null)], proposals: [proposal] }));
     expect(ghost).toEqual({ annotations: [], selections: [], proposals: [] });
 
@@ -243,6 +243,38 @@ describe('proposals', () => {
     state.graph = { ...makeGraph(), nodes: { ...makeGraph().nodes, 'server/a.ts#check': node() } };
     knowledge.reconcile();
     expect(knowledge.feature(FEATURE).proposals.find((p) => p.id === second.id)?.status).toBe('done');
+  });
+});
+
+describe('scopes: the part of the graph the agent chose to show', () => {
+  it('are saved with their nodes, which must be in the graph, and sent to the page', () => {
+    const { knowledge } = setup();
+    const scope = knowledge.setScope({ title: 'Build the Stats screen', nodes: ['svc', 'store', 'svc'], screen: 'Stats' });
+    expect(scope).toMatchObject({ id: 'sc1', title: 'Build the Stats screen', nodes: ['svc', 'store'], screen: 'Stats' });
+    expect(knowledge.setScope({ title: 'From scratch' })).toMatchObject({ id: 'sc2', nodes: [], screen: null });
+    expect(Object.keys(knowledge.explanations().scopes)).toEqual(['sc1', 'sc2']);
+    rejects(() => knowledge.setScope({ title: 'Bad', nodes: ['nope'] }), 400);
+    rejects(() => knowledge.setScope({ title: '  ' }), 400);
+  });
+
+  it('take proposals over them: added ghosts, and removals only of their own nodes', () => {
+    const { knowledge, state } = setup();
+    const scope = knowledge.setScope({ title: 'Stats', nodes: ['svc', 'store'] });
+    const proposal = knowledge.proposeOnScope(scope.id, {
+      nodes: [{ change: 'add', name: 'countTodos', file: 'server/a.ts' }],
+      edges: [{ from: 'svc', to: 'server/a.ts#countTodos', kind: 'calls', change: 'add' }],
+    });
+    expect(proposal).toMatchObject({ feature: null, scope: 'sc1', status: 'open' });
+    expect(knowledge.scope(scope.id).proposals.map((p) => p.id)).toEqual([proposal.id]);
+    expect(knowledge.explanations().scopes.sc1.proposals.map((p) => p.id)).toEqual([proposal.id]);
+    rejects(() => knowledge.proposeOnScope(scope.id, { nodes: [{ change: 'remove', id: 'conv' }] }), 400);
+    rejects(() => knowledge.proposeOnScope('sc9', { nodes: [{ change: 'add', name: 'x', file: 'server/a.ts' }] }), 404);
+
+    // Approved, it is done once the graph has what it adds, as a feature's proposal is.
+    knowledge.approveProposal(proposal.id);
+    state.graph = { ...makeGraph(), nodes: { ...makeGraph().nodes, 'server/a.ts#countTodos': node() }, calls: { ...makeGraph().calls, svc: ['store', 'server/a.ts#countTodos'] } };
+    knowledge.reconcile();
+    expect(knowledge.scope(scope.id).proposals[0].status).toBe('done');
   });
 });
 

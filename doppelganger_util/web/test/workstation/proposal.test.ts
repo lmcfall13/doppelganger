@@ -10,6 +10,7 @@ const GHOST = 'server/src/services/a.ts#validateTitle';
 const proposal: Proposal = {
   id: 'p1',
   feature: 'f',
+  scope: null,
   status: 'open',
   nodes: [
     { id: GHOST, name: 'validateTitle', file: 'server/src/services/a.ts', change: 'add' },

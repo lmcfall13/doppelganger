@@ -1,10 +1,10 @@
 import type { EdgeRef, ProposedEdge } from '@doppelganger/extractor/schema';
 import type { KnowledgeService, ProposalNodeInput } from '../knowledge/service';
-import { ApiError, flag, isObject, match, optionalList, readObject, send, text, type Routes } from './common';
+import { ApiError, flag, isObject, match, optionalList, readObject, send, stringList, text, type Routes } from './common';
 
 // The explanation layer's routes. The rules themselves are in knowledge/service.ts.
 //
-// GET    /api/explanations                          everything: glossary and each feature's explanation
+// GET    /api/explanations                          everything: glossary, each feature's explanation, and the scopes
 // GET    /api/glossary                              the glossary, with what uses each term
 // POST   /api/glossary                              add a term {name, explanation?, stages?}
 // PATCH  /api/glossary/:id                          change a term
@@ -17,6 +17,9 @@ import { ApiError, flag, isObject, match, optionalList, readObject, send, text, 
 // PATCH  /api/selections/:id
 // DELETE /api/selections/:id
 // POST   /api/features/:key/proposals              {nodes, edges}
+// POST   /api/scopes                               save the part of the graph to show, {title, nodes, screen?}
+// GET    /api/scopes/:id                           a scope and its proposals
+// POST   /api/scopes/:id/proposals                 a proposal over a scope, {nodes, edges}
 // PATCH  /api/proposals/:id                         the user's edits to an open proposal
 // POST   /api/proposals/:id/approve
 // POST   /api/proposals/:id/cancel                 by the user or the agent
@@ -112,6 +115,26 @@ export function knowledgeRoutes(knowledge: KnowledgeService): Routes {
       checkWrite();
       const body = await readObject(req);
       send(res, 201, knowledge.propose(p.key, { nodes: proposalNodes(body.nodes), edges: proposalEdges(body.edges) }));
+      return true;
+    }
+
+    if (pathname === '/api/scopes' && method === 'POST') {
+      checkWrite();
+      const body = await readObject(req);
+      const nodes = body.nodes === undefined ? [] : stringList(body.nodes, 'nodes');
+      send(res, 201, knowledge.setScope({ title: text(body, 'title', true), nodes, screen: text(body, 'screen') ?? null }));
+      return true;
+    }
+
+    if ((p = match('/api/scopes/:id', pathname)) && method === 'GET') {
+      send(res, 200, knowledge.scope(p.id));
+      return true;
+    }
+
+    if ((p = match('/api/scopes/:id/proposals', pathname)) && method === 'POST') {
+      checkWrite();
+      const body = await readObject(req);
+      send(res, 201, knowledge.proposeOnScope(p.id, { nodes: proposalNodes(body.nodes), edges: proposalEdges(body.edges) }));
       return true;
     }
 

@@ -58,6 +58,8 @@ function WorkstationView({ graph, layout }: WorkstationProps) {
   const explanations = useExplanations();
 
   const [featureKey, setFeatureKey] = useState<FeatureKey | null>(null);
+  // Or the part of the graph the agent chose to show, when no feature covers its work (set_scope).
+  const [scopeId, setScopeId] = useState<string | null>(null);
   // Only the open feature's path, until Show all is switched on.
   const [showAll, setShowAll] = useState(false);
   const [dockTab, setDockTab] = useState<DockTab>('tests');
@@ -113,6 +115,7 @@ function WorkstationView({ graph, layout }: WorkstationProps) {
 
   const closeFeature = useCallback(() => {
     setFeatureKey(null);
+    setScopeId(null);
     setSelectedNode(null);
     setShowAll(false);
     setSpot(null);
@@ -126,19 +129,14 @@ function WorkstationView({ graph, layout }: WorkstationProps) {
       if (selectedNode) setSelectedNode(null);
       else if (spot) setSpot(null);
       else if (replay) setReplay(null);
-      else if (featureKey) closeFeature();
+      else if (featureKey || scopeId) closeFeature();
     };
     addEventListener('keydown', onKey);
     return () => removeEventListener('keydown', onKey);
-  }, [selectedNode, spot, replay, featureKey, closeFeature]);
+  }, [selectedNode, spot, replay, featureKey, scopeId, closeFeature]);
 
-  const loadTests = useCallback(() => {
-    fetch('/api/tests')
-      .then((res) => res.json() as Promise<TestList>)
-      .then(setTestList, () => notify("Could not read the app's tests"));
-  }, [notify]);
-
-  useEffect(loadTests, [loadTests]);
+  // The numbered tests come on the live `tests` stream, sent again whenever a test file changes.
+  useEffect(() => onEvent('tests', (data) => setTestList(JSON.parse(data) as TestList)), []);
 
   const allNodes = useMemo(() => canvasNodes(graph), [graph]);
   const allEdges = useMemo(() => canvasEdges(graph, new Set(allNodes.map((node) => node.id))), [graph, allNodes]);
@@ -151,7 +149,14 @@ function WorkstationView({ graph, layout }: WorkstationProps) {
   const feature = features.find((item) => item.key === featureKey);
   const featureSet = feature ? subgraphs.get(feature.key) : undefined;
   const explanation = featureKey ? explanations.features[featureKey] : undefined;
-  const liveProposals = useMemo(() => (explanation?.proposals ?? []).filter((p) => p.status === 'open' || p.status === 'approved'), [explanation]);
+  const scope = scopeId && !feature ? explanations.scopes[scopeId] : undefined;
+  const scopeSet = useMemo(() => (scope ? new Set(scope.nodes) : undefined), [scope]);
+  // What the graph shows: the open feature's subgraph, worked out from the code, or the agent's scope.
+  const openSet = featureSet ?? scopeSet;
+  const liveProposals = useMemo(
+    () => ((scope ? scope.proposals : explanation?.proposals) ?? []).filter((p) => p.status === 'open' || p.status === 'approved'),
+    [explanation, scope],
+  );
   const explained = !!explanation?.annotations.some((a) => a.status !== 'stale');
 
   // The graph and features are live: drop selections that no longer exist.
@@ -169,14 +174,14 @@ function WorkstationView({ graph, layout }: WorkstationProps) {
   }, [replay, graph]);
 
   const visible = useMemo(
-    () => (replaySet ? visibleGraph(allNodes, allEdges, replaySet, false) : visibleGraph(allNodes, allEdges, featureSet, showAll)),
-    [allNodes, allEdges, replaySet, featureSet, showAll],
+    () => (replaySet ? visibleGraph(allNodes, allEdges, replaySet, false) : visibleGraph(allNodes, allEdges, openSet, showAll)),
+    [allNodes, allEdges, replaySet, openSet, showAll],
   );
 
   // Live proposals are drawn over the open feature: ghosts, new edges, and marked removals.
   const shown = useMemo(
-    () => (feature && !replay ? withProposals(visible.nodes, visible.edges, liveProposals) : { ...visible, nodeMarks: new Map(), edgeMarks: new Map() }),
-    [feature, replay, visible, liveProposals],
+    () => ((feature || scope) && !replay ? withProposals(visible.nodes, visible.edges, liveProposals) : { ...visible, nodeMarks: new Map(), edgeMarks: new Map() }),
+    [feature, scope, replay, visible, liveProposals],
   );
 
   const currentZoom: Zoom = feature && !replay && !showAll && explained ? zoom : 'code';
@@ -199,16 +204,16 @@ function WorkstationView({ graph, layout }: WorkstationProps) {
 
   const fullHighlight = useMemo(() => {
     if (replay) return { nodes: reached.nodes, edges: reached.edges };
-    if (!featureSet) return null;
+    if (!openSet) return null;
     if (spot) {
       const byEnds = new Map(shown.edges.map((edge) => [`${edge.source}>${edge.target}`, edge.id]));
       const edges = new Set(spot.edges.map((edge) => byEnds.get(`${edge.from}>${edge.to}`)).filter((id): id is string => !!id));
       return { nodes: new Set(spot.nodes), edges };
     }
-    const nodes = new Set([...featureSet, ...shown.nodeMarks.keys()]);
+    const nodes = new Set([...openSet, ...shown.nodeMarks.keys()]);
     const edges = new Set(shown.edges.filter((edge) => nodes.has(edge.source) && nodes.has(edge.target)).map((edge) => edge.id));
     return { nodes, edges };
-  }, [replay, reached, featureSet, spot, shown]);
+  }, [replay, reached, openSet, spot, shown]);
   // At the Story and Parts zooms, what is lit is boxes and the edges between them.
   const highlight = useMemo(() => (zoomed && fullHighlight ? zoomHighlight(zoomed, shown.edges, fullHighlight) : fullHighlight), [zoomed, fullHighlight, shown]);
 
@@ -216,13 +221,17 @@ function WorkstationView({ graph, layout }: WorkstationProps) {
     ? replay.plan.visits.length === 0
       ? 'No handler ran for this request, so there is nothing to replay.'
       : null
-    : !feature
-      ? 'Inspect something in the app to see the code it runs.'
-      : shown.nodes.length === 0
-        ? feature.unresolved.length
-          ? "Its requests couldn't be read."
-          : "This feature doesn't reach the server."
-        : null;
+    : scope
+      ? shown.nodes.length === 0
+        ? 'Starting from scratch: what the agent proposes will show here.'
+        : null
+      : !feature
+        ? 'Inspect something in the app to see the code it runs.'
+        : shown.nodes.length === 0
+          ? feature.unresolved.length
+            ? "Its requests couldn't be read."
+            : "This feature doesn't reach the server."
+          : null;
 
   const startReplay = useCallback(
     (test: TestInfo, index: number) => {
@@ -287,29 +296,46 @@ function WorkstationView({ graph, layout }: WorkstationProps) {
       setSelectedNode(null);
       setShowAll(false);
       setSpot(null);
+      setScopeId(null);
       setFeatureKey(key);
     },
     [],
   );
 
+  /** Opens a scope the agent set, in place of a feature. */
+  const openScope = useCallback((id: string) => {
+    setSelectedNode(null);
+    setShowAll(false);
+    setSpot(null);
+    setFeatureKey(null);
+    setReplay(null);
+    setScopeId(id);
+  }, []);
+
   // A citation in the agent's message: open its feature and light up what it points at.
   useEffect(
     () =>
-      subscribe('cite', ({ feature: key, nodes, edges }) => {
-        if (!features.some((item) => item.key === key)) return;
-        if (key !== featureKey) openFeature(key);
+      subscribe('cite', ({ feature: key, scope: target, nodes, edges }) => {
+        if (target !== undefined) {
+          if (!explanations.scopes[target]) return;
+          if (target !== scopeId) openScope(target);
+        } else {
+          if (!features.some((item) => item.key === key)) return;
+          if (key !== featureKey) openFeature(key);
+        }
         setReplay(null);
         setSpot({ nodes, edges, key: Date.now(), transient: true });
       }),
-    [features, featureKey, openFeature],
+    [features, featureKey, openFeature, explanations.scopes, scopeId, openScope],
   );
 
   // The server's commands, such as show_feature, arrive over the live connection.
   useEffect(
     () =>
       onEvent('command', (data) => {
-        const command = JSON.parse(data) as { id: string; type: string; key: string };
-        if (command.type === 'show-feature') publish('show-feature', { id: command.id, key: command.key });
+        const command = JSON.parse(data) as { id: string; type: string; key?: string; scope?: string };
+        if (command.type === 'show-feature' && command.key) publish('show-feature', { id: command.id, key: command.key });
+        if (command.type === 'show-scope' && command.scope) publish('show-scope', { id: command.id, scope: command.scope });
       }),
     [],
   );
@@ -327,6 +353,15 @@ function WorkstationView({ graph, layout }: WorkstationProps) {
         setOutline({ request: Date.now(), triggers: target.triggers, reply: id });
       }),
     [features, featureKey, openFeature],
+  );
+
+  useEffect(
+    () =>
+      subscribe('show-scope', ({ id, scope: target }) => {
+        openScope(target);
+        void api('POST', `/api/page/replies/${seg(id)}`, {});
+      }),
+    [openScope],
   );
 
   // A citation fades; a selection stays until clicked again.
@@ -427,10 +462,9 @@ function WorkstationView({ graph, layout }: WorkstationProps) {
         notify('The graph server did not answer');
       } finally {
         setRunning([]);
-        loadTests();
       }
     },
-    [notify, loadTests],
+    [notify],
   );
 
   const failing = scopedTests.filter((test) => states[test.id] === 'failed').length;
@@ -543,7 +577,11 @@ function WorkstationView({ graph, layout }: WorkstationProps) {
               </div>
             </div>
           )}
-          {feature && !replay && <ProposalBar proposals={liveProposals} graph={graph} onApprove={approve} onCancel={cancel} onRevise={revise} />}
+          {scope && !replay ? <ScopeBanner title={scope.title} screen={scope.screen} functions={scope.nodes.length} onClose={closeFeature} /> : null}
+          {!feature && !scope && !replay && Object.keys(explanations.scopes).length > 0 ? (
+            <ScopePicker scopes={Object.values(explanations.scopes)} onOpen={openScope} />
+          ) : null}
+          {(feature || scope) && !replay && <ProposalBar proposals={liveProposals} graph={graph} onApprove={approve} onCancel={cancel} onRevise={revise} />}
           {selectedNode && (
             <Inspector
               key={selectedNode}
@@ -602,5 +640,42 @@ function WorkstationView({ graph, layout }: WorkstationProps) {
         {toast.text}
       </div>
     </div>
+  );
+}
+
+/** Above the graph while a scope is open: what the agent chose to show, and why it isn't a feature. */
+function ScopeBanner({ title, screen, functions, onClose }: { title: string; screen: string | null; functions: number; onClose: () => void }) {
+  return (
+    <div className="ws-scope-banner ws-glass" role="status">
+      <div>
+        <b>{title}</b>
+        <span className="ws-muted">
+          {' '}
+          · chosen by the agent{screen ? ` for the ${screen} screen` : ''} · {functions ? `${functions} function${functions === 1 ? '' : 's'}` : 'starting from scratch'}
+        </span>
+      </div>
+      <button type="button" className="ws-btn ws-sm" onClick={onClose} aria-label="Close the scope">
+        Close
+      </button>
+    </div>
+  );
+}
+
+/** With nothing open, the scopes the agent set before can be opened again. */
+function ScopePicker({ scopes, onOpen }: { scopes: { id: string; title: string }[]; onOpen: (id: string) => void }) {
+  return (
+    <select
+      className="ws-scope-pick ws-glass"
+      value=""
+      aria-label="Open a scope the agent set"
+      onChange={(event) => event.target.value && onOpen(event.target.value)}
+    >
+      <option value="">Scopes the agent set…</option>
+      {[...scopes].reverse().map((scope) => (
+        <option key={scope.id} value={scope.id}>
+          {scope.title}
+        </option>
+      ))}
+    </select>
   );
 }

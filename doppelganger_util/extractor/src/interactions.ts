@@ -189,5 +189,26 @@ function nameOf(element: Element, attribute: JsxAttribute, position: number): { 
   const handler = initializer && Node.isJsxExpression(initializer) ? initializer.getExpression() : undefined;
   if (handler && Node.isIdentifier(handler)) return { name: handler.getText(), nameFrom: 'handler', data };
 
+  // Fixed text nested inside, as in <Pressable><Text>Today</Text></Pressable>. Checked last, so
+  // an element named any other way keeps its key. Text shown only sometimes ({done && <Text>✓</Text>}) is not a name.
+  if (Node.isJsxElement(parent)) {
+    const text = parent
+      .getDescendantsOfKind(SyntaxKind.JsxText)
+      .filter((child) => !insideExpression(child, parent))
+      .map((child) => child.getLiteralText().trim())
+      .filter(Boolean)
+      .join(' ');
+    if (text) return { name: text, nameFrom: 'text', data };
+  }
+
   return { name: `#${position}`, nameFrom: 'position', data };
+}
+
+/** True when `node` sits inside a {…} expression somewhere below `top`. */
+function insideExpression(node: Node, top: Node): boolean {
+  for (const ancestor of node.getAncestors()) {
+    if (ancestor === top) return false;
+    if (Node.isJsxExpression(ancestor)) return true;
+  }
+  return false;
 }

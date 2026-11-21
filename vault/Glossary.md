@@ -1,7 +1,7 @@
 ---
 type: note
 status: active
-updated: 2026-11-14
+updated: 2026-11-20
 ---
 
 # Glossary
@@ -81,7 +81,7 @@ pins each term down. Add terms as they come up. To change a definition, record t
 |---|---|
 | **Data layer** | What tests put in and expect back, what a run returned, and the tables a feature touches. Never a node |
 | **Test number** | A test's permanent id, `T` and three digits (`T002`). Features point at tests by number |
-| **Test header** | The data a test is written as: `integrationTest({ id, name, given, steps, check? })` or `unitTest({ id, name, call, input, expect, check? })`, from `examples/todo-app/server/test/spec.ts`. The header is what runs, and Doppelgänger reads it from the code |
+| **Test header** | The data a test is written as: `integrationTest({ id, name, given, steps, check? })` or `unitTest({ id, name, call, input, expect, check? })`, from `projects/todo-app/server/test/spec.ts`. The header is what runs, and Doppelgänger reads it from the code |
 | **Integration test** | A test that sends requests to the API in steps, on its own in-memory database |
 | **Unit test** | A test that calls one function with fixed input and checks what it returns |
 | **End-to-end test** | A test that presses buttons in the app. Not built yet |
@@ -96,7 +96,7 @@ pins each term down. Add terms as they come up. To change a definition, record t
 | Term | Meaning |
 |---|---|
 | **Graph server** | `doppelganger_util/server`, on `http://localhost:4000`. Watches the app, rewrites `graph.json`, serves the page, the API and the app, and runs the mini-app's tests ([[0013 The graph file is the source of truth, served and watched on port 4000]]) |
-| **Workstation** | The first tab: the live app, the open feature's card, its subgraph, and its tests and tables ([[0016 Workstation is a self-contained tab over the live graph]]) |
+| **Workstation** | The tab for the open app, the to-do app or a built app: the live app, the open feature's card, its subgraph, and its tests and tables ([[0016 Workstation is a self-contained tab over the live graph]]) |
 | **Stack Overview** | The second tab: the whole process graph, collapsible by level ([[0014 Stack Overview is a collapsible React Flow page]]) |
 | **Live preview** | The Workstation's pane showing the real mini-app, served under `/app/` on port 4000 |
 | **Inspect** | Holding Alt (⌥ on a Mac), or switching Inspect on, and clicking an object in the live preview to see its actions ([[0022 The app is served on the page's port so it can be inspected]]) |
@@ -104,16 +104,31 @@ pins each term down. Add terms as they come up. To change a definition, record t
 | **Feature card** | The panel under the phone for the open feature: description, key, triggers, routes, tables, tests and notes |
 | **Replay** | Sending a dot through the subgraph along the processes one test step actually ran |
 | **Step recorder** | `doppelganger_util/server/src/stepRecorder.ts`, loaded into the test process to record which functions each step ran |
-| **Agent panel** | The Workstation's side panel for the agent. A placeholder until the agent connects through an MCP server and a skill |
+| **Project** | One app Doppelgänger works on: a folder in `projects/`, with a React Native app in `mobile/`, an Express server in `server/` and shared types in `shared/`. One is open at a time ([[0031 Projects are folders in projects, one open at a time, with the same layout]]) |
+| **Projects folder** | `projects/` in the repo, beside `doppelganger_util/`. Every folder in it with a `mobile/package.json` is a project; the to-do app is `projects/todo-app` |
+| **Project switcher** | The menu at the top left of the page: the open project, the others, All projects and New project |
+| **Composer** | The Projects tab, the page's first screen: the list of projects, and New project, which asks for a description, a name and the screens, then makes the project from `doppelganger_util/templates/project` |
+| **Build** | The tab where a project's screens and links are designed: the running app in the phone, and its screen map ([[0033 Build designs proposed screens, and only the agent writes code]]) |
+| **Screen map** | Build's graph: a project's screens as cards and its links as wires. Which screens are built is read from `mobile/src/navigation/RootNavigator.tsx`; proposed screens and every link come from the database |
+| **Proposed screen** | A screen drawn on Build and kept in the database, not in the code yet. Dashed, in the proposal colour. Building it hands it to the agent |
+| **Built screen** | A screen the navigator registers as a `<Stack.Screen>`. Double-clicking it opens the Workstation |
+| **Gone screen** | A screen that was built and has left the code. Faded on the map until someone forgets it |
+| **Link** | A record that one screen leads to another, drawn as a wire on Build or added by the agent with `propose_link`. Kept in the database and never read from the code ([[0033 Build designs proposed screens, and only the agent writes code]]) |
+| **Route name** | A screen's identifier, such as `HabitDetails`: what `navigate` takes and what the navigator registers. Made from the title when the screen is drawn, and kept when it is renamed |
+| **Hand-off** | The message Build sends the agent panel when a person builds a proposed screen or a recorded link: what to build, its route name, what it is for, and to choose a scope and propose first (`doppelganger_util/server/src/handoff.ts`) |
+| **Screen description** | What a person uses a screen for. `generated` when the agent wrote it; `person` once someone writes it, and then the truth, given to the agent as the requirement ([[0033 Build designs proposed screens, and only the agent writes code]]) |
+| **Unlisted screen** | A `*Screen.tsx` file in `mobile/src/screens` whose component the navigator doesn't use, so the app can't open it. A dashed card on the map, with **Add to app** |
+| **Scope** | The part of the graph the agent chose to show with `set_scope`, when no feature covers the work: a title, node IDs (none to start from scratch) and the Build screen it is for. Proposals can be drawn over it ([[0034 The agent chooses what the graph shows with a scope]]) |
+| **Agent panel** | The side panel for the agent: Claude Code in the open project's folder, through the Agent SDK, with the doppelganger skill and two MCP servers, the graph's and Build's ([[0025 The agent runs through the Claude Agent SDK, with an MCP server over the API]], [[0035 Build's tools are a second MCP server]]) |
 
 ## Evaluation and fixtures
 
 | Term | Meaning |
 |---|---|
-| **Serialization** | How the graph is written down. On disk it is `doppelganger_util/graph.json` ([[0013 The graph file is the source of truth, served and watched on port 4000]]). How it is put in the agent's context is still open |
+| **Serialization** | How the graph is written down. On disk it is each project's `.doppelganger/graph.json` ([[0013 The graph file is the source of truth, served and watched on port 4000]]). How it is put in the agent's context is still open |
 | **Round trip** | Decode a graph G into code, then encode that code back into G′. The G vs. G′ diff measures graph–code fidelity |
-| **Toy app** | The multi-user todo app in `examples/todo-app/` (Expo client + Express server) that the first graph is built from. It is a test fixture, not the product ([[Toy App Spec]]) |
-| **Mini-app** | The app Doppelgänger runs, inspects and tests. Today it is the toy app |
+| **Toy app** | The multi-user todo app in `projects/todo-app/` (Expo client + Express server) that the first graph is built from. It is a test fixture, not the product ([[Toy App Spec]]) |
+| **Mini-app** | The app Doppelgänger runs, inspects and tests: the open project. At first it was only the toy app |
 | **Reference graph** | A hand-drawn graph for a task, treated as ground truth |
 | **Project inception** | An eval setting: build a small web app starting from an empty graph. First priority |
 | **Scoped extension** | An eval setting: add one component to an existing small app and change nothing else. Only if time permits |

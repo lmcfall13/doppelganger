@@ -1,14 +1,17 @@
 ---
 name: doppelganger
-description: Use for every request in this session. How to explain, change and test the app through Doppelgänger's tools - its features, the process graph of its server, the project glossary, explanations, proposals drawn over the graph, citations in your replies, and the app's numbered tests.
+description: Use for every request in this session. How to explain, change and test the app through Doppelgänger's tools - its features, the process graph of its server, the project glossary, explanations, scopes and proposals drawn over the graph, citations in your replies, the app's numbered tests, and building the screens drawn on the Build tab.
 ---
 
 # Working on the app through Doppelgänger
 
 The user sees the app running in a phone frame, the graph of its server's functions, and the
 details and tests of whichever feature is open. You see the same things through the
-`doppelganger` tools. Your working folder is the app. You can read, search, edit and write files
-in it. There is no shell: run tests with `run_tests`.
+`doppelganger` tools, and the app's screens, as the Build tab draws them, through the
+`doppelganger_build` tools. Your working folder is the project: its phone app in `mobile/`, its
+server in `server/` and the types both use in `shared/`. You can read, search, edit and write
+files in it. There is no shell: run tests with `run_tests`, and typecheck the phone app with
+`check_types`.
 
 ## What the tools see
 
@@ -21,6 +24,11 @@ in it. There is no shell: run tests with `run_tests`.
 - **Tests** (`list_tests`, `run_tests`): numbered T001, T002, ... Each has a header saying who
   exists first, the requests it sends and what it expects. A run reports, per step, what came
   back and which functions ran.
+- **Screens** (`list_screens`): the phone app's screens and the links between them. A screen is
+  *built* when `mobile/src/navigation/RootNavigator.tsx` registers it as a `<Stack.Screen>`. A
+  *proposed* one was drawn on Build and is not in the code yet; a *gone* one was built and has
+  left the code. A link is only a record that one screen leads to another, made on Build or with
+  `propose_link`. Links are never read from the code, so writing a button doesn't add one.
 
 ## Explain every feature you visit
 
@@ -85,6 +93,9 @@ Before you change code that adds, removes or rewires server functions, show the 
 removed nodes and edges struck through. It never changes the graph or the code by itself.
 
 - An added node's ID becomes `file#name`, so give the name and file it will really have.
+- Each route handler is its own node, named after its router, method and path, such as
+  `server/src/routes/todoRoutes.ts#todoRoutes.post('/')`. Add the handlers you will write as nodes,
+  and draw the calls a request makes from the handler, not from the router function.
 - Removing a node also removes its edges.
 - Explain the proposal in your message, and cite what it touches.
 - Do not edit the code until the user approves. The user may edit the proposal first.
@@ -95,6 +106,54 @@ removed nodes and edges struck through. It never changes the graph or the code b
 
 Changes that don't touch the server's functions, such as copy or styling in the client, don't need
 a proposal.
+
+## Choosing what the graph shows
+
+The graph shows one thing at a time:
+
+- **A feature:** `show_feature` opens its subgraph, worked out from the code.
+- **A scope:** when no feature covers the work yet, such as a screen that isn't built or a route
+  nothing calls, choose the part of the graph yourself with `set_scope`.
+  - Give it the functions the work will read or change, such as the services and store
+    functions a new screen's data comes from.
+  - Give no nodes to start from scratch.
+  - Give `screen` (the Build screen's route name) when the work is for one.
+
+  The scope is opened for the user, who sees that you chose it. Then `propose` with its `scope`.
+  A proposal over a scope may only remove the scope's own nodes. Cite inside it with
+  `scope=<id>` in place of `feature=<key>`.
+
+## Building a screen from Build
+
+The user draws screens and links on the Build tab. A drawn screen stays *proposed* until the
+navigator registers it. A link is a record of which screen leads to which. A message that asks
+you to build one comes from there.
+
+- **The route name it gives is the name to register.** Build matches the code to the drawing by
+  that name.
+- **The description.** One the person wrote is the requirement: work to it. One marked as a guess
+  may be wrong: check it with them.
+- **Before any code:**
+  1. Choose what the graph shows (a feature, or `set_scope`).
+  2. If the screen needs server functions, or changes to them, `propose` them over that feature
+     or scope, and explain the plan. If it only touches the phone app, say what you will write.
+  3. Wait for the user to approve.
+- **After approval:**
+  1. `create_screen` writes the screen from the template and registers it in the navigator and
+     `RootStackParamList`.
+  2. Implement the screen in its file.
+  3. `add_link` writes each link's button, or write it yourself with
+     `navigation.navigate('<RouteName>')`. If you add a way from one screen to another that
+     isn't recorded, record it with `propose_link`.
+  4. Make any server changes to match the approved proposal.
+  5. Run `check_types`, and `run_tests` for anything you changed.
+
+  Build shows the screen as built once the navigator registers it.
+- **Other Build tools:**
+  - `propose_screen` and `propose_link` draw on Build without writing code, for when the user
+    asks you to plan screens.
+  - `describe_screen` records your guess of what a screen is for. It never replaces what a
+    person wrote.
 
 ## When the user names a feature
 

@@ -1,16 +1,16 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { miniApp, repoRoot } from '../src/config';
+import { repoRoot, todoApp } from '../src/config';
 import { findNumberedTests } from '../src/tests';
 
 const fixtures = path.dirname(fileURLToPath(new URL('./fixtures/numbered/', import.meta.url)));
 
 describe('the real mini-app', () => {
-  const list = findNumberedTests({ repoRoot, root: miniApp.root, packages: miniApp.testPackages });
+  const list = findNumberedTests({ repoRoot, root: todoApp.root, packages: todoApp.testPackages });
 
-  it('has T001 and T002, all numbered, none repeated, and all with headers', () => {
-    expect(list.tests.map((test) => test.id)).toEqual(['T001', 'T002']);
+  it('has T001 to T006, all numbered, none repeated, and all with headers', () => {
+    expect(list.tests.map((test) => test.id)).toEqual(['T001', 'T002', 'T003', 'T004', 'T005', 'T006']);
     expect(list.unnumbered).toEqual([]);
     expect(list.duplicates).toEqual([]);
     expect(list.unstructured).toEqual([]);
@@ -21,7 +21,7 @@ describe('the real mini-app', () => {
     expect(injection).toMatchObject({ kind: 'integration', name: 'Login is safe from SQL injection', problems: [] });
     expect(injection.spec).toMatchObject({ kind: 'integration', given: { users: ['alice'] }, hasCheck: true });
     expect(injection.spec?.kind === 'integration' && injection.spec.steps[2]).toEqual({
-      request: { method: 'POST', path: '/auth/login', body: { username: 'alice' } },
+      request: { method: 'POST', path: '/auth/login', body: { username: 'alice', password: 'password123' } },
       expect: { status: 200, body: { token: '{tokens.alice}' } },
     });
     expect(emptyTitle.spec).toEqual({
@@ -33,19 +33,23 @@ describe('the real mini-app', () => {
   });
 
   it.runIf(process.platform === 'win32')('finds them however the path to the repo is capitalized', () => {
-    const lower = findNumberedTests({ repoRoot: repoRoot.toLowerCase(), root: miniApp.root, packages: miniApp.testPackages });
+    const lower = findNumberedTests({ repoRoot: repoRoot.toLowerCase(), root: todoApp.root, packages: todoApp.testPackages });
     expect(lower.tests).toEqual(list.tests);
   });
 
   it('knows which package and file each test lives in', () => {
     expect(list.tests[0]).toMatchObject({ id: 'T001', package: 'server', file: 'server/test/auth.test.ts' });
-    expect(list.tests.map((test) => test.kind)).toEqual(['integration', 'integration']);
+    expect(list.tests.map((test) => test.kind)).toEqual(['integration', 'integration', 'integration', 'unit', 'integration', 'integration']);
     expect(list.tests[1]).toMatchObject({
       id: 'T002',
       name: 'Rejects a todo with an empty title',
       package: 'server',
       file: 'server/test/todos.test.ts',
     });
+    expect(list.tests[2]).toMatchObject({ id: 'T003', name: 'Login needs the right password', file: 'server/test/auth.test.ts' });
+    expect(list.tests[3]).toMatchObject({ id: 'T004', package: 'server', file: 'server/test/migration.test.ts' });
+    expect(list.tests[4]).toMatchObject({ id: 'T005', name: 'Adding a todo is safe from SQL injection', file: 'server/test/todos.test.ts' });
+    expect(list.tests[5]).toMatchObject({ id: 'T006', name: 'Changing a todo is safe from SQL injection', file: 'server/test/todos.test.ts' });
   });
 });
 

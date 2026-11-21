@@ -4,6 +4,7 @@ export { findRoutes, type RouteOptions } from './routes';
 export { findTables, type TableOptions } from './tables';
 export { findNumberedTests, type TestOptions } from './tests';
 export { extractInteractions, NOT_ACTIONS, type InteractionOptions } from './interactions';
-export { featuresFile, graphFile, miniApp, repoRoot, storeFile, target } from './config';
+export { PROJECT_LAYOUT, ports, projectPaths, projectsDir, repoRoot, storeFile, templatesDir, todoApp, type ProjectLayout } from './config';
+export { findScreens, stackScreens, words, type Screen, type ScreenMap, type UnlistedScreen } from './screens';
 export * from './queries';
 export type * from './schema';

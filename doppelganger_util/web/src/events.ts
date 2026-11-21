@@ -1,10 +1,10 @@
 // One live connection to the server's /events, shared by every part of the page.
-// State streams (graph, features, explanations) arrive whole on connect and after
+// State streams (graph, features, explanations, screens, tests) arrive whole on connect and after
 // every change; the latest is kept, so a part of the page that subscribes late
 // still gets it. Messages (chat, command) are one-off and never kept.
 // EventSource reconnects by itself.
 
-const STATE = ['graph', 'features', 'explanations'] as const;
+const STATE = ['graph', 'features', 'explanations', 'screens', 'tests'] as const;
 const MESSAGES = ['chat', 'command'] as const;
 export type StateEvent = (typeof STATE)[number];
 export type MessageEvent = (typeof MESSAGES)[number];

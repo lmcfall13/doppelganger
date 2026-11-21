@@ -28,8 +28,8 @@ owns the state, and the file as the truth with a thin server in front of it.
 - **It runs on `http://localhost:4000`, bound to this machine only:**
   - `/` is the page, and its built files are under `/__dg/`.
   - `GET /graph.json` returns the graph.
-  - `GET /events` is a server-sent event stream. It sends `graph` and `features` on connect and
-    after every change.
+  - `GET /events` is a server-sent event stream. It sends `graph`, `features`, `explanations`,
+    `screens` and `tests` on connect and after every change.
   - `/api/…` reads and changes features, lists and runs the mini-app's tests, and shows its
     database (`doppelganger_util/README.md` lists every request).
   - Every other path is the real app, served from the same port so the page can inspect it
@@ -51,6 +51,7 @@ owns the state, and the file as the truth with a thin server in front of it.
 
 ## Consequences
 
+- Since 2026-11-20 every project has its own graph file, committed with it at `projects/<slug>/.doppelganger/graph.json`; the to-do app's moved there from `doppelganger_util/graph.json` ([[0031 Projects are folders in projects, one open at a time, with the same layout]]).
 - One extraction takes about two seconds and runs in the server's process. Requests wait during it.
   Move it to a worker if that starts to matter.
 - A save that breaks the code keeps the last good graph and the last good interactions, and the

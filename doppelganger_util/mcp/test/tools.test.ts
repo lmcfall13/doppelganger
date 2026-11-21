@@ -56,7 +56,7 @@ describe('the Doppelganger MCP server', () => {
     const names = (await client.listTools()).tools.map((tool) => tool.name).sort();
     expect(names).toEqual([
       'annotate', 'cancel_proposal', 'get_feature', 'get_glossary', 'get_node', 'glossary_add', 'glossary_remove', 'glossary_update',
-      'list_features', 'list_tests', 'propose', 'run_tests', 'select', 'set_feature', 'set_title', 'show_feature',
+      'list_features', 'list_tests', 'propose', 'run_tests', 'select', 'set_feature', 'set_scope', 'set_title', 'show_feature',
     ]);
   });
 
@@ -88,6 +88,26 @@ describe('the Doppelganger MCP server', () => {
     const edges = [{ from: NODE, to: 'server/src/services/todoService.ts#validateTitle', kind: 'calls', change: 'add' }];
     await call('propose', { feature: FEATURE, nodes, edges });
     expect(seen[0]).toEqual({ method: 'POST', path: `/api/features/${enc(FEATURE)}/proposals`, body: { nodes, edges } });
+  });
+
+  it('propose goes over a scope instead of a feature, and needs exactly one', async () => {
+    const { call, seen } = await connect();
+    const nodes = [{ change: 'add', name: 'countTodos', file: 'server/src/services/todoService.ts' }];
+    await call('propose', { scope: 'sc1', nodes });
+    expect(seen[0]).toEqual({ method: 'POST', path: '/api/scopes/sc1/proposals', body: { nodes } });
+    expect((await call('propose', { nodes })).isError).toBe(true);
+    expect((await call('propose', { feature: FEATURE, scope: 'sc1', nodes })).isError).toBe(true);
+    expect(seen).toHaveLength(1);
+  });
+
+  it('set_scope saves the scope, then opens it on the page', async () => {
+    const { call, seen } = await connect(({ path }) => (path === '/api/scopes' ? { body: { id: 'sc2', title: 'Build Stats', nodes: [NODE], screen: 'Stats' } } : { body: { opened: true } }));
+    const result = JSON.parse((await call('set_scope', { title: 'Build Stats', nodes: [NODE], screen: 'Stats' })).text);
+    expect(seen).toEqual([
+      { method: 'POST', path: '/api/scopes', body: { title: 'Build Stats', nodes: [NODE], screen: 'Stats' } },
+      { method: 'POST', path: '/api/page/show-scope', body: { scope: 'sc2' } },
+    ]);
+    expect(result).toEqual({ id: 'sc2', title: 'Build Stats', nodes: [NODE], screen: 'Stats', opened: true });
   });
 
   it('get_feature joins the feature and its explanation', async () => {

@@ -103,7 +103,7 @@ export function proposalMatches(proposal: Proposal, graph: Graph): boolean {
 export function ghostsByFeature(proposals: Proposal[]): Map<FeatureKey, Set<string>> {
   const out = new Map<FeatureKey, Set<string>>();
   for (const proposal of proposals) {
-    if (!LIVE.includes(proposal.status)) continue;
+    if (!LIVE.includes(proposal.status) || !proposal.feature) continue;
     for (const node of proposal.nodes) {
       if (node.change !== 'add') continue;
       if (!out.has(proposal.feature)) out.set(proposal.feature, new Set());

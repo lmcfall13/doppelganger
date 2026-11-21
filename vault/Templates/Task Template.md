@@ -15,7 +15,7 @@ updated: "{{date}}"
 **Why:** what this unblocks, or which goal in [[Project State]] it serves.
 
 **Done when:** a condition someone else could check. For example, "`npm test` passes and
-`examples/todo-app/graph.json` is committed."
+`projects/todo-app/.doppelganger/graph.json` is committed."
 
 ## Notes
 

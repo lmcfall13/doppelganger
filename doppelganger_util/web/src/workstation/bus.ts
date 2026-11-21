@@ -1,15 +1,18 @@
-import type { EdgeRef, FeatureKey } from '@doppelganger/extractor/schema';
+import type { FeatureKey } from '@doppelganger/extractor/schema';
+import type { Citation } from './chat/citations';
 
 // Messages between parts of the page that don't share React state: the agent panel
 // sits beside the Workstation, not inside it. Server commands arrive here too.
 
 export interface BusMessages {
-  /** Open this feature and light up these nodes and edges once. */
-  cite: { feature: FeatureKey; nodes: string[]; edges: EdgeRef[] };
+  /** Open this feature or scope and light up these nodes and edges once. */
+  cite: Citation;
   /** The server asks the page to open a feature and look for its button in the app. */
   'show-feature': { id: string; key: FeatureKey };
   /** The user approved a proposal: the agent is told, so it can change the code. */
-  approved: { id: string; feature: FeatureKey };
+  approved: { id: string; feature: FeatureKey | null };
+  /** The server asks the page to open a scope the agent set (set_scope). */
+  'show-scope': { id: string; scope: string };
 }
 
 type Listener<K extends keyof BusMessages> = (message: BusMessages[K]) => void;

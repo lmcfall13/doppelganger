@@ -47,6 +47,9 @@ read together. This replaces 0019 (features stored in `features.json`), which is
 ## Consequences
 
 - What one teammate's agent explains stays on their machine until sharing is designed.
+- Since 2026-11-20 the database holds every project, each row under its project
+  ([[0032 One database holds every project's knowledge, keyed by project]]), and each project's
+  seed is `projects/<slug>/.doppelganger/features.json`.
 - A change to the tables is a new migration at the end of the list in `store/schema.ts`; old ones
   are never edited.
 - The descriptions and test numbers in the seed are still the placeholders written by hand on

@@ -2758,3 +2758,33 @@ body.ws-resizing iframe {
     box-shadow: 0 0 0 10px var(--ws-caution-soft);
   }
 }
+
+/* A scope the agent set (set_scope): shown in place of a feature, with a banner saying so. */
+.ws-root .ws-scope-banner {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  z-index: 6;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  max-width: min(420px, calc(50% - 24px));
+  padding: 8px 10px 8px 14px;
+  border-radius: 12px;
+  border: 1px solid var(--ws-propose);
+  box-shadow: var(--ws-shadow);
+  font-size: 13px;
+}
+.ws-root .ws-scope-pick {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  z-index: 6;
+  max-width: 260px;
+  padding: 6px 10px;
+  border-radius: 10px;
+  border: 1px solid var(--ws-line-2);
+  color: var(--ws-ink);
+  font: inherit;
+  font-size: 12.5px;
+}
