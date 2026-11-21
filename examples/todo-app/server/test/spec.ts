@@ -13,6 +13,9 @@ import { createSqliteStore } from '../src/store/sqliteStore';
 //
 // Every test runs on its own in-memory database, never todo.sqlite.
 
+/** Every given user is created with this password. Tests write it out as 'password123'. */
+export const GIVEN_PASSWORD = 'password123';
+
 export type Json = null | boolean | number | string | Json[] | { [key: string]: Json };
 
 export interface Step {
@@ -68,7 +71,7 @@ export function integrationTest(test: IntegrationTest): void {
     (task.meta as Record<string, unknown>).actual = responses;
 
     for (const username of test.given?.users ?? []) {
-      const res = await request(app).post('/auth/login').send({ username });
+      const res = await request(app).post('/auth/login').send({ username, password: GIVEN_PASSWORD });
       tokens[username] = res.body.token;
     }
     for (const [username, titles] of Object.entries(test.given?.todos ?? {})) {

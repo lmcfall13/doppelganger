@@ -16,6 +16,7 @@ describe('the real todo app', () => {
   it('finds the same routes the app really sends', () => {
     expect(routes).toEqual({
       'LoginScreen/Button[Log in]/onPress': ['GET /todos', 'POST /auth/login'],
+      'LoginScreen/TextInput[Password]/onSubmitEditing': ['GET /todos', 'POST /auth/login'],
       'LoginScreen/TextInput[Username]/onSubmitEditing': ['GET /todos', 'POST /auth/login'],
       'AddTodoForm/Button[Add]/onPress': ['POST /todos'],
       'AddTodoForm/TextInput[New todo]/onSubmitEditing': ['POST /todos'],
@@ -39,6 +40,7 @@ describe('the real todo app', () => {
     const handlers = Object.fromEntries(found.map((item) => [item.key.slice(item.key.indexOf('#') + 1), item.handler]));
     expect(handlers).toEqual({
       'LoginScreen/Button[Log in]/onPress': 'mobile/src/screens/LoginScreen.tsx#LoginScreen.submit',
+      'LoginScreen/TextInput[Password]/onSubmitEditing': 'mobile/src/screens/LoginScreen.tsx#LoginScreen.submit',
       'LoginScreen/TextInput[Username]/onSubmitEditing': 'mobile/src/screens/LoginScreen.tsx#LoginScreen.submit',
       'AddTodoForm/Button[Add]/onPress': 'mobile/src/components/AddTodoForm.tsx#AddTodoForm.submit',
       'AddTodoForm/TextInput[New todo]/onSubmitEditing': 'mobile/src/components/AddTodoForm.tsx#AddTodoForm.submit',

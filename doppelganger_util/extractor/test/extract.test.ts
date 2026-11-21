@@ -16,6 +16,7 @@ const expectedNodes: Record<string, [string, string | null, string, string?]> = 
   [routes]: ['plain', null, 'setup'],
   'server/src/middleware/requireAuth.ts#requireAuth': ['plain', null, 'setup'],
   [store]: ['plain', null, 'setup'],
+  'server/src/store/sqliteStore.ts#migrate': ['plain', null, 'setup'],
 
   'server/src/middleware/requireAuth.ts#requireAuth›fn': ['middleware', 'requireAuth', 'request'],
   "server/src/routes/authRoutes.ts#authRoutes.post('/login')": ['handler', 'authRoutes', 'request', 'POST /auth/login'],
@@ -24,7 +25,7 @@ const expectedNodes: Record<string, [string, string | null, string, string?]> = 
   [`${routes}.patch('/:id')`]: ['handler', 'todoRoutes', 'request', 'PATCH /todos/:id'],
   [`${routes}.delete('/:id')`]: ['handler', 'todoRoutes', 'request', 'DELETE /todos/:id'],
   ...Object.fromEntries(
-    ['login', 'userIdForToken', 'createUser'].map((f) => [auth + f, ['plain', null, 'request']]),
+    ['login', 'userIdForToken', 'createUser', 'hashPassword', 'verifyPassword'].map((f) => [auth + f, ['plain', null, 'request']]),
   ),
   ...Object.fromEntries(
     ['listTodos', 'createTodo', 'setTodoDone', 'deleteTodo', 'findOwnedTodo'].map((f) => [
@@ -37,6 +38,8 @@ const expectedNodes: Record<string, [string, string | null, string, string?]> = 
       'findUserByUsername',
       'findUserById',
       'insertUser',
+      'findPasswordHash',
+      'setPasswordHash',
       'listTodosByOwner',
       'findTodo',
       'insertTodo',
@@ -49,13 +52,21 @@ const expectedNodes: Record<string, [string, string | null, string, string?]> = 
 
 const expectedCalls: Record<string, string[]> = {
   'server/src/index.ts#‹module›': ['server/src/app.ts#createApp', store],
+  [store]: ['server/src/store/sqliteStore.ts#migrate'],
   'server/src/app.ts#createApp': ['server/src/routes/authRoutes.ts#authRoutes', routes],
   [routes]: ['server/src/middleware/requireAuth.ts#requireAuth'],
   'server/src/middleware/requireAuth.ts#requireAuth›fn': [auth + 'userIdForToken'],
   [auth + 'userIdForToken']: [`${store}.findUserById`],
   "server/src/routes/authRoutes.ts#authRoutes.post('/login')": [auth + 'login'],
-  [auth + 'login']: [auth + 'createUser', `${store}.findUserByUsername`],
-  [auth + 'createUser']: [`${store}.insertUser`],
+  [auth + 'login']: [
+    auth + 'createUser',
+    auth + 'hashPassword',
+    auth + 'verifyPassword',
+    `${store}.findPasswordHash`,
+    `${store}.findUserByUsername`,
+    `${store}.setPasswordHash`,
+  ],
+  [auth + 'createUser']: [auth + 'hashPassword', `${store}.insertUser`],
   [`${routes}.get('/')`]: [todos + 'listTodos'],
   [todos + 'listTodos']: [`${store}.listTodosByOwner`],
   [`${routes}.post('/')`]: [todos + 'createTodo'],
@@ -89,9 +100,9 @@ describe('the toy server', () => {
     json = toJson(graph);
   }, 120_000);
 
-  it('has 29 nodes, 24 calls, 4 next and nothing unresolved', () => {
-    expect(Object.keys(graph.nodes)).toHaveLength(29);
-    expect(count(graph.calls)).toBe(24);
+  it('has 34 nodes, 30 calls, 4 next and nothing unresolved', () => {
+    expect(Object.keys(graph.nodes)).toHaveLength(34);
+    expect(count(graph.calls)).toBe(30);
     expect(count(graph.next)).toBe(4);
     expect(graph.unresolved).toEqual({});
   });

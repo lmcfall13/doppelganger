@@ -9,13 +9,14 @@ const fixtures = path.dirname(fileURLToPath(new URL('./fixtures/interactions/', 
 describe('the real todo app', () => {
   const interactions = extractInteractions({ repoRoot, root: miniApp.root, client: miniApp.client });
 
-  it('has exactly the 8 interactions a person can perform', () => {
+  it('has exactly the 9 interactions a person can perform', () => {
     expect(interactions.map((interaction) => interaction.key)).toEqual([
       'mobile/src/components/AddTodoForm.tsx#AddTodoForm/Button[Add]/onPress',
       'mobile/src/components/AddTodoForm.tsx#AddTodoForm/TextInput[New todo]/onSubmitEditing',
       'mobile/src/components/TodoItem.tsx#TodoItem/Pressable[Delete]/onPress',
       'mobile/src/components/TodoItem.tsx#TodoItem/Pressable[onToggle]/onPress',
       'mobile/src/screens/LoginScreen.tsx#LoginScreen/Button[Log in]/onPress',
+      'mobile/src/screens/LoginScreen.tsx#LoginScreen/TextInput[Password]/onSubmitEditing',
       'mobile/src/screens/LoginScreen.tsx#LoginScreen/TextInput[Username]/onSubmitEditing',
       'mobile/src/screens/TodoListScreen.tsx#TodoListScreen/Button[Log out]/onPress',
       'mobile/src/screens/TodoListScreen.tsx#TodoListScreen/Button[Stats]/onPress',

@@ -5,12 +5,15 @@ import { useAuth } from '../state/AuthContext';
 export default function LoginScreen() {
   const { signIn } = useAuth();
   const [username, setUsername] = useState('');
+  const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const ready = username.trim() !== '' && password.length >= 8;
 
   async function submit() {
+    if (!ready) return;
     try {
       setError(null);
-      await signIn(username.trim());
+      await signIn(username.trim(), password);
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     }
@@ -18,7 +21,9 @@ export default function LoginScreen() {
 
   return (
     <View style={styles.container}>
-      <Text style={styles.hint}>Any username works. A new one creates a new user.</Text>
+      <Text style={styles.hint}>
+        A new username creates a new user with this password (at least 8 characters).
+      </Text>
       <TextInput
         style={styles.input}
         placeholder="Username"
@@ -27,7 +32,16 @@ export default function LoginScreen() {
         onChangeText={setUsername}
         onSubmitEditing={submit}
       />
-      <Button title="Log in" onPress={submit} disabled={username.trim() === ''} />
+      <TextInput
+        style={styles.input}
+        placeholder="Password"
+        autoCapitalize="none"
+        secureTextEntry
+        value={password}
+        onChangeText={setPassword}
+        onSubmitEditing={submit}
+      />
+      <Button title="Log in" onPress={submit} disabled={!ready} />
       {error && <Text style={styles.error}>{error}</Text>}
     </View>
   );

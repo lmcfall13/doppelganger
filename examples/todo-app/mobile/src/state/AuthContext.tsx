@@ -5,7 +5,7 @@ import * as api from '../api/client';
 interface AuthState {
   token: string | null;
   user: User | null;
-  signIn(username: string): Promise<void>;
+  signIn(username: string, password: string): Promise<void>;
   signOut(): void;
 }
 
@@ -15,8 +15,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [token, setToken] = useState<string | null>(null);
   const [user, setUser] = useState<User | null>(null);
 
-  async function signIn(username: string) {
-    const res = await api.login(username);
+  async function signIn(username: string, password: string) {
+    const res = await api.login(username, password);
     setToken(res.token);
     setUser(res.user);
   }

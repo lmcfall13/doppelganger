@@ -2,7 +2,9 @@
 
 CREATE TABLE IF NOT EXISTS users (
   id       TEXT PRIMARY KEY,
-  username TEXT NOT NULL UNIQUE
+  username      TEXT NOT NULL UNIQUE,
+  -- "salt:hash" in hex, from scrypt. Never sent to the client.
+  password_hash TEXT NOT NULL
 );
 
 CREATE TABLE IF NOT EXISTS todos (

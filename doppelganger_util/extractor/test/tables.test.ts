@@ -14,6 +14,7 @@ describe('the real todo app', () => {
 
   it('credits each store function with the table its SQL names, and nothing else', () => {
     expect(tables).toEqual({
+      [`${store}findPasswordHash`]: ['users'],
       [`${store}findTodo`]: ['todos'],
       [`${store}findUserById`]: ['users'],
       [`${store}findUserByUsername`]: ['users'],
@@ -21,6 +22,7 @@ describe('the real todo app', () => {
       [`${store}insertUser`]: ['users'],
       [`${store}listTodosByOwner`]: ['todos'],
       [`${store}removeTodo`]: ['todos'],
+      [`${store}setPasswordHash`]: ['users'],
       [`${store}updateTodo`]: ['todos'],
     });
   });

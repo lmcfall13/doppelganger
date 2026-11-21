@@ -9,8 +9,8 @@ const fixtures = path.dirname(fileURLToPath(new URL('./fixtures/numbered/', impo
 describe('the real mini-app', () => {
   const list = findNumberedTests({ repoRoot, root: miniApp.root, packages: miniApp.testPackages });
 
-  it('has T001 and T002, all numbered, none repeated, and all with headers', () => {
-    expect(list.tests.map((test) => test.id)).toEqual(['T001', 'T002']);
+  it('has T001 to T004, all numbered, none repeated, and all with headers', () => {
+    expect(list.tests.map((test) => test.id)).toEqual(['T001', 'T002', 'T003', 'T004']);
     expect(list.unnumbered).toEqual([]);
     expect(list.duplicates).toEqual([]);
     expect(list.unstructured).toEqual([]);
@@ -21,7 +21,7 @@ describe('the real mini-app', () => {
     expect(injection).toMatchObject({ kind: 'integration', name: 'Login is safe from SQL injection', problems: [] });
     expect(injection.spec).toMatchObject({ kind: 'integration', given: { users: ['alice'] }, hasCheck: true });
     expect(injection.spec?.kind === 'integration' && injection.spec.steps[2]).toEqual({
-      request: { method: 'POST', path: '/auth/login', body: { username: 'alice' } },
+      request: { method: 'POST', path: '/auth/login', body: { username: 'alice', password: 'password123' } },
       expect: { status: 200, body: { token: '{tokens.alice}' } },
     });
     expect(emptyTitle.spec).toEqual({
@@ -39,13 +39,15 @@ describe('the real mini-app', () => {
 
   it('knows which package and file each test lives in', () => {
     expect(list.tests[0]).toMatchObject({ id: 'T001', package: 'server', file: 'server/test/auth.test.ts' });
-    expect(list.tests.map((test) => test.kind)).toEqual(['integration', 'integration']);
+    expect(list.tests.map((test) => test.kind)).toEqual(['integration', 'integration', 'integration', 'unit']);
     expect(list.tests[1]).toMatchObject({
       id: 'T002',
       name: 'Rejects a todo with an empty title',
       package: 'server',
       file: 'server/test/todos.test.ts',
     });
+    expect(list.tests[2]).toMatchObject({ id: 'T003', name: 'Login needs the right password', file: 'server/test/auth.test.ts' });
+    expect(list.tests[3]).toMatchObject({ id: 'T004', package: 'server', file: 'server/test/migration.test.ts' });
   });
 });
 

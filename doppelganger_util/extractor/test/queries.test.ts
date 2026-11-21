@@ -39,9 +39,13 @@ describe('featureNodes', () => {
     expect(labels(featureNodes(graph, entry('POST /auth/login')))).toEqual([
       'POST /auth/login',
       'createUser',
+      'findPasswordHash',
       'findUserByUsername',
+      'hashPassword',
       'insertUser',
       'login',
+      'setPasswordHash',
+      'verifyPassword',
     ]);
   });
 

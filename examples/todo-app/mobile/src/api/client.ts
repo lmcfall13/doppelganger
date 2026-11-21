@@ -4,8 +4,8 @@ import { API_URL } from '../config';
 // One function per server route. Each one names the route it calls, so the
 // client → server link is written down here and is not just a URL string.
 
-export function login(username: string): Promise<LoginResponse> {
-  return request('POST', '/auth/login', undefined, { username });
+export function login(username: string, password: string): Promise<LoginResponse> {
+  return request('POST', '/auth/login', undefined, { username, password });
 }
 
 export function getTodos(token: string): Promise<Todo[]> {

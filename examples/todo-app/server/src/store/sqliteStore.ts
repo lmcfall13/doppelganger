@@ -12,14 +12,26 @@ const schema = readFileSync(new URL('./schema.sql', import.meta.url), 'utf8');
 export function createSqliteStore(file: string): Store {
   const db = new DatabaseSync(file);
   db.exec(schema);
+  migrate(db);
 
   return {
     findUserByUsername: (username) =>
       db.prepare('SELECT id, username FROM users WHERE username = ?').get(username) as User | undefined,
     findUserById: (id) =>
       db.prepare('SELECT id, username FROM users WHERE id = ?').get(id) as User | undefined,
-    insertUser: (user) => {
-      db.prepare('INSERT INTO users (id, username) VALUES (?, ?)').run(user.id, user.username);
+    findPasswordHash: (userId) => {
+      const row = db.prepare('SELECT password_hash FROM users WHERE id = ?').get(userId);
+      return row ? String(row.password_hash) : undefined;
+    },
+    insertUser: (user, passwordHash) => {
+      db.prepare('INSERT INTO users (id, username, password_hash) VALUES (?, ?, ?)').run(
+        user.id,
+        user.username,
+        passwordHash,
+      );
+    },
+    setPasswordHash: (userId, passwordHash) => {
+      db.prepare('UPDATE users SET password_hash = ? WHERE id = ?').run(passwordHash, userId);
     },
     listTodosByOwner: (ownerId) =>
       db.prepare('SELECT * FROM todos WHERE owner_id = ? ORDER BY rowid').all(ownerId).map((row) => toTodo(row)),
@@ -43,6 +55,16 @@ export function createSqliteStore(file: string): Store {
       db.prepare('DELETE FROM todos WHERE id = ?').run(id);
     },
   };
+}
+
+// schema.sql only creates tables that are missing, so a database made before
+// passwords existed keeps a users table without password_hash. Add the column;
+// those users get '' (no password yet) and set one on their next login.
+function migrate(db: DatabaseSync): void {
+  const columns = db.prepare('PRAGMA table_info(users)').all();
+  if (!columns.some((column) => column.name === 'password_hash')) {
+    db.exec("ALTER TABLE users ADD COLUMN password_hash TEXT NOT NULL DEFAULT ''");
+  }
 }
 
 // A todos row comes back with snake_case columns and done as 0 or 1.
