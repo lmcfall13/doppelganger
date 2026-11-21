@@ -1,0 +1,1443 @@
+diff --git a/client/.env.example b/mobile/.env.example
+similarity index 100%
+rename from client/.env.example
+rename to mobile/.env.example
+diff --git a/client/.gitignore b/mobile/.gitignore
+similarity index 100%
+rename from client/.gitignore
+rename to mobile/.gitignore
+diff --git a/client/.prettierrc b/mobile/.prettierrc
+similarity index 100%
+rename from client/.prettierrc
+rename to mobile/.prettierrc
+diff --git a/client/.vscode/settings.json b/mobile/.vscode/settings.json
+similarity index 100%
+rename from client/.vscode/settings.json
+rename to mobile/.vscode/settings.json
+diff --git a/client/app.json b/mobile/app.json
+similarity index 100%
+rename from client/app.json
+rename to mobile/app.json
+diff --git a/client/assets/fonts/SpaceMono-Regular.ttf b/mobile/assets/fonts/SpaceMono-Regular.ttf
+similarity index 100%
+rename from client/assets/fonts/SpaceMono-Regular.ttf
+rename to mobile/assets/fonts/SpaceMono-Regular.ttf
+diff --git a/client/assets/images/adaptive-icon.png b/mobile/assets/images/adaptive-icon.png
+similarity index 100%
+rename from client/assets/images/adaptive-icon.png
+rename to mobile/assets/images/adaptive-icon.png
+diff --git a/client/assets/images/favicon.png b/mobile/assets/images/favicon.png
+similarity index 100%
+rename from client/assets/images/favicon.png
+rename to mobile/assets/images/favicon.png
+diff --git a/client/assets/images/favicon2.png b/mobile/assets/images/favicon2.png
+similarity index 100%
+rename from client/assets/images/favicon2.png
+rename to mobile/assets/images/favicon2.png
+diff --git a/client/assets/images/icon.png b/mobile/assets/images/icon.png
+similarity index 100%
+rename from client/assets/images/icon.png
+rename to mobile/assets/images/icon.png
+diff --git a/client/assets/images/partial-react-logo.png b/mobile/assets/images/partial-react-logo.png
+similarity index 100%
+rename from client/assets/images/partial-react-logo.png
+rename to mobile/assets/images/partial-react-logo.png
+diff --git a/client/assets/images/react-logo.png b/mobile/assets/images/react-logo.png
+similarity index 100%
+rename from client/assets/images/react-logo.png
+rename to mobile/assets/images/react-logo.png
+diff --git a/client/assets/images/react-logo@2x.png b/mobile/assets/images/react-logo@2x.png
+similarity index 100%
+rename from client/assets/images/react-logo@2x.png
+rename to mobile/assets/images/react-logo@2x.png
+diff --git a/client/assets/images/react-logo@3x.png b/mobile/assets/images/react-logo@3x.png
+similarity index 100%
+rename from client/assets/images/react-logo@3x.png
+rename to mobile/assets/images/react-logo@3x.png
+diff --git a/client/assets/images/splash-icon.png b/mobile/assets/images/splash-icon.png
+similarity index 100%
+rename from client/assets/images/splash-icon.png
+rename to mobile/assets/images/splash-icon.png
+diff --git a/client/eas.json b/mobile/eas.json
+similarity index 100%
+rename from client/eas.json
+rename to mobile/eas.json
+diff --git a/client/eslint.config.js b/mobile/eslint.config.js
+similarity index 100%
+rename from client/eslint.config.js
+rename to mobile/eslint.config.js
+diff --git a/client/package-lock.json b/mobile/package-lock.json
+similarity index 100%
+rename from client/package-lock.json
+rename to mobile/package-lock.json
+diff --git a/client/package.json b/mobile/package.json
+similarity index 100%
+rename from client/package.json
+rename to mobile/package.json
+diff --git a/client/scripts/build-version.js b/mobile/scripts/build-version.js
+similarity index 100%
+rename from client/scripts/build-version.js
+rename to mobile/scripts/build-version.js
+diff --git a/client/api/__tests__/todo.api.test.ts b/mobile/src/api/__tests__/todo.api.test.ts
+similarity index 100%
+rename from client/api/__tests__/todo.api.test.ts
+rename to mobile/src/api/__tests__/todo.api.test.ts
+diff --git a/client/api/profile.api.ts b/mobile/src/api/profile.api.ts
+similarity index 90%
+rename from client/api/profile.api.ts
+rename to mobile/src/api/profile.api.ts
+index 8a37bb7..023df16 100644
+--- a/client/api/profile.api.ts
++++ b/mobile/src/api/profile.api.ts
+@@ -1,6 +1,6 @@
+ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+ import { useAuth } from '../providers/authProvider';
+-import { API_CONFIG } from '../constants/api';
++import { request } from './request';
+ import {
+   createAuthHeaders,
+   createFormDataHeaders,
+@@ -23,10 +23,8 @@ export type UpdateProfileDto = {
+   website?: string;
+ };
+ 
+-const API_URL = `${API_CONFIG.BASE_URL}${API_CONFIG.ENDPOINTS.PROFILE}`;
+-
+ async function fetchProfile(userId: string, token?: string): Promise<Profile> {
+-  const response = await fetch(`${API_URL}/${userId}`, {
++  const response = await request('GET', `/api/profile/${userId}`, {
+     headers: createAuthHeaders(token),
+   });
+   await validateResponse(response);
+@@ -37,8 +35,7 @@ async function updateProfile(
+   data: UpdateProfileDto,
+   token?: string
+ ): Promise<Profile> {
+-  const response = await fetch(`${API_URL}/profile`, {
+-    method: 'PUT',
++  const response = await request('PUT', '/api/profile/profile', {
+     headers: createAuthHeaders(token),
+     body: JSON.stringify(data),
+   });
+@@ -53,8 +50,7 @@ async function uploadAvatar(
+   const formData = new FormData();
+   formData.append('avatar', file);
+ 
+-  const response = await fetch(`${API_URL}/avatar`, {
+-    method: 'POST',
++  const response = await request('POST', '/api/profile/avatar', {
+     headers: createFormDataHeaders(token),
+     body: formData,
+   });
+diff --git a/mobile/src/api/request.ts b/mobile/src/api/request.ts
+new file mode 100644
+index 0000000..abcdaab
+--- /dev/null
++++ b/mobile/src/api/request.ts
+@@ -0,0 +1,15 @@
++import { API_CONFIG } from '../constants/api';
++
++type Init = Omit<RequestInit, 'method'> & { query?: string };
++
++/** The one place the app talks to its server: request('GET', '/api/todo'). */
++export function request(
++  method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE',
++  path: string,
++  { query, ...init }: Init = {}
++): Promise<Response> {
++  return fetch(`${API_CONFIG.BASE_URL}${path}${query ? `?${query}` : ''}`, {
++    method,
++    ...init,
++  });
++}
+diff --git a/client/api/todo.api.ts b/mobile/src/api/todo.api.ts
+similarity index 91%
+rename from client/api/todo.api.ts
+rename to mobile/src/api/todo.api.ts
+index 49e4328..e1bc568 100644
+--- a/client/api/todo.api.ts
++++ b/mobile/src/api/todo.api.ts
+@@ -1,6 +1,6 @@
+ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+ import { useAuth } from '../providers/authProvider';
+-import { API_CONFIG } from '../constants/api';
++import { request } from './request';
+ 
+ export type Todo = {
+   id: string | number;
+@@ -13,8 +13,6 @@ export type Todo = {
+   display_order: number;
+ };
+ 
+-const API_URL = `${API_CONFIG.BASE_URL}${API_CONFIG.ENDPOINTS.TODO}`;
+-
+ type TodoFilters = {
+   view?: 'day' | 'week' | 'month';
+   status?: Todo['status'];
+@@ -53,12 +51,10 @@ export async function fetchTodos(
+   if (filters?.page) params.set('page', String(filters.page));
+   if (filters?.limit) params.set('limit', String(filters.limit));
+ 
+-  const res = await fetch(
+-    params.size ? `${API_URL}?${params.toString()}` : API_URL,
+-    {
+-      headers: token ? { Authorization: `${token}` } : {},
+-    }
+-  );
++  const res = await request('GET', '/api/todo', {
++    query: params.size ? params.toString() : undefined,
++    headers: token ? { Authorization: `${token}` } : {},
++  });
+   if (!res.ok) {
+     throw new Error(await getApiErrorMessage(res, 'Failed to fetch todos'));
+   }
+@@ -75,8 +71,7 @@ export async function createTodo(
+   },
+   token?: string
+ ): Promise<Todo> {
+-  const res = await fetch(API_URL, {
+-    method: 'POST',
++  const res = await request('POST', '/api/todo', {
+     headers: {
+       'Content-Type': 'application/json',
+       ...(token ? { Authorization: `${token}` } : {}),
+@@ -101,8 +96,7 @@ export async function updateTodo(
+   token?: string
+ ): Promise<Todo> {
+   const { id, task, is_complete, importance, status, display_order } = data;
+-  const res = await fetch(API_URL, {
+-    method: 'PUT',
++  const res = await request('PUT', '/api/todo', {
+     headers: {
+       'Content-Type': 'application/json',
+       ...(token ? { Authorization: `${token}` } : {}),
+@@ -123,8 +117,7 @@ export async function updateTodo(
+ }
+ 
+ export async function deleteTodo(id: string, token?: string): Promise<void> {
+-  const res = await fetch(API_URL, {
+-    method: 'DELETE',
++  const res = await request('DELETE', '/api/todo', {
+     headers: {
+       'Content-Type': 'application/json',
+       ...(token ? { Authorization: `${token}` } : {}),
+diff --git a/client/app/(auth)/_layout.tsx b/mobile/src/app/(auth)/_layout.tsx
+similarity index 100%
+rename from client/app/(auth)/_layout.tsx
+rename to mobile/src/app/(auth)/_layout.tsx
+diff --git a/client/app/(auth)/sign-in.tsx b/mobile/src/app/(auth)/sign-in.tsx
+similarity index 100%
+rename from client/app/(auth)/sign-in.tsx
+rename to mobile/src/app/(auth)/sign-in.tsx
+diff --git a/client/app/(auth)/sign-up.tsx b/mobile/src/app/(auth)/sign-up.tsx
+similarity index 100%
+rename from client/app/(auth)/sign-up.tsx
+rename to mobile/src/app/(auth)/sign-up.tsx
+diff --git a/client/app/(user)/_layout.tsx b/mobile/src/app/(user)/_layout.tsx
+similarity index 100%
+rename from client/app/(user)/_layout.tsx
+rename to mobile/src/app/(user)/_layout.tsx
+diff --git a/client/app/(user)/index.tsx b/mobile/src/app/(user)/index.tsx
+similarity index 100%
+rename from client/app/(user)/index.tsx
+rename to mobile/src/app/(user)/index.tsx
+diff --git a/client/app/(user)/profile/_layout.tsx b/mobile/src/app/(user)/profile/_layout.tsx
+similarity index 100%
+rename from client/app/(user)/profile/_layout.tsx
+rename to mobile/src/app/(user)/profile/_layout.tsx
+diff --git a/client/app/(user)/profile/profile.tsx b/mobile/src/app/(user)/profile/profile.tsx
+similarity index 100%
+rename from client/app/(user)/profile/profile.tsx
+rename to mobile/src/app/(user)/profile/profile.tsx
+diff --git a/client/app/(user)/todo/__tests__/index.test.tsx b/mobile/src/app/(user)/todo/__tests__/index.test.tsx
+similarity index 100%
+rename from client/app/(user)/todo/__tests__/index.test.tsx
+rename to mobile/src/app/(user)/todo/__tests__/index.test.tsx
+diff --git a/client/app/(user)/todo/_layout.tsx b/mobile/src/app/(user)/todo/_layout.tsx
+similarity index 100%
+rename from client/app/(user)/todo/_layout.tsx
+rename to mobile/src/app/(user)/todo/_layout.tsx
+diff --git a/client/app/(user)/todo/editTodo.tsx b/mobile/src/app/(user)/todo/editTodo.tsx
+similarity index 100%
+rename from client/app/(user)/todo/editTodo.tsx
+rename to mobile/src/app/(user)/todo/editTodo.tsx
+diff --git a/client/app/(user)/todo/index.tsx b/mobile/src/app/(user)/todo/index.tsx
+similarity index 100%
+rename from client/app/(user)/todo/index.tsx
+rename to mobile/src/app/(user)/todo/index.tsx
+diff --git a/client/app/(user)/todo/newTodo.tsx b/mobile/src/app/(user)/todo/newTodo.tsx
+similarity index 100%
+rename from client/app/(user)/todo/newTodo.tsx
+rename to mobile/src/app/(user)/todo/newTodo.tsx
+diff --git a/client/app/(user)/ui-demo/_layout.tsx b/mobile/src/app/(user)/ui-demo/_layout.tsx
+similarity index 100%
+rename from client/app/(user)/ui-demo/_layout.tsx
+rename to mobile/src/app/(user)/ui-demo/_layout.tsx
+diff --git a/client/app/(user)/ui-demo/ui-demo.tsx b/mobile/src/app/(user)/ui-demo/ui-demo.tsx
+similarity index 100%
+rename from client/app/(user)/ui-demo/ui-demo.tsx
+rename to mobile/src/app/(user)/ui-demo/ui-demo.tsx
+diff --git a/client/app/(user)/version/_layout.tsx b/mobile/src/app/(user)/version/_layout.tsx
+similarity index 100%
+rename from client/app/(user)/version/_layout.tsx
+rename to mobile/src/app/(user)/version/_layout.tsx
+diff --git a/client/app/(user)/version/demo.tsx b/mobile/src/app/(user)/version/demo.tsx
+similarity index 100%
+rename from client/app/(user)/version/demo.tsx
+rename to mobile/src/app/(user)/version/demo.tsx
+diff --git a/client/app/(user)/version/index.tsx b/mobile/src/app/(user)/version/index.tsx
+similarity index 100%
+rename from client/app/(user)/version/index.tsx
+rename to mobile/src/app/(user)/version/index.tsx
+diff --git a/client/app/_layout.tsx b/mobile/src/app/_layout.tsx
+similarity index 100%
+rename from client/app/_layout.tsx
+rename to mobile/src/app/_layout.tsx
+diff --git a/client/app/docs/[slug].tsx b/mobile/src/app/docs/[slug].tsx
+similarity index 100%
+rename from client/app/docs/[slug].tsx
+rename to mobile/src/app/docs/[slug].tsx
+diff --git a/client/app/docs/_layout.tsx b/mobile/src/app/docs/_layout.tsx
+similarity index 100%
+rename from client/app/docs/_layout.tsx
+rename to mobile/src/app/docs/_layout.tsx
+diff --git a/client/app/docs/index.tsx b/mobile/src/app/docs/index.tsx
+similarity index 100%
+rename from client/app/docs/index.tsx
+rename to mobile/src/app/docs/index.tsx
+diff --git a/client/app/index.tsx b/mobile/src/app/index.tsx
+similarity index 100%
+rename from client/app/index.tsx
+rename to mobile/src/app/index.tsx
+diff --git a/client/components/index.ts b/mobile/src/components/index.ts
+similarity index 100%
+rename from client/components/index.ts
+rename to mobile/src/components/index.ts
+diff --git a/client/components/modules/AvatarUpload/AvatarUpload.helper.ts b/mobile/src/components/modules/AvatarUpload/AvatarUpload.helper.ts
+similarity index 100%
+rename from client/components/modules/AvatarUpload/AvatarUpload.helper.ts
+rename to mobile/src/components/modules/AvatarUpload/AvatarUpload.helper.ts
+diff --git a/client/components/modules/AvatarUpload/AvatarUpload.interface.ts b/mobile/src/components/modules/AvatarUpload/AvatarUpload.interface.ts
+similarity index 100%
+rename from client/components/modules/AvatarUpload/AvatarUpload.interface.ts
+rename to mobile/src/components/modules/AvatarUpload/AvatarUpload.interface.ts
+diff --git a/client/components/modules/AvatarUpload/AvatarUpload.tsx b/mobile/src/components/modules/AvatarUpload/AvatarUpload.tsx
+similarity index 100%
+rename from client/components/modules/AvatarUpload/AvatarUpload.tsx
+rename to mobile/src/components/modules/AvatarUpload/AvatarUpload.tsx
+diff --git a/client/components/modules/AvatarUpload/REFACTOR_NOTES.md b/mobile/src/components/modules/AvatarUpload/REFACTOR_NOTES.md
+similarity index 100%
+rename from client/components/modules/AvatarUpload/REFACTOR_NOTES.md
+rename to mobile/src/components/modules/AvatarUpload/REFACTOR_NOTES.md
+diff --git a/client/components/modules/AvatarUpload/__tests__/AvatarUpload.test.README.md b/mobile/src/components/modules/AvatarUpload/__tests__/AvatarUpload.test.README.md
+similarity index 100%
+rename from client/components/modules/AvatarUpload/__tests__/AvatarUpload.test.README.md
+rename to mobile/src/components/modules/AvatarUpload/__tests__/AvatarUpload.test.README.md
+diff --git a/client/components/modules/AvatarUpload/__tests__/AvatarUpload.test.tsx b/mobile/src/components/modules/AvatarUpload/__tests__/AvatarUpload.test.tsx
+similarity index 100%
+rename from client/components/modules/AvatarUpload/__tests__/AvatarUpload.test.tsx
+rename to mobile/src/components/modules/AvatarUpload/__tests__/AvatarUpload.test.tsx
+diff --git a/client/components/modules/AvatarUpload/__tests__/AvatarUpload.test.utils.tsx b/mobile/src/components/modules/AvatarUpload/__tests__/AvatarUpload.test.utils.tsx
+similarity index 100%
+rename from client/components/modules/AvatarUpload/__tests__/AvatarUpload.test.utils.tsx
+rename to mobile/src/components/modules/AvatarUpload/__tests__/AvatarUpload.test.utils.tsx
+diff --git a/client/components/modules/AvatarUpload/index.ts b/mobile/src/components/modules/AvatarUpload/index.ts
+similarity index 100%
+rename from client/components/modules/AvatarUpload/index.ts
+rename to mobile/src/components/modules/AvatarUpload/index.ts
+diff --git a/client/components/modules/DocsRenderer/DocsRenderer.tsx b/mobile/src/components/modules/DocsRenderer/DocsRenderer.tsx
+similarity index 100%
+rename from client/components/modules/DocsRenderer/DocsRenderer.tsx
+rename to mobile/src/components/modules/DocsRenderer/DocsRenderer.tsx
+diff --git a/client/components/modules/DocsRenderer/index.ts b/mobile/src/components/modules/DocsRenderer/index.ts
+similarity index 100%
+rename from client/components/modules/DocsRenderer/index.ts
+rename to mobile/src/components/modules/DocsRenderer/index.ts
+diff --git a/client/components/modules/Navigation/NavigationHeader.helper.ts b/mobile/src/components/modules/Navigation/NavigationHeader.helper.ts
+similarity index 100%
+rename from client/components/modules/Navigation/NavigationHeader.helper.ts
+rename to mobile/src/components/modules/Navigation/NavigationHeader.helper.ts
+diff --git a/client/components/modules/Navigation/NavigationHeader.interface.tsx b/mobile/src/components/modules/Navigation/NavigationHeader.interface.tsx
+similarity index 100%
+rename from client/components/modules/Navigation/NavigationHeader.interface.tsx
+rename to mobile/src/components/modules/Navigation/NavigationHeader.interface.tsx
+diff --git a/client/components/modules/Navigation/NavigationHeader.modal.tsx b/mobile/src/components/modules/Navigation/NavigationHeader.modal.tsx
+similarity index 100%
+rename from client/components/modules/Navigation/NavigationHeader.modal.tsx
+rename to mobile/src/components/modules/Navigation/NavigationHeader.modal.tsx
+diff --git a/client/components/modules/Navigation/NavigationHeader.tsx b/mobile/src/components/modules/Navigation/NavigationHeader.tsx
+similarity index 100%
+rename from client/components/modules/Navigation/NavigationHeader.tsx
+rename to mobile/src/components/modules/Navigation/NavigationHeader.tsx
+diff --git a/client/components/modules/Navigation/ProfileAvatar.tsx b/mobile/src/components/modules/Navigation/ProfileAvatar.tsx
+similarity index 100%
+rename from client/components/modules/Navigation/ProfileAvatar.tsx
+rename to mobile/src/components/modules/Navigation/ProfileAvatar.tsx
+diff --git a/client/components/modules/Navigation/index.ts b/mobile/src/components/modules/Navigation/index.ts
+similarity index 100%
+rename from client/components/modules/Navigation/index.ts
+rename to mobile/src/components/modules/Navigation/index.ts
+diff --git a/client/components/modules/ProfileForm/ProfileForm.interface.ts b/mobile/src/components/modules/ProfileForm/ProfileForm.interface.ts
+similarity index 100%
+rename from client/components/modules/ProfileForm/ProfileForm.interface.ts
+rename to mobile/src/components/modules/ProfileForm/ProfileForm.interface.ts
+diff --git a/client/components/modules/ProfileForm/ProfileForm.tsx b/mobile/src/components/modules/ProfileForm/ProfileForm.tsx
+similarity index 100%
+rename from client/components/modules/ProfileForm/ProfileForm.tsx
+rename to mobile/src/components/modules/ProfileForm/ProfileForm.tsx
+diff --git a/client/components/modules/ProfileForm/Profileform.helper.ts b/mobile/src/components/modules/ProfileForm/Profileform.helper.ts
+similarity index 100%
+rename from client/components/modules/ProfileForm/Profileform.helper.ts
+rename to mobile/src/components/modules/ProfileForm/Profileform.helper.ts
+diff --git a/client/components/modules/ProfileForm/__tests__/ProfileForm.test.README.md b/mobile/src/components/modules/ProfileForm/__tests__/ProfileForm.test.README.md
+similarity index 100%
+rename from client/components/modules/ProfileForm/__tests__/ProfileForm.test.README.md
+rename to mobile/src/components/modules/ProfileForm/__tests__/ProfileForm.test.README.md
+diff --git a/client/components/modules/ProfileForm/__tests__/ProfileForm.test.tsx b/mobile/src/components/modules/ProfileForm/__tests__/ProfileForm.test.tsx
+similarity index 100%
+rename from client/components/modules/ProfileForm/__tests__/ProfileForm.test.tsx
+rename to mobile/src/components/modules/ProfileForm/__tests__/ProfileForm.test.tsx
+diff --git a/client/components/modules/ProfileForm/__tests__/ProfileForm.test.utils.tsx b/mobile/src/components/modules/ProfileForm/__tests__/ProfileForm.test.utils.tsx
+similarity index 100%
+rename from client/components/modules/ProfileForm/__tests__/ProfileForm.test.utils.tsx
+rename to mobile/src/components/modules/ProfileForm/__tests__/ProfileForm.test.utils.tsx
+diff --git a/client/components/ui/Button/Button.helpers.ts b/mobile/src/components/ui/Button/Button.helpers.ts
+similarity index 100%
+rename from client/components/ui/Button/Button.helpers.ts
+rename to mobile/src/components/ui/Button/Button.helpers.ts
+diff --git a/client/components/ui/Button/Button.interfaces.ts b/mobile/src/components/ui/Button/Button.interfaces.ts
+similarity index 100%
+rename from client/components/ui/Button/Button.interfaces.ts
+rename to mobile/src/components/ui/Button/Button.interfaces.ts
+diff --git a/client/components/ui/Button/Button.tsx b/mobile/src/components/ui/Button/Button.tsx
+similarity index 100%
+rename from client/components/ui/Button/Button.tsx
+rename to mobile/src/components/ui/Button/Button.tsx
+diff --git a/client/components/ui/Button/__tests__/Button.skip.utils.tsx b/mobile/src/components/ui/Button/__tests__/Button.skip.utils.tsx
+similarity index 100%
+rename from client/components/ui/Button/__tests__/Button.skip.utils.tsx
+rename to mobile/src/components/ui/Button/__tests__/Button.skip.utils.tsx
+diff --git a/client/components/ui/Button/__tests__/Button.test.README.md b/mobile/src/components/ui/Button/__tests__/Button.test.README.md
+similarity index 100%
+rename from client/components/ui/Button/__tests__/Button.test.README.md
+rename to mobile/src/components/ui/Button/__tests__/Button.test.README.md
+diff --git a/client/components/ui/Button/__tests__/Button.test.tsx b/mobile/src/components/ui/Button/__tests__/Button.test.tsx
+similarity index 100%
+rename from client/components/ui/Button/__tests__/Button.test.tsx
+rename to mobile/src/components/ui/Button/__tests__/Button.test.tsx
+diff --git a/client/components/ui/Card/Card.helpers.ts b/mobile/src/components/ui/Card/Card.helpers.ts
+similarity index 100%
+rename from client/components/ui/Card/Card.helpers.ts
+rename to mobile/src/components/ui/Card/Card.helpers.ts
+diff --git a/client/components/ui/Card/Card.interface.ts b/mobile/src/components/ui/Card/Card.interface.ts
+similarity index 100%
+rename from client/components/ui/Card/Card.interface.ts
+rename to mobile/src/components/ui/Card/Card.interface.ts
+diff --git a/client/components/ui/Card/Card.tsx b/mobile/src/components/ui/Card/Card.tsx
+similarity index 100%
+rename from client/components/ui/Card/Card.tsx
+rename to mobile/src/components/ui/Card/Card.tsx
+diff --git a/client/components/ui/Card/__tests__/Card.test.README.md b/mobile/src/components/ui/Card/__tests__/Card.test.README.md
+similarity index 100%
+rename from client/components/ui/Card/__tests__/Card.test.README.md
+rename to mobile/src/components/ui/Card/__tests__/Card.test.README.md
+diff --git a/client/components/ui/Card/__tests__/Card.test.tsx b/mobile/src/components/ui/Card/__tests__/Card.test.tsx
+similarity index 100%
+rename from client/components/ui/Card/__tests__/Card.test.tsx
+rename to mobile/src/components/ui/Card/__tests__/Card.test.tsx
+diff --git a/client/components/ui/Card/__tests__/Card.test.utils.tsx b/mobile/src/components/ui/Card/__tests__/Card.test.utils.tsx
+similarity index 100%
+rename from client/components/ui/Card/__tests__/Card.test.utils.tsx
+rename to mobile/src/components/ui/Card/__tests__/Card.test.utils.tsx
+diff --git a/client/components/ui/Footer/Footer.tsx b/mobile/src/components/ui/Footer/Footer.tsx
+similarity index 100%
+rename from client/components/ui/Footer/Footer.tsx
+rename to mobile/src/components/ui/Footer/Footer.tsx
+diff --git a/client/components/ui/Footer/index.ts b/mobile/src/components/ui/Footer/index.ts
+similarity index 100%
+rename from client/components/ui/Footer/index.ts
+rename to mobile/src/components/ui/Footer/index.ts
+diff --git a/client/components/ui/Input/Input.helpers.tsx b/mobile/src/components/ui/Input/Input.helpers.tsx
+similarity index 100%
+rename from client/components/ui/Input/Input.helpers.tsx
+rename to mobile/src/components/ui/Input/Input.helpers.tsx
+diff --git a/client/components/ui/Input/Input.interface.ts b/mobile/src/components/ui/Input/Input.interface.ts
+similarity index 100%
+rename from client/components/ui/Input/Input.interface.ts
+rename to mobile/src/components/ui/Input/Input.interface.ts
+diff --git a/client/components/ui/Input/Input.styles.ts b/mobile/src/components/ui/Input/Input.styles.ts
+similarity index 100%
+rename from client/components/ui/Input/Input.styles.ts
+rename to mobile/src/components/ui/Input/Input.styles.ts
+diff --git a/client/components/ui/Input/Input.tsx b/mobile/src/components/ui/Input/Input.tsx
+similarity index 100%
+rename from client/components/ui/Input/Input.tsx
+rename to mobile/src/components/ui/Input/Input.tsx
+diff --git a/client/components/ui/Input/__tests__/Input.test.README.md b/mobile/src/components/ui/Input/__tests__/Input.test.README.md
+similarity index 100%
+rename from client/components/ui/Input/__tests__/Input.test.README.md
+rename to mobile/src/components/ui/Input/__tests__/Input.test.README.md
+diff --git a/client/components/ui/Input/__tests__/Input.test.tsx b/mobile/src/components/ui/Input/__tests__/Input.test.tsx
+similarity index 100%
+rename from client/components/ui/Input/__tests__/Input.test.tsx
+rename to mobile/src/components/ui/Input/__tests__/Input.test.tsx
+diff --git a/client/components/ui/Input/__tests__/Input.test.utils.tsx b/mobile/src/components/ui/Input/__tests__/Input.test.utils.tsx
+similarity index 100%
+rename from client/components/ui/Input/__tests__/Input.test.utils.tsx
+rename to mobile/src/components/ui/Input/__tests__/Input.test.utils.tsx
+diff --git a/client/components/ui/Layout/Layout.interface.tsx b/mobile/src/components/ui/Layout/Layout.interface.tsx
+similarity index 100%
+rename from client/components/ui/Layout/Layout.interface.tsx
+rename to mobile/src/components/ui/Layout/Layout.interface.tsx
+diff --git a/client/components/ui/Layout/Layout.tsx b/mobile/src/components/ui/Layout/Layout.tsx
+similarity index 100%
+rename from client/components/ui/Layout/Layout.tsx
+rename to mobile/src/components/ui/Layout/Layout.tsx
+diff --git a/client/components/ui/Layout/__tests__/Layout.test.README.md b/mobile/src/components/ui/Layout/__tests__/Layout.test.README.md
+similarity index 100%
+rename from client/components/ui/Layout/__tests__/Layout.test.README.md
+rename to mobile/src/components/ui/Layout/__tests__/Layout.test.README.md
+diff --git a/client/components/ui/Layout/__tests__/Layout.test.tsx b/mobile/src/components/ui/Layout/__tests__/Layout.test.tsx
+similarity index 100%
+rename from client/components/ui/Layout/__tests__/Layout.test.tsx
+rename to mobile/src/components/ui/Layout/__tests__/Layout.test.tsx
+diff --git a/client/components/ui/Layout/__tests__/Layout.test.utils.tsx b/mobile/src/components/ui/Layout/__tests__/Layout.test.utils.tsx
+similarity index 100%
+rename from client/components/ui/Layout/__tests__/Layout.test.utils.tsx
+rename to mobile/src/components/ui/Layout/__tests__/Layout.test.utils.tsx
+diff --git a/client/components/ui/Text/Text.helpers.ts b/mobile/src/components/ui/Text/Text.helpers.ts
+similarity index 100%
+rename from client/components/ui/Text/Text.helpers.ts
+rename to mobile/src/components/ui/Text/Text.helpers.ts
+diff --git a/client/components/ui/Text/Text.interface.ts b/mobile/src/components/ui/Text/Text.interface.ts
+similarity index 100%
+rename from client/components/ui/Text/Text.interface.ts
+rename to mobile/src/components/ui/Text/Text.interface.ts
+diff --git a/client/components/ui/Text/Text.tsx b/mobile/src/components/ui/Text/Text.tsx
+similarity index 100%
+rename from client/components/ui/Text/Text.tsx
+rename to mobile/src/components/ui/Text/Text.tsx
+diff --git a/client/components/ui/Text/__tests__/README.md b/mobile/src/components/ui/Text/__tests__/README.md
+similarity index 100%
+rename from client/components/ui/Text/__tests__/README.md
+rename to mobile/src/components/ui/Text/__tests__/README.md
+diff --git a/client/components/ui/Text/__tests__/Text.test.tsx b/mobile/src/components/ui/Text/__tests__/Text.test.tsx
+similarity index 100%
+rename from client/components/ui/Text/__tests__/Text.test.tsx
+rename to mobile/src/components/ui/Text/__tests__/Text.test.tsx
+diff --git a/client/components/ui/Text/__tests__/Text.test.utils.tsx b/mobile/src/components/ui/Text/__tests__/Text.test.utils.tsx
+similarity index 100%
+rename from client/components/ui/Text/__tests__/Text.test.utils.tsx
+rename to mobile/src/components/ui/Text/__tests__/Text.test.utils.tsx
+diff --git a/client/components/ui/Version/Version.tsx b/mobile/src/components/ui/Version/Version.tsx
+similarity index 100%
+rename from client/components/ui/Version/Version.tsx
+rename to mobile/src/components/ui/Version/Version.tsx
+diff --git a/client/components/ui/Version/Version.types.ts b/mobile/src/components/ui/Version/Version.types.ts
+similarity index 100%
+rename from client/components/ui/Version/Version.types.ts
+rename to mobile/src/components/ui/Version/Version.types.ts
+diff --git a/client/components/ui/Version/index.ts b/mobile/src/components/ui/Version/index.ts
+similarity index 100%
+rename from client/components/ui/Version/index.ts
+rename to mobile/src/components/ui/Version/index.ts
+diff --git a/client/components/ui/View/View.interface.ts b/mobile/src/components/ui/View/View.interface.ts
+similarity index 100%
+rename from client/components/ui/View/View.interface.ts
+rename to mobile/src/components/ui/View/View.interface.ts
+diff --git a/client/components/ui/View/View.style.ts b/mobile/src/components/ui/View/View.style.ts
+similarity index 100%
+rename from client/components/ui/View/View.style.ts
+rename to mobile/src/components/ui/View/View.style.ts
+diff --git a/client/components/ui/View/View.tsx b/mobile/src/components/ui/View/View.tsx
+similarity index 100%
+rename from client/components/ui/View/View.tsx
+rename to mobile/src/components/ui/View/View.tsx
+diff --git a/client/components/ui/View/__tests__/README.md b/mobile/src/components/ui/View/__tests__/README.md
+similarity index 100%
+rename from client/components/ui/View/__tests__/README.md
+rename to mobile/src/components/ui/View/__tests__/README.md
+diff --git a/client/components/ui/View/__tests__/View.test.tsx b/mobile/src/components/ui/View/__tests__/View.test.tsx
+similarity index 100%
+rename from client/components/ui/View/__tests__/View.test.tsx
+rename to mobile/src/components/ui/View/__tests__/View.test.tsx
+diff --git a/client/components/ui/View/__tests__/View.test.utils.tsx b/mobile/src/components/ui/View/__tests__/View.test.utils.tsx
+similarity index 100%
+rename from client/components/ui/View/__tests__/View.test.utils.tsx
+rename to mobile/src/components/ui/View/__tests__/View.test.utils.tsx
+diff --git a/client/components/ui/index.ts b/mobile/src/components/ui/index.ts
+similarity index 100%
+rename from client/components/ui/index.ts
+rename to mobile/src/components/ui/index.ts
+diff --git a/client/constants/api.ts b/mobile/src/constants/api.ts
+similarity index 100%
+rename from client/constants/api.ts
+rename to mobile/src/constants/api.ts
+diff --git a/client/constants/colors.ts b/mobile/src/constants/colors.ts
+similarity index 100%
+rename from client/constants/colors.ts
+rename to mobile/src/constants/colors.ts
+diff --git a/client/constants/version.ts b/mobile/src/constants/version.ts
+similarity index 100%
+rename from client/constants/version.ts
+rename to mobile/src/constants/version.ts
+diff --git a/client/hooks/useFormValidation.ts b/mobile/src/hooks/useFormValidation.ts
+similarity index 100%
+rename from client/hooks/useFormValidation.ts
+rename to mobile/src/hooks/useFormValidation.ts
+diff --git a/client/lib/api-utils.ts b/mobile/src/lib/api-utils.ts
+similarity index 100%
+rename from client/lib/api-utils.ts
+rename to mobile/src/lib/api-utils.ts
+diff --git a/client/lib/docs-utils.ts b/mobile/src/lib/docs-utils.ts
+similarity index 100%
+rename from client/lib/docs-utils.ts
+rename to mobile/src/lib/docs-utils.ts
+diff --git a/client/lib/supabase.ts b/mobile/src/lib/supabase.ts
+similarity index 100%
+rename from client/lib/supabase.ts
+rename to mobile/src/lib/supabase.ts
+diff --git a/client/providers/authProvider.tsx b/mobile/src/providers/authProvider.tsx
+similarity index 100%
+rename from client/providers/authProvider.tsx
+rename to mobile/src/providers/authProvider.tsx
+diff --git a/client/providers/index.tsx b/mobile/src/providers/index.tsx
+similarity index 100%
+rename from client/providers/index.tsx
+rename to mobile/src/providers/index.tsx
+diff --git a/client/providers/queryProvider.tsx b/mobile/src/providers/queryProvider.tsx
+similarity index 100%
+rename from client/providers/queryProvider.tsx
+rename to mobile/src/providers/queryProvider.tsx
+diff --git a/client/providers/themeProvider.tsx b/mobile/src/providers/themeProvider.tsx
+similarity index 100%
+rename from client/providers/themeProvider.tsx
+rename to mobile/src/providers/themeProvider.tsx
+diff --git a/client/themes/colors.ts b/mobile/src/themes/colors.ts
+similarity index 100%
+rename from client/themes/colors.ts
+rename to mobile/src/themes/colors.ts
+diff --git a/client/themes/index.ts b/mobile/src/themes/index.ts
+similarity index 100%
+rename from client/themes/index.ts
+rename to mobile/src/themes/index.ts
+diff --git a/client/themes/shadows.ts b/mobile/src/themes/shadows.ts
+similarity index 100%
+rename from client/themes/shadows.ts
+rename to mobile/src/themes/shadows.ts
+diff --git a/client/themes/spacing.ts b/mobile/src/themes/spacing.ts
+similarity index 100%
+rename from client/themes/spacing.ts
+rename to mobile/src/themes/spacing.ts
+diff --git a/client/themes/themes.ts b/mobile/src/themes/themes.ts
+similarity index 100%
+rename from client/themes/themes.ts
+rename to mobile/src/themes/themes.ts
+diff --git a/client/themes/typography.ts b/mobile/src/themes/typography.ts
+similarity index 100%
+rename from client/themes/typography.ts
+rename to mobile/src/themes/typography.ts
+diff --git a/client/tsconfig.json b/mobile/tsconfig.json
+similarity index 88%
+rename from client/tsconfig.json
+rename to mobile/tsconfig.json
+index ce27fee..ec96c84 100644
+--- a/client/tsconfig.json
++++ b/mobile/tsconfig.json
+@@ -3,7 +3,7 @@
+   "compilerOptions": {
+     "strict": true,
+     "paths": {
+-      "@/*": ["./*"]
++      "@/*": ["./src/*"]
+     }
+   },
+   "include": ["**/*.ts", "**/*.tsx", ".expo/types/**/*.ts", "expo-env.d.ts"]
+diff --git a/server/src/api/health/health.controller.ts b/server/src/api/health/health.controller.ts
+index e3708d9..d7a236c 100644
+--- a/server/src/api/health/health.controller.ts
++++ b/server/src/api/health/health.controller.ts
+@@ -1,13 +1,12 @@
+ import { Request, Response, NextFunction } from 'express';
+ import { getHealthStatus } from '../../domain/health/services/health.service';
+-import { asyncHandler } from '../../common/utils/asyncHandler';
+ import logger from '../../common/utils/logger';
+ 
+ /**
+  * Health check controller
+  * Returns the current health status of the API server
+  */
+-export const getHealth = asyncHandler(async (
++export const getHealth = async (
+   req: Request,
+   res: Response,
+   next: NextFunction
+@@ -25,4 +24,4 @@ export const getHealth = asyncHandler(async (
+       timestamp: new Date().toISOString()
+     });
+   }
+-});
++};
+diff --git a/server/src/api/profile/profile.controller.ts b/server/src/api/profile/profile.controller.ts
+index 7401eeb..c51a28f 100644
+--- a/server/src/api/profile/profile.controller.ts
++++ b/server/src/api/profile/profile.controller.ts
+@@ -2,9 +2,8 @@ import { Request, Response, NextFunction } from 'express';
+ import { profileService } from '../../domain/profile/services/profile.service';
+ import { UpdateProfileDto } from '../../domain/profile/dto/updateProfile.dto';
+ import { UnauthorizedException, ForbiddenException, ValidationException } from '../../common/exceptions';
+-import { asyncHandler } from '../../common/utils/asyncHandler';
+ 
+-export const getProfile = asyncHandler(async (
++export const getProfile = async (
+   req: Request,
+   res: Response,
+   next: NextFunction
+@@ -21,9 +20,9 @@ export const getProfile = asyncHandler(async (
+ 
+   const profile = await profileService.getProfile(userId);
+   res.json(profile);
+-});
++};
+ 
+-export const updateProfile = asyncHandler(async (
++export const updateProfile = async (
+   req: Request,
+   res: Response,
+   next: NextFunction
+@@ -35,9 +34,9 @@ export const updateProfile = asyncHandler(async (
+   }
+   const updated = await profileService.updateProfile(req.userClaims.sub, dto);
+   res.json(updated);
+-});
++};
+ 
+-export const uploadAvatar = asyncHandler(async (
++export const uploadAvatar = async (
+   req: Request,
+   res: Response,
+   next: NextFunction
+@@ -54,4 +53,4 @@ export const uploadAvatar = asyncHandler(async (
+     req.file
+   );
+   res.json({ avatar_url: url });
+-});
++};
+diff --git a/server/src/api/todo/todo.controller.ts b/server/src/api/todo/todo.controller.ts
+index 625d6fd..d45b786 100644
+--- a/server/src/api/todo/todo.controller.ts
++++ b/server/src/api/todo/todo.controller.ts
+@@ -6,9 +6,8 @@ import {
+   GetTodosFiltersDto,
+   UpdateTodoDto,
+ } from '../../domain/todo/dto/todo.dto';
+-import { asyncHandler } from '../../common/utils/asyncHandler';
+ 
+-export const getTodos = asyncHandler(async (
++export const getTodos = async (
+   req: Request,
+   res: Response,
+   next: NextFunction
+@@ -23,9 +22,9 @@ export const getTodos = asyncHandler(async (
+   };
+   const todos = await todoService.getTodos(userId, filters);
+   res.json(todos);
+-});
++};
+ 
+-export const createTodo = asyncHandler(async (
++export const createTodo = async (
+   req: Request,
+   res: Response,
+   next: NextFunction
+@@ -38,9 +37,9 @@ export const createTodo = asyncHandler(async (
+     display_order,
+   });
+   res.status(201).json(todo);
+-});
++};
+ 
+-export const updateTodo = asyncHandler(async (
++export const updateTodo = async (
+   req: Request,
+   res: Response,
+   next: NextFunction
+@@ -54,9 +53,9 @@ export const updateTodo = asyncHandler(async (
+     display_order,
+   });
+   res.json(todo);
+-});
++};
+ 
+-export const deleteTodo = asyncHandler(async (
++export const deleteTodo = async (
+   req: Request,
+   res: Response,
+   next: NextFunction
+@@ -65,4 +64,4 @@ export const deleteTodo = asyncHandler(async (
+   const { id } = req.body;
+   await todoService.deleteTodo(id, userId);
+   res.status(204).send();
+-});
++};
+diff --git a/server/src/index.ts b/server/src/index.ts
+new file mode 100644
+index 0000000..91e4cd3
+--- /dev/null
++++ b/server/src/index.ts
+@@ -0,0 +1,55 @@
++// import { V } from 'vitest/dist/chunks/reporters.d.BFLkQcL6';
++import app from './app';
++import { config } from './infrastructure/config';
++import logger from './common/utils/logger';
++
++const PORT = config.port || 3000;
++
++// Add startup logging
++logger.info('🚀 Starting server...', {
++  port: PORT,
++  nodeEnv: process.env.NODE_ENV,
++  supabaseUrl: process.env.SUPABASE_URL ? 'configured' : 'not configured',
++  supabaseKey: process.env.SUPABASE_KEY ? 'configured' : 'not configured',
++  supabaseDbUrl: process.env.SUPABASE_DB_URL ? 'configured' : 'not configured',
++});
++
++try {
++  const server = app.listen(PORT, () => {
++    logger.info(`🧐 Server running on port ${PORT}`);
++    logger.info(`🧐 http://localhost:${PORT}/api-docs/`);
++    logger.info(`🏥 Health check: http://localhost:${PORT}/api/health`);
++  });
++
++  // Handle graceful shutdown
++  process.on('SIGTERM', () => {
++    logger.info('SIGTERM received, shutting down gracefully');
++    server.close(() => {
++      logger.info('Process terminated');
++      process.exit(0);
++    });
++  });
++
++  process.on('SIGINT', () => {
++    logger.info('SIGINT received, shutting down gracefully');
++    server.close(() => {
++      logger.info('Process terminated');
++      process.exit(0);
++    });
++  });
++
++  // Handle uncaught exceptions
++  process.on('uncaughtException', (error) => {
++    logger.error('Uncaught Exception:', { error: error.message, stack: error.stack });
++    process.exit(1);
++  });
++
++  process.on('unhandledRejection', (reason, promise) => {
++    logger.error('Unhandled Rejection:', { reason, promise });
++    process.exit(1);
++  });
++
++} catch (error) {
++  logger.error('Failed to start server:', { error });
++  process.exit(1);
++}
+diff --git a/server/src/__tests__/TESTING.md b/server/test/TESTING.md
+similarity index 99%
+rename from server/src/__tests__/TESTING.md
+rename to server/test/TESTING.md
+index c964e97..44b3bf5 100644
+--- a/server/src/__tests__/TESTING.md
++++ b/server/test/TESTING.md
+@@ -112,7 +112,7 @@ describe('Todo API Integration Tests', () => {
+ 
+ ```typescript
+ // Mock repository layer
+-vi.mock('../../infrastructure/repositories/todo.repository', () => ({
++vi.mock('../../src/infrastructure/repositories/todo.repository', () => ({
+   getTodos: vi.fn(),
+   createTodo: vi.fn(),
+   updateTodo: vi.fn(),
+diff --git a/server/src/__tests__/health/health.service.test.ts b/server/test/health/health.service.test.ts
+similarity index 85%
+rename from server/src/__tests__/health/health.service.test.ts
+rename to server/test/health/health.service.test.ts
+index 6e09162..ec0c214 100644
+--- a/server/src/__tests__/health/health.service.test.ts
++++ b/server/test/health/health.service.test.ts
+@@ -1,5 +1,5 @@
+ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+-import { getHealthStatus, getStartTime, getVersion } from '../../domain/health/services/health.service';
++import { getHealthStatus, getStartTime, getVersion } from '../../src/domain/health/services/health.service';
+ 
+ describe('Health Service Functions', () => {
+   const mockDate = new Date('2025-08-14T10:00:00.000Z');
+@@ -15,7 +15,7 @@ describe('Health Service Functions', () => {
+   });
+ 
+   describe('getHealthStatus', () => {
+-    it('should return healthy status with correct structure', () => {
++    it('T001 should return healthy status with correct structure', () => {
+       // Act
+       const result = getHealthStatus();
+ 
+@@ -39,7 +39,7 @@ describe('Health Service Functions', () => {
+       });
+     });
+ 
+-    it('should return ISO timestamp format', () => {
++    it('T002 should return ISO timestamp format', () => {
+       // Act
+       const result = getHealthStatus();
+ 
+@@ -47,7 +47,7 @@ describe('Health Service Functions', () => {
+       expect(result.timestamp).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/);
+     });
+ 
+-    it('should always return status as healthy', () => {
++    it('T003 should always return status as healthy', () => {
+       // Act
+       const result = getHealthStatus();
+ 
+@@ -55,7 +55,7 @@ describe('Health Service Functions', () => {
+       expect(result.status).toBe('healthy');
+     });
+ 
+-    it('should include version and uptime', () => {
++    it('T004 should include version and uptime', () => {
+       // Act
+       const result = getHealthStatus();
+ 
+@@ -67,7 +67,7 @@ describe('Health Service Functions', () => {
+       expect(Number.isFinite(result.uptime)).toBe(true);
+     });
+ 
+-    it('should include all required additional fields', () => {
++    it('T005 should include all required additional fields', () => {
+       // Act
+       const result = getHealthStatus();
+ 
+@@ -95,7 +95,7 @@ describe('Health Service Functions', () => {
+   });
+ 
+   describe('getStartTime', () => {
+-    it('should return a number representing start time', () => {
++    it('T006 should return a number representing start time', () => {
+       // Act
+       const result = getStartTime();
+ 
+@@ -106,7 +106,7 @@ describe('Health Service Functions', () => {
+   });
+ 
+   describe('getVersion', () => {
+-    it('should return application version', () => {
++    it('T007 should return application version', () => {
+       // Act
+       const result = getVersion();
+ 
+@@ -115,7 +115,7 @@ describe('Health Service Functions', () => {
+       expect(result).toBeTruthy();
+     });
+ 
+-    it('should use package version when available', () => {
++    it('T008 should use package version when available', () => {
+       // This test is more difficult with functional approach since version is set at module load
+       // We can still verify it returns a string that could be the package version
+       const result = getVersion();
+diff --git a/server/src/__tests__/health/health.test.ts b/server/test/health/health.test.ts
+similarity index 89%
+rename from server/src/__tests__/health/health.test.ts
+rename to server/test/health/health.test.ts
+index b83de37..4e0fb37 100644
+--- a/server/src/__tests__/health/health.test.ts
++++ b/server/test/health/health.test.ts
+@@ -1,10 +1,10 @@
+ import { describe, it, expect, vi, beforeEach } from 'vitest';
+ import request from 'supertest';
+ import express from 'express';
+-import { getHealth } from '../../api/health/health.controller';
++import { getHealth } from '../../src/api/health/health.controller';
+ 
+ // Mock the health service functions
+-vi.mock('../../domain/health/services/health.service', () => ({
++vi.mock('../../src/domain/health/services/health.service', () => ({
+   getHealthStatus: vi.fn(),
+   getStartTime: vi.fn(),
+   getVersion: vi.fn(),
+@@ -13,7 +13,7 @@ vi.mock('../../domain/health/services/health.service', () => ({
+   },
+ }));
+ 
+-import { getHealthStatus } from '../../domain/health/services/health.service';
++import { getHealthStatus } from '../../src/domain/health/services/health.service';
+ 
+ // Create a test app for health endpoint
+ const createTestApp = () => {
+@@ -35,7 +35,7 @@ describe('Health API Integration Tests', () => {
+   });
+ 
+   describe('GET /api/health', () => {
+-    it('should return health status with 200', async () => {
++    it('T009 should return health status with 200', async () => {
+       // Arrange
+       const mockHealthStatus = {
+         status: 'healthy' as const,
+@@ -81,7 +81,7 @@ describe('Health API Integration Tests', () => {
+       expect(getHealthStatus).toHaveBeenCalledOnce();
+     });
+ 
+-    it('should return health status with minimal uptime', async () => {
++    it('T010 should return health status with minimal uptime', async () => {
+       // Arrange
+       const mockHealthStatus = {
+         status: 'healthy' as const,
+@@ -113,7 +113,7 @@ describe('Health API Integration Tests', () => {
+       expect(typeof response.body.version).toBe('string');
+     });
+ 
+-    it('should handle response correctly', async () => {
++    it('T011 should handle response correctly', async () => {
+       // Arrange
+       const mockHealthStatus = {
+         status: 'healthy' as const,
+diff --git a/server/src/__tests__/profile/PROFILE_TEST_SUMMARY.md b/server/test/profile/PROFILE_TEST_SUMMARY.md
+similarity index 100%
+rename from server/src/__tests__/profile/PROFILE_TEST_SUMMARY.md
+rename to server/test/profile/PROFILE_TEST_SUMMARY.md
+diff --git a/server/src/__tests__/profile/profile.service.test.ts b/server/test/profile/profile.service.test.ts
+similarity index 87%
+rename from server/src/__tests__/profile/profile.service.test.ts
+rename to server/test/profile/profile.service.test.ts
+index 4b5d6ca..e6d49ac 100644
+--- a/server/src/__tests__/profile/profile.service.test.ts
++++ b/server/test/profile/profile.service.test.ts
+@@ -1,5 +1,5 @@
+ import { describe, it, expect, vi, beforeEach } from 'vitest';
+-import { profileService } from '../../domain/profile/services/profile.service';
++import { profileService } from '../../src/domain/profile/services/profile.service';
+ import {
+   createMockProfile,
+   createMockUpdateProfileDto,
+@@ -7,13 +7,13 @@ import {
+ } from '../utils/test-helpers';
+ 
+ // Mock the repository layer
+-vi.mock('../../infrastructure/repositories/profile.repository', () => ({
++vi.mock('../../src/infrastructure/repositories/profile.repository', () => ({
+   getProfile: vi.fn(),
+   updateProfile: vi.fn(),
+   uploadProfileAvatar: vi.fn(),
+ }));
+ 
+-import * as profileRepository from '../../infrastructure/repositories/profile.repository';
++import * as profileRepository from '../../src/infrastructure/repositories/profile.repository';
+ 
+ describe('ProfileService', () => {
+   const mockUserId = 'user-123';
+@@ -24,7 +24,7 @@ describe('ProfileService', () => {
+   });
+ 
+   describe('getProfile', () => {
+-    it('should return user profile', async () => {
++    it('T012 should return user profile', async () => {
+       // Arrange
+       vi.mocked(profileRepository.getProfile).mockResolvedValue(mockProfile);
+ 
+@@ -37,7 +37,7 @@ describe('ProfileService', () => {
+       expect(profileRepository.getProfile).toHaveBeenCalledTimes(1);
+     });
+ 
+-    it('should handle empty profile data', async () => {
++    it('T013 should handle empty profile data', async () => {
+       // Arrange
+       const emptyProfile = createMockProfile({
+         id: undefined,
+@@ -54,7 +54,7 @@ describe('ProfileService', () => {
+       expect(profileRepository.getProfile).toHaveBeenCalledWith(mockUserId);
+     });
+ 
+-    it('should propagate repository errors', async () => {
++    it('T014 should propagate repository errors', async () => {
+       // Arrange
+       const errorMessage = 'Database connection failed';
+       vi.mocked(profileRepository.getProfile).mockRejectedValue(
+@@ -70,7 +70,7 @@ describe('ProfileService', () => {
+   });
+ 
+   describe('updateProfile', () => {
+-    it('should update user profile with all fields', async () => {
++    it('T015 should update user profile with all fields', async () => {
+       // Arrange
+       const updateData = createMockUpdateProfileDto({
+         username: 'newusername',
+@@ -95,7 +95,7 @@ describe('ProfileService', () => {
+       expect(profileRepository.updateProfile).toHaveBeenCalledTimes(1);
+     });
+ 
+-    it('should update profile with partial data', async () => {
++    it('T016 should update profile with partial data', async () => {
+       // Arrange
+       const partialUpdate = createMockUpdateProfileDto({
+         full_name: 'Updated Name Only',
+@@ -119,7 +119,7 @@ describe('ProfileService', () => {
+       );
+     });
+ 
+-    it('should handle empty update data', async () => {
++    it('T017 should handle empty update data', async () => {
+       // Arrange
+       const emptyUpdate = createMockUpdateProfileDto({
+         username: undefined,
+@@ -140,7 +140,7 @@ describe('ProfileService', () => {
+       );
+     });
+ 
+-    it('should propagate repository errors', async () => {
++    it('T018 should propagate repository errors', async () => {
+       // Arrange
+       const updateData = createMockUpdateProfileDto({ username: 'newuser' });
+       const errorMessage = 'Username already exists';
+@@ -160,7 +160,7 @@ describe('ProfileService', () => {
+   });
+ 
+   describe('uploadProfileAvatar', () => {
+-    it('should upload avatar file and return URL', async () => {
++    it('T019 should upload avatar file and return URL', async () => {
+       // Arrange
+       const mockFile = createMockFile({
+         originalname: 'profile.jpg',
+@@ -181,7 +181,7 @@ describe('ProfileService', () => {
+       expect(profileRepository.uploadProfileAvatar).toHaveBeenCalledTimes(1);
+     });
+ 
+-    it('should handle different file types', async () => {
++    it('T020 should handle different file types', async () => {
+       // Arrange
+       const pngFile = createMockFile({
+         originalname: 'profile.png',
+@@ -202,7 +202,7 @@ describe('ProfileService', () => {
+       );
+     });
+ 
+-    it('should propagate upload errors', async () => {
++    it('T021 should propagate upload errors', async () => {
+       // Arrange
+       const mockFile = createMockFile();
+       const errorMessage = 'File upload failed';
+diff --git a/server/src/__tests__/profile/profile.test.ts b/server/test/profile/profile.test.ts
+similarity index 85%
+rename from server/src/__tests__/profile/profile.test.ts
+rename to server/test/profile/profile.test.ts
+index d39215d..4c839d4 100644
+--- a/server/src/__tests__/profile/profile.test.ts
++++ b/server/test/profile/profile.test.ts
+@@ -1,11 +1,11 @@
+ import { describe, it, expect, vi, beforeEach } from 'vitest';
+ import request from 'supertest';
+-import { getProfile, updateProfile } from '../../api/profile/profile.controller';
++import { getProfile, updateProfile } from '../../src/api/profile/profile.controller';
+ import { createTestApp, createMockProfile, createMockUpdateProfileDto } from '../utils/test-helpers';
+-import { profileService } from '../../domain/profile/services/profile.service';
++import { profileService } from '../../src/domain/profile/services/profile.service';
+ 
+ // Mock the profile service
+-vi.mock('../../domain/profile/services/profile.service', () => ({
++vi.mock('../../src/domain/profile/services/profile.service', () => ({
+   profileService: {
+     getProfile: vi.fn(),
+     updateProfile: vi.fn(),
+@@ -28,7 +28,7 @@ describe('Profile API Integration Tests', () => {
+   });
+ 
+   describe('GET /api/profile/:userId', () => {
+-    it('should return user profile successfully', async () => {
++    it('T022 should return user profile successfully', async () => {
+       // Arrange
+       vi.mocked(profileService.getProfile).mockResolvedValue(mockProfile);
+ 
+@@ -41,7 +41,7 @@ describe('Profile API Integration Tests', () => {
+       expect(profileService.getProfile).toHaveBeenCalledWith(mockUserId);
+     });
+ 
+-    it('should handle profile not found', async () => {
++    it('T023 should handle profile not found', async () => {
+       // Arrange
+       vi.mocked(profileService.getProfile).mockRejectedValue(
+         new Error('Profile not found')
+@@ -56,7 +56,7 @@ describe('Profile API Integration Tests', () => {
+       expect(profileService.getProfile).toHaveBeenCalledWith(mockUserId);
+     });
+ 
+-    it('should return 403 when trying to access other user profile', async () => {
++    it('T024 should return 403 when trying to access other user profile', async () => {
+       // Arrange
+       const otherUserId = 'other-user-456';
+ 
+@@ -71,7 +71,7 @@ describe('Profile API Integration Tests', () => {
+   });
+ 
+   describe('PUT /api/profile/profile', () => {
+-    it('should update profile successfully', async () => {
++    it('T025 should update profile successfully', async () => {
+       // Arrange
+       const updateData = createMockUpdateProfileDto({
+         full_name: 'Updated Name',
+@@ -97,7 +97,7 @@ describe('Profile API Integration Tests', () => {
+       );
+     });
+ 
+-    it('should handle partial profile updates', async () => {
++    it('T026 should handle partial profile updates', async () => {
+       // Arrange
+       const partialUpdate = { full_name: 'Only Name Updated' };
+       const updatedProfile = createMockProfile({
+@@ -120,7 +120,7 @@ describe('Profile API Integration Tests', () => {
+       );
+     });
+ 
+-    it('should handle update errors', async () => {
++    it('T027 should handle update errors', async () => {
+       // Arrange
+       const updateData = createMockUpdateProfileDto();
+       vi.mocked(profileService.updateProfile).mockRejectedValue(
+diff --git a/server/src/__tests__/setup.ts b/server/test/setup.ts
+similarity index 100%
+rename from server/src/__tests__/setup.ts
+rename to server/test/setup.ts
+diff --git a/server/src/__tests__/todo/TEST_SUMMARY.md b/server/test/todo/TEST_SUMMARY.md
+similarity index 100%
+rename from server/src/__tests__/todo/TEST_SUMMARY.md
+rename to server/test/todo/TEST_SUMMARY.md
+diff --git a/server/src/__tests__/todo/todo.service.test.ts b/server/test/todo/todo.service.test.ts
+similarity index 86%
+rename from server/src/__tests__/todo/todo.service.test.ts
+rename to server/test/todo/todo.service.test.ts
+index f0168ba..bff1d2f 100644
+--- a/server/src/__tests__/todo/todo.service.test.ts
++++ b/server/test/todo/todo.service.test.ts
+@@ -1,16 +1,16 @@
+ import { describe, it, expect, vi, beforeEach } from 'vitest';
+-import { todoService } from '../../domain/todo/services/todo.service';
+-import { Todo } from '../../domain/todo/entities/todo.entity';
++import { todoService } from '../../src/domain/todo/services/todo.service';
++import { Todo } from '../../src/domain/todo/entities/todo.entity';
+ 
+ // Mock the repository layer
+-vi.mock('../../infrastructure/repositories/todo.repository', () => ({
++vi.mock('../../src/infrastructure/repositories/todo.repository', () => ({
+   getTodos: vi.fn(),
+   createTodo: vi.fn(),
+   updateTodo: vi.fn(),
+   deleteTodo: vi.fn(),
+ }));
+ 
+-import * as todoRepository from '../../infrastructure/repositories/todo.repository';
++import * as todoRepository from '../../src/infrastructure/repositories/todo.repository';
+ 
+ describe('TodoService', () => {
+   const mockUserId = 'user-123';
+@@ -31,7 +31,7 @@ describe('TodoService', () => {
+   });
+ 
+   describe('getTodos', () => {
+-    it('should return todos for a user', async() => {
++    it('T028 should return todos for a user', async() => {
+       // Arrange
+       const mockTodos = [{ ...mockTodo, inserted_at: new Date() }];
+       vi.mocked(todoRepository.getTodos).mockResolvedValue(mockTodos);
+@@ -45,7 +45,7 @@ describe('TodoService', () => {
+       expect(todoRepository.getTodos).toHaveBeenCalledTimes(1);
+     });
+ 
+-    it('should not apply date filtering when view is not provided', async() => {
++    it('T029 should not apply date filtering when view is not provided', async() => {
+       const now = new Date();
+       const todayTodo = { ...mockTodo, id: 100, inserted_at: now };
+       const oldTodo = {
+@@ -63,7 +63,7 @@ describe('TodoService', () => {
+       expect(result).toEqual([todayTodo, oldTodo]);
+     });
+ 
+-    it('should return empty array when no todos exist', async() => {
++    it('T030 should return empty array when no todos exist', async() => {
+       // Arrange
+       vi.mocked(todoRepository.getTodos).mockResolvedValue([]);
+ 
+@@ -75,7 +75,7 @@ describe('TodoService', () => {
+       expect(todoRepository.getTodos).toHaveBeenCalledWith(mockUserId);
+     });
+ 
+-    it('should filter by week and status', async() => {
++    it('T031 should filter by week and status', async() => {
+       const now = new Date();
+       const currentWeekTodo = {
+         ...mockTodo,
+@@ -110,7 +110,7 @@ describe('TodoService', () => {
+       expect(result).toEqual([currentWeekTodo]);
+     });
+ 
+-    it('should sort day view by display_order ascending', async() => {
++    it('T032 should sort day view by display_order ascending', async() => {
+       const now = new Date();
+       const second = {
+         ...mockTodo,
+@@ -132,7 +132,7 @@ describe('TodoService', () => {
+       expect(result).toEqual([first, second]);
+     });
+ 
+-    it('should filter by month and sort by newest date first', async() => {
++    it('T033 should filter by month and sort by newest date first', async() => {
+       const now = new Date();
+       const newer = {
+         ...mockTodo,
+@@ -163,7 +163,7 @@ describe('TodoService', () => {
+   });
+ 
+   describe('createTodo', () => {
+-    it('should create a new todo', async() => {
++    it('T034 should create a new todo', async() => {
+       // Arrange
+       const task = 'New todo task';
+       vi.mocked(todoRepository.createTodo).mockResolvedValue(mockTodo);
+@@ -183,7 +183,7 @@ describe('TodoService', () => {
+   });
+ 
+   describe('updateTodo', () => {
+-    it('should update a todo', async() => {
++    it('T035 should update a todo', async() => {
+       // Arrange
+       const todoId = 1;
+       const task = 'Updated task';
+@@ -213,7 +213,7 @@ describe('TodoService', () => {
+   });
+ 
+   describe('deleteTodo', () => {
+-    it('should delete a todo', async() => {
++    it('T036 should delete a todo', async() => {
+       // Arrange
+       const todoId = 1;
+       vi.mocked(todoRepository.deleteTodo).mockResolvedValue(undefined);
+diff --git a/server/src/__tests__/todo/todo.test.ts b/server/test/todo/todo.test.ts
+similarity index 90%
+rename from server/src/__tests__/todo/todo.test.ts
+rename to server/test/todo/todo.test.ts
+index 8bcb71f..4d21efe 100644
+--- a/server/src/__tests__/todo/todo.test.ts
++++ b/server/test/todo/todo.test.ts
+@@ -1,11 +1,11 @@
+ import { describe, it, expect, vi, beforeEach } from 'vitest';
+ import request from 'supertest';
+ import express, { Request, Response, NextFunction } from 'express';
+-import { getTodos, createTodo, updateTodo, deleteTodo } from '../../api/todo/todo.controller';
+-import { Todo } from '../../domain/todo/entities/todo.entity';
++import { getTodos, createTodo, updateTodo, deleteTodo } from '../../src/api/todo/todo.controller';
++import { Todo } from '../../src/domain/todo/entities/todo.entity';
+ 
+ // Mock the todoService
+-vi.mock('../../domain/todo/services/todo.service', () => ({
++vi.mock('../../src/domain/todo/services/todo.service', () => ({
+   todoService: {
+     getTodos: vi.fn(),
+     createTodo: vi.fn(),
+@@ -14,7 +14,7 @@ vi.mock('../../domain/todo/services/todo.service', () => ({
+   },
+ }));
+ 
+-import { todoService } from '../../domain/todo/services/todo.service';
++import { todoService } from '../../src/domain/todo/services/todo.service';
+ 
+ // Create a test app without auth middleware for testing
+ const createTestApp = () => {
+@@ -46,7 +46,7 @@ describe('Todo API Integration Tests', () => {
+   });
+ 
+   describe('GET /api/todo', () => {
+-    it('should get all todos for the user', async () => {
++    it('T037 should get all todos for the user', async () => {
+       // Arrange
+       const mockTodos: Todo[] = [
+         {
+@@ -108,7 +108,7 @@ describe('Todo API Integration Tests', () => {
+       });
+     });
+ 
+-    it('should return empty array when no todos exist', async () => {
++    it('T038 should return empty array when no todos exist', async () => {
+       // Arrange
+       vi.mocked(todoService.getTodos).mockResolvedValue([]);
+ 
+@@ -120,7 +120,7 @@ describe('Todo API Integration Tests', () => {
+       expect(response.body).toEqual([]);
+     });
+ 
+-    it('should pass query filters to service', async () => {
++    it('T039 should pass query filters to service', async () => {
+       vi.mocked(todoService.getTodos).mockResolvedValue([]);
+ 
+       const response = await request(app).get(
+@@ -139,7 +139,7 @@ describe('Todo API Integration Tests', () => {
+   });
+ 
+   describe('POST /api/todo', () => {
+-    it('should create a new todo', async () => {
++    it('T040 should create a new todo', async () => {
+       // Arrange
+       const newTodo: Todo = {
+         id: 1,
+@@ -177,7 +177,7 @@ describe('Todo API Integration Tests', () => {
+       });
+     });
+ 
+-    it('should handle missing task field', async () => {
++    it('T041 should handle missing task field', async () => {
+       // Act
+       const response = await request(app)
+         .post('/api/todo')
+@@ -189,7 +189,7 @@ describe('Todo API Integration Tests', () => {
+   });
+ 
+   describe('PUT /api/todo', () => {
+-    it('should update an existing todo', async () => {
++    it('T042 should update an existing todo', async () => {
+       // Arrange
+       const updatedTodo: Todo = {
+         id: 1,
+@@ -239,7 +239,7 @@ describe('Todo API Integration Tests', () => {
+   });
+ 
+   describe('DELETE /api/todo', () => {
+-    it('should delete a todo', async () => {
++    it('T043 should delete a todo', async () => {
+       // Arrange
+       vi.mocked(todoService.deleteTodo).mockResolvedValue(undefined);
+ 
+diff --git a/server/src/__tests__/utils/test-helpers.ts b/server/test/utils/test-helpers.ts
+similarity index 93%
+rename from server/src/__tests__/utils/test-helpers.ts
+rename to server/test/utils/test-helpers.ts
+index 575e1ba..3deb623 100644
+--- a/server/src/__tests__/utils/test-helpers.ts
++++ b/server/test/utils/test-helpers.ts
+@@ -1,7 +1,7 @@
+ import express, { Request, Response, NextFunction } from 'express';
+-import { Profile } from '../../domain/profile/entities/profile.entity';
+-import { UpdateProfileDto } from '../../domain/profile/dto/updateProfile.dto';
+-import { errorMiddleware } from '../../common/middlewares/error.middleware';
++import { Profile } from '../../src/domain/profile/entities/profile.entity';
++import { UpdateProfileDto } from '../../src/domain/profile/dto/updateProfile.dto';
++import { errorMiddleware } from '../../src/common/middlewares/error.middleware';
+ 
+ /**
+  * Creates a minimal mock UserClaims object for testing
+diff --git a/server/vitest.config.ts b/server/vitest.config.ts
+index ee433fc..a71b602 100644
+--- a/server/vitest.config.ts
++++ b/server/vitest.config.ts
+@@ -5,7 +5,7 @@ export default defineConfig({
+   test: {
+     globals: true,
+     environment: 'node',
+-    setupFiles: ['./src/__tests__/setup.ts'],
++    setupFiles: ['./test/setup.ts'],
+     coverage: {
+       provider: 'v8',
+       reporter: ['text', 'html', 'clover', 'json', 'lcov'],
