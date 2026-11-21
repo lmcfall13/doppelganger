@@ -3,15 +3,19 @@ import path from 'node:path';
 import { Node, Project, SyntaxKind, type JsxAttributeLike, type SourceFile } from 'ts-morph';
 import { PROJECT_LAYOUT, type ProjectLayout } from './config';
 
-// Reads a project's screens and the links between them from its code, as React Navigation
-// has them. The navigator (mobile/src/navigation/RootNavigator.tsx) registers each screen:
+// Reads which screens a project has from its code, as React Navigation has them. The
+// navigator (mobile/src/navigation/RootNavigator.tsx) registers each screen:
 //
 //   <Stack.Screen name="Todos" component={TodoListScreen} options={{ title: 'My todos' }} />
 //
-// and each `navigation.navigate('Stats')` in a screen's file is a link to another screen. A
-// screen file in mobile/src/screens that the navigator doesn't use (written by hand, or by an
-// agent that forgot to register it) is reported as unlisted, so it can be added, not lost.
+// A screen file in mobile/src/screens that the navigator doesn't use (written by hand, or by
+// an agent that forgot to register it) is reported as unlisted, so it can be added, not lost.
 // Nothing here is stored: what the code says is what the app has.
+//
+// How one screen leads to another is not read here. Apps move between screens in too many
+// ways to read the same way for every project (the to-do app's sign-in swaps the navigator's
+// screens, and calls no navigate), so links are records in Doppelgänger's database, made by
+// a person on Build or by the agent (vault/Decisions/0033).
 
 export interface Screen {
   /** The route name, an identifier: `navigate('Stats')`. */
@@ -22,8 +26,6 @@ export interface Screen {
   file: string | null;
   /** The component's name, such as `TodoListScreen`. */
   component: string | null;
-  /** The screens this one can open, in the order they appear in its code. */
-  links: string[];
 }
 
 /** A screen file the navigator doesn't use, so the app can't open it yet. */
@@ -69,7 +71,6 @@ export function findScreens(projectDir: string, layout: ProjectLayout = PROJECT_
       title: optionsTitle(element.getAttribute('options')) ?? name,
       file: source ? relativeFile(projectDir, source.getFilePath()) : null,
       component: component && Node.isIdentifier(component) ? component.getText() : null,
-      links: source ? navigateTargets(source) : [],
     });
   }
 
@@ -81,7 +82,7 @@ export function findScreens(projectDir: string, layout: ProjectLayout = PROJECT_
     const component = screenComponent(source);
     const name = component?.replace(/Screen$/, '');
     if (!component || !name || screens.some((screen) => screen.name === name)) continue;
-    unlisted.push({ name, title: headingOf(source) ?? words(name), file, component, links: navigateTargets(source) });
+    unlisted.push({ name, title: headingOf(source) ?? words(name), file, component });
   }
   return { screens, unlisted, problems };
 }
@@ -156,18 +157,6 @@ function definingFile(identifier: Node): SourceFile | null {
     if (declaration && !Node.isImportSpecifier(declaration) && !Node.isImportClause(declaration)) return declaration.getSourceFile();
   }
   return null;
-}
-
-/** Every `x.navigate('Name')` in the file, deduplicated, in source order. */
-function navigateTargets(file: SourceFile): string[] {
-  const targets: string[] = [];
-  for (const call of file.getDescendantsOfKind(SyntaxKind.CallExpression)) {
-    const callee = call.getExpression();
-    if (!Node.isPropertyAccessExpression(callee) || callee.getName() !== 'navigate') continue;
-    const target = stringValue(call.getArguments()[0]);
-    if (target && !targets.includes(target)) targets.push(target);
-  }
-  return targets;
 }
 
 function stringValue(node: Node | undefined): string | null {

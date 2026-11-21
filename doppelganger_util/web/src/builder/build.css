@@ -536,10 +536,6 @@
   background: var(--ws-track);
   color: var(--ws-ink-3);
 }
-.ws-root .ws-bv-edge-proposed path {
-  stroke: var(--ws-propose);
-  stroke-dasharray: 6 4;
-}
 .ws-root .ws-bv-status {
   margin: 2px 0 10px;
   font-size: 12px;

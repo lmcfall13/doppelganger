@@ -2,12 +2,13 @@ import { findScreens, type ScreenMap, type UnlistedScreen } from '@doppelganger/
 import { screenName } from './screenCode';
 import { ensureProject, transaction, type Database } from './store/db';
 
-// The Build tab's screens and links for one project (vault/Decisions/0033). A screen or
-// link someone draws is *proposed*: a row here, and nothing in the code. Once the code has
-// it (the navigator registers the screen, or a navigation.navigate call opens the other
-// screen), it is *built*; one that was built and has left the code is *gone*. The code
-// decides what is built, so after every change to the phone app, `reconcile` brings the
-// rows in step with it. Only the agent writes code, once a person has approved the change.
+// The Build tab's screens and links for one project (vault/Decisions/0033). A screen someone
+// draws is *proposed*: a row here, and nothing in the code. Once the navigator registers it,
+// it is *built*; one that was built and has left the code is *gone*. The code decides which
+// screens are built, so after every change to the phone app, `reconcile` brings the rows in
+// step with it. A link is only a record here, made by a person or the agent: the code is
+// never read for links, because how one screen leads to another can't be read the same way
+// for every app. Only the agent writes code, once a person has approved the change.
 
 export type ScreenStatus = 'proposed' | 'built' | 'gone';
 /** `person`: someone wrote it, and it is the truth about what the screen is for. `generated`: the agent's guess. */
@@ -22,20 +23,20 @@ export interface BuildScreen {
   descriptionFrom: DescriptionFrom;
   /** Relative to the project, when built. */
   file: string | null;
-  /** The screens it opens or is proposed to open, in order. */
+  /** The screens it is recorded to lead to, in the order they were recorded. */
   links: string[];
 }
 
+/** A record that `from` leads to `to`. */
 export interface BuildLink {
   from: string;
   to: string;
-  status: ScreenStatus;
 }
 
 export interface BuildMap {
   /** Built screens in the navigator's order, then proposed ones as they were drawn, then gone ones. */
   screens: BuildScreen[];
-  /** Every link that isn't gone. */
+  /** Every recorded link. */
   links: BuildLink[];
   /** Screen files the navigator doesn't use yet. */
   unlisted: UnlistedScreen[];
@@ -64,7 +65,6 @@ interface ScreenRow {
 interface LinkRow {
   from_screen: string;
   to_screen: string;
-  status: ScreenStatus;
 }
 
 export function createScreenService(options: { db: Database; project: string; projectDir: string; read?: (dir: string) => ScreenMap }) {
@@ -82,7 +82,7 @@ export function createScreenService(options: { db: Database; project: string; pr
   const linkRow = (from: string, to: string) =>
     db.prepare('SELECT * FROM screen_link WHERE project_id = ? AND from_screen = ? AND to_screen = ?').get(project, from, to) as unknown as LinkRow | undefined;
 
-  /** Reads the code again and brings every row in step with it. */
+  /** Reads the code again and brings every screen's row in step with it. Links are left as recorded. */
   function reconcile() {
     code = readCode(options.projectDir);
     const inCode = new Map(code.screens.map((screen) => [screen.name, screen]));
@@ -98,17 +98,6 @@ export function createScreenService(options: { db: Database; project: string; pr
       for (const existing of rows()) {
         if (existing.status === 'built' && !inCode.has(existing.name)) db.prepare("UPDATE screen SET status = 'gone' WHERE project_id = ? AND name = ?").run(project, existing.name);
       }
-      const codeLinks = new Set(code.screens.flatMap((screen) => screen.links.filter((to) => inCode.has(to) && to !== screen.name).map((to) => `${screen.name}\n${to}`)));
-      for (const key of codeLinks) {
-        const [from, to] = key.split('\n');
-        if (linkRow(from, to)) db.prepare("UPDATE screen_link SET status = 'built' WHERE project_id = ? AND from_screen = ? AND to_screen = ?").run(project, from, to);
-        else db.prepare("INSERT INTO screen_link (project_id, from_screen, to_screen, status, created) VALUES (?, ?, ?, 'built', ?)").run(project, from, to, now());
-      }
-      for (const link of linkRows()) {
-        if (link.status === 'built' && !codeLinks.has(`${link.from_screen}\n${link.to_screen}`)) {
-          db.prepare("UPDATE screen_link SET status = 'gone' WHERE project_id = ? AND from_screen = ? AND to_screen = ?").run(project, link.from_screen, link.to_screen);
-        }
-      }
     });
     publish();
   }
@@ -117,9 +106,7 @@ export function createScreenService(options: { db: Database; project: string; pr
     const order = new Map(code.screens.map((screen, index) => [screen.name, index]));
     const rank = (screen: ScreenRow) => (screen.status === 'built' ? 0 : screen.status === 'proposed' ? 1 : 2);
     const all = rows().sort((a, b) => rank(a) - rank(b) || (order.get(a.name) ?? 0) - (order.get(b.name) ?? 0));
-    const links = linkRows()
-      .filter((link) => link.status !== 'gone')
-      .map((link) => ({ from: link.from_screen, to: link.to_screen, status: link.status }));
+    const links = linkRows().map((link) => ({ from: link.from_screen, to: link.to_screen }));
     return {
       screens: all.map((screen) => ({
         name: screen.name,
@@ -169,7 +156,7 @@ export function createScreenService(options: { db: Database; project: string; pr
       return () => listeners.delete(listener);
     },
 
-    /** Draws a new screen. It is proposed until the code has it. `from` also proposes a link to it. */
+    /** Draws a new screen. It is proposed until the code has it. `from` also records a link to it. */
     propose(input: { title: string; description?: string; from?: string }): BuildScreen {
       const title = input.title.trim();
       const name = screenName(title);
@@ -190,13 +177,13 @@ export function createScreenService(options: { db: Database; project: string; pr
       return view().screens.find((screen) => screen.name === name)!;
     },
 
-    /** Draws a link: a button on `from` that opens `to`. Proposed until the code has it. */
+    /** Records that `from` leads to `to`. Nothing is written to the code. */
     proposeLink(from: string, to: string): BuildLink {
       requireScreen(from, ['proposed', 'built']);
       requireScreen(to, ['proposed', 'built']);
       if (from === to) throw new ScreenError(400, 'A screen cannot link to itself');
       changed(() => proposeLinkRow(from, to));
-      return { from, to, status: 'proposed' };
+      return { from, to };
     },
 
     /** Renames a proposed screen. A built screen's title is in its code, so the agent changes it there. */
@@ -225,7 +212,7 @@ export function createScreenService(options: { db: Database; project: string; pr
       return view().screens.find((screen) => screen.name === name)!;
     },
 
-    /** Takes back a proposed screen, and the proposed links to and from it. */
+    /** Takes back a proposed screen, and the links to and from it. */
     cancel(name: string) {
       requireScreen(name, ['proposed']);
       changed(() => {
@@ -234,10 +221,9 @@ export function createScreenService(options: { db: Database; project: string; pr
       });
     },
 
+    /** Removes the record of a link. The code is not changed. */
     cancelLink(from: string, to: string) {
-      const found = linkRow(from, to);
-      if (!found) throw new ScreenError(404, `No link from ${from} to ${to}`);
-      if (found.status !== 'proposed') throw new ScreenError(409, `The link from ${from} to ${to} is built, so it is in the code: ask the agent to remove it`);
+      if (!linkRow(from, to)) throw new ScreenError(404, `No link from ${from} to ${to}`);
       changed(() => db.prepare('DELETE FROM screen_link WHERE project_id = ? AND from_screen = ? AND to_screen = ?').run(project, from, to));
     },
 
@@ -256,12 +242,8 @@ export function createScreenService(options: { db: Database; project: string; pr
   };
 
   function proposeLinkRow(from: string, to: string) {
-    const existing = linkRow(from, to);
-    if (existing && existing.status !== 'gone') {
-      throw new ScreenError(409, `${row(from)?.title ?? from} already ${existing.status === 'built' ? 'opens' : 'is proposed to open'} ${row(to)?.title ?? to}`);
-    }
-    if (existing) db.prepare("UPDATE screen_link SET status = 'proposed' WHERE project_id = ? AND from_screen = ? AND to_screen = ?").run(project, from, to);
-    else db.prepare("INSERT INTO screen_link (project_id, from_screen, to_screen, status, created) VALUES (?, ?, ?, 'proposed', ?)").run(project, from, to, now());
+    if (linkRow(from, to)) throw new ScreenError(409, `A link from ${row(from)?.title ?? from} to ${row(to)?.title ?? to} is already recorded`);
+    db.prepare('INSERT INTO screen_link (project_id, from_screen, to_screen, created) VALUES (?, ?, ?, ?)').run(project, from, to, now());
   }
 }
 

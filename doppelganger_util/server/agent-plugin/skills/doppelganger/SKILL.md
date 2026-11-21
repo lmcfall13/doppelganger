@@ -25,9 +25,10 @@ files in it. There is no shell: run tests with `run_tests`, and typecheck the ph
   exists first, the requests it sends and what it expects. A run reports, per step, what came
   back and which functions ran.
 - **Screens** (`list_screens`): the phone app's screens and the links between them. A screen is
-  *built* when `mobile/src/navigation/RootNavigator.tsx` registers it as a `<Stack.Screen>`, and a
-  link is built when the screen's code calls `navigation.navigate`. A *proposed* one was drawn on
-  Build and is not in the code yet; a *gone* one was built and has left the code.
+  *built* when `mobile/src/navigation/RootNavigator.tsx` registers it as a `<Stack.Screen>`. A
+  *proposed* one was drawn on Build and is not in the code yet; a *gone* one was built and has
+  left the code. A link is only a record that one screen leads to another, made on Build or with
+  `propose_link`. Links are never read from the code, so writing a button doesn't add one.
 
 ## Explain every feature you visit
 
@@ -124,8 +125,9 @@ The graph shows one thing at a time:
 
 ## Building a screen from Build
 
-The user draws screens and links on the Build tab. They stay *proposed* until the code has
-them. A message that asks you to build one comes from there.
+The user draws screens and links on the Build tab. A drawn screen stays *proposed* until the
+navigator registers it. A link is a record of which screen leads to which. A message that asks
+you to build one comes from there.
 
 - **The route name it gives is the name to register.** Build matches the code to the drawing by
   that name.
@@ -140,8 +142,9 @@ them. A message that asks you to build one comes from there.
   1. `create_screen` writes the screen from the template and registers it in the navigator and
      `RootStackParamList`.
   2. Implement the screen in its file.
-  3. `add_link` writes each link, or write the button yourself with
-     `navigation.navigate('<RouteName>')`.
+  3. `add_link` writes each link's button, or write it yourself with
+     `navigation.navigate('<RouteName>')`. If you add a way from one screen to another that
+     isn't recorded, record it with `propose_link`.
   4. Make any server changes to match the approved proposal.
   5. Run `check_types`, and `run_tests` for anything you changed.
 

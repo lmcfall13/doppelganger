@@ -34,14 +34,14 @@ export interface Screen {
   descriptionFrom: 'person' | 'generated' | 'none';
   /** Relative to the project, when built. */
   file: string | null;
-  /** The screens it opens or is proposed to open. */
+  /** The screens it is recorded to lead to. Never read from the code. */
   links: string[];
 }
 
+/** A record that `from` leads to `to`, made on Build or by the agent. */
 export interface ScreenLink {
   from: string;
   to: string;
-  status: ScreenStatus;
 }
 
 /** A screen file the navigator doesn't use yet, so the app can't open it. */
@@ -50,7 +50,6 @@ export interface UnlistedScreen {
   title: string;
   file: string;
   component: string;
-  links: string[];
 }
 
 export interface ScreenMap {

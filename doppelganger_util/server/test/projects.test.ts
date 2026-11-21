@@ -123,13 +123,16 @@ describe('writing screens and links from templates', () => {
   it('adds a link above the marker, or at the end of a screen that has none', () => {
     const dir = templateProject();
     createScreen(dir, { name: 'Settings', title: 'Settings' });
-    expect(addLink(dir, 'Home', 'Settings').screens.find((screen) => screen.name === 'Home')!.links).toEqual(['Settings']);
+    addLink(dir, 'Home', 'Settings');
+    expect(readFileSync(path.join(dir, 'mobile/src/screens/HomeScreen.tsx'), 'utf8')).toContain("navigation.navigate('Settings')");
     expect(() => addLink(dir, 'Home', 'Settings')).toThrow(/already opens/);
 
     const todo = todoCopy();
     createScreen(todo, { name: 'Archive', title: 'Archive', beside: 'Todos' });
-    expect(addLink(todo, 'Todos', 'Archive').screens.find((screen) => screen.name === 'Todos')!.links).toEqual(['Stats', 'Archive']);
-    expect(readFileSync(path.join(todo, 'mobile/src/screens/TodoListScreen.tsx'), 'utf8')).toMatch(/import \{[^}]*Pressable[^}]*\} from 'react-native'/);
+    addLink(todo, 'Todos', 'Archive');
+    const todos = readFileSync(path.join(todo, 'mobile/src/screens/TodoListScreen.tsx'), 'utf8');
+    expect(todos).toContain("navigation.navigate('Archive')");
+    expect(todos).toMatch(/import \{[^}]*Pressable[^}]*\} from 'react-native'/);
   });
 
   it("refuses a link from a screen that doesn't take navigation, and says why", () => {
@@ -151,7 +154,7 @@ describe('writing screens and links from templates', () => {
   });
 });
 
-describe("Build's screens: proposed, built and gone", () => {
+describe("Build's screens (proposed, built and gone) and recorded links", () => {
   function service() {
     const dir = templateProject();
     const db = openDatabase(':memory:');
@@ -163,35 +166,45 @@ describe("Build's screens: proposed, built and gone", () => {
     expect(screens.view()).toMatchObject({ screens: [{ name: 'Home', status: 'built', file: 'mobile/src/screens/HomeScreen.tsx', descriptionFrom: 'none' }], links: [] });
   });
 
-  it('keeps a drawn screen and link as proposed, writing no code', () => {
+  it('keeps a drawn screen as proposed and records its link, writing no code', () => {
     const { screens, dir } = service();
     screens.propose({ title: 'Habit details', description: 'One habit and its streak', from: 'Home' });
     expect(existsSync(path.join(dir, 'mobile/src/screens/HabitDetailsScreen.tsx'))).toBe(false);
     expect(screens.view()).toMatchObject({
       screens: [{ name: 'Home', status: 'built', links: ['HabitDetails'] }, { name: 'HabitDetails', title: 'Habit details', status: 'proposed', file: null, description: 'One habit and its streak', descriptionFrom: 'person' }],
-      links: [{ from: 'Home', to: 'HabitDetails', status: 'proposed' }],
+      links: [{ from: 'Home', to: 'HabitDetails' }],
     });
     expect(() => screens.propose({ title: 'Habit details' })).toThrow(ScreenError);
-    expect(() => screens.proposeLink('Home', 'HabitDetails')).toThrow(/already is proposed to open/);
+    expect(() => screens.proposeLink('Home', 'HabitDetails')).toThrow(/already recorded/);
   });
 
-  it('marks a proposed screen and link built once the code has them, and a built one gone once it leaves', () => {
+  it('marks a proposed screen built once the code has it, and gone once it leaves; links stay as recorded', () => {
     const { screens, dir } = service();
     screens.propose({ title: 'Habit details', from: 'Home' });
     createScreen(dir, { name: 'HabitDetails', title: 'Habit details', beside: 'Home' });
     addLink(dir, 'Home', 'HabitDetails');
     screens.reconcile();
     expect(screens.view().screens.map((screen) => [screen.name, screen.status])).toEqual([['Home', 'built'], ['HabitDetails', 'built']]);
-    expect(screens.view().links).toEqual([{ from: 'Home', to: 'HabitDetails', status: 'built' }]);
+    expect(screens.view().links).toEqual([{ from: 'Home', to: 'HabitDetails' }]);
 
     rmSync(path.join(dir, 'mobile/src/screens/HabitDetailsScreen.tsx'));
     const navigator = path.join(dir, 'mobile/src/navigation/RootNavigator.tsx');
     writeFileSync(navigator, readFileSync(navigator, 'utf8').replace(/\n.*HabitDetails.*/g, ''));
     screens.reconcile();
     expect(screens.view().screens.map((screen) => [screen.name, screen.status])).toEqual([['Home', 'built'], ['HabitDetails', 'gone']]);
-    expect(screens.view().links).toEqual([]);
     screens.forget('HabitDetails');
-    expect(screens.view().screens.map((screen) => screen.name)).toEqual(['Home']);
+    expect(screens.view()).toMatchObject({ screens: [{ name: 'Home' }], links: [] });
+  });
+
+  it("reads no links from the code: the to-do app's Stats button and sign-in leave none", () => {
+    const db = openDatabase(':memory:');
+    const screens = createScreenService({ db, project: 'todo-app', projectDir: todoCopy() });
+    expect(screens.view().screens.map((screen) => screen.name)).toEqual(['Todos', 'Stats', 'Login']);
+    expect(screens.view().links).toEqual([]);
+    screens.proposeLink('Login', 'Todos');
+    expect(screens.view().links).toEqual([{ from: 'Login', to: 'Todos' }]);
+    screens.cancelLink('Login', 'Todos');
+    expect(screens.view().links).toEqual([]);
   });
 
   it("keeps a person's description: the agent's never replaces it", () => {

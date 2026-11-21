@@ -32,7 +32,7 @@ export function createBuildServer(api: Api): McpServer {
     'list_screens',
     {
       description:
-        "The open project's screens and the links between them, as the Build tab shows them. Each screen has a route name, a title, a status (proposed: drawn on Build, not in the code yet; built: the navigator registers it; gone: it was built and has left the code), what it is for and who wrote that (person: the requirement; generated: a guess), and its file when built. Also screen files the navigator doesn't use yet.",
+        "The open project's screens and the links between them, as the Build tab shows them. Each screen has a route name, a title, a status (proposed: drawn on Build, not in the code yet; built: the navigator registers it; gone: it was built and has left the code), what it is for and who wrote that (person: the requirement; generated: a guess), and its file when built. Links are records that one screen leads to another, made on Build or with propose_link; they are never read from the code. Also screen files the navigator doesn't use yet.",
     },
     () => call(() => api('GET', '/api/screens')),
   );
@@ -42,7 +42,7 @@ export function createBuildServer(api: Api): McpServer {
   server.registerTool(
     'propose_screen',
     {
-      description: 'Draws a new screen on Build, as a person can. It is proposed, and nothing is written to the code. `from` also proposes a link to it from that screen.',
+      description: 'Draws a new screen on Build, as a person can. It is proposed, and nothing is written to the code. `from` also records a link to it from that screen.',
       inputSchema: {
         title: z.string().describe('What a person sees, such as "Habit details". The route name is made from it: HabitDetails'),
         description: z.string().optional().describe('What a person uses the screen for, in one plain sentence'),
@@ -55,7 +55,7 @@ export function createBuildServer(api: Api): McpServer {
   server.registerTool(
     'propose_link',
     {
-      description: 'Draws a link on Build: a button on one screen that opens another. It is proposed, and nothing is written to the code.',
+      description: 'Records a link on Build: that one screen leads to another. Nothing is written to the code, and Build never reads links from the code, so record one whenever you add a way from one screen to another.',
       inputSchema: { from: z.string().describe('Route name of the screen with the button'), to: z.string().describe('Route name of the screen it opens') },
     },
     ({ from, to }) => call(() => api('POST', '/api/links', { from, to })),
@@ -73,7 +73,7 @@ export function createBuildServer(api: Api): McpServer {
 
   server.registerTool(
     'cancel_screen',
-    { description: 'Takes back a proposed screen and the proposed links to and from it. Built screens are in the code: change the code instead.', inputSchema: { name: z.string() } },
+    { description: 'Takes back a proposed screen and the links recorded to and from it. Built screens are in the code: change the code instead.', inputSchema: { name: z.string() } },
     ({ name }) => call(() => api('DELETE', `/api/screens/${segment(name)}`)),
   );
 

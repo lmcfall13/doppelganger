@@ -7,7 +7,7 @@ import { ApiError, match, readObject, send, text, type Routes } from './common';
 // proposes; only the routes marked "code" write code, and only the agent calls them, through
 // Build's tools, after a person has approved the change.
 //
-// GET    /api/screens                     every screen and link, proposed, built or gone
+// GET    /api/screens                     every screen (proposed, built or gone) and every recorded link
 // POST   /api/screens                     propose one, { title, description?, from? }
 // PATCH  /api/screens/:name               { title } renames a proposed one; { description, from? } says what it is for
 //                                         (from 'person' by default, the truth; 'generated' never replaces a person's)
@@ -15,9 +15,9 @@ import { ApiError, match, readObject, send, text, type Routes } from './common';
 // POST   /api/screens/:name/build         the message that hands a proposed screen to the agent
 // POST   /api/screens/:name/create        code: write the screen from the template and register it, { title?, beside? }
 // POST   /api/screens/:name/list          code: register a screen file the navigator doesn't use yet
-// POST   /api/links                       propose a link, { from, to }
-// DELETE /api/links/:from/:to             take back a proposed link
-// POST   /api/links/:from/:to/build       the message that hands a proposed link to the agent
+// POST   /api/links                       record a link, { from, to }
+// DELETE /api/links/:from/:to             remove a link's record
+// POST   /api/links/:from/:to/build       the message that hands a link to the agent
 // POST   /api/links/write                 code: add the button on `from` that opens `to`, { from, to }
 // POST   /api/typecheck                   type errors in the phone app
 
@@ -140,7 +140,6 @@ export function screenRoutes(options: { screens: ScreenService; projectDir: () =
       const map = screens.view();
       const link = map.links.find((each) => each.from === p!.from && each.to === p!.to);
       if (!link) throw new ApiError(404, `No link from ${p.from} to ${p.to}`);
-      if (link.status !== 'proposed') throw new ApiError(409, `The link from ${p.from} to ${p.to} is already built`);
       const from = screens.screen(p.from)!;
       const to = screens.screen(p.to)!;
       // A link to or from a screen that isn't built goes with that screen.

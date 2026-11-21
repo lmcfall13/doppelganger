@@ -27,13 +27,14 @@ import { Icon } from '../workstation/icons';
 import '../workstation/workstation.css';
 import './build.css';
 
-// Build: design a project's screens and the buttons that open one from another
-// (vault/Decisions/0033). The phone runs the real app. A screen or link drawn here is
-// *proposed*: it is kept in Doppelgänger's database, and nothing is written to the code.
-// Building it hands it to the Workstation's agent, which proposes the change over the graph
-// and writes the code after Approve. Once the code has it, it shows as *built*. One that was
-// built and has left the code shows as *gone*. A screen file the navigator doesn't use yet
-// shows as a dashed card that can be added to the app.
+// Build: design a project's screens and how one leads to another (vault/Decisions/0033). The
+// phone runs the real app. A screen drawn here is *proposed*: it is kept in Doppelgänger's
+// database, and nothing is written to the code. Building it hands it to the Workstation's
+// agent, which proposes the change over the graph and writes the code after Approve. Once
+// the navigator has it, it shows as *built*. One that was built and has left the code shows
+// as *gone*. A screen file the navigator doesn't use yet shows as a dashed card that can be
+// added to the app. Links are only records, drawn here or added by the agent: the code is
+// never read for them, so a page with none recorded says so.
 
 const SAME_ORIGIN = !import.meta.env.DEV;
 const APP_URL = SAME_ORIGIN ? '/app/' : 'http://localhost:4000/app/';
@@ -206,7 +207,7 @@ function Toolbar({ onAdd, selected }: { onAdd: (title: string) => Promise<unknow
         <Icon.plus /> Propose
       </button>
       <span className="ws-bv-hint">
-        Drag a screen’s ⊕ onto another screen to propose a link, or onto empty space for a new linked screen. Nothing is written to the code until the agent builds it:
+        Drag a screen’s ⊕ onto another screen to record a link, or onto empty space for a new linked screen. Nothing is written to the code until the agent builds it:
         double-click a proposed screen to build it, or a built one to see its code.
       </span>
     </form>
@@ -255,11 +256,10 @@ function ScreenGraph({
 }) {
   const screens = useMemo(() => map?.screens ?? [], [map]);
   const unlisted = useMemo(() => map?.unlisted ?? [], [map]);
-  const linkStatus = useMemo(() => new Map((map?.links ?? []).map(link => [linkId(link.from, link.to), link.status])), [map]);
   // The map is laid out as a tree, with every link routed around the cards (mapLayout.ts).
   // Until it answers, a simple column layout stands in. Cards stay where the layout puts them, so routes stay right.
   const [layout, setLayout] = useState<MapLayout | null>(null);
-  const all = useMemo<MapScreen[]>(() => [...screens, ...unlisted], [screens, unlisted]);
+  const all = useMemo<MapScreen[]>(() => [...screens, ...unlisted.map(file => ({ ...file, links: [] }))], [screens, unlisted]);
   // Screens a link can start from or go to: built and proposed ones, not gone ones or files not in the app.
   const linkable = useMemo(() => new Set(screens.filter(s => s.status !== 'gone').map(s => s.name)), [screens]);
   const shapeKey = all.map(s => `${s.name}:${s.links.join(',')}`).join('|');
@@ -317,8 +317,7 @@ function ScreenGraph({
 
   // Forward links are solid and run left to right. A return link (Back, Home) is muted and
   // dashed: it leaves from the left of its screen and arrives on the right of the one it
-  // returns to, on pins of its own lower down the cards (mapLayout.ts). A proposed link is
-  // dashed in the proposal colour until the code has it.
+  // returns to, on pins of its own lower down the cards (mapLayout.ts).
   const edges = useMemo<MapFlowEdge[]>(() => {
     if (!layout) return [];
     return all.flatMap(screen =>
@@ -327,7 +326,6 @@ function ScreenGraph({
         .map(to => {
           const id = linkId(screen.name, to);
           const back = layout.returns.has(id);
-          const proposed = linkStatus.get(id) === 'proposed';
           const unlistedEnd = !linkable.has(screen.name) || !linkable.has(to);
           return {
             id,
@@ -338,12 +336,12 @@ function ScreenGraph({
             type: 'map',
             data: { points: layout.routes[id] ?? [] },
             markerEnd: back ? { type: MarkerType.ArrowClosed, width: 12, height: 12, color: '#8e8e93' } : { type: MarkerType.ArrowClosed, width: 18, height: 18 },
-            className: `${back ? 'ws-bv-edge-back' : 'ws-bv-edge'}${proposed ? ' ws-bv-edge-proposed' : ''}${unlistedEnd ? ' ws-bv-edge-unlisted' : ''}`,
+            className: `${back ? 'ws-bv-edge-back' : 'ws-bv-edge'}${unlistedEnd ? ' ws-bv-edge-unlisted' : ''}`,
             selectable: false,
           };
         }),
     );
-  }, [all, linkable, linkStatus, layout]);
+  }, [all, linkable, layout]);
 
   const onNodesChange = useCallback((changes: NodeChange<ScreenNode>[]) => setNodes(ns => applyNodeChanges(changes, ns)), []);
 
@@ -567,7 +565,7 @@ function ScreenCard({ data }: NodeProps<Extract<ScreenNode, { type: 'screen' }>>
         )}
       </div>
       {status !== 'gone' ? (
-        <Handle type="source" position={Position.Right} id="out" className="ws-bv-pin ws-bv-pin-out" title="Drag onto another screen to propose a link">
+        <Handle type="source" position={Position.Right} id="out" className="ws-bv-pin ws-bv-pin-out" title="Drag onto another screen to record a link">
           <span className="ws-bv-pin-label">⊕ link</span>
         </Handle>
       ) : (

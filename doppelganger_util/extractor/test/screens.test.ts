@@ -5,8 +5,9 @@ import { describe, expect, it } from 'vitest';
 import { repoRoot, todoApp } from '../src/config';
 import { findScreens } from '../src/screens';
 
-// Screens and links as React Navigation has them: the navigator registers each screen, and
-// navigation.navigate('Name') in a screen's file is a link.
+// Screens as React Navigation has them: the navigator registers each screen. Links are not
+// read from the code (vault/Decisions/0033), so none come back, even where a screen calls
+// navigation.navigate.
 
 describe('the real todo app', () => {
   const map = findScreens(path.join(repoRoot, todoApp.root));
@@ -14,9 +15,9 @@ describe('the real todo app', () => {
   it('finds each screen the navigator registers, with its title, file and component', () => {
     expect(map.problems).toEqual([]);
     expect(map.screens).toEqual([
-      { name: 'Todos', title: 'My todos', file: 'mobile/src/screens/TodoListScreen.tsx', component: 'TodoListScreen', links: ['Stats'] },
-      { name: 'Stats', title: 'Stats', file: 'mobile/src/screens/StatsScreen.tsx', component: 'StatsScreen', links: [] },
-      { name: 'Login', title: 'Log in', file: 'mobile/src/screens/LoginScreen.tsx', component: 'LoginScreen', links: [] },
+      { name: 'Todos', title: 'My todos', file: 'mobile/src/screens/TodoListScreen.tsx', component: 'TodoListScreen' },
+      { name: 'Stats', title: 'Stats', file: 'mobile/src/screens/StatsScreen.tsx', component: 'StatsScreen' },
+      { name: 'Login', title: 'Log in', file: 'mobile/src/screens/LoginScreen.tsx', component: 'LoginScreen' },
     ]);
     expect(map.unlisted).toEqual([]);
   });
@@ -52,8 +53,8 @@ export default function RootNavigator() {
       'mobile/src/screens/SettingsScreen.tsx': `export function SettingsScreen() { return null; }`,
     });
     expect(findScreens(dir).screens).toEqual([
-      { name: 'Home', title: 'Home', file: 'mobile/src/screens/HomeScreen.tsx', component: 'HomeScreen', links: ['Settings'] },
-      { name: 'Settings', title: 'Your settings', file: 'mobile/src/screens/SettingsScreen.tsx', component: 'SettingsScreen', links: [] },
+      { name: 'Home', title: 'Home', file: 'mobile/src/screens/HomeScreen.tsx', component: 'HomeScreen' },
+      { name: 'Settings', title: 'Your settings', file: 'mobile/src/screens/SettingsScreen.tsx', component: 'SettingsScreen' },
     ]);
   });
 
@@ -69,8 +70,8 @@ export default function RootNavigator() {
     const map = findScreens(dir);
     expect(map.screens.map((screen) => screen.name)).toEqual(['Home']);
     expect(map.unlisted).toEqual([
-      { name: 'FriendProfile', title: 'A friend', file: 'mobile/src/screens/FriendProfileScreen.tsx', component: 'FriendProfileScreen', links: ['Home'] },
-      { name: 'Settings', title: 'Settings', file: 'mobile/src/screens/SettingsScreen.tsx', component: 'SettingsScreen', links: [] },
+      { name: 'FriendProfile', title: 'A friend', file: 'mobile/src/screens/FriendProfileScreen.tsx', component: 'FriendProfileScreen' },
+      { name: 'Settings', title: 'Settings', file: 'mobile/src/screens/SettingsScreen.tsx', component: 'SettingsScreen' },
     ]);
   });
 
@@ -85,6 +86,6 @@ export default function RootNavigator() {
       'A screen in mobile/src/navigation/RootNavigator.tsx has no name written as a string: <Stack.Screen name={route} component={HomeScreen} />',
       "Gone: its component's file could not be found",
     ]);
-    expect(map.screens).toEqual([{ name: 'Gone', title: 'Gone', file: null, component: 'Missing', links: [] }]);
+    expect(map.screens).toEqual([{ name: 'Gone', title: 'Gone', file: null, component: 'Missing' }]);
   });
 });

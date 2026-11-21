@@ -130,11 +130,12 @@ export function addLink(projectDir: string, from: string, to: string): ScreenMap
   if (!source) throw new CodeError(404, `No screen called ${from}`);
   if (!target) throw new CodeError(404, `No screen called ${to}`);
   if (from === to) throw new CodeError(400, 'A screen cannot link to itself');
-  if (source.links.includes(to)) throw new CodeError(409, `${source.title} already opens ${target.title}`);
   if (!source.file) throw new CodeError(409, `${source.title}'s file could not be found`);
 
   const file = path.join(projectDir, source.file);
   const text = readFileSync(file, 'utf8');
+  // The writer's own check, so it doesn't write the same button twice. Build doesn't read links from the code.
+  if (new RegExp(`\\.navigate\\(\\s*['"\`]${to}['"\`]`).test(text)) throw new CodeError(409, `${source.title} already opens ${target.title}`);
   if (!/\bnavigation\b/.test(text)) throw new CodeError(409, `${source.file} doesn't take navigation, so it can't open another screen yet`);
   const at = text.indexOf(LINKS_MARKER);
   if (at >= 0) {

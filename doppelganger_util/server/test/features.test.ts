@@ -75,7 +75,7 @@ describe('the database', () => {
     old.close();
 
     const db = openDatabase(file);
-    expect(schemaVersion(db)).toBe(2);
+    expect(schemaVersion(db)).toBe(MIGRATIONS.length);
     expect(db.prepare('SELECT id, name FROM project').all()).toEqual([{ id: 'todo-app', name: 'To-do app' }]);
     expect(createSqliteFeatureStore(db, 'todo-app').read().features.del.description).toBe('Delete a to-do');
     const store = createKnowledgeStore(db, 'todo-app');
@@ -93,6 +93,36 @@ describe('the database', () => {
     const backup = new DatabaseSync(`${file}.v1.bak`);
     expect(schemaVersion(backup)).toBe(1);
     expect(backup.prepare('SELECT key FROM feature').all()).toEqual([{ key: 'del' }]);
+    backup.close();
+  });
+
+  it('keeps only the links people drew when a version 2 database moves to version 3', () => {
+    const file = path.join(mkdtempSync(path.join(tmpdir(), 'dg-db-')), 'v2.sqlite');
+    const old = new DatabaseSync(file, { enableForeignKeyConstraints: false });
+    old.exec(MIGRATIONS[0]);
+    old.exec(MIGRATIONS[1]);
+    old.exec('PRAGMA user_version = 2');
+    old.exec(`
+      INSERT INTO project (id, name, created) VALUES ('todo-app', 'To-do app', '2026-11-20');
+      INSERT INTO screen (project_id, name, title, status, created) VALUES
+        ('todo-app', 'Todos', 'My todos', 'built', '2026-11-20'),
+        ('todo-app', 'Stats', 'Stats', 'built', '2026-11-20'),
+        ('todo-app', 'Login', 'Log in', 'built', '2026-11-20');
+      INSERT INTO screen_link (project_id, from_screen, to_screen, status, created) VALUES
+        ('todo-app', 'Todos', 'Stats', 'built', '2026-11-20'),
+        ('todo-app', 'Login', 'Todos', 'proposed', '2026-11-20');
+    `);
+    old.close();
+
+    const db = openDatabase(file);
+    expect(schemaVersion(db)).toBe(3);
+    // The link read from the code is gone; the one a person drew stays, with no status.
+    expect(db.prepare('SELECT from_screen, to_screen FROM screen_link').all()).toEqual([{ from_screen: 'Login', to_screen: 'Todos' }]);
+    expect((db.prepare('PRAGMA table_info(screen_link)').all() as { name: string }[]).map((column) => column.name)).not.toContain('status');
+    expect(db.prepare('SELECT name FROM screen ORDER BY rowid').all()).toEqual([{ name: 'Todos' }, { name: 'Stats' }, { name: 'Login' }]);
+    db.close();
+    const backup = new DatabaseSync(`${file}.v2.bak`);
+    expect(schemaVersion(backup)).toBe(2);
     backup.close();
   });
 

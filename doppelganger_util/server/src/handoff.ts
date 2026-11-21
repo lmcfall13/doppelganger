@@ -2,14 +2,14 @@ import { PROJECT_LAYOUT } from '@doppelganger/extractor';
 import type { BuildMap, BuildScreen } from './screens';
 
 // The message the Build tab sends the Workstation's agent when a person asks for a proposed
-// screen or link to be built. It goes into the agent panel's conversation like any message,
+// screen, or a recorded link, to be built. It goes into the agent panel's conversation like any message,
 // so the person sees it, and the agent works from it with the doppelganger skill: it chooses
 // the part of the graph to work from, proposes, and writes code only after Approve
 // (vault/Specs/Projects and Build Spec.md).
 
-/** Asks the agent to build a proposed screen, with the proposed links to and from it. */
+/** Asks the agent to build a proposed screen, with the links recorded to and from it. */
 export function screenHandoff(project: string, map: BuildMap, screen: BuildScreen): string {
-  const links = map.links.filter((link) => link.status === 'proposed' && (link.from === screen.name || link.to === screen.name));
+  const links = map.links.filter((link) => link.from === screen.name || link.to === screen.name);
   const built = map.screens.filter((other) => other.status === 'built');
   const titleOf = (name: string) => map.screens.find((other) => other.name === name)?.title ?? name;
   return [
@@ -19,17 +19,17 @@ export function screenHandoff(project: string, map: BuildMap, screen: BuildScree
     `- What it is for: ${purpose(screen)}`,
     links.length
       ? `- Links to build with it: ${links.map((link) => `${titleOf(link.from)} (${link.from}) opens ${titleOf(link.to)} (${link.to})`).join('; ')}.`
-      : '- No links are drawn to or from it yet.',
+      : '- No links are recorded to or from it yet.',
     built.length ? `- Screens already built: ${built.map((other) => `${other.title} (${other.name})`).join(', ')}.` : '- No screens are built yet.',
     '',
     ...STEPS,
   ].join('\n');
 }
 
-/** Asks the agent to build a proposed link between two screens that are already built. */
+/** Asks the agent to build a recorded link between two screens that are already built. */
 export function linkHandoff(project: string, map: BuildMap, from: BuildScreen, to: BuildScreen): string {
   return [
-    `Build the proposed link in ${project}: a button on "${from.title}" (${from.name}) that opens "${to.title}" (${to.name}), with navigation.navigate('${to.name}').`,
+    `Build the link in ${project}: a button on "${from.title}" (${from.name}) that opens "${to.title}" (${to.name}), with navigation.navigate('${to.name}').`,
     '',
     `- What ${from.title} is for: ${purpose(from)}`,
     `- What ${to.title} is for: ${purpose(to)}`,

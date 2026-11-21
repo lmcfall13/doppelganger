@@ -11,6 +11,10 @@
 // all the to-do app's, so they become project 'todo-app'. Migrations run with foreign
 // keys off, so a table can be rebuilt (SQLite can't change a primary key in place);
 // db.ts checks every foreign key afterwards.
+//
+// Version 3: a Build link is a record that one screen leads to another, made by a person
+// or the agent. Links are no longer read from the code, so they have no status. The ones
+// that were read from the code (built, or gone from it) are dropped; drawn ones are kept.
 
 export const MIGRATIONS: string[] = [
   `
@@ -208,5 +212,23 @@ export const MIGRATIONS: string[] = [
   DROP TABLE sequence_v1;
   DROP TABLE glossary_v1;
   DROP TABLE feature_v1;
+  `,
+  `
+  ALTER TABLE screen_link RENAME TO screen_link_v2;
+
+  -- A record that one screen leads to another, drawn on Build or added by the agent.
+  CREATE TABLE screen_link (
+    project_id  TEXT NOT NULL,
+    from_screen TEXT NOT NULL,
+    to_screen   TEXT NOT NULL,
+    label       TEXT NOT NULL DEFAULT '',
+    created     TEXT NOT NULL,
+    PRIMARY KEY (project_id, from_screen, to_screen),
+    FOREIGN KEY (project_id, from_screen) REFERENCES screen(project_id, name),
+    FOREIGN KEY (project_id, to_screen) REFERENCES screen(project_id, name)
+  );
+
+  INSERT INTO screen_link SELECT project_id, from_screen, to_screen, label, created FROM screen_link_v2 WHERE status = 'proposed';
+  DROP TABLE screen_link_v2;
   `,
 ];

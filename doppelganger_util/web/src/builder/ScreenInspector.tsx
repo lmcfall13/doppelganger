@@ -14,7 +14,7 @@ export interface InspectorActions {
   link: (from: string, to: string) => Promise<unknown>;
   /** Hands a proposed screen to the Workstation's agent. */
   build: (name: string) => void;
-  /** Hands a proposed link to the Workstation's agent. */
+  /** Hands a recorded link to the Workstation's agent, to write its button. */
   buildLink: (from: string, to: string) => void;
   /** Takes back a proposed screen, or lets go of a gone one. */
   cancel: (name: string) => Promise<unknown>;
@@ -40,7 +40,6 @@ const STATUS_TEXT: Record<ScreenStatus, string> = {
 
 export function ScreenInspector({ project, map, features, selected, onSelect, onOpenCode, actions }: Props) {
   const screens = map?.screens ?? [];
-  const links = map?.links ?? [];
   if (!selected) {
     const built = screens.filter(s => s.status === 'built');
     const proposed = screens.filter(s => s.status === 'proposed');
@@ -58,13 +57,12 @@ export function ScreenInspector({ project, map, features, selected, onSelect, on
           </Fact>
           {built[0] ? <Fact label="Opens on">{built[0].title}</Fact> : null}
         </dl>
-        <p className="ws-bv-hint">Select a screen on the map to see its details. Propose screens and links here; the agent builds them.</p>
+        <p className="ws-bv-hint">Select a screen on the map to see its details. Propose screens and record links here; the agent builds them.</p>
       </aside>
     );
   }
 
   const status = selected.status;
-  const statusOf = (from: string, to: string) => links.find(l => l.from === from && l.to === to)?.status ?? 'built';
   const live = screens.filter(s => s.status !== 'gone' && s.name !== selected.name);
   const opens = selected.links.map(name => screens.find(s => s.name === name) ?? { name, title: name, missing: true as const });
   const openedFrom = screens.filter(s => s.links.includes(selected.name));
@@ -117,7 +115,6 @@ export function ScreenInspector({ project, map, features, selected, onSelect, on
                 ) : (
                   <LinkRow
                     title={`${s.title} →`}
-                    status={statusOf(selected.name, s.name)}
                     onSelect={() => onSelect(s.name)}
                     onBuild={() => actions.buildLink(selected.name, s.name)}
                     onCancel={() => actions.cancelLink(selected.name, s.name)}
@@ -128,7 +125,7 @@ export function ScreenInspector({ project, map, features, selected, onSelect, on
             {!opens.length ? <li className="ws-muted">No record of a screen it opens</li> : null}
             {status !== 'gone' && canOpen.length ? (
               <li>
-                <LinkPicker label="+ Propose a link to…" options={canOpen} onPick={to => actions.link(selected.name, to)} />
+                <LinkPicker label="+ Add a link to…" options={canOpen} onPick={to => actions.link(selected.name, to)} />
               </li>
             ) : null}
           </ul>
@@ -139,7 +136,6 @@ export function ScreenInspector({ project, map, features, selected, onSelect, on
               <li key={s.name}>
                 <LinkRow
                   title={`← ${s.title}`}
-                  status={statusOf(s.name, selected.name)}
                   onSelect={() => onSelect(s.name)}
                   onBuild={() => actions.buildLink(s.name, selected.name)}
                   onCancel={() => actions.cancelLink(s.name, selected.name)}
@@ -149,7 +145,7 @@ export function ScreenInspector({ project, map, features, selected, onSelect, on
             {!openedFrom.length ? <li className="ws-muted">No record of a screen that opens it</li> : null}
             {status !== 'gone' && canOpenThis.length ? (
               <li>
-                <LinkPicker label="+ Propose a link from…" options={canOpenThis} onPick={from => actions.link(from, selected.name)} />
+                <LinkPicker label="+ Add a link from…" options={canOpenThis} onPick={from => actions.link(from, selected.name)} />
               </li>
             ) : null}
           </ul>
@@ -177,24 +173,19 @@ export function ScreenInspector({ project, map, features, selected, onSelect, on
   );
 }
 
-/** A link in the inspector: a built one selects the other screen; a proposed one can be built or taken back. */
-function LinkRow({ title, status, onSelect, onBuild, onCancel }: { title: string; status: ScreenStatus; onSelect: () => void; onBuild: () => void; onCancel: () => Promise<unknown> }) {
+/** A recorded link in the inspector: select the other screen, ask the agent to build its button, or remove the record. */
+function LinkRow({ title, onSelect, onBuild, onCancel }: { title: string; onSelect: () => void; onBuild: () => void; onCancel: () => Promise<unknown> }) {
   return (
     <span className="ws-bv-link-row">
       <button type="button" className="ws-bv-in-link" onClick={onSelect}>
         {title}
       </button>
-      {status === 'proposed' ? (
-        <>
-          <span className="ws-bv-chip ws-bv-chip-proposed">proposed</span>
-          <button type="button" className="ws-bv-in-link" onClick={onBuild}>
-            Build
-          </button>
-          <button type="button" className="ws-bv-in-link" onClick={() => void onCancel().catch(() => undefined)}>
-            Take back
-          </button>
-        </>
-      ) : null}
+      <button type="button" className="ws-bv-in-link" onClick={onBuild}>
+        Build
+      </button>
+      <button type="button" className="ws-bv-in-link" onClick={() => void onCancel().catch(() => undefined)}>
+        Remove
+      </button>
     </span>
   );
 }
