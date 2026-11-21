@@ -1,4 +1,5 @@
 import { mkdtempSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { DatabaseSync } from 'node:sqlite';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -10,6 +11,7 @@ import { createGraphService } from '../src/graphService';
 import { createHttpServer } from '../src/http';
 import { TestRunBusy, UnknownTests } from '../src/miniAppTests';
 import { nextId, openDatabase, schemaVersion } from '../src/store/db';
+import { createKnowledgeStore } from '../src/store/knowledge';
 import { createSqliteFeatureStore, seedFeatures } from '../src/store/features';
 import { MIGRATIONS } from '../src/store/schema';
 
@@ -19,7 +21,7 @@ afterEach(() => {
 });
 
 const tempFile = () => path.join(mkdtempSync(path.join(tmpdir(), 'dg-features-')), 'features.json');
-const memoryStore = () => createSqliteFeatureStore(openDatabase(':memory:'));
+const memoryStore = () => createSqliteFeatureStore(openDatabase(':memory:'), 'todo-app');
 
 const interaction = (key: string, routes: string[] = [], handler: string | null = null): InteractionRoutes => ({
   handler,
@@ -41,17 +43,72 @@ describe('the database', () => {
     const file = path.join(mkdtempSync(path.join(tmpdir(), 'dg-db-')), 'store.sqlite');
     const db = openDatabase(file);
     expect(schemaVersion(db)).toBe(MIGRATIONS.length);
-    createSqliteFeatureStore(db).update('a', { description: 'A' });
+    createSqliteFeatureStore(db, 'todo-app').update('a', { description: 'A' });
     db.close();
     const again = openDatabase(file);
     expect(schemaVersion(again)).toBe(MIGRATIONS.length);
-    expect(createSqliteFeatureStore(again).read().features.a.description).toBe('A');
+    expect(createSqliteFeatureStore(again, 'todo-app').read().features.a.description).toBe('A');
     again.close();
   });
 
-  it('hands out IDs that are never reused', () => {
+  it('hands out IDs that are never reused, counted per project', () => {
     const db = openDatabase(':memory:');
-    expect([nextId(db, 't'), nextId(db, 't'), nextId(db, 'p'), nextId(db, 't')]).toEqual(['t1', 't2', 'p1', 't3']);
+    createSqliteFeatureStore(db, 'todo-app');
+    createSqliteFeatureStore(db, 'counter');
+    expect([nextId(db, 'todo-app', 't'), nextId(db, 'todo-app', 't'), nextId(db, 'todo-app', 'p'), nextId(db, 'todo-app', 't')]).toEqual(['t1', 't2', 'p1', 't3']);
+    expect(nextId(db, 'counter', 't')).toBe('t1');
+  });
+
+  it('moves a version 1 database, which held only the to-do app, into project todo-app', () => {
+    const file = path.join(mkdtempSync(path.join(tmpdir(), 'dg-db-')), 'old.sqlite');
+    const old = new DatabaseSync(file);
+    old.exec(MIGRATIONS[0]);
+    old.exec('PRAGMA user_version = 1');
+    old.exec(`
+      INSERT INTO feature (key, description, stage_titles) VALUES ('del', 'Delete a to-do', '{"t1":"Check it is yours"}');
+      INSERT INTO glossary (id, stages, name) VALUES ('t1', '[]', 'Authorize'), ('t2', '["t1"]', 'Ownership rule');
+      INSERT INTO annotation (feature_key, node_id, stage_id, part_id, is_key) VALUES ('del', 'server/a.ts#check', 't1', 't2', 1);
+      INSERT INTO selection (id, feature_key, name, nodes) VALUES ('s1', 'del', 'Not found', '["server/a.ts#check"]');
+      INSERT INTO proposal (id, feature_key, status) VALUES ('p1', 'del', 'approved');
+      INSERT INTO sequence (name, next) VALUES ('t', 3), ('s', 2), ('p', 2);
+    `);
+    old.close();
+
+    const db = openDatabase(file);
+    expect(schemaVersion(db)).toBe(2);
+    expect(db.prepare('SELECT id, name FROM project').all()).toEqual([{ id: 'todo-app', name: 'To-do app' }]);
+    expect(createSqliteFeatureStore(db, 'todo-app').read().features.del.description).toBe('Delete a to-do');
+    const store = createKnowledgeStore(db, 'todo-app');
+    expect(store.glossary().map((term) => term.name)).toEqual(['Authorize', 'Ownership rule']);
+    expect(store.titles('del').stageTitles).toEqual({ t1: 'Check it is yours' });
+    expect(store.annotations('del')).toMatchObject([{ node: 'server/a.ts#check', stage: 't1', part: 't2', key: true }]);
+    expect(store.selections('del').map((s) => s.id)).toEqual(['s1']);
+    expect(store.proposals('del')).toMatchObject([{ id: 'p1', status: 'approved' }]);
+    // The counters carry on, so an ID handed out before is not handed out again.
+    expect(nextId(db, 'todo-app', 't')).toBe('t3');
+    expect(db.prepare('PRAGMA foreign_key_check').all()).toEqual([]);
+    expect((db.prepare('PRAGMA foreign_keys').get() as { foreign_keys: number }).foreign_keys).toBe(1);
+    db.close();
+    // The file as it was is kept beside it.
+    const backup = new DatabaseSync(`${file}.v1.bak`);
+    expect(schemaVersion(backup)).toBe(1);
+    expect(backup.prepare('SELECT key FROM feature').all()).toEqual([{ key: 'del' }]);
+    backup.close();
+  });
+
+  it("keeps each project's rows apart", () => {
+    const db = openDatabase(':memory:');
+    const todo = createKnowledgeStore(db, 'todo-app');
+    const counter = createKnowledgeStore(db, 'counter');
+    createSqliteFeatureStore(db, 'todo-app').update('same-key', { description: 'To-do' });
+    createSqliteFeatureStore(db, 'counter').update('same-key', { description: 'Counter' });
+    const term = todo.addTerm({ name: 'Authorize', explanation: '', stages: [] });
+    expect(counter.addTerm({ name: 'Count', explanation: '', stages: [] }).id).toBe(term.id);
+    expect(todo.glossary().map((t) => t.name)).toEqual(['Authorize']);
+    expect(counter.glossary().map((t) => t.name)).toEqual(['Count']);
+    expect(createSqliteFeatureStore(db, 'counter').read().features['same-key'].description).toBe('Counter');
+    counter.removeTerm(term.id);
+    expect(todo.glossary().map((t) => t.name)).toEqual(['Authorize']);
   });
 });
 
@@ -72,12 +129,12 @@ describe('the feature store', () => {
     writeFileSync(seed, JSON.stringify({ features: { a: { description: 'A', tests: ['T001'], layout: {} } } }));
     const before = statSync(seed).mtimeMs;
     const db = openDatabase(':memory:');
-    expect(seedFeatures(db, seed)).toBe(1);
-    const store = createSqliteFeatureStore(db);
+    expect(seedFeatures(db, 'todo-app', seed)).toBe(1);
+    const store = createSqliteFeatureStore(db, 'todo-app');
     expect(store.read().features.a).toEqual({ description: 'A', tests: ['T001'], layout: {} });
 
     store.update('a', { description: 'Changed' });
-    expect(seedFeatures(db, seed)).toBe(0);
+    expect(seedFeatures(db, 'todo-app', seed)).toBe(0);
     expect(store.read().features.a.description).toBe('Changed');
     expect(JSON.parse(readFileSync(seed, 'utf8')).features.a.description).toBe('A');
     expect(statSync(seed).mtimeMs).toBe(before);
@@ -85,8 +142,8 @@ describe('the feature store', () => {
 
   it('starts empty when there is no seed', () => {
     const db = openDatabase(':memory:');
-    expect(seedFeatures(db, path.join(tmpdir(), 'no-such-features.json'))).toBe(0);
-    expect(createSqliteFeatureStore(db).read()).toEqual({ features: {} });
+    expect(seedFeatures(db, 'todo-app', path.join(tmpdir(), 'no-such-features.json'))).toBe(0);
+    expect(createSqliteFeatureStore(db, 'todo-app').read()).toEqual({ features: {} });
   });
 
   it('leaves other records and other fields alone', () => {
@@ -158,8 +215,8 @@ describe('the feature view', () => {
     const seed = tempFile();
     writeFileSync(seed, JSON.stringify({ features: { a: { description: 'A', routes: ['GET /old'], tests: [], layout: {} } } }));
     const db = openDatabase(':memory:');
-    seedFeatures(db, seed);
-    const store = createSqliteFeatureStore(db);
+    seedFeatures(db, 'todo-app', seed);
+    const store = createSqliteFeatureStore(db, 'todo-app');
     const service = createFeatureService({ interactions: () => [interaction('a', ['GET /new'])], store });
     expect(service.view()[0].routes).toEqual(['GET /new']);
     service.update('a', { description: 'Changed' });

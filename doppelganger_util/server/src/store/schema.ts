@@ -3,7 +3,14 @@
 // What each table holds: vault/Specs/Agent Tools and Storage Spec.md.
 //
 // Lists and maps are JSON text. IDs that people and the agent see (glossary terms,
-// selections, proposals) come from `sequence`, so a deleted ID is never handed out again.
+// selections, proposals, scopes) come from `sequence`, so a deleted ID is never handed
+// out again.
+//
+// Version 2 holds every project in the one database: each row belongs to a project
+// (a folder in projects/), and its keys include the project. Rows from version 1 were
+// all the to-do app's, so they become project 'todo-app'. Migrations run with foreign
+// keys off, so a table can be rebuilt (SQLite can't change a primary key in place);
+// db.ts checks every foreign key afterwards.
 
 export const MIGRATIONS: string[] = [
   `
@@ -57,5 +64,149 @@ export const MIGRATIONS: string[] = [
     name TEXT PRIMARY KEY,
     next INTEGER NOT NULL
   );
+  `,
+  `
+  CREATE TABLE project (
+    id          TEXT PRIMARY KEY,
+    name        TEXT NOT NULL,
+    description TEXT NOT NULL DEFAULT '',
+    created     TEXT NOT NULL,
+    opened      TEXT
+  );
+
+  INSERT INTO project (id, name, created)
+    SELECT 'todo-app', 'To-do app', strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+    WHERE EXISTS (SELECT 1 FROM feature) OR EXISTS (SELECT 1 FROM glossary) OR EXISTS (SELECT 1 FROM sequence);
+
+  ALTER TABLE feature RENAME TO feature_v1;
+  ALTER TABLE glossary RENAME TO glossary_v1;
+  ALTER TABLE annotation RENAME TO annotation_v1;
+  ALTER TABLE selection RENAME TO selection_v1;
+  ALTER TABLE proposal RENAME TO proposal_v1;
+  ALTER TABLE sequence RENAME TO sequence_v1;
+
+  CREATE TABLE feature (
+    project_id   TEXT NOT NULL REFERENCES project(id),
+    key          TEXT NOT NULL,
+    description  TEXT NOT NULL DEFAULT '',
+    tests        TEXT NOT NULL DEFAULT '[]',
+    layout       TEXT NOT NULL DEFAULT '{}',
+    stage_titles TEXT NOT NULL DEFAULT '{}',
+    part_titles  TEXT NOT NULL DEFAULT '{}',
+    PRIMARY KEY (project_id, key)
+  );
+
+  CREATE TABLE glossary (
+    project_id  TEXT NOT NULL REFERENCES project(id),
+    id          TEXT NOT NULL,
+    stages      TEXT NOT NULL DEFAULT '[]',
+    name        TEXT NOT NULL,
+    explanation TEXT NOT NULL DEFAULT '',
+    PRIMARY KEY (project_id, id)
+  );
+
+  CREATE TABLE annotation (
+    project_id  TEXT NOT NULL,
+    feature_key TEXT NOT NULL,
+    node_id     TEXT NOT NULL,
+    stage_id    TEXT NOT NULL,
+    part_id     TEXT NOT NULL,
+    is_key      INTEGER NOT NULL DEFAULT 0,
+    note        TEXT NOT NULL DEFAULT '',
+    status      TEXT NOT NULL DEFAULT 'ok' CHECK (status IN ('ok', 'check', 'stale')),
+    fingerprint TEXT,
+    PRIMARY KEY (project_id, feature_key, node_id),
+    FOREIGN KEY (project_id, feature_key) REFERENCES feature(project_id, key),
+    FOREIGN KEY (project_id, stage_id) REFERENCES glossary(project_id, id),
+    FOREIGN KEY (project_id, part_id) REFERENCES glossary(project_id, id)
+  );
+
+  CREATE TABLE selection (
+    project_id  TEXT NOT NULL,
+    id          TEXT NOT NULL,
+    feature_key TEXT NOT NULL,
+    name        TEXT NOT NULL,
+    text        TEXT NOT NULL DEFAULT '',
+    nodes       TEXT NOT NULL DEFAULT '[]',
+    edges       TEXT NOT NULL DEFAULT '[]',
+    status      TEXT NOT NULL DEFAULT 'ok' CHECK (status IN ('ok', 'check')),
+    PRIMARY KEY (project_id, id),
+    FOREIGN KEY (project_id, feature_key) REFERENCES feature(project_id, key)
+  );
+
+  -- The part of the graph the agent chose to show when no feature covers the work,
+  -- such as a screen that isn't built yet: a list of node IDs.
+  CREATE TABLE scope (
+    project_id TEXT NOT NULL REFERENCES project(id),
+    id         TEXT NOT NULL,
+    title      TEXT NOT NULL,
+    nodes      TEXT NOT NULL DEFAULT '[]',
+    screen     TEXT,
+    created    TEXT NOT NULL,
+    PRIMARY KEY (project_id, id)
+  );
+
+  -- A proposal is drawn over one feature or over one scope.
+  CREATE TABLE proposal (
+    project_id  TEXT NOT NULL,
+    id          TEXT NOT NULL,
+    feature_key TEXT,
+    scope_id    TEXT,
+    status      TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open', 'approved', 'done', 'cancelled')),
+    nodes       TEXT NOT NULL DEFAULT '[]',
+    edges       TEXT NOT NULL DEFAULT '[]',
+    PRIMARY KEY (project_id, id),
+    FOREIGN KEY (project_id, feature_key) REFERENCES feature(project_id, key),
+    FOREIGN KEY (project_id, scope_id) REFERENCES scope(project_id, id),
+    CHECK ((feature_key IS NULL) <> (scope_id IS NULL))
+  );
+
+  CREATE TABLE sequence (
+    project_id TEXT NOT NULL,
+    name       TEXT NOT NULL,
+    next       INTEGER NOT NULL,
+    PRIMARY KEY (project_id, name)
+  );
+
+  -- A screen on the Build tab. 'proposed': drawn, and kept here until the code has it.
+  -- 'built': the app's navigator registers it. 'gone': it was built and has left the code.
+  CREATE TABLE screen (
+    project_id       TEXT NOT NULL REFERENCES project(id),
+    name             TEXT NOT NULL,
+    title            TEXT NOT NULL,
+    description      TEXT NOT NULL DEFAULT '',
+    description_from TEXT NOT NULL DEFAULT 'none' CHECK (description_from IN ('none', 'generated', 'person')),
+    status           TEXT NOT NULL CHECK (status IN ('proposed', 'built', 'gone')),
+    file             TEXT,
+    created          TEXT NOT NULL,
+    PRIMARY KEY (project_id, name)
+  );
+
+  -- A button on one screen that opens another, with the same three states.
+  CREATE TABLE screen_link (
+    project_id  TEXT NOT NULL,
+    from_screen TEXT NOT NULL,
+    to_screen   TEXT NOT NULL,
+    label       TEXT NOT NULL DEFAULT '',
+    status      TEXT NOT NULL CHECK (status IN ('proposed', 'built', 'gone')),
+    created     TEXT NOT NULL,
+    PRIMARY KEY (project_id, from_screen, to_screen),
+    FOREIGN KEY (project_id, from_screen) REFERENCES screen(project_id, name),
+    FOREIGN KEY (project_id, to_screen) REFERENCES screen(project_id, name)
+  );
+
+  INSERT INTO feature SELECT 'todo-app', key, description, tests, layout, stage_titles, part_titles FROM feature_v1;
+  INSERT INTO glossary SELECT 'todo-app', id, stages, name, explanation FROM glossary_v1;
+  INSERT INTO annotation SELECT 'todo-app', feature_key, node_id, stage_id, part_id, is_key, note, status, fingerprint FROM annotation_v1;
+  INSERT INTO selection SELECT 'todo-app', id, feature_key, name, text, nodes, edges, status FROM selection_v1;
+  INSERT INTO proposal SELECT 'todo-app', id, feature_key, NULL, status, nodes, edges FROM proposal_v1;
+  INSERT INTO sequence SELECT 'todo-app', name, next FROM sequence_v1;
+
+  DROP TABLE annotation_v1;
+  DROP TABLE selection_v1;
+  DROP TABLE proposal_v1;
+  DROP TABLE sequence_v1;
+  DROP TABLE glossary_v1;
+  DROP TABLE feature_v1;
   `,
 ];

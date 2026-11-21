@@ -41,8 +41,8 @@ const interaction: InteractionRoutes = {
 function setup() {
   const db = openDatabase(':memory:');
   const state = { graph: makeGraph(), fingerprints: { h: 'f-h', svc: 'f-svc', store: 'f-store', conv: 'f-conv', other: 'f-other' } as Record<string, string> };
-  const features = createFeatureService({ interactions: () => [interaction], store: createSqliteFeatureStore(db) });
-  const knowledge = createKnowledgeService({ db, graph: () => state.graph, fingerprints: () => state.fingerprints, features });
+  const features = createFeatureService({ interactions: () => [interaction], store: createSqliteFeatureStore(db, 'todo-app') });
+  const knowledge = createKnowledgeService({ db, project: 'todo-app', graph: () => state.graph, fingerprints: () => state.fingerprints, features });
   const identify = knowledge.addTerm({ name: 'Identify', explanation: 'Working out who is asking' });
   const doIt = knowledge.addTerm({ name: 'Do', explanation: 'The action itself' });
   const access = knowledge.addTerm({ name: 'Data access', explanation: 'Reads and writes stored data', stages: [identify.id, doIt.id] });

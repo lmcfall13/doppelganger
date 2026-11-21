@@ -9,12 +9,13 @@ import { createFeatureService, type FeatureService } from './featureView';
 import { createGraphService, type GraphService } from './graphService';
 import { createKnowledgeService, type KnowledgeService } from './knowledge/service';
 import { createTestRunner, type TestRunner } from './miniAppTests';
-import { openDatabase } from './store/db';
+import type { Database } from './store/db';
 import { createSqliteFeatureStore, seedFeatures } from './store/features';
 import { watchFolders } from './watch';
 
 // Everything the Workstation reads about one app: its graph, its features and their
-// explanations, its tests, its database and the agent panel's chat. Opening another app
+// explanations (its rows in Doppelgänger's one database), its tests, its own database and
+// the agent panel's chat. Opening another app
 // closes this one and builds a new one, and `createSwitchable` makes the page, the API and
 // the MCP tools follow whichever is open.
 
@@ -29,10 +30,8 @@ export interface AppLayout {
   /** Packages under root with numbered tests. */
   testPackages: string[];
   graphFile: string;
-  /** The seed an empty store is filled from (decision 0024). */
+  /** The seed a project with no features yet is filled from (decision 0024). */
   featuresFile: string;
-  /** Doppelgänger's own SQLite database for this app: features, explanations, proposals. */
-  storeFile: string;
   /** The app's own database, absolute. Null when the app has no database. */
   dbFile: string | null;
 }
@@ -64,7 +63,6 @@ export function layoutOf(app: AppInfo, repoRoot: string, example: AppLayout): Ap
     testPackages: [],
     graphFile: path.join(own, 'graph.json'),
     featuresFile: path.join(own, 'features.json'),
-    storeFile: path.join(own, 'doppelganger.sqlite'),
     dbFile: null,
   };
 }
@@ -74,11 +72,12 @@ export async function openWorkspace(
   layout: AppLayout,
   repoRoot: string,
   chatFor: (appRoot: string) => ChatService,
+  /** Doppelgänger's one database, shared by every project and left open across switches. */
+  db: Database,
   log: (message: string) => void = console.log,
 ): Promise<Workspace> {
   const appRoot = path.join(repoRoot, layout.root);
   mkdirSync(path.dirname(layout.graphFile), { recursive: true });
-  mkdirSync(path.dirname(layout.storeFile), { recursive: true });
 
   // Fingerprints of each function's code, from the latest extraction. Kept in memory only.
   let fingerprints: Record<string, string> = {};
@@ -100,14 +99,14 @@ export async function openWorkspace(
     return parsed.graph;
   };
 
-  const db = openDatabase(layout.storeFile);
-  const seeded = seedFeatures(db, layout.featuresFile);
-  if (seeded) log(`filled ${path.relative(repoRoot, layout.storeFile)} with ${seeded} features from ${path.relative(repoRoot, layout.featuresFile)}`);
+  const project = app.slug;
+  const seeded = seedFeatures(db, project, layout.featuresFile);
+  if (seeded) log(`filled ${app.name}'s features from ${path.relative(repoRoot, layout.featuresFile)}: ${seeded}`);
 
   const features = createFeatureService({
     interactions: () => findRoutes({ repoRoot, root: layout.root, client: layout.client, graph: currentGraph() }),
     context: () => ({ graph: currentGraph(), tables: findTables({ repoRoot, root: layout.root, packages: layout.packages, graph: currentGraph() }) }),
-    store: createSqliteFeatureStore(db),
+    store: createSqliteFeatureStore(db, project),
     log,
   });
   // A route only counts if a handler serves it, so a graph change can change them.
@@ -116,7 +115,7 @@ export async function openWorkspace(
   // Explanations follow the code: after any change, the rules in knowledge/reconcile.ts run
   // again. An edit can change a fingerprint without changing graph.json, so they run after
   // every extraction, not only when the graph text changes.
-  const knowledge = createKnowledgeService({ db, graph: currentGraph, fingerprints: () => fingerprints, features });
+  const knowledge = createKnowledgeService({ db, project, graph: currentGraph, fingerprints: () => fingerprints, features });
 
   const tests = createTestRunner({
     appRoot,
@@ -149,7 +148,6 @@ export async function openWorkspace(
       stopClient();
       unsubscribe();
       void chat.stop().catch(() => undefined);
-      db.close();
     },
   };
 }

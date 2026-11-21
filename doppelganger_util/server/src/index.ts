@@ -10,6 +10,7 @@ import { createAppRunner } from './appRunner';
 import { createBuiltApps, type AppInfo } from './builtApps';
 import { createHttpServer } from './http';
 import { createPageChannel } from './pageChannel';
+import { openDatabase } from './store/db';
 import { createSwitchable, layoutOf, openWorkspace, type AppLayout } from './workspace';
 
 const port = Number(process.env.PORT ?? 4000);
@@ -24,12 +25,14 @@ const exampleLayout: AppLayout = {
   testPackages: miniApp.testPackages,
   graphFile,
   featuresFile,
-  // DG_STORE points at another database, such as a scratch one for a test run.
-  storeFile: process.env.DG_STORE ? path.resolve(process.env.DG_STORE) : storeFile,
   dbFile: path.join(repoRoot, miniApp.root, miniApp.dbFile),
 };
 
 const builtApps = createBuiltApps({ repoRoot, appsDir, templateDir: path.join(templatesDir, 'expo-app'), example: exampleApp });
+
+// Doppelgänger's one database, for every project. DG_STORE points at another, such as a
+// scratch one for a test run.
+const db = openDatabase(process.env.DG_STORE ? path.resolve(process.env.DG_STORE) : storeFile);
 
 // One-off messages and commands to the open Workstation pages.
 const channel = createPageChannel();
@@ -48,7 +51,7 @@ const chatFor = (appRoot: string) =>
 // database and chat. DG_APP=<slug> opens an app built in Doppelganger instead of the to-do app.
 const first = builtApps.get(process.env.DG_APP ?? exampleApp.slug);
 console.log(`reading ${first.name}'s graph and interactions...`);
-const open = createSwitchable(await openWorkspace(first, layoutOf(first, repoRoot, exampleLayout), repoRoot, chatFor));
+const open = createSwitchable(await openWorkspace(first, layoutOf(first, repoRoot, exampleLayout), repoRoot, chatFor, db));
 open.graph.subscribe(() => console.log(`${open.app().name}'s graph changed`));
 
 const runner = createAppRunner({
@@ -59,7 +62,7 @@ const runner = createAppRunner({
   beforeStart: (app) => (app.kind === 'built' ? builtApps.install(app.slug) : undefined),
   async onStart(app) {
     if (app.slug === open.app().slug) return;
-    open.switchTo(await openWorkspace(app, layoutOf(app, repoRoot, exampleLayout), repoRoot, chatFor));
+    open.switchTo(await openWorkspace(app, layoutOf(app, repoRoot, exampleLayout), repoRoot, chatFor, db));
   },
 });
 

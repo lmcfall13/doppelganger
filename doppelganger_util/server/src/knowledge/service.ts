@@ -70,12 +70,14 @@ export type ProposalNodeInput = { change: 'add'; name: string; file: string } | 
 
 export function createKnowledgeService(options: {
   db: Database;
+  /** The project these explanations belong to. */
+  project: string;
   graph: () => Graph;
   fingerprints: () => Record<string, string>;
   features: FeatureService;
 }): KnowledgeService {
   const { db } = options;
-  const store = createKnowledgeStore(db);
+  const store = createKnowledgeStore(db, options.project);
   const listeners = new Set<(json: string) => void>();
   let text = '';
 

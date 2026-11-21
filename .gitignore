@@ -25,3 +25,5 @@ vault/.trash/
 
 # Local SQLite databases (the toy app's server/todo.sqlite)
 *.sqlite
+# Copies kept before a database migration (server/src/store/db.ts)
+*.sqlite.v*.bak

@@ -69,7 +69,7 @@ describe('the page and node routes', () => {
       handler: null, routes: ['DELETE /todos/:id'], unresolved: [], key: KEY, file: 'm/Row.tsx', line: 1,
       component: 'Row', element: 'Pressable', name: 'Delete', nameFrom: 'label', event: 'onPress', data: [],
     };
-    const features = createFeatureService({ interactions: () => [interaction], store: createSqliteFeatureStore(openDatabase(':memory:')) });
+    const features = createFeatureService({ interactions: () => [interaction], store: createSqliteFeatureStore(openDatabase(':memory:'), 'todo-app') });
     const channel = createPageChannel();
     const tests = { list: () => ({ tests: [], unnumbered: [], duplicates: [], unstructured: [] }), run: async () => [] };
     const handle = createApi({
