@@ -17,6 +17,11 @@ describe('citations', () => {
     expect(parseCitation(`dg:cite?feature=${enc(FEATURE)}&nodes=${enc(odd)}`)?.nodes).toEqual([odd]);
   });
 
+  it('can point inside a scope the agent set, in place of a feature', () => {
+    expect(parseCitation(`dg:cite?scope=sc1&nodes=${enc(SERVICE)}`)).toEqual({ scope: 'sc1', nodes: [SERVICE], edges: [] });
+    expect(parseCitation(`dg:cite?feature=${enc(FEATURE)}&scope=sc1&nodes=${enc(SERVICE)}`)).toBeNull();
+  });
+
   it('are not citations without a feature, without anything to point at, or with a broken value', () => {
     expect(parseCitation(`dg:cite?nodes=${enc(SERVICE)}`)).toBeNull();
     expect(parseCitation(`dg:cite?feature=${enc(FEATURE)}`)).toBeNull();

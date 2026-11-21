@@ -1,4 +1,4 @@
-import type { Annotation, AnnotationStatus, FeatureKey, GlossaryTerm, Proposal, ProposalStatus, ProposedEdge, ProposedNode, Selection, TermId } from '@doppelganger/extractor/schema';
+import type { Annotation, AnnotationStatus, FeatureKey, GlossaryTerm, Proposal, ProposalStatus, ProposedEdge, ProposedNode, Scope, Selection, TermId } from '@doppelganger/extractor/schema';
 import { ensureFeature } from './features';
 import { ensureProject, nextId, type Database } from './db';
 
@@ -59,14 +59,18 @@ export function createKnowledgeStore(db: Database, project: string) {
     edges: JSON.parse(row.edges),
     status: row.status,
   });
-  type ProposalRecord = { id: string; feature_key: string; status: ProposalStatus; nodes: string; edges: string };
+  type ProposalRecord = { id: string; feature_key: string | null; scope_id: string | null; status: ProposalStatus; nodes: string; edges: string };
   const toProposal = (row: ProposalRecord): Proposal => ({
     id: row.id,
     feature: row.feature_key,
+    scope: row.scope_id,
     status: row.status,
     nodes: JSON.parse(row.nodes),
     edges: JSON.parse(row.edges),
   });
+
+  type ScopeRecord = { id: string; title: string; nodes: string; screen: string | null; created: string };
+  const toScope = (row: ScopeRecord): Scope => ({ id: row.id, title: row.title, nodes: JSON.parse(row.nodes), screen: row.screen, created: row.created });
 
   return {
     // The glossary, in the order terms were added.
@@ -164,11 +168,32 @@ export function createKnowledgeStore(db: Database, project: string) {
       const row = one<ProposalRecord>('SELECT * FROM proposal WHERE project_id = ? AND id = ?', project, id);
       return row && toProposal(row);
     },
-    addProposal(key: FeatureKey, nodes: ProposedNode[], edges: ProposedEdge[]): Proposal {
-      ensureFeature(db, project, key);
+    /** A proposal over a feature, or over a scope. */
+    addProposal(on: { feature: FeatureKey } | { scope: string }, nodes: ProposedNode[], edges: ProposedEdge[]): Proposal {
+      if ('feature' in on) ensureFeature(db, project, on.feature);
       const id = nextId(db, project, 'p');
-      run('INSERT INTO proposal (project_id, id, feature_key, nodes, edges) VALUES (?, ?, ?, ?, ?)', project, id, key, JSON.stringify(nodes), JSON.stringify(edges));
+      run(
+        'INSERT INTO proposal (project_id, id, feature_key, scope_id, nodes, edges) VALUES (?, ?, ?, ?, ?, ?)',
+        project, id, 'feature' in on ? on.feature : null, 'scope' in on ? on.scope : null, JSON.stringify(nodes), JSON.stringify(edges),
+      );
       return this.proposal(id)!;
+    },
+    scopeProposals(scope: string): Proposal[] {
+      return all<ProposalRecord>('SELECT * FROM proposal WHERE project_id = ? AND scope_id = ? ORDER BY rowid', project, scope).map(toProposal);
+    },
+
+    /** The scopes the agent set, oldest first. */
+    scopes(): Scope[] {
+      return all<ScopeRecord>('SELECT * FROM scope WHERE project_id = ? ORDER BY rowid', project).map(toScope);
+    },
+    scope(id: string): Scope | undefined {
+      const row = one<ScopeRecord>('SELECT * FROM scope WHERE project_id = ? AND id = ?', project, id);
+      return row && toScope(row);
+    },
+    addScope(scope: Omit<Scope, 'id' | 'created'>): Scope {
+      const id = nextId(db, project, 'sc');
+      run('INSERT INTO scope (project_id, id, title, nodes, screen, created) VALUES (?, ?, ?, ?, ?, ?)', project, id, scope.title, JSON.stringify(scope.nodes), scope.screen, new Date().toISOString());
+      return this.scope(id)!;
     },
     putProposal(proposal: Proposal) {
       run('UPDATE proposal SET status = ?, nodes = ?, edges = ? WHERE project_id = ? AND id = ?', proposal.status, JSON.stringify(proposal.nodes), JSON.stringify(proposal.edges), project, proposal.id);

@@ -172,7 +172,10 @@ export interface ProposedEdge extends EdgeRef {
 /** Drawn over the graph. It never changes the graph: only the code changing does. */
 export interface Proposal {
   id: string;
-  feature: FeatureKey;
+  /** The feature it is drawn over, or null when it is drawn over a scope. */
+  feature: FeatureKey | null;
+  /** The scope it is drawn over, or null when it is drawn over a feature. */
+  scope: string | null;
   status: ProposalStatus;
   nodes: ProposedNode[];
   edges: ProposedEdge[];
@@ -189,9 +192,30 @@ export interface FeatureExplanation {
 }
 
 /** Everything in the explanation layer, as sent to the page. Features with nothing explained are left out. */
+/**
+ * The part of the graph the agent chose to show, when no feature covers the work, such as a
+ * screen that isn't built yet (vault/Decisions/0034). Edges are the graph's own between
+ * these nodes; an empty list means starting from scratch.
+ */
+export interface Scope {
+  id: string;
+  title: string;
+  nodes: string[];
+  /** The Build screen it is for, when there is one. */
+  screen: string | null;
+  created: string;
+}
+
+/** A scope and the proposals drawn over it. */
+export interface ScopeView extends Scope {
+  proposals: Proposal[];
+}
+
 export interface Explanations {
   glossary: GlossaryTerm[];
   features: Record<FeatureKey, FeatureExplanation>;
+  /** Every scope the agent set, newest last. */
+  scopes: Record<string, ScopeView>;
 }
 
 // The agent panel's chat. The conversation is Claude Code's own session; the server

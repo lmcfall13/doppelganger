@@ -10,6 +10,8 @@ import type {
   Proposal,
   ProposedEdge,
   ProposedNode,
+  Scope,
+  ScopeView,
   Selection,
   TermId,
 } from '@doppelganger/extractor/schema';
@@ -57,6 +59,11 @@ export interface KnowledgeService {
   updateSelection(id: string, patch: { name?: string; text?: string; nodes?: string[]; edges?: EdgeRef[] }): Selection;
   removeSelection(id: string): void;
   propose(key: FeatureKey, input: { nodes?: ProposalNodeInput[]; edges?: ProposedEdge[] }): Proposal;
+  /** Saves the part of the graph the agent chose to show (decision 0034). Every node must be in the graph. */
+  setScope(input: { title: string; nodes?: string[]; screen?: string | null }): Scope;
+  scope(id: string): ScopeView;
+  /** A proposal drawn over a scope instead of a feature. A node it removes must be in the scope. */
+  proposeOnScope(scope: string, input: { nodes?: ProposalNodeInput[]; edges?: ProposedEdge[] }): Proposal;
   /** The user's edits to an open proposal: the whole new list of nodes and edges. */
   reviseProposal(id: string, input: { nodes?: ProposalNodeInput[]; edges?: ProposedEdge[] }): Proposal;
   approveProposal(id: string): Proposal;
@@ -126,14 +133,16 @@ export function createKnowledgeService(options: {
     const keys = new Set<FeatureKey>();
     for (const row of store.annotations()) keys.add(row.feature);
     for (const row of store.selections()) keys.add(row.feature);
-    for (const row of store.proposals()) keys.add(row.feature);
+    for (const row of store.proposals()) if (row.feature) keys.add(row.feature);
     for (const key of options.features.view().map((feature) => feature.key)) {
       const titles = store.titles(key);
       if (Object.keys(titles.stageTitles).length || Object.keys(titles.partTitles).length) keys.add(key);
     }
     const features: Explanations['features'] = {};
     for (const key of [...keys].sort()) features[key] = explanationOf(key);
-    return { glossary: store.glossary(), features };
+    const scopes: Explanations['scopes'] = {};
+    for (const scope of store.scopes()) scopes[scope.id] = { ...scope, proposals: store.scopeProposals(scope.id) };
+    return { glossary: store.glossary(), features, scopes };
   }
 
   function publish() {
@@ -177,9 +186,24 @@ export function createKnowledgeService(options: {
     for (const edge of edges) if (!hasEdge(key, edge)) fail(400, `There is no edge from ${edge.from} to ${edge.to}`);
   }
 
-  function buildProposal(key: FeatureKey, input: { nodes?: ProposalNodeInput[]; edges?: ProposedEdge[] }): { nodes: ProposedNode[]; edges: ProposedEdge[] } {
+  /** What a proposal is drawn over: the nodes it may remove, and how to say so. */
+  function targetOf(on: { feature: FeatureKey | null; scope: string | null }): { removable: Set<string>; what: string } {
+    if (on.scope) return { removable: new Set(requireScope(on.scope).nodes), what: 'scope' };
+    return { removable: subgraphs().get(on.feature!) ?? new Set<string>(), what: "feature's subgraph" };
+  }
+
+  function requireScope(id: string): Scope {
+    const scope = store.scope(id);
+    if (!scope) fail(404, `No scope ${id}`);
+    return scope;
+  }
+
+  function buildProposal(
+    on: { feature: FeatureKey | null; scope: string | null },
+    input: { nodes?: ProposalNodeInput[]; edges?: ProposedEdge[] },
+  ): { nodes: ProposedNode[]; edges: ProposedEdge[] } {
     const graph = options.graph();
-    const subgraph = subgraphs().get(key) ?? new Set<string>();
+    const { removable: subgraph, what } = targetOf(on);
     const nodes: ProposedNode[] = (input.nodes ?? []).map((node) => {
       if (node.change === 'add') {
         const id = `${node.file}#${node.name}`;
@@ -188,7 +212,7 @@ export function createKnowledgeService(options: {
       }
       const existing = graph.nodes[node.id];
       if (!existing) fail(400, `There is no node ${node.id} to remove`);
-      if (!subgraph.has(node.id)) fail(400, `${node.id} is not in this feature's subgraph`);
+      if (!subgraph.has(node.id)) fail(400, `${node.id} is not in this ${what}`);
       return { id: node.id, name: node.id.slice(node.id.indexOf('#') + 1), file: existing.file, change: 'remove' };
     });
     if (nodes.length !== new Set(nodes.map((node) => node.id)).size) fail(400, 'A node appears twice in the proposal');
@@ -226,12 +250,14 @@ export function createKnowledgeService(options: {
     return proposal;
   }
 
-  /** Annotations on a cancelled proposal's ghost nodes have nothing left to point at. */
+  /** Annotations on a cancelled proposal's ghost nodes have nothing left to point at. Only a feature's proposals have them. */
   function dropGhostAnnotations(proposal: Proposal) {
-    const stillGhost = ghostsByFeature(liveProposals(proposal.feature).filter((p) => p.id !== proposal.id)).get(proposal.feature) ?? new Set();
+    if (!proposal.feature) return;
+    const feature = proposal.feature;
+    const stillGhost = ghostsByFeature(liveProposals(feature).filter((p) => p.id !== proposal.id)).get(feature) ?? new Set();
     const graph = options.graph();
     for (const node of proposal.nodes) {
-      if (node.change === 'add' && !(node.id in graph.nodes) && !stillGhost.has(node.id)) store.removeAnnotation(proposal.feature, node.id);
+      if (node.change === 'add' && !(node.id in graph.nodes) && !stillGhost.has(node.id)) store.removeAnnotation(feature, node.id);
     }
   }
 
@@ -371,13 +397,34 @@ export function createKnowledgeService(options: {
 
     propose(key, input) {
       requireFeature(key);
-      const { nodes, edges } = buildProposal(key, input);
-      return write(() => store.addProposal(key, nodes, edges));
+      const { nodes, edges } = buildProposal({ feature: key, scope: null }, input);
+      return write(() => store.addProposal({ feature: key }, nodes, edges));
+    },
+
+    setScope(input) {
+      const title = input.title.trim();
+      if (!title) fail(400, 'Give the scope a title, such as the screen or change it is for');
+      const graph = options.graph();
+      const nodes = [...new Set(input.nodes ?? [])];
+      const missing = nodes.filter((node) => !(node in graph.nodes));
+      if (missing.length) fail(400, `Not in the graph: ${missing.join(', ')}. Use node IDs from get_node or a feature.`);
+      return write(() => store.addScope({ title, nodes, screen: input.screen?.trim() || null }));
+    },
+
+    scope(id) {
+      const scope = requireScope(id);
+      return { ...scope, proposals: store.scopeProposals(id) };
+    },
+
+    proposeOnScope(scope, input) {
+      requireScope(scope);
+      const { nodes, edges } = buildProposal({ feature: null, scope }, input);
+      return write(() => store.addProposal({ scope }, nodes, edges));
     },
 
     reviseProposal(id, input) {
       const proposal = requireProposal(id, 'open');
-      const { nodes, edges } = buildProposal(proposal.feature, input);
+      const { nodes, edges } = buildProposal(proposal, input);
       const next: Proposal = { ...proposal, nodes, edges };
       write(() => {
         store.putProposal(next);

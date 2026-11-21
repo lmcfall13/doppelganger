@@ -3,16 +3,17 @@ import type { EdgeRef, FeatureKey } from '@doppelganger/extractor/schema';
 // Citations: the agent points at part of the graph by writing a Markdown link with the
 // dg:cite scheme in its message (vault/Specs/Agent Tools and Storage Spec.md):
 //   [the ownership check](dg:cite?feature=<key>&nodes=<id>,<id>&edges=<from>><to>)
+// or, inside a scope the agent set (set_scope), scope=<id> in place of feature=<key>.
 // Each value is URL-encoded, so commas and `>` inside IDs never split them.
 // The page parses them out of the text; nothing about them is stored.
 
-export interface Citation {
-  feature: FeatureKey;
+/** What a citation points at, in a feature or in a scope. */
+export type Citation = ({ feature: FeatureKey; scope?: undefined } | { scope: string; feature?: undefined }) & {
   nodes: string[];
   edges: EdgeRef[];
-}
+};
 
-/** Reads a dg:cite link. Null when it isn't one, or names no feature or nothing to point at. */
+/** Reads a dg:cite link. Null when it isn't one, names neither a feature nor a scope (or both), or points at nothing. */
 export function parseCitation(href: string): Citation | null {
   if (!href.startsWith('dg:cite?')) return null;
   const params = new Map<string, string>();
@@ -28,7 +29,8 @@ export function parseCitation(href: string): Citation | null {
     }
   };
   const feature = decode(params.get('feature') ?? '');
-  if (!feature) return null;
+  const scope = decode(params.get('scope') ?? '');
+  if (!feature === !scope) return null;
   const list = (value: string | undefined) => (value ? value.split(',').filter(Boolean) : []);
   const nodes = list(params.get('nodes')).map(decode);
   const edges = list(params.get('edges')).map((edge) => {
@@ -42,7 +44,8 @@ export function parseCitation(href: string): Citation | null {
   });
   if (nodes.some((node) => !node) || edges.some((edge) => !edge)) return null;
   if (nodes.length === 0 && edges.length === 0) return null;
-  return { feature, nodes: nodes as string[], edges: edges as EdgeRef[] };
+  const at = feature ? { feature } : { scope: scope! };
+  return { ...at, nodes: nodes as string[], edges: edges as EdgeRef[] };
 }
 
 /** A piece of a message, ready to draw. */

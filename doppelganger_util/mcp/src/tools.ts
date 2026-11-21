@@ -238,17 +238,42 @@ export function createDoppelgangerServer(api: Api): McpServer {
   );
 
   server.registerTool(
+    'set_scope',
+    {
+      description:
+        "Chooses the part of the graph to show the user when no feature covers the work, such as a screen that isn't built yet: the server functions it will use, and the graph's edges between them. Give no nodes to start from scratch. It is saved, opened in the user's Workstation in place of a feature, and returns its id; then propose over it with propose's scope. When a feature already covers the work, use show_feature instead.",
+      inputSchema: {
+        title: z.string().describe('What the work is, such as "Build the Stats screen"'),
+        nodes: z.array(z.string()).optional().describe('Node IDs from the graph, such as server/src/services/todoService.ts#listTodos'),
+        screen: z.string().optional().describe("The Build screen's route name, when the work is for one"),
+      },
+    },
+    ({ title, nodes, screen }) =>
+      call(async () => {
+        const scope = await api<{ id: string }>('POST', '/api/scopes', { title, nodes: nodes ?? [], ...(screen ? { screen } : {}) });
+        const shown = await api<Record<string, unknown>>('POST', '/api/page/show-scope', { scope: scope.id });
+        return { ...scope, ...shown };
+      }),
+  );
+
+  server.registerTool(
     'propose',
     {
       description:
-        "Proposes a change to a feature's graph: nodes and edges to add or remove. It is drawn over the graph for the user, with Approve and Cancel, and never changes the graph or the code by itself. An added node's ID becomes file#name. Removing a node also removes its edges. Explain the proposal in your message. After the user approves, change the code to match it.",
+        "Proposes a change to the graph, over a feature or over a scope from set_scope (give exactly one): nodes and edges to add or remove. It is drawn over the graph for the user, with Approve and Cancel, and never changes the graph or the code by itself. An added node's ID becomes file#name. Removing a node also removes its edges. Explain the proposal in your message. After the user approves, change the code to match it.",
       inputSchema: {
-        feature: z.string(),
+        feature: z.string().optional().describe('The feature key, from list_features'),
+        scope: z.string().optional().describe('A scope id, from set_scope'),
         nodes: z.array(proposedNode).optional(),
         edges: z.array(proposedEdge).optional(),
       },
     },
-    ({ feature, nodes, edges }) => call(() => api('POST', `/api/features/${segment(feature)}/proposals`, { nodes, edges })),
+    ({ feature, scope, nodes, edges }) =>
+      call(async () => {
+        if (!feature === !scope) throw new ApiFailure(400, 'Give a feature or a scope to propose over, not both');
+        const path = feature ? `/api/features/${segment(feature)}/proposals` : `/api/scopes/${segment(scope!)}/proposals`;
+        return api('POST', path, { nodes, edges });
+      }),
   );
 
   server.registerTool(

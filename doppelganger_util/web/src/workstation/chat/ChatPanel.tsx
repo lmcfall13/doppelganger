@@ -7,7 +7,11 @@ import { parseMessage, type Citation, type Inline } from './citations';
 import { chat, useChat } from './store';
 import './chat.css';
 
-const SUGGESTIONS = ['Explain Delete a to-do', 'What happens when I log in?', 'Add a due date to each to-do'];
+/** Ways to start, for whichever project is open: its first described feature, then general questions. */
+function suggestionsFor(features: { description: string }[]): string[] {
+  const described = features.find((feature) => feature.description.trim());
+  return [described ? `Explain ${described.description.trim()}` : null, 'How does this app work?', 'What would you build next?'].filter((s): s is string => !!s);
+}
 
 /**
  * The agent panel: a conversation with Claude Code working on the app, through
@@ -84,7 +88,7 @@ export function ChatPanel({ onClose, graph, width }: { onClose: () => void; grap
             <p className="ws-chat-hello">Ask about the app, or for a change.</p>
             <p>The agent explains features on the graph, and proposes changes there before it writes any code.</p>
             <div className="ws-chat-sugs">
-              {SUGGESTIONS.map((s) => (
+              {suggestionsFor(features).map((s) => (
                 <button key={s} type="button" onClick={() => send(s)}>
                   {s}
                 </button>
@@ -217,11 +221,14 @@ function inlines(items: Inline[], valid: (c: Citation) => boolean): ReactNode {
   });
 }
 
-/** Whether a citation still points at something: its feature exists, and so does each node (or a live proposal's ghost). */
+/** Whether a citation still points at something: its feature or scope exists, and so does each node (or a live proposal's ghost). */
 export function citationHolds(citation: Citation, graph: Graph | null, features: FeatureView[], explanations: Explanations): boolean {
-  if (!graph || !features.some((feature) => feature.key === citation.feature)) return false;
+  if (!graph) return false;
+  if (citation.feature !== undefined && !features.some((feature) => feature.key === citation.feature)) return false;
+  if (citation.scope !== undefined && !explanations.scopes[citation.scope]) return false;
+  const proposals = citation.scope !== undefined ? explanations.scopes[citation.scope].proposals : explanations.features[citation.feature]?.proposals;
   const ghosts = new Set(
-    (explanations.features[citation.feature]?.proposals ?? [])
+    (proposals ?? [])
       .filter((p) => p.status === 'open' || p.status === 'approved')
       .flatMap((p) => p.nodes.filter((n) => n.change === 'add').map((n) => n.id)),
   );

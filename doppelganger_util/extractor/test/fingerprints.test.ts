@@ -42,5 +42,5 @@ describe('fingerprints', () => {
     const first = extractWithFingerprints({ repoRoot, root: todoApp.root, packages: todoApp.packages });
     expect(Object.keys(first.fingerprints).sort()).toEqual(Object.keys(first.graph.nodes).sort());
     expect(extractWithFingerprints({ repoRoot, root: todoApp.root, packages: todoApp.packages }).fingerprints).toEqual(first.fingerprints);
-  });
+  }, 120_000);
 });

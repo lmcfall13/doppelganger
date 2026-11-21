@@ -6,10 +6,7 @@ import type { MessageSource } from './http';
 // feature". A command can wait for a page to answer, which it does with
 // POST /api/page/replies/:id.
 
-export interface PageCommand {
-  type: 'show-feature';
-  key: string;
-}
+export type PageCommand = { type: 'show-feature'; key: string } | { type: 'show-scope'; scope: string };
 
 export interface PageChannel extends MessageSource {
   /** Sends an event to every page connected now. */
