@@ -77,6 +77,7 @@ describe('the chat service', () => {
       appRoot: APP,
       pluginDir: '/repo/plugin',
       mcpEntry: '/repo/mcp/src/index.ts',
+      buildMcpEntry: '/repo/mcp-build/src/index.ts',
       apiUrl: 'http://127.0.0.1:4000',
       emit: (event) => events.push(event),
       log: () => {},
@@ -136,6 +137,11 @@ describe('the chat service', () => {
     const mcp = (options.mcpServers as Record<string, { args: string[]; env: Record<string, string> }>).doppelganger;
     expect(mcp.args.at(-1)).toBe('/repo/mcp/src/index.ts');
     expect(mcp.env.DG_URL).toBe('http://127.0.0.1:4000');
+    // Build's tools are a second server, started the same way.
+    const build = (options.mcpServers as Record<string, { args: string[]; env: Record<string, string> }>).doppelganger_build;
+    expect(build.args.at(-1)).toBe('/repo/mcp-build/src/index.ts');
+    expect(build.env.DG_URL).toBe('http://127.0.0.1:4000');
+    expect(options.allowedTools).toContain('mcp__doppelganger_build');
   });
 
   it('allows edits inside the app folder only, and no other tools', async () => {
@@ -151,6 +157,8 @@ describe('the chat service', () => {
     expect(await decide('Write', { file_path: '../../outside.ts' })).toBe('deny');
     expect(await decide('Bash', { command: 'ls' })).toBe('deny');
     expect(await decide('mcp__doppelganger__run_tests')).toBe('allow');
+    expect(await decide('mcp__doppelganger_build__create_screen')).toBe('allow');
+    expect(await decide('mcp__other__anything')).toBe('deny');
   });
 
   it('ends the turn with the error when the agent fails', async () => {

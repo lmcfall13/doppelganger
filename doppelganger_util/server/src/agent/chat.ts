@@ -3,8 +3,9 @@ import { getSessionMessages, listSessions, query, type CanUseTool, type Options 
 import type { ChatEvent, ChatSession, ChatTurn } from '@doppelganger/extractor/schema';
 import { fromSdkMessage, fromSessionMessages } from './messages';
 
-// The agent panel's chat: Claude Code, run through the Claude Agent SDK in the app's
-// folder, with Doppelganger's skill and MCP server attached
+// The agent panel's chat: Claude Code, run through the Claude Agent SDK in the open
+// project's folder, with Doppelganger's skill and its two MCP servers attached: the graph's
+// (doppelganger) and Build's (doppelganger_build)
 // (vault/Specs/Agent Tools and Storage Spec.md). The conversation is Claude Code's own
 // session: past ones are listed and read through the SDK, never parsed from files.
 //
@@ -21,6 +22,7 @@ const EDITS = new Set(['Edit', 'Write', 'NotebookEdit']);
 const APPEND = [
   "You are working in Doppelgänger's Workstation, on the app in your working folder. The user sees the app running, the graph of its server's functions, and the open feature's details and tests.",
   'Use the doppelganger skill for every request: it explains the tools, how to explain a feature, how to cite parts of the graph in your replies, and how to propose a change before writing code.',
+  "The doppelganger_build tools work on the project's screens, as the Build tab shows them: proposed ones are drawn there and not in the code yet.",
 ].join('\n');
 
 export class ChatBusy extends Error {}
@@ -46,6 +48,8 @@ export function createChatService(options: {
   pluginDir: string;
   /** The MCP server's entry file, run with tsx. */
   mcpEntry: string;
+  /** Build's MCP server's entry file, run with tsx. Left out, the agent has only the graph's tools. */
+  buildMcpEntry?: string;
   /** Where the MCP server reaches Doppelganger's API. */
   apiUrl: string;
   emit: (event: ChatEvent) => void;
@@ -62,7 +66,7 @@ export function createChatService(options: {
       if (inside(options.appRoot, file)) return { behavior: 'allow', updatedInput: input };
       return { behavior: 'deny', message: `Only files inside the app's folder (${options.appRoot}) can be changed.` };
     }
-    if (BUILT_IN.includes(name) || name.startsWith('mcp__doppelganger__')) return { behavior: 'allow', updatedInput: input };
+    if (BUILT_IN.includes(name) || name.startsWith('mcp__doppelganger__') || name.startsWith('mcp__doppelganger_build__')) return { behavior: 'allow', updatedInput: input };
     return { behavior: 'deny', message: `${name} is not available in the Workstation. There is no shell: run tests with run_tests.` };
   };
 
@@ -76,7 +80,7 @@ export function createChatService(options: {
       plugins: [{ type: 'local', path: options.pluginDir, skipMcpDiscovery: true }],
       skills: ['doppelganger:doppelganger'],
       tools: BUILT_IN,
-      allowedTools: ['Read', 'Glob', 'Grep', 'Skill', 'mcp__doppelganger'],
+      allowedTools: ['Read', 'Glob', 'Grep', 'Skill', 'mcp__doppelganger', ...(options.buildMcpEntry ? ['mcp__doppelganger_build'] : [])],
       disallowedTools: ['Bash', 'WebFetch', 'WebSearch'],
       canUseTool,
       mcpServers: {
@@ -86,6 +90,16 @@ export function createChatService(options: {
           args: ['--import', tsxLoader(), options.mcpEntry],
           env: { ...stringEnv(), DG_URL: options.apiUrl },
         },
+        ...(options.buildMcpEntry
+          ? {
+              doppelganger_build: {
+                type: 'stdio' as const,
+                command: process.execPath,
+                args: ['--import', tsxLoader(), options.buildMcpEntry],
+                env: { ...stringEnv(), DG_URL: options.apiUrl },
+              },
+            }
+          : {}),
       },
       systemPrompt: { type: 'preset', preset: 'claude_code', append: APPEND },
     };

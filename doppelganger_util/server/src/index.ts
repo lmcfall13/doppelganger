@@ -27,12 +27,13 @@ const projects = createProjects({ repoRoot, projectsDir, templateDir: path.join(
 // One-off messages and commands to the open Workstation pages.
 const channel = createPageChannel();
 
-// The agent panel: Claude Code in the open project's folder, with the skill and the MCP server.
+// The agent panel: Claude Code in the open project's folder, with the skill and both MCP servers.
 const chatFor = (projectRoot: string) =>
   createChatService({
     appRoot: projectRoot,
     pluginDir: path.join(repoRoot, 'doppelganger_util', 'server', 'agent-plugin'),
     mcpEntry: path.join(repoRoot, 'doppelganger_util', 'mcp', 'src', 'index.ts'),
+    buildMcpEntry: path.join(repoRoot, 'doppelganger_util', 'mcp-build', 'src', 'index.ts'),
     apiUrl: `http://127.0.0.1:${port}`,
     emit: (event) => channel.send('chat', event),
   });
