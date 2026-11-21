@@ -67,7 +67,7 @@ describe('the page and node routes', () => {
     };
     const interaction: InteractionRoutes = {
       handler: null, routes: ['DELETE /todos/:id'], unresolved: [], key: KEY, file: 'm/Row.tsx', line: 1,
-      component: 'Row', element: 'Pressable', name: 'Delete', nameFrom: 'label', event: 'onPress', data: [], client: { nodes: {}, edges: [] },
+      component: 'Row', element: 'Pressable', name: 'Delete', nameFrom: 'label', event: 'onPress', data: [],
     };
     const features = createFeatureService({ interactions: () => [interaction], store: createSqliteFeatureStore(openDatabase(':memory:')) });
     const channel = createPageChannel();

@@ -1,4 +1,4 @@
-import type { ClientEdgeKind, ClientNodeKind, ClientPath, Graph, GraphNode } from '@doppelganger/extractor/schema';
+import type { Graph, GraphNode } from '@doppelganger/extractor/schema';
 import { nodeLabel } from '../labels';
 import { folderOf } from '../../collapse';
 import type { Positions } from '../layout';
@@ -14,8 +14,6 @@ export interface CanvasNode {
   node: GraphNode;
   label: string;
   folder: string;
-  /** Set for code in the app itself (a feature's client path), not a server process. */
-  client?: ClientNodeKind;
 }
 
 export interface CanvasEdge {
@@ -23,43 +21,6 @@ export interface CanvasEdge {
   kind: EdgeKind;
   source: string;
   target: string;
-  /** Set for an edge of a feature's client path. */
-  client?: ClientEdgeKind;
-}
-
-/** The frame a feature's client path is drawn in, beside the server's package frames. */
-export const CLIENT_PACKAGE = 'app';
-
-const CLIENT_FOLDER: Partial<Record<ClientNodeKind, string>> = { navigate: 'opens screen', request: 'calls the server' };
-
-/**
- * A feature's client path as canvas nodes and edges. Each request also gets an edge to
- * the server handler that serves its route, so the path runs on into the server graph.
- */
-export function clientCanvas(path: ClientPath, graph: Graph): { nodes: CanvasNode[]; edges: CanvasEdge[] } {
-  const nodes: CanvasNode[] = Object.entries(path.nodes).map(([id, client]) => {
-    const slash = client.file.lastIndexOf('/');
-    return {
-      id: `client:${id}`,
-      client: client.kind,
-      label: client.kind === 'navigate' ? `→ ${client.label}` : client.label,
-      folder: CLIENT_FOLDER[client.kind] ?? (slash < 0 ? '' : client.file.slice(0, slash)),
-      node: { package: CLIENT_PACKAGE, file: client.file, lines: client.lines, owner: null, role: 'plain', phase: 'request' },
-    };
-  });
-  const edges: CanvasEdge[] = path.edges.map(edge => ({
-    id: `client:${edge.kind}:${edge.from}>${edge.to}`,
-    kind: 'calls',
-    client: edge.kind,
-    source: `client:${edge.from}`,
-    target: `client:${edge.to}`,
-  }));
-  for (const [id, client] of Object.entries(path.nodes)) {
-    if (client.kind !== 'request' || !client.route) continue;
-    const handler = Object.keys(graph.nodes).find(node => graph.nodes[node].entry === client.route);
-    if (handler) edges.push({ id: `client:serves:${id}>${handler}`, kind: 'calls', client: 'requests', source: `client:${id}`, target: handler });
-  }
-  return { nodes, edges };
 }
 
 export interface Frame {

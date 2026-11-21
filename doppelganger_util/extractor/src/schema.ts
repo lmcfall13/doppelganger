@@ -65,49 +65,12 @@ export interface RouteProblem extends Unresolved {
   file: string;
 }
 
-// A feature's client path: the code a person's action runs in the app itself, read
-// from the code by the route finder as it walks to the requests. Never stored.
-// What each kind means: vault/Decisions/0028.
-
-/**
- * event: the interaction itself, where the path starts. function: a function it runs.
- * state: a useState value it sets. effect: a hook that runs because that state changed.
- * navigate: opening another screen. request: a call to the server, which joins the server graph.
- */
-export type ClientNodeKind = 'event' | 'function' | 'state' | 'effect' | 'navigate' | 'request';
-
-export interface ClientNode {
-  kind: ClientNodeKind;
-  label: string;
-  /** Relative to the app's root. Empty for a navigate or request, which point elsewhere. */
-  file: string;
-  lines: [number, number];
-  /** Requests only: the server route it reaches, matching a handler's `entry`. */
-  route?: string;
-}
-
-export type ClientEdgeKind = 'calls' | 'sets' | 'runs' | 'navigates' | 'requests';
-
-export interface ClientEdge {
-  from: string;
-  to: string;
-  kind: ClientEdgeKind;
-}
-
-export interface ClientPath {
-  /** Keyed by `file#Owner.name` for a named function, and `file#Owner/<kind>@line` or `<kind>:<target>` otherwise. */
-  nodes: Record<string, ClientNode>;
-  edges: ClientEdge[];
-}
-
 /** An interaction and the routes it can reach, such as `DELETE /todos/:id`. */
 export interface InteractionRoutes extends Interaction {
   /** The named function it runs, or null for an inline handler. */
   handler: string | null;
   routes: string[];
   unresolved: RouteProblem[];
-  /** The code it runs in the app on the way. */
-  client: ClientPath;
 }
 
 // Features live in doppelganger_util/features.json, one record per interaction.
@@ -140,8 +103,6 @@ export interface FeatureView extends Feature {
   triggers: Interaction[];
   /** The database tables its subgraph touches. Computed each time, never stored. */
   tables: string[];
-  /** The code its triggers run in the app, merged. Computed each time, never stored. Empty when stale. */
-  client: ClientPath;
 }
 
 // Explanations and operations, kept in Doppelganger's database
@@ -338,50 +299,4 @@ export interface DatabaseDump {
   file: string;
   missing: boolean;
   tables: DatabaseTable[];
-}
-
-// Logic drafts: what a person draws on a screen's logic graph (level 2) before it is
-// built into code. Kept in the app's .doppelganger/drafts/<Screen>.json. After a build
-// the code is the truth, and the screen's client paths are read back from it (0028, 0029).
-
-/**
- * button: an element on the screen that starts a flow. setState: change a value the screen keeps.
- * show: an element that shows a value. navigate: open another screen. scaffold: a step described
- * in words, written as a function the agent fills in.
- */
-export type LogicNodeKind = 'button' | 'setState' | 'show' | 'navigate' | 'scaffold';
-
-/** How a Set state node changes its value. */
-export type StateChange = 'add 1' | 'subtract 1' | 'toggle' | 'set to';
-
-export interface LogicNode {
-  id: string;
-  kind: LogicNodeKind;
-  position: { x: number; y: number };
-  /** button: its text. scaffold: what the step should do. */
-  text?: string;
-  /** setState and show: the value's name, such as `count`. */
-  state?: string;
-  /** setState only. */
-  change?: StateChange;
-  /** setState with `set to`: the text it is set to. */
-  value?: string;
-  /** navigate only: the screen's route name. */
-  screen?: string;
-  /**
-   * button only: the button is already on the screen (found by its text), so Build wires its
-   * onPress instead of adding a new one.
-   */
-  existing?: boolean;
-}
-
-/** An execution wire: when `from` finishes, `to` runs. */
-export interface LogicWire {
-  from: string;
-  to: string;
-}
-
-export interface LogicDraft {
-  nodes: LogicNode[];
-  wires: LogicWire[];
 }

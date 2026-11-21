@@ -17,9 +17,6 @@ import {
 } from '@xyflow/react';
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { appsApi, type AppInfo, type Screen, type ScreenMap, type UnlistedScreen } from '../apps';
-import type { UnbuiltTarget } from '../workstation/inspect';
-import { AgentPanel } from './AgentPanel';
-import { LogicEditor } from './LogicEditor';
 import { ScreenInspector } from './ScreenInspector';
 import { place } from './flow';
 import { CARD_H, CARD_W, layoutMap, linkId, roundedPath, type MapLayout } from './mapLayout';
@@ -45,27 +42,15 @@ interface Props {
   app: AppInfo;
   /** The app's dev server answers, so the phone can load it. */
   ready: boolean;
-  /** The agent that can write a screen, or null. */
-  agent: string | null;
-  /** A button to start building: open its screen's logic graph with the button on it. */
-  start?: UnbuiltTarget | null;
-  onStarted?: () => void;
   /** Double-clicking a screen opens the code behind it in the Workstation. */
   onOpenScreen: (screen: Screen) => void;
-  /** Tells the page which screen is selected, so the Workstation can open on it. */
-  onSelectScreen?: (name: string | null) => void;
 }
 
-export function BuildView({ app, ready, agent, start, onStarted, onOpenScreen, onSelectScreen }: Props) {
+export function BuildView({ app, ready, onOpenScreen }: Props) {
   const [selected, setSelected] = useState<string | null>(null);
-  useEffect(() => onSelectScreen?.(selected), [selected, onSelectScreen]);
-  // The screen whose logic graph is open, in place of the screen graph.
-  const [logicFor, setLogicFor] = useState<string | null>(null);
 
   const [map, setMap] = useState<ScreenMap | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const logicScreen = logicFor ? map?.screens.find(s => s.name === logicFor) : undefined;
-  const [seed, setSeed] = useState<UnbuiltTarget | null>(null);
   const [reloads, setReloads] = useState(0);
 
   // Only a real change replaces the map, so polling never resets a drag.
@@ -78,14 +63,6 @@ export function BuildView({ app, ready, agent, start, onStarted, onOpenScreen, o
     }
   }, []);
   const read = useCallback(() => appsApi.screens(app.slug).then(keep, (e: Error) => setError(e.message)), [app.slug, keep]);
-  useEffect(() => {
-    if (!start) return;
-    setSeed(start.text ? start : null);
-    setLogicFor(start.screen);
-    // The screen may have just been created, so read the screens again now.
-    void read();
-    onStarted?.();
-  }, [start, onStarted, read]);
   // The open app's features, for the inspector's buttons and state.
   const [features, setFeatures] = useState<FeatureView[]>([]);
   const lastFeatures = useRef('');
@@ -172,21 +149,6 @@ export function BuildView({ app, ready, agent, start, onStarted, onOpenScreen, o
       </section>
 
       <section className="ws-bv-graph">
-        {logicScreen ? (
-          <LogicEditor
-            key={logicScreen.name}
-            app={app}
-            screen={logicScreen}
-            screens={map?.screens ?? []}
-            onBack={() => {
-              setLogicFor(null);
-              setSeed(null);
-            }}
-            onBuilt={keep}
-            seed={seed?.screen === logicScreen.name ? seed.text : undefined}
-          />
-        ) : (
-          <>
         <Toolbar onAdd={title => addThenSelect(title, selected)} selected={selectedScreen?.title ?? null} />
         {error ? (
           <div className="ws-bv-error" role="alert">
@@ -227,20 +189,6 @@ export function BuildView({ app, ready, agent, start, onStarted, onOpenScreen, o
             if (screen) onOpenScreen(screen);
           }}
         />
-        {/* The agent prompt for the selected screen, docked under the map, apart from the inspector. */}
-        {selectedScreen ? (
-          <AgentPanel
-            key={selectedScreen.name}
-            app={app}
-            agent={agent}
-            screen={selectedScreen}
-            onWritten={keep}
-            onClose={() => setSelected(null)}
-            onOpenCode={() => onOpenScreen(selectedScreen)}
-          />
-        ) : null}
-          </>
-        )}
       </section>
 
       <ScreenInspector
@@ -253,7 +201,6 @@ export function BuildView({ app, ready, agent, start, onStarted, onOpenScreen, o
         actions={{
           rename: (name, title) => change(appsApi.rename(app.slug, name, title)),
           describe: (name, text) => change(appsApi.setDescription(app.slug, name, text)),
-          generate: (name, force) => change(appsApi.describe(app.slug, name, force)),
           link: (from, to) => change(appsApi.addLink(app.slug, from, to)),
         }}
       />

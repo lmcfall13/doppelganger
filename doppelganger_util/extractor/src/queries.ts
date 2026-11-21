@@ -1,4 +1,4 @@
-import type { ClientPath, Graph } from './schema';
+import type { Graph } from './schema';
 
 // Pure questions about a graph. Only type imports, so the page can use this
 // module without bundling ts-morph.
@@ -87,20 +87,4 @@ export function findEntryNode(graph: Graph, method: string, path: string): { id:
     if (params) return { id, params };
   }
   return null;
-}
-
-/** One path for code reached from several places: a feature's triggers, or every button on a screen. */
-export function mergePaths(paths: ClientPath[]): ClientPath {
-  const merged: ClientPath = { nodes: {}, edges: [] };
-  const seen = new Set<string>();
-  for (const path of paths) {
-    for (const [id, node] of Object.entries(path.nodes)) merged.nodes[id] ??= node;
-    for (const edge of path.edges) {
-      const key = `${edge.from}>${edge.to}>${edge.kind}`;
-      if (seen.has(key)) continue;
-      seen.add(key);
-      merged.edges.push(edge);
-    }
-  }
-  return merged;
 }

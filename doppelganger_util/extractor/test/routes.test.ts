@@ -27,15 +27,6 @@ describe('the real todo app', () => {
     });
   });
 
-  it("records Log in's path: the request, then the token it sets running the effect that loads the list", () => {
-    const { client } = found.find((item) => item.name === 'Log in')!;
-    const kinds = client.edges.map((edge) => `${client.nodes[edge.from].label} ${edge.kind} ${client.nodes[edge.to].label}`);
-    expect(kinds).toContain('login requests POST /auth/login');
-    expect(kinds).toContain('signIn sets token');
-    expect(kinds).toContain('token runs useEffect');
-    expect(kinds).toContain('getTodos requests GET /todos');
-  });
-
   it('names the function each interaction runs, so Enter and the button are one feature', () => {
     const handlers = Object.fromEntries(found.map((item) => [item.key.slice(item.key.indexOf('#') + 1), item.handler]));
     expect(handlers).toEqual({
@@ -114,40 +105,6 @@ describe('the rules', () => {
     expect(named('Remove').handler).toBeNull();
     expect(named('Nothing').handler).toBeNull();
     expect(named('Twice').handler).toBeNull();
-  });
-
-  // The client path: what the action runs in the app on its way to the requests.
-  const edges = (name: string) => {
-    const { client } = named(name);
-    return client.edges.map((edge) => `${client.nodes[edge.from].kind}:${client.nodes[edge.from].label} ${edge.kind} ${client.nodes[edge.to].kind}:${client.nodes[edge.to].label}`);
-  };
-
-  it('records the path from the button through state and an effect to the request', () => {
-    expect(edges('Sign in B')).toEqual([
-      'event:Sign in B · onPress calls function:signInB',
-      'function:signInB sets state:token',
-      'state:token runs effect:useEffect',
-      'effect:useEffect calls function:listB',
-      'function:listB requests request:GET /b',
-    ]);
-  });
-
-  it('stops the path where a guard stops the code', () => {
-    expect(edges('Sign out B')).toEqual(['event:Sign out B · onPress calls function:signOutB', 'function:signOutB sets state:token', 'state:token runs effect:useEffect']);
-  });
-
-  it("names a function written inline in a parent's JSX after its prop", () => {
-    expect(edges('Remove')).toEqual([
-      'event:Remove · onPress calls function:onGo={…}',
-      'function:onGo={…} calls function:removeA',
-      'function:removeA requests request:DELETE /a/:id',
-    ]);
-  });
-
-  it('records opening another screen, and an action that stays in the app', () => {
-    expect(edges('Go')).toEqual(['event:Go · onPress navigates navigate:Other']);
-    expect(edges('Nothing')).toEqual([]);
-    expect(Object.keys(named('Nothing').client.nodes)).toEqual([named('Nothing').key]);
   });
 
   it('reports what it cannot read, and never guesses', () => {

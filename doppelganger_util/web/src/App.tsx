@@ -1,12 +1,11 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { appsApi, useApps, type AppInfo, type Screen } from './apps';
+import { useEffect, useState, type ReactNode } from 'react';
+import { appsApi, useApps, type AppInfo } from './apps';
 import { BuildView } from './builder/BuildView';
 import { StackOverview } from './StackOverview';
 import { useGraph, type Connection } from './useGraph';
 import { subscribe } from './workstation/bus';
 import { ChatPanel } from './workstation/chat/ChatPanel';
 import { Composer } from './workstation/composer/Composer';
-import type { UnbuiltTarget } from './workstation/inspect';
 import { Icon } from './workstation/icons';
 import { clamp, Splitter, useStoredSize } from './workstation/Splitter';
 import { Workstation, type WorkstationLayout } from './workstation/Workstation';
@@ -18,54 +17,14 @@ export function App() {
   const apps = useApps();
   const [tab, setTab] = useState<Tab>('start');
   const [opening, setOpening] = useState<string | null>(null);
-  // A button picked in the Workstation to start building: Build opens its screen's logic graph.
-  const [startAt, setStartAt] = useState<UnbuiltTarget | null>(null);
-  // A screen double-clicked on Build: the Workstation shows the code behind it.
-  const [screenFocus, setScreenFocus] = useState<Screen | null>(null);
-  // The screen selected on Build: the Workstation opens on it.
-  const [buildSelected, setBuildSelected] = useState<string | null>(null);
   const [workstationOpened, setWorkstationOpened] = useState(false);
   useEffect(() => {
     if (tab === 'workstation') setWorkstationOpened(true);
   }, [tab]);
-  useEffect(() => {
-    setScreenFocus(null);
-    setBuildSelected(null);
-  }, [apps.state?.active]);
   const activeApp = apps.state?.apps.find(app => app.slug === apps.state?.active) ?? null;
   // The Workstation reads whichever app is open. Build is for apps made here, and the
   // Stack Overview only for an app with a server graph.
   const built = activeApp?.kind === 'built';
-  // A built app's screens, so the Workstation can tell a button that opens a missing one.
-  const [screens, setScreens] = useState<Screen[]>([]);
-  const screenNames = useMemo(() => screens.map(s => s.name), [screens]);
-  useEffect(() => {
-    if (!built || !activeApp) return;
-    let alive = true;
-    const read = () =>
-      appsApi.screens(activeApp.slug).then(
-        map => alive && setScreens(current => (JSON.stringify(current) === JSON.stringify(map.screens) ? current : map.screens)),
-        () => undefined,
-      );
-    void read();
-    const timer = setInterval(read, 3000);
-    return () => {
-      alive = false;
-      clearInterval(timer);
-    };
-  }, [built, activeApp?.slug]);
-  /**
-   * Opens the Workstation on a screen: the one selected on Build, else the one it had, else the
-   * first. The same screen as last time keeps the Workstation as it was left; another one opens
-   * showing the code behind every button on it.
-   */
-  const enterWorkstation = () => {
-    if (built) {
-      const target = screens.find(s => s.name === buildSelected) ?? screens.find(s => s.name === screenFocus?.name) ?? screens[0] ?? null;
-      setScreenFocus(current => (current?.name === target?.name ? current : target));
-    }
-    setTab('workstation');
-  };
   const tabFor = (app: AppInfo): Tab => (app.kind === 'built' ? 'build' : 'workstation');
   const open = (app: AppInfo) => {
     setOpening(app.name);
@@ -120,7 +79,7 @@ export function App() {
               Build
             </TabButton>
           ) : null}
-          <TabButton current={tab === 'workstation'} onClick={enterWorkstation}>
+          <TabButton current={tab === 'workstation'} onClick={() => setTab('workstation')}>
             Workstation
           </TabButton>
           {built ? null : (
@@ -169,47 +128,18 @@ export function App() {
             activeApp && built ? <BuildView
                 app={activeApp}
                 ready={apps.state?.ready ?? false}
-                agent={apps.state?.agent ?? null}
-                start={startAt}
-                onStarted={() => setStartAt(null)}
-                onOpenScreen={screen => {
-                  setScreenFocus(screen);
-                  setTab('workstation');
-                }}
-                onSelectScreen={setBuildSelected}
+                onOpenScreen={() => setTab('workstation')}
               /> : <Waiting connection={connection} />
           ) : tab === 'stack' ? (
             graph ? <StackOverview graph={graph} /> : <Waiting connection={connection} />
           ) : !graph ? (
             <Waiting connection={connection} />
           ) : null}
-          {/* The Workstation stays loaded once opened, so coming back on the same screen finds it as it was left. */}
+          {/* The Workstation stays loaded once opened, so coming back finds it as it was left. A new project gets a fresh one. */}
           {graph && workstationOpened ? (
             <div style={{ display: tab === 'workstation' ? 'contents' : 'none' }}>
             <Workstation
               key={activeApp?.slug ?? 'none'}
-              active={tab === 'workstation'}
-              screenNames={built ? screenNames : undefined}
-              screen={screenFocus}
-              onCloseScreen={() => setScreenFocus(null)}
-              alwaysInspect={built}
-              screens={built ? screens : undefined}
-              onPickScreen={name => setScreenFocus(screens.find(s => s.name === name) ?? null)}
-              onStartBuilding={
-                built && activeApp
-                  ? target => {
-                      // A button that opens a missing screen starts by creating that screen.
-                      const ready = target.missingScreen ? appsApi.addScreen(activeApp.slug, target.missingScreen).then(() => undefined) : Promise.resolve();
-                      ready.then(
-                        () => {
-                          setStartAt(target.missingScreen ? { ...target, screen: target.missingScreen, text: '' } : target);
-                          setTab('build');
-                        },
-                        (e: Error) => window.alert(e.message),
-                      );
-                    }
-                  : undefined
-              }
               graph={graph}
               layout={layout}
             />

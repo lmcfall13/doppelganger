@@ -1,11 +1,8 @@
 import { execFile } from 'node:child_process';
-import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { findScreens, REGISTRY, registryEntries, SCREENS_DIR, type Screen, type ScreenMap } from '@doppelganger/extractor';
 import { IndentationText, Node, Project, QuoteKind, SyntaxKind } from 'ts-morph';
-import type { LogicDraft } from '@doppelganger/extractor/schema';
-import { AgentFailed, type AgentBackend, type AgentRun } from './agent';
-import { buildLogic, ELEMENTS_END, ELEMENTS_START, LOGIC_END, LOGIC_START, LogicError } from './logic';
 
 // Apps built inside Doppelganger. Each one is a folder in the apps folder, outside
 // the repo (appsDir in extractor/src/config.ts), started from
@@ -47,8 +44,6 @@ export interface BuiltAppsOptions {
   templateDir: string;
   /** The to-do app, listed first so it can be reopened. */
   example: AppInfo;
-  /** Writes a screen from a description. Without it, only templates write code. */
-  agent?: AgentBackend;
   /** Type errors in a built app, one line each. Defaults to running the repo's tsc. */
   typecheck?: (appDir: string) => Promise<string[]>;
 }
@@ -76,30 +71,6 @@ export interface ScreenInfo extends Screen {
 
 export interface ScreenList extends ScreenMap {
   screens: ScreenInfo[];
-}
-
-export interface BuildResult {
-  /** The scaffold functions the agent was asked to write. Empty when there were none, or no agent. */
-  scaffolds: { name: string; description: string }[];
-  /** The agent's run on the scaffolds, or null when it was not needed. */
-  agent: WriteResult | null;
-  /** Why the agent did not run or failed. The template part was still written. */
-  agentError: string | null;
-  problems: string[];
-  screens: ScreenMap;
-}
-
-export interface WriteResult {
-  run: AgentRun;
-  /** Files the agent changed that it was not asked to, put back as they were. */
-  restored: string[];
-  /** Screens the agent made, by route name, which Doppelgänger then added to the app's screens. */
-  added: string[];
-  /** What is wrong with the screen now, said plainly. Empty when it typechecks and keeps its links. */
-  problems: string[];
-  screens: ScreenMap;
-  /** True when Undo can put the screen back. */
-  canUndo: boolean;
 }
 
 export function createBuiltApps(options: BuiltAppsOptions) {
@@ -206,8 +177,6 @@ export function createBuiltApps(options: BuiltAppsOptions) {
     if (existsSync(file)) throw new AppError(409, `${path.relative(options.repoRoot, file)} already exists`);
     writeFileSync(file, screenSource(component, clean));
     register(dir, name, clean, component, `./${component}`);
-    // A new screen gets a description of what it is for, written in the background.
-    if (options.agent) describe(slug, name);
     return findScreens(dir);
   }
 
@@ -237,7 +206,6 @@ export function createBuiltApps(options: BuiltAppsOptions) {
     const screen = findScreens(dir).unlisted.find((candidate) => candidate.name === name);
     if (!screen) throw new AppError(404, `No unlisted screen file for ${name}`);
     register(dir, screen.name, screen.title, screen.component, `./${path.basename(screen.file).replace(/\.tsx$/, '')}`);
-    if (options.agent) describe(slug, screen.name);
     return findScreens(dir);
   }
 
@@ -262,155 +230,13 @@ export function createBuiltApps(options: BuiltAppsOptions) {
     return findScreens(dir);
   }
 
-  // One agent run at a time, and one level of undo per app: the files before its last run
-  // (null for a file it made, which undo deletes) and the screens it added.
-  let writing: string | null = null;
-  const before = new Map<string, { files: Map<string, string | null>; added: string[] }>();
   const typecheck = options.typecheck ?? ((dir: string) => runTsc(options.repoRoot, dir));
-
-  async function writeScreen(slug: string, name: string, instruction: string): Promise<WriteResult> {
-    const app = builtApp(slug);
-    const dir = dirOf(app);
-    if (!options.agent) throw new AppError(501, 'No agent is set up, so screens can only be written from templates');
-    if (writing) throw new AppError(409, `The agent is already writing ${writing}. Wait for it to finish.`);
-    const map = findScreens(dir);
-    const screen = map.screens.find((candidate) => candidate.name === name);
-    if (!screen?.file) throw new AppError(404, `No screen called ${name}`);
-
-    const snapshot = readTree(dir);
-    writing = `${app.name}'s ${screen.title} screen`;
-    let run: AgentRun;
-    try {
-      run = await options.agent.run({
-        cwd: dir,
-        prompt: screenPrompt(app, map, screen.name, instruction, readMeta(app)[screen.name]),
-        rules: screenRules(screen.file, `${screen.name}Screen`, screenSource('<Name>Screen', '<Title>')),
-      });
-    } catch (error) {
-      if (error instanceof AgentFailed) throw new AppError(502, error.message);
-      throw error;
-    } finally {
-      writing = null;
-    }
-
-    // The agent was asked to change one file, and may make new screens. Anything else it
-    // touched goes back. A new screen is added to the registry here, not by the agent.
-    const after = readTree(dir);
-    const unlistedBefore = new Set(map.unlisted.map((candidate) => candidate.file));
-    const made = findScreens(dir).unlisted.filter((candidate) => !snapshot.has(candidate.file) && !unlistedBefore.has(candidate.file));
-    const kept = new Set([screen.file, ...made.map((candidate) => candidate.file)]);
-    const restored: string[] = [];
-    for (const [file, text] of after) {
-      if (kept.has(file) || snapshot.get(file) === text) continue;
-      if (snapshot.has(file)) writeFileSync(path.join(dir, file), snapshot.get(file)!);
-      else rmSync(path.join(dir, file));
-      restored.push(file);
-    }
-    for (const file of snapshot.keys()) {
-      if (!after.has(file)) {
-        writeFileSync(path.join(dir, file), snapshot.get(file)!);
-        restored.push(file);
-      }
-    }
-    const undoFiles = new Map<string, string | null>([[screen.file, snapshot.get(screen.file)!]]);
-    for (const candidate of made) {
-      if (!undoFiles.has(REGISTRY)) undoFiles.set(REGISTRY, snapshot.get(REGISTRY)!);
-      undoFiles.set(candidate.file, null);
-      register(dir, candidate.name, candidate.title, candidate.component, `./${path.basename(candidate.file).replace(/\.tsx$/, '')}`);
-      describe(slug, candidate.name);
-    }
-    const added = made.map((candidate) => candidate.name);
-    before.set(slug, { files: undoFiles, added });
-
-    const code = readFileSync(path.join(dir, screen.file), 'utf8');
-    const problems: string[] = [];
-    if (!code.includes(LINKS_MARKER)) problems.push(`The line new links go above is gone, so links cannot be added to ${screen.title} until it is back: ${LINKS_MARKER}`);
-    const next = findScreens(dir);
-    const lost = screen.links.filter((link) => !next.screens.find((s) => s.name === name)?.links.includes(link));
-    if (lost.length) problems.push(`${screen.title} no longer opens ${lost.join(', ')}`);
-    const opens = [...new Set([screen.name, ...added])].flatMap((from) => next.screens.find((s) => s.name === from)?.links.map((to) => [from, to]) ?? []);
-    for (const [from, to] of opens) if (!next.screens.some((s) => s.name === to)) problems.push(`${from} opens ${to}, which is not a screen`);
-    problems.push(...next.problems, ...(await typecheck(dir)));
-    return { run, restored, added, problems, screens: next, canUndo: true };
-  }
-
-  function undo(slug: string): ScreenMap {
-    const dir = dirOf(builtApp(slug));
-    const last = before.get(slug);
-    if (!last) throw new AppError(409, 'There is nothing to undo');
-    for (const [file, text] of last.files) {
-      if (text === null) rmSync(path.join(dir, file), { force: true });
-      else writeFileSync(path.join(dir, file), text);
-    }
-    // The screens it made go, and so do their descriptions.
-    if (last.added.length) {
-      const app = builtApp(slug);
-      const meta = readMeta(app);
-      for (const name of last.added) delete meta[name];
-      writeMeta(app, meta);
-    }
-    before.delete(slug);
-    return findScreens(dir);
-  }
-
-  // The logic graph a person draws on a screen, kept until it is built and after.
-  const draftFile = (app: AppInfo, name: string) => path.join(dirOf(app), '.doppelganger', 'drafts', `${name}.json`);
 
   function screenOf(slug: string, name: string) {
     const app = builtApp(slug);
     const screen = findScreens(dirOf(app)).screens.find((candidate) => candidate.name === name);
     if (!screen?.file) throw new AppError(404, `No screen called ${name}`);
     return { app, screen: { ...screen, file: screen.file } };
-  }
-
-  function getDraft(slug: string, name: string): LogicDraft {
-    const { app } = screenOf(slug, name);
-    const file = draftFile(app, name);
-    return existsSync(file) ? (JSON.parse(readFileSync(file, 'utf8')) as LogicDraft) : { nodes: [], wires: [] };
-  }
-
-  function saveDraft(slug: string, name: string, draft: LogicDraft): LogicDraft {
-    const { app } = screenOf(slug, name);
-    const file = draftFile(app, name);
-    mkdirSync(path.dirname(file), { recursive: true });
-    writeFileSync(file, `${JSON.stringify(draft, null, 2)}\n`);
-    return draft;
-  }
-
-  /** Writes the screen's draft into its code from templates, then has the agent fill in any scaffold. */
-  async function buildScreen(slug: string, name: string): Promise<BuildResult> {
-    const { app, screen } = screenOf(slug, name);
-    const dir = dirOf(app);
-    const file = path.join(dir, screen.file);
-    let built;
-    try {
-      built = buildLogic(readFileSync(file, 'utf8'), `${name}Screen`, getDraft(slug, name), LINKS_MARKER);
-    } catch (error) {
-      if (error instanceof LogicError) throw new AppError(409, error.message);
-      throw error;
-    }
-    writeFileSync(file, built.code);
-
-    const scaffolds = built.emptyScaffolds;
-    if (!scaffolds.length) return { scaffolds, agent: null, agentError: null, problems: await typecheck(dir), screens: findScreens(dir) };
-    if (!options.agent) {
-      return { scaffolds, agent: null, agentError: 'No agent is set up, so the scaffold steps are empty functions for now', problems: await typecheck(dir), screens: findScreens(dir) };
-    }
-    const instruction = [
-      'Implement each of these functions. Each is marked with a comment saying what it should do; keep that comment as its first line.',
-      ...scaffolds.map((s) => `- ${s.name}(): ${s.description}`),
-      built.states.length ? `The screen keeps this state, which the functions may read and set: ${built.states.map((s) => `${s.name} (set with ${s.setter})`).join(', ')}.` : '',
-      'Keep every function name, and do not change anything between the Doppelgänger logic and Doppelgänger elements start and end comments.',
-    ]
-      .filter(Boolean)
-      .join('\n');
-    try {
-      const agent = await writeScreen(slug, name, instruction);
-      return { scaffolds, agent, agentError: null, problems: agent.problems, screens: agent.screens };
-    } catch (error) {
-      if (!(error instanceof AppError)) throw error;
-      return { scaffolds, agent: null, agentError: error.message, problems: await typecheck(dir), screens: findScreens(dir) };
-    }
   }
 
   // What each screen is for, which its code can't say (as features.json is for features, 0019).
@@ -426,23 +252,17 @@ export function createBuiltApps(options: BuiltAppsOptions) {
     const sorted = Object.fromEntries(Object.keys(screens).sort().map((key) => [key, screens[key]]));
     writeFileSync(file, `${JSON.stringify({ screens: sorted }, null, 2)}\n`);
   }
-  const generating = new Set<string>();
-  const describeErrors = new Map<string, string>();
-  // One description at a time, so making an app with five screens doesn't start five agents at once.
-  let describing: Promise<unknown> = Promise.resolve();
-
   function withMeta(slug: string, map: ScreenMap): ScreenList {
     const meta = readMeta(builtApp(slug));
     return {
       ...map,
       screens: map.screens.map((screen) => {
-        const key = `${slug}/${screen.name}`;
         const saved = meta[screen.name];
         return {
           ...screen,
           description: saved?.description ?? '',
-          descriptionFrom: generating.has(key) ? 'generating' : (saved?.from ?? 'none'),
-          descriptionError: describeErrors.get(key) ?? null,
+          descriptionFrom: saved?.from ?? 'none',
+          descriptionError: null,
         };
       }),
     };
@@ -456,7 +276,6 @@ export function createBuiltApps(options: BuiltAppsOptions) {
     if (clean) meta[name] = { description: clean, from: 'person', updated: new Date().toISOString() };
     else delete meta[name];
     writeMeta(app, meta);
-    describeErrors.delete(`${slug}/${name}`);
     return withMeta(slug, findScreens(dirOf(app)));
   }
 
@@ -485,51 +304,6 @@ export function createBuiltApps(options: BuiltAppsOptions) {
     return withMeta(slug, findScreens(dir));
   }
 
-  /**
-   * Has the agent write what the screen is for, in the background. A person's description is
-   * never replaced unless `force` says so, and one written while the agent was working wins.
-   */
-  function describe(slug: string, name: string, force = false): ScreenList {
-    const { app } = screenOf(slug, name);
-    const dir = dirOf(app);
-    const key = `${slug}/${name}`;
-    const before = readMeta(app)[name];
-    if (before?.from === 'person' && !force) throw new AppError(409, 'This description was written by a person, so it is kept. Send force to replace it.');
-    if (!options.agent) {
-      describeErrors.set(key, 'No agent is set up, so descriptions are written by hand for now');
-      return withMeta(slug, findScreens(dir));
-    }
-    if (generating.has(key)) return withMeta(slug, findScreens(dir));
-    generating.add(key);
-    describeErrors.delete(key);
-    const agent = options.agent;
-    describing = describing.then(async () => {
-      try {
-        const map = findScreens(dir);
-        const screen = map.screens.find((candidate) => candidate.name === name);
-        if (!screen?.file) return;
-        const answer = await agent.ask({
-          cwd: dir,
-          rules: DESCRIBE_RULES,
-          prompt: describePrompt(app, map, screen, readMeta(app), readFileSync(path.join(dir, screen.file), 'utf8')),
-          timeoutMs: 90_000,
-        });
-        const text = cleanDescription(answer);
-        if (!text) throw new AgentFailed('The agent gave an empty description');
-        const now = readMeta(app);
-        const personWroteMeanwhile = now[name]?.from === 'person' && now[name].updated !== before?.updated;
-        if (personWroteMeanwhile) return;
-        now[name] = { description: text, from: 'generated', updated: new Date().toISOString() };
-        writeMeta(app, now);
-      } catch (error) {
-        describeErrors.set(key, error instanceof Error ? error.message : String(error));
-      } finally {
-        generating.delete(key);
-      }
-    });
-    return withMeta(slug, findScreens(dir));
-  }
-
   return {
     list,
     get,
@@ -543,38 +317,11 @@ export function createBuiltApps(options: BuiltAppsOptions) {
     addUnlisted: (slug: string, name: string) => withMeta(slug, addUnlisted(slug, name)),
     setDescription,
     rename,
-    describe,
-    /** Resolves once every description being written is done. For tests. */
-    settled: () => describing,
-    getDraft,
-    saveDraft,
-    buildScreen: async (slug: string, name: string) => {
-      const result = await buildScreen(slug, name);
-      return { ...result, screens: withMeta(slug, result.screens) };
-    },
-    writeScreen: async (slug: string, name: string, instruction: string) => {
-      const result = await writeScreen(slug, name, instruction);
-      return { ...result, screens: withMeta(slug, result.screens) };
-    },
-    undo: (slug: string) => withMeta(slug, undo(slug)),
-    canUndo: (slug: string) => before.has(slug),
-    agentName: () => options.agent?.name ?? null,
+    /** Type errors in the app, one line each. */
+    typecheck: (slug: string) => typecheck(dirOf(builtApp(slug))),
   };
 }
 
-/** Every text file the app is made of, keyed by its path in the app. Skips installs and caches. */
-function readTree(dir: string, prefix = ''): Map<string, string> {
-  const files = new Map<string, string>();
-  for (const entry of readdirSync(path.join(dir, prefix), { withFileTypes: true })) {
-    if (entry.name === 'node_modules' || entry.name.startsWith('.')) continue;
-    const rel = path.join(prefix, entry.name);
-    if (entry.isDirectory()) for (const [file, text] of readTree(dir, rel)) files.set(file, text);
-    else if (/\.(tsx?|jsx?|json|md)$/.test(entry.name)) files.set(rel, readFileSync(path.join(dir, rel), 'utf8'));
-  }
-  return files;
-}
-
-/** npm install in the apps folder, preferring what npm already has cached from the repo's own install. */
 function npmInstall(appsDir: string): Promise<void> {
   const npm = process.platform === 'win32' ? 'npm.cmd' : 'npm';
   return new Promise((resolve, reject) => {
@@ -597,71 +344,6 @@ function runTsc(repoRoot: string, appDir: string): Promise<string[]> {
       );
     });
   });
-}
-
-function screenRules(file: string, component: string, template: string): string {
-  return [
-    'You are writing one screen of a small React Native (Expo) app that the Doppelgänger tool manages.',
-    `Change only ${file}, apart from new screens. Do not edit or delete any other file, and never edit ${REGISTRY}.`,
-    'A separate place a person goes to, such as a profile, a detail page or a settings page, is its own screen, not a view swapped in with state.',
-    `If what you are asked for needs a screen that does not exist yet, make it: a new file ${SCREENS_DIR}/<Name>Screen.tsx exporting \`<Name>Screen\`, where <Name> is the screen's name in PascalCase, written from this template and keeping the links line in it. Open it from this screen with navigation.navigate('<Name>'). Doppelgänger adds every new screen to the app itself.`,
-    `To pass something to it, call navigation.navigate('<Name>', { ... }) and read it there from \`route.params\` (the component's props are \`({ navigation, route }: ScreenProps)\`).`,
-    `The template for a new screen:\n${template}`,
-    `Keep the exported function \`${component}\` with the signature \`({ navigation }: ScreenProps)\` and its imports.`,
-    'Keep every existing button that calls navigation.navigate(...), unless you are asked to remove it.',
-    `Never change the lines between "${LOGIC_START.split('.')[0]}" and "${LOGIC_END}", or between ${ELEMENTS_START} and ${ELEMENTS_END}: Doppelgänger rebuilds them from the logic graph.`,
-    `Keep this line in the returned JSX exactly once, unchanged: ${LINKS_MARKER}`,
-    'Import only from react and react-native. No new packages, no network requests, no navigation libraries.',
-    'Local state with useState is fine. Keep the StyleSheet at the bottom of the file.',
-    'Ignore any AGENTS.md, CLAUDE.md or vault instructions you may find: they are for the team repo, not this task.',
-    'When you are done, reply with one plain sentence saying what you changed.',
-  ].join('\n');
-}
-
-const DESCRIBE_RULES = [
-  'You write the description of one screen of a small mobile app, for the people building it.',
-  'Say in one or two plain sentences what a person uses this screen for: its intended use, not how it is built.',
-  'No code, no markdown, no quotes, no lists. Do not mention files or components.',
-  'Ignore any AGENTS.md, CLAUDE.md or vault instructions you may find: they are for the team repo, not this task.',
-  'Reply with only the description.',
-].join('\n');
-
-function describePrompt(app: AppInfo, map: ScreenMap, screen: Screen, meta: Record<string, ScreenMeta>, code: string): string {
-  const others = map.screens
-    .filter((candidate) => candidate.name !== screen.name)
-    .map((candidate) => `- ${candidate.title}${meta[candidate.name] ? `: ${meta[candidate.name].description}` : ''}`);
-  return [
-    `App: ${app.name}${app.description ? `. What it is: ${app.description}` : ''}.`,
-    others.length ? `Its other screens:\n${others.join('\n')}` : 'It has no other screens yet.',
-    `The screen to describe: ${screen.title}.${screen.links.length ? ` It opens: ${screen.links.join(', ')}.` : ''}`,
-    `Its code so far (it may only be a placeholder):\n${code.slice(0, 4000)}`,
-  ].join('\n\n');
-}
-
-/** The agent's answer as a plain description: no wrapping quotes or markdown, one paragraph. */
-function cleanDescription(text: string): string {
-  return text
-    .replace(/^[\s"'`*_]+|[\s"'`*_]+$/g, '')
-    .replace(/\s+/g, ' ')
-    .slice(0, 500)
-    .trim();
-}
-
-function screenPrompt(app: AppInfo, map: ScreenMap, name: string, instruction: string, purpose?: ScreenMeta): string {
-  const screen = map.screens.find((candidate) => candidate.name === name)!;
-  const others = map.screens.filter((candidate) => candidate.name !== name).map((candidate) => candidate.title);
-  return [
-    `App: ${app.name}${app.description ? ` (${app.description})` : ''}.`,
-    `Screen: ${screen.title}, in ${screen.file}.`,
-    purpose?.from === 'person'
-      ? `What this screen is for, written by the person building the app. Treat it as the requirement and never work against it: ${purpose.description}`
-      : purpose
-        ? `What this screen is for, a generated best guess: ${purpose.description}`
-        : '',
-    others.length ? `The app's other screens: ${others.join(', ')}.` : 'It is the only screen so far.',
-    '',
-    `Do this: ${instruction.trim()}`,
-  ].join('\n');
 }
 
 export type BuiltApps = ReturnType<typeof createBuiltApps>;

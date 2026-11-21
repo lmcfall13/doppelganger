@@ -5,7 +5,7 @@ import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { Graph, GraphNode, InteractionRoutes } from '@doppelganger/extractor/schema';
 import { createApi } from '../src/api';
-import { buildFeatureView, createFeatureService, mergePaths } from '../src/featureView';
+import { buildFeatureView, createFeatureService } from '../src/featureView';
 import { createGraphService } from '../src/graphService';
 import { createHttpServer } from '../src/http';
 import { TestRunBusy, UnknownTests } from '../src/miniAppTests';
@@ -25,7 +25,6 @@ const interaction = (key: string, routes: string[] = [], handler: string | null 
   handler,
   routes,
   unresolved: [],
-  client: { nodes: {}, edges: [] },
   key,
   file: 'mobile/src/A.tsx',
   line: 1,
@@ -341,20 +340,5 @@ describe('the API', () => {
       text += decoder.decode(value, { stream: true });
     }
     expect(text.indexOf('event: graph')).toBeLessThan(text.indexOf('event: features'));
-  });
-});
-
-describe("a feature's client path", () => {
-  it('merges the paths of the triggers that run the same function, without repeats', () => {
-    const node = (label: string) => ({ kind: 'function' as const, label, file: 'f.tsx', lines: [1, 1] as [number, number] });
-    const merged = mergePaths([
-      { nodes: { button: node('button'), submit: node('submit') }, edges: [{ from: 'button', to: 'submit', kind: 'calls' }] },
-      { nodes: { enter: node('enter'), submit: node('submit') }, edges: [{ from: 'enter', to: 'submit', kind: 'calls' }, { from: 'button', to: 'submit', kind: 'calls' }] },
-    ]);
-    expect(Object.keys(merged.nodes)).toEqual(['button', 'submit', 'enter']);
-    expect(merged.edges).toEqual([
-      { from: 'button', to: 'submit', kind: 'calls' },
-      { from: 'enter', to: 'submit', kind: 'calls' },
-    ]);
   });
 });

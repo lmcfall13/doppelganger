@@ -35,8 +35,9 @@ export interface ScreenMap {
   problems: string[];
 }
 
-export const SCREENS_DIR = path.join('src', 'screens');
-export const REGISTRY = path.join(SCREENS_DIR, 'index.ts');
+// Written with /, as every path the page and the API see is, on Windows too.
+export const SCREENS_DIR = 'src/screens';
+export const REGISTRY = `${SCREENS_DIR}/index.ts`;
 
 export function findScreens(appDir: string): ScreenMap {
   const registryPath = path.join(appDir, REGISTRY);
@@ -64,14 +65,14 @@ export function findScreens(appDir: string): ScreenMap {
     screens.push({
       name,
       title: (Node.isPropertyAssignment(titleProp) ? stringValue(titleProp.getInitializer()) : null) ?? name,
-      file: source ? path.relative(appDir, source.getFilePath()) : null,
+      file: source ? relativeFile(appDir, source.getFilePath()) : null,
       links: source ? navigateTargets(source) : [],
     });
   }
   const listed = new Set(screens.map((screen) => screen.file));
   const unlisted: UnlistedScreen[] = [];
   for (const source of project.getSourceFiles()) {
-    const file = path.relative(appDir, source.getFilePath());
+    const file = relativeFile(appDir, source.getFilePath());
     if (source === registry || listed.has(file) || !file.endsWith('.tsx')) continue;
     const component = screenComponent(source);
     const name = component?.replace(/Screen$/, '');
@@ -140,4 +141,9 @@ function navigateTargets(file: SourceFile): string[] {
 
 function stringValue(node: Node | undefined): string | null {
   return node && (Node.isStringLiteral(node) || Node.isNoSubstitutionTemplateLiteral(node)) ? node.getLiteralText() : null;
+}
+
+/** A file's path inside the app, with / between folders. */
+function relativeFile(appDir: string, file: string): string {
+  return path.relative(appDir, file).split(path.sep).join('/');
 }

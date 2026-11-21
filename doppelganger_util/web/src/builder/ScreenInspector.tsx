@@ -11,7 +11,6 @@ import type { AppInfo, Screen, ScreenMap } from '../apps';
 export interface InspectorActions {
   rename: (name: string, title: string) => Promise<unknown>;
   describe: (name: string, text: string) => Promise<unknown>;
-  generate: (name: string, force: boolean) => Promise<unknown>;
   link: (from: string, to: string) => Promise<unknown>;
 }
 
@@ -53,16 +52,6 @@ export function ScreenInspector({ app, map, features, selected, onSelect, onOpen
   const canOpenThis = screens.filter(s => s.name !== selected.name && !s.links.includes(selected.name));
   const mine = selected.file ? features.filter(f => f.triggers.some(t => t.file === selected.file)) : [];
   const buttons = mine.flatMap(f => f.triggers.filter(t => t.file === selected.file));
-  const states = [
-    ...new Set(
-      mine.flatMap(f =>
-        Object.values(f.client.nodes)
-          .filter(n => n.kind === 'state' && n.file === selected.file)
-          .map(n => n.label),
-      ),
-    ),
-  ];
-  const unbuilt = mine.filter(f => f.routes.length === 0 && f.client.edges.length === 0).length;
 
   return (
     <aside className="ws-bv-inspector" aria-label="Inspector">
@@ -87,9 +76,7 @@ export function ScreenInspector({ app, map, features, selected, onSelect, onOpen
           ) : (
             <span className="ws-muted">None yet</span>
           )}
-          {unbuilt ? <span className="ws-bv-warn">{unbuilt} not built yet</span> : null}
         </Fact>
-        <Fact label="State">{states.length ? states.map(s => <code key={s}>{s}</code>) : <span className="ws-muted">None</span>}</Fact>
         <Fact label="Opens">
           <ul className="ws-bv-in-list">
             {opens.map(s => (
@@ -214,7 +201,6 @@ function Description({ screen, actions }: { screen: Screen; actions: InspectorAc
       },
       (e: Error) => setError(e.message),
     );
-  const generate = (force: boolean) => actions.generate(screen.name, force).then(() => setError(null), (e: Error) => setError(e.message));
 
   return (
     <section className={`ws-bv-about ws-bv-about-${from}`} aria-label="What this screen is for">
@@ -246,10 +232,6 @@ function Description({ screen, actions }: { screen: Screen; actions: InspectorAc
             </button>
           </div>
         </>
-      ) : from === 'generating' ? (
-        <p className="ws-bv-about-text ws-muted">
-          <span className="ws-s-spin" /> Writing a description…
-        </p>
       ) : screen.description ? (
         <>
           <p className="ws-bv-about-text">{screen.description}</p>
@@ -257,21 +239,6 @@ function Description({ screen, actions }: { screen: Screen; actions: InspectorAc
             <button type="button" className="ws-btn" onClick={() => setEditing(true)}>
               Edit
             </button>
-            {from === 'generated' ? (
-              <button type="button" className="ws-btn" onClick={() => void generate(false)}>
-                Regenerate
-              </button>
-            ) : (
-              <button
-                type="button"
-                className="ws-bv-in-link ws-bv-about-replace"
-                onClick={() => {
-                  if (window.confirm('Replace the description you wrote with a generated one?')) void generate(true);
-                }}
-              >
-                Replace with a generated one
-              </button>
-            )}
           </div>
         </>
       ) : (
@@ -281,13 +248,9 @@ function Description({ screen, actions }: { screen: Screen; actions: InspectorAc
             <button type="button" className="ws-btn" onClick={() => setEditing(true)}>
               Write one
             </button>
-            <button type="button" className="ws-btn" onClick={() => void generate(false)}>
-              Generate
-            </button>
           </div>
         </>
       )}
-      {screen.descriptionError && from !== 'generating' ? <p className="ws-bv-warn">Couldn’t write one: {screen.descriptionError}</p> : null}
       {error ? <p className="ws-bv-warn">{error}</p> : null}
     </section>
   );

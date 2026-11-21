@@ -14,17 +14,6 @@ export interface ChainLink {
   text: string | null;
 }
 
-/** Where an element that runs no code sits, so a person can start building it. */
-export interface UnbuiltTarget {
-  /** The screen's route name: `Home` for HomeScreen. */
-  screen: string;
-  /** The text on it, which identifies it in the screen's code. */
-  text: string;
-  element: string;
-  /** Set when the button opens a screen the app doesn't have yet: building starts by creating it. */
-  missingScreen?: string;
-}
-
 export interface InspectedObject {
   component: string;
   element: string;
@@ -77,20 +66,6 @@ function textOf(children: unknown): string | null {
   visit(children, 0);
   const text = parts.filter(Boolean).join(' ').replace(/\s+/g, ' ');
   return text || null;
-}
-
-const PRESSABLE = /^(Pressable|Button|TouchableOpacity|TouchableHighlight|button)$/;
-
-/**
- * The button the person clicked, when it runs no code: the nearest pressable element with
- * text, inside a screen component. Null when the click wasn't on such a button.
- */
-export function unbuiltTarget(chain: ChainLink[]): UnbuiltTarget | null {
-  const at = chain.findIndex((link) => PRESSABLE.test(link.name) && (link.text || link.label));
-  if (at < 0) return null;
-  const screen = chain.slice(at + 1).find((link) => /Screen$/.test(link.name) && link.name !== 'Screen');
-  if (!screen) return null;
-  return { screen: screen.name.replace(/Screen$/, ''), text: (chain[at].label ?? chain[at].text)!, element: chain[at].name };
 }
 
 function nameOf(type: unknown): string | null {

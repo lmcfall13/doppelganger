@@ -1,6 +1,5 @@
 import path from 'node:path';
 import { appsDir, featuresFile, graphFile, miniApp, repoRoot, storeFile, target, templatesDir } from '@doppelganger/extractor';
-import { claudeCli } from './agent';
 import { createChatService } from './agent/chat';
 import { createApi } from './api';
 import { appRoutes } from './api/apps';
@@ -30,10 +29,7 @@ const exampleLayout: AppLayout = {
   dbFile: path.join(repoRoot, miniApp.root, miniApp.dbFile),
 };
 
-// The agent that writes a built app's screens from the Build tab: the Claude Code CLI with
-// the person's own login. DG_AGENT=none turns it off.
-const agent = process.env.DG_AGENT === 'none' ? undefined : claudeCli({ model: process.env.DG_AGENT_MODEL ?? 'sonnet' });
-const builtApps = createBuiltApps({ repoRoot, appsDir, templateDir: path.join(templatesDir, 'expo-app'), example: exampleApp, agent });
+const builtApps = createBuiltApps({ repoRoot, appsDir, templateDir: path.join(templatesDir, 'expo-app'), example: exampleApp });
 
 // One-off messages and commands to the open Workstation pages.
 const channel = createPageChannel();

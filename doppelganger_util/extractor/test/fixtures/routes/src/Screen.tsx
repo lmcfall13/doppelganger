@@ -22,9 +22,6 @@ export function Screen({ path }: { path: string }) {
     void removeA('4');
   }
 
-  // Stands in for React Navigation's navigation prop.
-  const navigation = { navigate: (_name: string) => {} };
-
   return (
     <>
       <Button title="Sign in A" onPress={signIn} />
@@ -41,7 +38,6 @@ export function Screen({ path }: { path: string }) {
       <TextInput placeholder="Note" onSubmitEditing={save} />
       <Twice onGo={save} />
       <Twice onGo={() => void removeA('5')} />
-      <Button title="Go" onPress={() => navigation.navigate('Other')} />
     </>
   );
 }

@@ -1,7 +1,7 @@
-import { Node, SyntaxKind, type CallExpression, type Expression, type JsxAttribute, type Project } from 'ts-morph';
+import { Node, SyntaxKind, type CallExpression, type Expression, type Project } from 'ts-morph';
 import { loadClient, scanInteractions, type InteractionOptions } from './interactions';
 import { findEntryNode } from './queries';
-import type { ClientEdgeKind, ClientNode, ClientPath, Graph, Interaction, InteractionRoutes, RouteProblem } from './schema';
+import type { Graph, InteractionRoutes, RouteProblem } from './schema';
 
 // Finds which server routes an interaction can reach, and which named function it
 // runs, from the source alone. Interactions that run the same named function are
@@ -13,9 +13,6 @@ import type { ClientEdgeKind, ClientNode, ClientPath, Graph, Interaction, Intera
 // Variables are tracked by what they refer to, never by name. Anything it can't read
 // comes back in `unresolved`, and is never guessed. When a value can't be determined,
 // the route counts: a subgraph is everything an interaction can reach.
-//
-// On the way it records the client path: each function it walks, the state it sets,
-// the effects that state runs, the screens it navigates to and the requests it makes.
 
 export interface RouteOptions extends InteractionOptions {
   /** The process graph. A route has to match a handler's `entry`. */
@@ -30,7 +27,7 @@ export function findRoutes(options: RouteOptions): InteractionRoutes[] {
   return scanInteractions(project, appRoot).map(({ interaction, attribute }) => {
     const initializer = attribute.getInitializer();
     const handler = initializer && Node.isJsxExpression(initializer) ? initializer.getExpression() : undefined;
-    const found = handler ? finder.from(handler, interaction) : { routes: [], unresolved: [], client: eventOnly(interaction) };
+    const found = handler ? finder.from(handler) : { routes: [], unresolved: [] };
     return { ...interaction, handler: handler ? finder.handlerKey(handler) : null, ...found };
   });
 }
@@ -52,14 +49,6 @@ class RouteFinder {
   private seen = new Set<string>();
   private readonly nulls = new Set<Node>();
 
-  // The client path being recorded, and the node whose code is being walked.
-  private path: ClientPath = { nodes: {}, edges: [] };
-  private edgeKeys = new Set<string>();
-  private current = '';
-  // Functions whose calls belong to the node already being walked: the handler written
-  // inline on the element, and an effect's callback.
-  private readonly inline = new Set<Node>();
-
   constructor(
     private readonly project: Project,
     private readonly appRoot: string,
@@ -79,69 +68,13 @@ class RouteFinder {
     }
   }
 
-  from(handler: Expression, interaction: Interaction) {
+  from(handler: Expression) {
     this.routes = new Set();
     this.unresolved = new Map();
     this.seen = new Set();
     this.nulls.clear();
-    this.path = eventOnly(interaction);
-    this.edgeKeys = new Set();
-    this.current = interaction.key;
-    this.inline.clear();
-    if (Node.isArrowFunction(handler) || Node.isFunctionExpression(handler)) this.inline.add(handler);
     this.value(handler);
-    return { routes: [...this.routes].sort(), unresolved: [...this.unresolved.values()], client: this.path };
-  }
-
-  private addNode(id: string, node: ClientNode) {
-    if (!this.path.nodes[id]) this.path.nodes[id] = node;
-  }
-
-  private addEdge(from: string, to: string, kind: ClientEdgeKind) {
-    const key = `${from}>${to}>${kind}`;
-    if (from === to || this.edgeKeys.has(key)) return;
-    this.edgeKeys.add(key);
-    this.path.edges.push({ from, to, kind });
-  }
-
-  private fileOf(node: Node): string {
-    return node.getSourceFile().getFilePath().slice(this.appRoot.replace(/\\/g, '/').length + 1);
-  }
-
-  /** The names of the functions and classes around a node, outermost first. */
-  private ownersOf(node: Node): string[] {
-    return node
-      .getAncestors()
-      .map((ancestor) =>
-        Node.isFunctionDeclaration(ancestor) || Node.isClassDeclaration(ancestor) || Node.isMethodDeclaration(ancestor) || (Node.isVariableDeclaration(ancestor) && !!ancestor.getInitializer())
-          ? ancestor.getName()
-          : undefined,
-      )
-      .filter((name): name is string => !!name)
-      .reverse();
-  }
-
-  /**
-   * The client-path node for a function being walked, or null when its calls belong to
-   * the current node (an inline handler, an effect's callback, or a call with no function).
-   */
-  private functionNode(node: Node): string | null {
-    if (this.inline.has(node)) return null;
-    let named: Node | undefined;
-    if (Node.isFunctionDeclaration(node) || Node.isMethodDeclaration(node)) named = node;
-    else if (Node.isArrowFunction(node) || Node.isFunctionExpression(node) || Node.isCallExpression(node)) {
-      const holder = node.getParent();
-      if (Node.isVariableDeclaration(holder)) named = holder;
-      else if (Node.isCallExpression(node)) return null;
-    } else return null;
-    const qualified = named ? this.qualifiedName(named) : null;
-    const id = qualified ?? `${this.fileOf(node)}#${this.ownersOf(node).join('.')}/function@${node.getStartLineNumber()}`;
-    // A function written inline where a parent renders this component: name it by its prop, onGo={…}.
-    const holder = node.getParent();
-    const prop = Node.isJsxExpression(holder) && Node.isJsxAttribute(holder.getParent()) ? (holder.getParent() as JsxAttribute).getNameNode().getText() : null;
-    const label = qualified ? qualified.slice(qualified.indexOf('#') + 1).split('.').pop()! : prop ? `${prop}={…}` : 'anonymous function';
-    this.addNode(id, { kind: 'function', label, file: this.fileOf(node), lines: [node.getStartLineNumber(), node.getEndLineNumber()] });
-    return id;
+    return { routes: [...this.routes].sort(), unresolved: [...this.unresolved.values()] };
   }
 
   /**
@@ -347,44 +280,23 @@ class RouteFinder {
   }
 
   private walk(node: Node) {
-    // The edge is recorded on every visit, so a function two callers reach shows both.
-    const id = this.functionNode(node);
-    if (id) this.addEdge(this.current, id, 'calls');
-
     const known = [...this.nulls].map((item) => item.getPos()).sort().join(',');
     const visit = `${node.getSourceFile().getFilePath()}:${node.getPos()}:${known}`;
     if (this.seen.has(visit)) return;
     this.seen.add(visit);
 
-    const caller = this.current;
-    if (id) this.current = id;
     const calls = node.getDescendantsOfKind(SyntaxKind.CallExpression);
     if (Node.isCallExpression(node)) calls.unshift(node);
     for (const call of calls) {
       if (this.neverRuns(call)) continue;
       if (this.request(call)) continue;
       if (this.setter(call)) continue;
-      if (this.navigate(call)) continue;
       this.reference(call.getExpression());
       // A function handed over by name, such as setTimeout(save).
       for (const argument of call.getArguments()) {
         if (Node.isIdentifier(argument) && argument.getType().getCallSignatures().length > 0) this.reference(argument);
       }
     }
-    this.current = caller;
-  }
-
-  /** navigation.navigate('Name'): opening another screen. Returns true if this call is one. */
-  private navigate(call: CallExpression): boolean {
-    const callee = call.getExpression();
-    if (!Node.isPropertyAccessExpression(callee) || callee.getName() !== 'navigate') return false;
-    const target = call.getArguments()[0];
-    const name = target && (Node.isStringLiteral(target) || Node.isNoSubstitutionTemplateLiteral(target)) ? target.getLiteralText() : null;
-    if (!name) return false;
-    const id = `navigate:${name}`;
-    this.addNode(id, { kind: 'navigate', label: name, file: '', lines: [call.getStartLineNumber(), call.getStartLineNumber()] });
-    this.addEdge(this.current, id, 'navigates');
-    return true;
   }
 
   /** Reads request('METHOD', path). Returns true if this call is a request of any kind. */
@@ -410,12 +322,8 @@ class RouteFinder {
     }
     const found = findEntryNode(this.graph, method.getLiteralText(), concrete);
     const entry = found && this.graph.nodes[found.id].entry;
-    if (entry) {
-      this.routes.add(entry);
-      const id = `request:${entry}`;
-      this.addNode(id, { kind: 'request', label: entry, file: '', lines: [call.getStartLineNumber(), call.getStartLineNumber()], route: entry });
-      this.addEdge(this.current, id, 'requests');
-    } else this.problem(call, `No handler serves ${method.getLiteralText()} ${concrete}`);
+    if (entry) this.routes.add(entry);
+    else this.problem(call, `No handler serves ${method.getLiteralText()} ${concrete}`);
     return true;
   }
 
@@ -450,27 +358,12 @@ class RouteFinder {
       }
     }
 
-    const state = elements[0];
-    const stateId = `${this.fileOf(state)}#${this.ownersOf(state).join('.')}/state:${state.getName()}`;
-    this.addNode(stateId, { kind: 'state', label: state.getName(), file: this.fileOf(state), lines: [state.getStartLineNumber(), state.getStartLineNumber()] });
-    this.addEdge(this.current, stateId, 'sets');
-
     const before = [...this.nulls];
     for (const variable of flow) {
       if (isNull) this.nulls.add(variable);
       else this.nulls.delete(variable);
     }
-    const caller = this.current;
-    for (const effect of effects) {
-      const effectId = `${this.fileOf(effect)}#${this.ownersOf(effect).join('.')}/effect@${effect.getStartLineNumber()}`;
-      this.addNode(effectId, { kind: 'effect', label: effect.getExpression().getText().replace(/^React\./, ''), file: this.fileOf(effect), lines: [effect.getStartLineNumber(), effect.getEndLineNumber()] });
-      this.addEdge(stateId, effectId, 'runs');
-      const callback = effect.getArguments()[0];
-      if (callback) this.inline.add(callback);
-      this.current = effectId;
-      this.value(callback);
-    }
-    this.current = caller;
+    for (const effect of effects) this.value(effect.getArguments()[0]);
     this.nulls.clear();
     for (const variable of before) this.nulls.add(variable);
     return true;
@@ -514,16 +407,6 @@ class RouteFinder {
     const line = call.getStartLineNumber();
     this.unresolved.set(`${file}:${line}:${why}`, { file, line, code: call.getText(), why });
   }
-}
-
-/** A path that holds only the interaction it starts from. */
-function eventOnly(interaction: Interaction): ClientPath {
-  return {
-    nodes: {
-      [interaction.key]: { kind: 'event', label: `${interaction.name} · ${interaction.event}`, file: interaction.file, lines: [interaction.line, interaction.line] },
-    },
-    edges: [],
-  };
 }
 
 function returns(statement: Node): boolean {

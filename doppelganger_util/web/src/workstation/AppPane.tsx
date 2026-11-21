@@ -2,12 +2,11 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import type { FeatureView, Interaction } from '@doppelganger/extractor/schema';
 import { ActionPicker } from './ActionPicker';
 import { FeatureCard } from './FeatureCard';
-import { findTriggerElements, matchObjects, readChain, unbuiltTarget, type InspectedObject, type UnbuiltTarget } from './inspect';
+import { findTriggerElements, matchObjects, readChain, type InspectedObject } from './inspect';
 import { PhoneFrame } from './phone/PhoneFrame';
-import { showScreenIn } from '../builder/showScreen';
 import { clamp, Splitter, useStoredSize } from './Splitter';
 
-// The open app. The graph server serves it from its own port under /app/, so
+// The real todo app. The graph server serves it from its own port under /app/, so
 // the page can look inside it. The dev page on port 4001 can only reach it from
 // another origin, so inspecting works only with `npm run dg`.
 const SAME_ORIGIN = !import.meta.env.DEV;
@@ -25,18 +24,6 @@ interface Props {
   feature?: FeatureView;
   onCloseFeature: () => void;
   onSaveDescription: (text: string) => Promise<boolean>;
-  /** Set for an app built in Doppelgänger: offered when the click lands on a button that runs no code. */
-  onStartBuilding?: (target: UnbuiltTarget) => void;
-  /**
-   * Always inspecting: every click inspects and none reaches the app, so nobody taps through it.
-   * The screen picker chooses what the phone shows instead. On for apps built in Doppelgänger.
-   */
-  alwaysInspect?: boolean;
-  /** The app's screens, for the picker. */
-  screens?: { name: string; title: string }[];
-  /** The screen the phone shows, and how to pick another. */
-  screen?: string | null;
-  onPickScreen?: (name: string) => void;
   /** Shown on the feature card, under its facts. */
   featureExtra?: ReactNode;
   /**
@@ -44,7 +31,6 @@ interface Props {
    * does. A new `request` number asks again. `onFound` gets how many were outlined.
    */
   outline?: { request: number; triggers: Interaction[]; onFound: (count: number) => void } | null;
-
 }
 
 interface Box {
@@ -54,32 +40,14 @@ interface Box {
   height: number;
 }
 
-export function AppPane({
-  interactions,
-  featureOf,
-  onPick,
-  feature,
-  onCloseFeature,
-  onSaveDescription,
-  featureExtra,
-  outline,
-  onStartBuilding,
-  alwaysInspect = false,
-  screens = [],
-  screen = null,
-  onPickScreen,
-}: Props) {
+export function AppPane({ interactions, featureOf, onPick, feature, onCloseFeature, onSaveDescription, featureExtra, outline }: Props) {
   const [answering, setAnswering] = useState(false);
   // A feature's buttons, outlined in the app until the next press or scroll.
   const [outlines, setOutlines] = useState<Box[]>([]);
   const [reloads, setReloads] = useState(0);
   const [sticky, setSticky] = useState(false);
   const [box, setBox] = useState<Box | null>(null);
-  const [picker, setPicker] = useState<{ x: number; y: number; objects: InspectedObject[]; unbuilt: UnbuiltTarget | null } | null>(null);
-  const closeFeatureRef = useRef(onCloseFeature);
-  closeFeatureRef.current = onCloseFeature;
-  const startRef = useRef(onStartBuilding);
-  startRef.current = onStartBuilding;
+  const [picker, setPicker] = useState<{ x: number; y: number; objects: InspectedObject[] } | null>(null);
   const [canInspect, setCanInspect] = useState(false);
   const frameRef = useRef<HTMLIFrameElement>(null);
   const paneRef = useRef<HTMLElement>(null);
@@ -88,10 +56,7 @@ export function AppPane({
 
   // The listeners live in the frame and outlast renders, so they read these through refs.
   const stickyRef = useRef(sticky);
-  stickyRef.current = sticky || alwaysInspect;
-  // The screen to show, kept for when the app reloads.
-  const screenRef = useRef(screen);
-  screenRef.current = screen;
+  stickyRef.current = sticky;
   const interactionsRef = useRef(interactions);
   interactionsRef.current = interactions;
 
@@ -146,13 +111,6 @@ export function AppPane({
   }, [outline?.request]);
 
   // Runs on every load of the frame, including the app's own reloads.
-  // Ask the app to show the chosen screen. Apps made from Doppelgänger's template expose
-  // window.__doppelganger.show (templates/expo-app/App.tsx); the app may still be loading.
-  const showScreen = useCallback((name: string | null) => void showScreenIn(frameRef.current, name), []);
-  useEffect(() => {
-    if (alwaysInspect) showScreen(screen);
-  }, [alwaysInspect, screen, showScreen, reloads]);
-
   const attach = useCallback(() => {
     detach.current();
     const doc = SAME_ORIGIN ? frameRef.current?.contentDocument : null;
@@ -161,7 +119,6 @@ export function AppPane({
       return;
     }
     setCanInspect(true);
-    showScreen(screenRef.current);
     const inspecting = (event: MouseEvent | PointerEvent | TouchEvent) => stickyRef.current || event.altKey;
 
     const swallow = (event: Event) => {
@@ -172,23 +129,18 @@ export function AppPane({
       if (event.type !== 'pointerup') return;
       const mouse = event as MouseEvent;
       const target = mouse.target instanceof doc.defaultView!.Element ? (mouse.target as Element) : null;
-      const chain = target ? readChain(target) : [];
-      const objects = target ? matchObjects(chain, interactionsRef.current) : [];
-      // Nothing in the code answers this click, so the feature that was open no longer applies.
-      if (objects.length === 0) closeFeatureRef.current();
-      setPicker({ x: mouse.clientX, y: mouse.clientY, objects, unbuilt: objects.length === 0 ? unbuiltTarget(chain) : null });
+      setPicker({
+        x: mouse.clientX,
+        y: mouse.clientY,
+        objects: target ? matchObjects(readChain(target), interactionsRef.current) : [],
+      });
     };
 
     const hover = (event: MouseEvent) => {
       if (!inspecting(event)) return setBox(null);
       const target = event.target instanceof doc.defaultView!.Element ? (event.target as Element) : null;
       let element = target;
-      // Buttons that run no code are outlined too, so they can be built.
-      const found = (el: Element) => {
-        const chain = readChain(el);
-        return matchObjects(chain, interactionsRef.current).length > 0 || (!!startRef.current && !!unbuiltTarget(chain));
-      };
-      while (element && !found(element)) element = element.parentElement;
+      while (element && matchObjects(readChain(element), interactionsRef.current).length === 0) element = element.parentElement;
       if (!element) return setBox(null);
       const rect = element.getBoundingClientRect();
       setBox({ left: rect.left, top: rect.top, width: rect.width, height: rect.height });
@@ -227,28 +179,6 @@ export function AppPane({
       <div className="ws-pane-head ws-pane-bar">
         <h2>Live preview</h2>
         <div className="ws-pane-actions">
-          {alwaysInspect && screens.length > 0 ? (
-            <select
-              className="ws-screen-pick"
-              value={screen ?? ''}
-              onChange={(e) => onPickScreen?.(e.target.value)}
-              aria-label="Screen the phone shows"
-            >
-              <option value="" disabled>
-                Screen…
-              </option>
-              {screens.map((s) => (
-                <option key={s.name} value={s.name}>
-                  {s.title}
-                </option>
-              ))}
-            </select>
-          ) : null}
-          {alwaysInspect ? (
-            <span className="ws-inspect-chip" title="Click anything in the app to see the code behind it. Pick a screen to see another one.">
-              Inspecting
-            </span>
-          ) : (
           <button
             type="button"
             className={`ws-btn ws-sm${sticky ? ' ws-primary' : ''}`}
@@ -268,7 +198,6 @@ export function AppPane({
           >
             Inspect
           </button>
-          )}
           <button type="button" className="ws-btn ws-sm" onClick={() => setReloads((count) => count + 1)} disabled={!answering}>
             Reload app
           </button>
@@ -278,7 +207,7 @@ export function AppPane({
       <PhoneFrame>
         {answering ? (
           <>
-            <iframe ref={frameRef} key={reloads} className="ws-app-frame" src={APP_URL} title="The open app" onLoad={attach} />
+            <iframe ref={frameRef} key={reloads} className="ws-app-frame" src={APP_URL} title="The todo app" onLoad={attach} />
             <div className={`ws-app-overlay${sticky ? ' ws-inspecting' : ''}`}>
               {box && <div className="ws-inspect-box" style={box} />}
               {outlines.map((outlined, i) => (
@@ -289,12 +218,6 @@ export function AppPane({
                   x={picker.x}
                   y={picker.y}
                   objects={picker.objects}
-                  unbuilt={onStartBuilding ? picker.unbuilt : null}
-                  onStartBuilding={(target) => {
-                    setPicker(null);
-                    setBox(null);
-                    onStartBuilding?.(target);
-                  }}
                   featureOf={featureOf}
                   onPick={(key) => {
                     setPicker(null);

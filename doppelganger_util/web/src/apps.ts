@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useState } from 'react';
-import type { LogicDraft } from '@doppelganger/extractor/schema';
 
 // The apps the server knows (the to-do app, and every app built here), which one
 // is open, and the calls that make and change them. See server/src/api.ts.
@@ -40,27 +39,7 @@ export interface AppsState {
   active: string | null;
   /** The phone can load the open app. */
   ready: boolean;
-  /** The agent that can write screens, or null when only templates write code. */
-  agent: string | null;
   apps: AppInfo[];
-}
-
-export interface WriteResult {
-  run: { summary: string; durationMs: number; costUsd: number | null };
-  restored: string[];
-  /** Screens the agent made, which Doppelgänger added to the app. */
-  added?: string[];
-  problems: string[];
-  screens: ScreenMap;
-  canUndo: boolean;
-}
-
-export interface BuildResult {
-  scaffolds: { name: string; description: string }[];
-  agent: WriteResult | null;
-  agentError: string | null;
-  problems: string[];
-  screens: ScreenMap;
 }
 
 // The dev page on port 4001 proxies /api to port 4000 (vite.config.ts).
@@ -85,19 +64,10 @@ export const appsApi = {
   open: (slug: string) => call<{ active: string }>(`${at(slug)}/open`, { method: 'POST' }),
   screens: (slug: string) => call<ScreenMap>(`${at(slug)}/screens`),
   addScreen: (slug: string, title: string) => call<ScreenMap>(`${at(slug)}/screens`, { method: 'POST', body: { title } }),
-  writeScreen: (slug: string, name: string, instruction: string) =>
-    call<WriteResult>(`${at(slug)}/screens/${encodeURIComponent(name)}/write`, { method: 'POST', body: { instruction } }),
-  undo: (slug: string, name: string) => call<ScreenMap>(`${at(slug)}/screens/${encodeURIComponent(name)}/undo`, { method: 'POST' }),
-  draft: (slug: string, name: string) => call<LogicDraft>(`${at(slug)}/screens/${encodeURIComponent(name)}/draft`),
-  saveDraft: (slug: string, name: string, draft: LogicDraft) =>
-    call<LogicDraft>(`${at(slug)}/screens/${encodeURIComponent(name)}/draft`, { method: 'PUT', body: draft }),
-  build: (slug: string, name: string) => call<BuildResult>(`${at(slug)}/screens/${encodeURIComponent(name)}/build`, { method: 'POST' }),
   rename: (slug: string, name: string, title: string) =>
     call<ScreenMap>(`${at(slug)}/screens/${encodeURIComponent(name)}`, { method: 'PATCH', body: { title } }),
   setDescription: (slug: string, name: string, description: string) =>
     call<ScreenMap>(`${at(slug)}/screens/${encodeURIComponent(name)}`, { method: 'PATCH', body: { description } }),
-  describe: (slug: string, name: string, force = false) =>
-    call<ScreenMap>(`${at(slug)}/screens/${encodeURIComponent(name)}/describe`, { method: 'POST', body: { force } }),
   addUnlisted: (slug: string, name: string) => call<ScreenMap>(`${at(slug)}/screens/${encodeURIComponent(name)}/list`, { method: 'POST' }),
   addLink: (slug: string, from: string, to: string) => call<ScreenMap>(`${at(slug)}/links`, { method: 'POST', body: { from, to } }),
 };

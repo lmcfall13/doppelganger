@@ -13,7 +13,6 @@ const feature = (patch: Partial<FeatureView> = {}): FeatureView => ({
   routes: [],
   unresolved: [],
   tables: [],
-  client: { nodes: {}, edges: [] },
   tests: ['T001', 'T002'],
   layout: {},
   ...patch,
