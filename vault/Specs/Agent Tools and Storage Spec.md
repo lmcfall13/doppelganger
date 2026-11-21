@@ -51,7 +51,8 @@ separate from the mini-app's database.
 `scope`. A proposal belongs to a feature or a scope. The tables are in
 `doppelganger_util/server/src/store/schema.ts`
 ([[0032 One database holds every project's knowledge, keyed by project]]); the Build tables are
-described in [[Projects and Build Spec]].
+described in [[Projects and Build Spec]]. Schema version 3 (also 2026-11-20) takes the status off
+`screen_link`: a link is a record, never read from the code.
 
 ### Five tables
 

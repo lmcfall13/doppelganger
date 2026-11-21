@@ -109,13 +109,13 @@ pins each term down. Add terms as they come up. To change a definition, record t
 | **Project switcher** | The menu at the top left of the page: the open project, the others, All projects and New project |
 | **Composer** | The Projects tab, the page's first screen: the list of projects, and New project, which asks for a description, a name and the screens, then makes the project from `doppelganger_util/templates/project` |
 | **Build** | The tab where a project's screens and links are designed: the running app in the phone, and its screen map ([[0033 Build designs proposed screens, and only the agent writes code]]) |
-| **Screen map** | Build's graph: a project's screens as cards and its links as wires. Built ones are read from `mobile/src/navigation/RootNavigator.tsx` and each screen's `navigation.navigate(…)` calls; proposed ones come from the database |
+| **Screen map** | Build's graph: a project's screens as cards and its links as wires. Which screens are built is read from `mobile/src/navigation/RootNavigator.tsx`; proposed screens and every link come from the database |
 | **Proposed screen** | A screen drawn on Build and kept in the database, not in the code yet. Dashed, in the proposal colour. Building it hands it to the agent |
 | **Built screen** | A screen the navigator registers as a `<Stack.Screen>`. Double-clicking it opens the Workstation |
 | **Gone screen** | A screen that was built and has left the code. Faded on the map until someone forgets it |
-| **Link** | A button on one screen that opens another: written as `navigation.navigate('Name')`, drawn as a wire. Proposed, built or gone like a screen |
+| **Link** | A record that one screen leads to another, drawn as a wire on Build or added by the agent with `propose_link`. Kept in the database and never read from the code ([[0033 Build designs proposed screens, and only the agent writes code]]) |
 | **Route name** | A screen's identifier, such as `HabitDetails`: what `navigate` takes and what the navigator registers. Made from the title when the screen is drawn, and kept when it is renamed |
-| **Hand-off** | The message Build sends the agent panel when a person builds a proposed screen or link: what to build, its route name, what it is for, and to choose a scope and propose first (`doppelganger_util/server/src/handoff.ts`) |
+| **Hand-off** | The message Build sends the agent panel when a person builds a proposed screen or a recorded link: what to build, its route name, what it is for, and to choose a scope and propose first (`doppelganger_util/server/src/handoff.ts`) |
 | **Screen description** | What a person uses a screen for. `generated` when the agent wrote it; `person` once someone writes it, and then the truth, given to the agent as the requirement ([[0033 Build designs proposed screens, and only the agent writes code]]) |
 | **Unlisted screen** | A `*Screen.tsx` file in `mobile/src/screens` whose component the navigator doesn't use, so the app can't open it. A dashed card on the map, with **Add to app** |
 | **Scope** | The part of the graph the agent chose to show with `set_scope`, when no feature covers the work: a title, node IDs (none to start from scratch) and the Build screen it is for. Proposals can be drawn over it ([[0034 The agent chooses what the graph shows with a scope]]) |

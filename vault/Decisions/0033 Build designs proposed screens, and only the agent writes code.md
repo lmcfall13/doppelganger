@@ -19,11 +19,19 @@ that exists and the agent's proposals over it.
 
 - **What is drawn on Build is *proposed*:** a row in `screen` or `screen_link`
   ([[0032 One database holds every project's knowledge, keyed by project]]), and nothing in the code.
-- **The code decides what is *built*.** A screen is built when the navigator
-  (`mobile/src/navigation/RootNavigator.tsx`) registers it as a `<Stack.Screen>`; a link is built
-  when the screen's code calls `navigation.navigate`. They are read by `findScreens` in
-  `doppelganger_util/extractor/src/screens.ts`. After every change to the phone app, the rows are
-  brought in step: proposed becomes built, and a built one that left the code becomes *gone*.
+- **The code decides which screens are *built*.** A screen is built when the navigator
+  (`mobile/src/navigation/RootNavigator.tsx`) registers it as a `<Stack.Screen>`, read by
+  `findScreens` in `doppelganger_util/extractor/src/screens.ts`. After every change to the phone
+  app, the rows are brought in step: proposed becomes built, and a built one that left the code
+  becomes *gone*.
+- **Links are records, never read from the code.** A link is a `screen_link` row saying that one
+  screen leads to another. A person draws it on Build, or the agent adds it with `propose_link`.
+  It has no status. Schema version 3 dropped the links that had been read from the code.
+- **The rule: Build parses only what it can read the same way for every project.** That is which
+  pages exist. Anything it can't read deterministically for every project isn't parsed, such as
+  how one page leads to another or which page opens first. Build lists the pages, and the rest
+  is what people and the agent record. A project imported later gets the same: its pages are
+  listed, and nothing more.
 - **Only the agent writes code,** in the Workstation, after the person approves. Double-clicking a
   built screen opens the Workstation. Double-clicking or building a proposed screen or link sends
   the agent panel a message (`doppelganger_util/server/src/handoff.ts`). The message says:
@@ -54,9 +62,12 @@ screen's description in `screens.json`, now in the database with the same rule).
   always-on inspect and lines from buttons went with it.
 - **A logic graph per screen** (0029). Not taken: it was a second way to change code that skipped
   proposals, and it overlapped the Workstation.
+- **Reading links from `navigation.navigate` calls** (built on `Jerry` on 2026-11-20 and taken out
+  the same day). Not taken: it read one way of moving between screens, missed the to-do app's
+  sign-in, and has nothing to read for a page that isn't built yet.
 - **Reading the other ways an app moves between screens,** with more rules or with the agent. Not
-  taken: Build shows only what it reads for certain. Apps written other ways need adapters (see
-  importing an existing app in [[Projects and Build Spec]]).
+  taken: no set of rules reads every app, and the agent's reading would be a guess. Apps written
+  other ways need adapters (see importing an existing app in [[Projects and Build Spec]]).
 
 ## Consequences
 
@@ -64,12 +75,13 @@ screen's description in `screens.json`, now in the database with the same rule).
   before any code is written.
 - The agent must register a screen under the route name it was given, or Build shows a new built
   screen beside the proposed one.
-- Build reads a link only from a direct `navigation.navigate` call. A login-style screen, which
-  swaps the navigator's screens instead of navigating, shows no link, and its card says there is
-  no record of how it links to other pages.
+- The to-do app shows Login, My todos and Stats with no links until someone records them. Its
+  sign-in, which swaps the navigator's screens, and its Stats button, which calls
+  `navigation.navigate`, are treated the same: neither is read.
+- A page with no recorded links says "No record of how this page links to other pages".
 - Build doesn't say which screen the app opens first. It used to mark the first screen written in
-  the navigator, which is wrong when the navigator switches screens on a value such as a login
-  token: the to-do app opens on Login, but My todos was marked.
+  the navigator, which was wrong for the to-do app: it opens on Login, but My todos was marked.
+- Writing a button in the code doesn't add a link. The agent records it with `propose_link`.
 
 ---
 

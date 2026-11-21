@@ -56,8 +56,8 @@ in `git status` until you commit it or remove it. `DG_PROJECT=<slug>` chooses wh
 server reads first; otherwise it is the one opened last.
 
 **The database** is created on the first start, and each project's features are filled from its
-seed the first time it opens. A database from before schema version 2 is migrated, with a copy
-kept as `doppelganger.sqlite.v1.bak`. Delete `doppelganger.sqlite` to start over from the seeds.
+seed the first time it opens. An older database is migrated, with a copy of it kept as
+`doppelganger.sqlite.v<version>.bak`. Delete `doppelganger.sqlite` to start over from the seeds.
 `DG_STORE=<file>` uses another database file, such as a scratch one for a test run.
 
 **The agent panel** (Ctrl+I, ⌘I on a Mac) runs Claude Code in the open project's folder with your
@@ -67,7 +67,8 @@ tools (the graph's and Build's); it has no shell. Past conversations are Claude 
 for that folder.
 
 **Build** shows the open project's screens and the links between them. What you draw there is
-proposed and kept in the database; nothing is written to the code. Double-click a proposed screen,
+proposed and kept in the database; nothing is written to the code. Links are only what you or the
+agent record there: they are never read from the code. Double-click a proposed screen,
 or press its Build button, to send the agent panel a message asking it to build it; the agent
 proposes over the graph first and writes code after you approve. Double-click a built screen to see
 its code in the Workstation.

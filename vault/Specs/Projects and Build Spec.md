@@ -19,8 +19,9 @@ decisions are [[0031 Projects are folders in projects, one open at a time, with 
 1. Doppelgänger opens on a list of projects. Each project is a folder in `projects/`. **New
    project** makes a new folder from the template. A switcher at the top left changes project.
 2. A new project opens on Build. An existing one opens on the Workstation.
-3. On Build you design screens and links. Something drawn is *proposed* until the code has it, and
-   then it is *built*. Proposed screens are kept in Doppelgänger's database, not in the code.
+3. On Build you design screens and links. A drawn screen is *proposed* until the code has it, and
+   then it is *built*. Proposed screens and every link are kept in Doppelgänger's database. Links
+   are never read from the code.
 4. Double-clicking a built screen opens the Workstation. Double-clicking or building a proposed one
    hands it to the agent panel in the Workstation. The agent starts from scratch or picks the part
    of the graph to work from, proposes over it, and writes the code after Approve. Once the code
@@ -56,22 +57,25 @@ onboarding, and much harder than New project:
   navigators, file-based routing (expo-router), a login that swaps the navigator's screens, or a
   server that isn't Express. Each needs an adapter, and which adapters are needed is not worked
   out.
+- **What Build shows for it:** its pages, listed, and nothing more (the rule in [[0033 Build designs proposed screens, and only the agent writes code]]).
 
 ## Screens on Build
 
 | Status | Means | Where it comes from |
 |---|---|---|
-| `proposed` | Drawn on Build; nothing in the code | a `screen` or `screen_link` row |
-| `built` | The navigator registers the screen; the screen's code calls `navigation.navigate` for the link | the code, read by `findScreens` (`doppelganger_util/extractor/src/screens.ts`) |
+| `proposed` | Drawn on Build; nothing in the code | a `screen` row |
+| `built` | The navigator registers the screen | the code, read by `findScreens` (`doppelganger_util/extractor/src/screens.ts`) |
 | `gone` | It was built and has left the code | the row, kept until someone forgets it |
 
 After every change to the phone app, the rows are brought in step with the code
 (`doppelganger_util/server/src/screens.ts`).
 
-Build reads a link only from a direct `navigation.navigate('X')` call. Other ways the code moves
-between screens aren't read. The to-do app's sign-in is one: it swaps the navigator's screens, so
-Login shows no link. A screen with no link either way says there is no record of how it links to
-other pages. Build doesn't mark any screen as the one the app opens first.
+**Links are records.** A link is a `screen_link` row that says one screen leads to another, drawn
+on Build or added by the agent with `propose_link`. Build never reads links from the code. The
+rule is in [[0033 Build designs proposed screens, and only the agent writes code]]: Build parses only what it can read the same way for every
+project, which is which pages exist. So the to-do app shows Login, My todos and Stats with no links
+until someone records them, and a page with none says there is no record of how it links to other
+pages. Build doesn't mark any screen as the one the app opens first.
 
 A screen's description says what a person uses it for. Written by a person, it is the truth. One
 written by the agent is a guess, and the agent's is refused once a person has written one.
@@ -82,12 +86,12 @@ Building a proposed screen sends the agent panel a message from `doppelganger_ut
 The message holds:
 - the screen's title and the route name to register
 - what it is for, and whether a person wrote that
-- the proposed links to and from it
+- the links recorded to and from it
 - the screens already built
 - the steps: choose a feature or `set_scope`, propose any server change and explain it (or say
   what it will write if only the phone app changes), wait for Approve, then write it and typecheck
 
-A proposed link between two built screens gets a shorter message. The message goes through the
+A recorded link between two built screens gets a shorter message, asking for its button. The message goes through the
 same chat call Approve uses, so the person sees it in the conversation.
 
 ## The API (the open project)
@@ -107,9 +111,9 @@ In `doppelganger_util/server/src/api/screens.ts` and `doppelganger_util/server/s
   - `DELETE /api/screens/:name`
   - `POST /api/screens/:name/build`: the hand-off text
 - **Links:**
-  - `POST /api/links {from, to}`
-  - `DELETE /api/links/:from/:to`
-  - `POST /api/links/:from/:to/build`
+  - `POST /api/links {from, to}`: record a link
+  - `DELETE /api/links/:from/:to`: remove the record
+  - `POST /api/links/:from/:to/build`: the hand-off for its button
 - **Code, for the agent:**
   - `POST /api/screens/:name/create`
   - `POST /api/screens/:name/list`
@@ -120,7 +124,8 @@ In `doppelganger_util/server/src/api/screens.ts` and `doppelganger_util/server/s
 
 `doppelganger_util/mcp-build`, one call each:
 - **Read:** `list_screens`.
-- **No code, rows only:** `propose_screen`, `propose_link`, `describe_screen` and `cancel_screen`.
+- **No code, rows only:** `propose_screen`, `propose_link` (records a link), `describe_screen` and
+  `cancel_screen`.
 - **Template writers, for after Approve:** `create_screen` and `add_link`.
 - **No shell, so:** `check_types`.
 
