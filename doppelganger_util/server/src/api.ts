@@ -17,7 +17,7 @@ export { isLocalHost } from './api/common';
 // POST  /api/tests/run       run some by number; the results are returned, not stored
 // GET   /api/database        the mini-app's database, read-only
 // The explanation layer's routes are listed in api/knowledge.ts, the agent panel's in
-// api/chat.ts, and the routes for apps built in Doppelganger in api/apps.ts.
+// api/chat.ts, the projects' in api/projects.ts and the Build tab's in api/screens.ts.
 
 export interface ApiOptions {
   features: FeatureService;

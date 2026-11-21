@@ -6,7 +6,7 @@ import { fromSdkMessage, fromSessionMessages, toolName } from '../src/agent/mess
 
 // The agent panel's chat, with the Agent SDK replaced by a script so no model runs.
 
-const APP = path.resolve('/repo/examples/todo-app');
+const APP = path.resolve('/repo/projects/todo-app');
 const S = 'session-1';
 
 const init = { type: 'system', subtype: 'init', session_id: S, parent_tool_use_id: null };

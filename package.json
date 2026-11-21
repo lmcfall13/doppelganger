@@ -2,7 +2,7 @@
   "name": "doppelganger",
   "private": true,
   "workspaces": [
-    "examples/todo-app/*",
+    "projects/*/*",
     "doppelganger_util/*"
   ],
   "scripts": {

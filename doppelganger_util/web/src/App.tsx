@@ -1,10 +1,11 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { appsApi, useApps, type AppInfo } from './apps';
 import { BuildView } from './builder/BuildView';
+import { projectsApi, useProjects, type ProjectInfo } from './projects';
 import { StackOverview } from './StackOverview';
 import { useGraph, type Connection } from './useGraph';
 import { subscribe } from './workstation/bus';
 import { ChatPanel } from './workstation/chat/ChatPanel';
+import { chat } from './workstation/chat/store';
 import { Composer } from './workstation/composer/Composer';
 import { Icon } from './workstation/icons';
 import { clamp, Splitter, useStoredSize } from './workstation/Splitter';
@@ -14,26 +15,41 @@ type Tab = 'start' | 'build' | 'stack' | 'workstation';
 
 export function App() {
   const { graph, connection, updatedAt } = useGraph();
-  const apps = useApps();
+  const projects = useProjects();
+  // Doppelgänger opens on the list of projects.
   const [tab, setTab] = useState<Tab>('start');
+  // The front page opens on the list, or on New project when the switcher asks for it.
+  const [startView, setStartView] = useState<{ view: 'projects' | 'new'; n: number }>({ view: 'projects', n: 0 });
   const [opening, setOpening] = useState<string | null>(null);
   const [workstationOpened, setWorkstationOpened] = useState(false);
   useEffect(() => {
     if (tab === 'workstation') setWorkstationOpened(true);
   }, [tab]);
-  const activeApp = apps.state?.apps.find(app => app.slug === apps.state?.active) ?? null;
-  // The Workstation reads whichever app is open. Build is for apps made here, and the
-  // Stack Overview only for an app with a server graph.
-  const built = activeApp?.kind === 'built';
-  const tabFor = (app: AppInfo): Tab => (app.kind === 'built' ? 'build' : 'workstation');
-  const open = (app: AppInfo) => {
-    setOpening(app.name);
-    appsApi
-      .open(app.slug)
-      .then(() => apps.refresh())
-      .then(() => setTab(tabFor(app)))
+  // Every tab reads whichever project is open.
+  const active = projects.state?.projects.find(project => project.slug === projects.state?.active) ?? null;
+  /** Opens a project that exists, on the Workstation. A new one opens on Build instead (Composer's onBuilt). */
+  const open = (project: ProjectInfo) => {
+    if (project.slug === active?.slug) {
+      setTab('workstation');
+      return;
+    }
+    setOpening(project.name);
+    projectsApi
+      .open(project.slug)
+      .then(() => projects.refresh())
+      .then(() => setTab('workstation'))
       .catch((e: Error) => window.alert(e.message))
       .finally(() => setOpening(null));
+  };
+  const showStart = (view: 'projects' | 'new') => {
+    setStartView(current => ({ view, n: current.n + 1 }));
+    setTab('start');
+  };
+  /** Building on Build hands the work to the Workstation's agent: its message goes into the agent panel. */
+  const build = (message: string) => {
+    setTab('workstation');
+    setChatOpen(true);
+    void chat.send(message);
   };
   // The agent panel starts open, at the width it was last dragged to.
   const [chatOpen, setChatOpen] = useState(true);
@@ -70,25 +86,29 @@ export function App() {
     <div className="app">
       <header className="topbar">
         <span className="wordmark">Doppelgänger</span>
+        <ProjectSwitcher
+          projects={projects.state?.projects ?? []}
+          active={active}
+          opening={opening}
+          onOpen={open}
+          onAll={() => showStart('projects')}
+          onNew={() => showStart('new')}
+        />
         <nav className="tabs" aria-label="Views">
-          <TabButton current={tab === 'start'} onClick={() => setTab('start')}>
-            New app
+          <TabButton current={tab === 'start'} onClick={() => showStart('projects')}>
+            Projects
           </TabButton>
-          {built ? (
-            <TabButton current={tab === 'build'} onClick={() => setTab('build')}>
-              Build
-            </TabButton>
-          ) : null}
+          <TabButton current={tab === 'build'} onClick={() => setTab('build')}>
+            Build
+          </TabButton>
           <TabButton current={tab === 'workstation'} onClick={() => setTab('workstation')}>
             Workstation
           </TabButton>
-          {built ? null : (
-            <TabButton current={tab === 'stack'} onClick={() => setTab('stack')}>
-              Stack Overview
-            </TabButton>
-          )}
+          <TabButton current={tab === 'stack'} onClick={() => setTab('stack')}>
+            Stack Overview
+          </TabButton>
         </nav>
-        <Status connection={connection} updatedAt={updatedAt} root={opening ? `opening ${opening}…` : activeApp?.root ?? graph?.root} />
+        <Status connection={connection} updatedAt={updatedAt} root={opening ? `opening ${opening}…` : active?.root ?? graph?.root} />
         <div className="topbar-actions">
           {tab === 'workstation' ? (
             <>
@@ -120,26 +140,28 @@ export function App() {
         <main className="main">
           {tab === 'start' ? (
             <Composer
-              apps={apps.state}
+              key={startView.n}
+              initialView={startView.view}
+              projects={projects.state}
               onOpen={open}
-              onBuilt={() => void apps.refresh().then(() => setTab('build'))}
+              onBuilt={() => void projects.refresh().then(() => setTab('build'))}
             />
           ) : tab === 'build' ? (
-            activeApp && built ? <BuildView
-                app={activeApp}
-                ready={apps.state?.ready ?? false}
-                onOpenScreen={() => setTab('workstation')}
-              /> : <Waiting connection={connection} />
+            active ? (
+              <BuildView project={active} ready={projects.state?.ready ?? false} onOpenScreen={() => setTab('workstation')} onBuild={build} />
+            ) : (
+              <Waiting connection={connection} />
+            )
           ) : tab === 'stack' ? (
             graph ? <StackOverview graph={graph} /> : <Waiting connection={connection} />
           ) : !graph ? (
             <Waiting connection={connection} />
           ) : null}
-          {/* The Workstation stays loaded once opened, so coming back finds it as it was left. A new project gets a fresh one. */}
+          {/* The Workstation stays loaded once opened, so coming back finds it as it was left. Another project gets a fresh one. */}
           {graph && workstationOpened ? (
             <div style={{ display: tab === 'workstation' ? 'contents' : 'none' }}>
             <Workstation
-              key={activeApp?.slug ?? 'none'}
+              key={active?.slug ?? 'none'}
               graph={graph}
               layout={layout}
             />
@@ -159,6 +181,44 @@ export function App() {
         ) : null}
       </div>
     </div>
+  );
+}
+
+/** The open project, at the top left: pick another, see them all, or make a new one. */
+function ProjectSwitcher(props: {
+  projects: ProjectInfo[];
+  active: ProjectInfo | null;
+  opening: string | null;
+  onOpen: (project: ProjectInfo) => void;
+  onAll: () => void;
+  onNew: () => void;
+}) {
+  return (
+    <select
+      className="project-switcher"
+      aria-label="Open project"
+      value={props.active?.slug ?? ''}
+      disabled={!!props.opening}
+      onChange={e => {
+        const value = e.target.value;
+        if (value === '__all') props.onAll();
+        else if (value === '__new') props.onNew();
+        else {
+          const project = props.projects.find(each => each.slug === value);
+          if (project) props.onOpen(project);
+        }
+      }}
+    >
+      {props.active ? null : <option value="">No project open</option>}
+      {props.projects.map(project => (
+        <option key={project.slug} value={project.slug}>
+          {project.name}
+        </option>
+      ))}
+      <option disabled>──────────</option>
+      <option value="__all">All projects…</option>
+      <option value="__new">New project…</option>
+    </select>
   );
 }
 

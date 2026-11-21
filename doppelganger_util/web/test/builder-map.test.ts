@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import type { Screen } from '../src/apps';
+import type { MapScreen as Screen } from '../src/builder/mapLayout';
 import { CARD_H, CARD_W, GAP_X, GAP_Y, layoutMap, PIN_Y, RETURN_Y, type MapLayout } from '../src/builder/mapLayout';
 
-const screen = (name: string, links: string[] = []): Screen => ({ name, title: name, file: `src/screens/${name}Screen.tsx`, links });
+const screen = (name: string, links: string[] = []): Screen => ({ name, title: name, links });
 
 // Counter as it is now: Home opens three screens, Friends opens Friend stats, and Done and
 // Friend stats both go back to Home.

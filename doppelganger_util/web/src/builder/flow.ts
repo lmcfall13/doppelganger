@@ -1,4 +1,4 @@
-import type { Screen } from '../apps';
+import type { MapScreen as Screen } from './mapLayout';
 
 // How the Build tab's screen map is laid out: the flow reads left to right, one column per
 // tap from the first screen, and links back toward the start are told apart from the rest.

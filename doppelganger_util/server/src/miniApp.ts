@@ -3,18 +3,18 @@ import { existsSync } from 'node:fs';
 import { connect } from 'node:net';
 import path from 'node:path';
 
-// Starts the real app next to the graph server, so `npm run dg` is the one
-// command. Nothing here changes the app: both parts run with their usual settings.
-// An app built in Doppelganger has no server yet, so only its client starts.
+// Starts the open project next to the graph server, so `npm run dg` is the one command:
+// its server (server/src/index.ts, with tsx watch) and its phone app (Expo). Nothing here
+// changes the project: both parts run with their usual settings, plus the ports.
 
 export interface MiniAppOptions {
   repoRoot: string;
-  /** The app's folder, relative to repoRoot. */
+  /** The project's folder, relative to repoRoot. */
   root: string;
-  /** Leave out for an app with no server. */
-  server?: { port: number; /** Relative to root. */ dbFile: string };
+  /** Left out when the project has no server yet. */
+  server?: { port: number };
   clientPort: number;
-  /** Relative to root. Empty when the client is the root itself. */
+  /** The phone app's folder, relative to root. */
   client: string;
   /** Prefixes this app's log lines. */
   name?: string;
@@ -30,7 +30,7 @@ export async function startMiniApp(options: MiniAppOptions): Promise<() => void>
   const appRoot = path.join(options.repoRoot, options.root);
   const modules = path.join(options.repoRoot, 'node_modules');
   const children: ChildProcess[] = [];
-  const name = options.name ?? 'todo';
+  const name = options.name ?? path.basename(options.root);
   const reuse = options.reuse ?? true;
   const taken = async (port: number, what: string) => {
     if (!(await isAnswering(port))) return false;
@@ -43,7 +43,7 @@ export async function startMiniApp(options: MiniAppOptions): Promise<() => void>
     children.push(
       run(`${name} server`, [path.join(modules, 'tsx', 'dist', 'cli.mjs'), 'watch', 'src/index.ts'], {
         cwd: path.join(appRoot, 'server'),
-        env: { PORT: String(options.server.port), DB_FILE: path.join(appRoot, options.server.dbFile) },
+        env: { PORT: String(options.server.port) },
         log,
       }),
     );
@@ -53,7 +53,8 @@ export async function startMiniApp(options: MiniAppOptions): Promise<() => void>
     children.push(
       run(`${name} app`, [expoCli(path.join(appRoot, options.client), modules), 'start', '--port', String(options.clientPort), '--offline'], {
         cwd: path.join(appRoot, options.client),
-        env: { BROWSER: 'none', PORT: undefined },
+        // The phone app reaches the server through EXPO_PUBLIC_API_URL (mobile/src/config.ts).
+        env: { BROWSER: 'none', PORT: undefined, ...(options.server ? { EXPO_PUBLIC_API_URL: `http://localhost:${options.server.port}` } : {}) },
         log,
       }),
     );
@@ -77,11 +78,7 @@ export async function startMiniApp(options: MiniAppOptions): Promise<() => void>
   return stop;
 }
 
-/**
- * The Expo CLI the app installed: the nearest node_modules above its folder, as Node would
- * find it. An app built in Doppelganger lives outside the repo with its own; the to-do app
- * uses the repo's.
- */
+/** The Expo CLI the project uses: the nearest node_modules above its folder, as Node would find it. */
 function expoCli(dir: string, fallback: string): string {
   for (let at = dir; ; at = path.dirname(at)) {
     const cli = path.join(at, 'node_modules', 'expo', 'bin', 'cli');

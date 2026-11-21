@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import type { Screen } from '../src/apps';
+import type { MapScreen as Screen } from '../src/builder/mapLayout';
 import { COLUMN, depths, isReturn, place, ROW } from '../src/builder/flow';
 
-const screen = (name: string, links: string[] = []): Screen => ({ name, title: name, file: `src/screens/${name}Screen.tsx`, links });
+const screen = (name: string, links: string[] = []): Screen => ({ name, title: name, links });
 
 // Home opens Done and Friends; Friends opens Profile; Done and Profile both go back Home.
 const app = [screen('Home', ['Done', 'Friends']), screen('Done', ['Home']), screen('Friends', ['Profile']), screen('Profile', ['Home', 'Friends']), screen('Loose', ['Home'])];

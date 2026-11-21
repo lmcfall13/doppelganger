@@ -1,93 +1,60 @@
-import { mkdirSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, statSync } from 'node:fs';
 import path from 'node:path';
-import { extractWithFingerprints, findNumberedTests, findRoutes, findTables, toJson } from '@doppelganger/extractor';
+import { extractWithFingerprints, findNumberedTests, findRoutes, findTables, PROJECT_LAYOUT, projectPaths, toJson } from '@doppelganger/extractor';
 import type { DatabaseDump, Graph } from '@doppelganger/extractor/schema';
 import type { ChatService } from './agent/chat';
-import type { AppInfo } from './builtApps';
 import { readDatabase } from './database';
 import { createFeatureService, type FeatureService } from './featureView';
 import { createGraphService, type GraphService } from './graphService';
 import { createKnowledgeService, type KnowledgeService } from './knowledge/service';
 import { createTestRunner, type TestRunner } from './miniAppTests';
+import type { ProjectInfo } from './projects';
+import { createScreenService, type ScreenService } from './screens';
 import type { Database } from './store/db';
 import { createSqliteFeatureStore, seedFeatures } from './store/features';
 import { watchFolders } from './watch';
 
-// Everything the Workstation reads about one app: its graph, its features and their
-// explanations (its rows in Doppelgänger's one database), its tests, its own database and
-// the agent panel's chat. Opening another app
-// closes this one and builds a new one, and `createSwitchable` makes the page, the API and
-// the MCP tools follow whichever is open.
-
-/** Where one app's code and Doppelgänger's files about it live. */
-export interface AppLayout {
-  /** The app's folder, relative to repoRoot. */
-  root: string;
-  /** Server packages under root that the graph is built from. Empty for an app with no server. */
-  packages: string[];
-  /** The client package under root. Empty when the client is the root itself. */
-  client: string;
-  /** Packages under root with numbered tests. */
-  testPackages: string[];
-  graphFile: string;
-  /** The seed a project with no features yet is filled from (decision 0024). */
-  featuresFile: string;
-  /** The app's own database, absolute. Null when the app has no database. */
-  dbFile: string | null;
-}
+// Everything Doppelgänger reads about one project: its graph, its features and their
+// explanations, its Build screens (its rows in Doppelgänger's one database), its tests, its
+// own database and the agent panel's chat. Opening another project closes this one and
+// builds a new one, and `createSwitchable` makes the page, the API and the MCP tools follow
+// whichever is open. Every project has the same layout (PROJECT_LAYOUT).
 
 export interface Workspace {
-  app: AppInfo;
+  project: ProjectInfo;
   graph: GraphService;
   currentGraph: () => Graph;
   features: FeatureService;
   knowledge: KnowledgeService;
+  screens: ScreenService;
   tests: TestRunner;
   database: () => DatabaseDump;
   chat: ChatService;
   close(): void;
 }
 
-/**
- * The to-do app keeps its graph in doppelganger_util/ and its store where DG_STORE or
- * the default says (decisions 0013 and 0024). An app built here keeps them in its own
- * folder, under .doppelganger/, so they travel with it.
- */
-export function layoutOf(app: AppInfo, repoRoot: string, example: AppLayout): AppLayout {
-  if (app.kind === 'example') return example;
-  const own = path.join(repoRoot, app.root, '.doppelganger');
-  return {
-    root: app.root,
-    packages: [],
-    client: '',
-    testPackages: [],
-    graphFile: path.join(own, 'graph.json'),
-    featuresFile: path.join(own, 'features.json'),
-    dbFile: null,
-  };
-}
-
 export async function openWorkspace(
-  app: AppInfo,
-  layout: AppLayout,
+  project: ProjectInfo,
   repoRoot: string,
-  chatFor: (appRoot: string) => ChatService,
+  chatFor: (projectRoot: string) => ChatService,
   /** Doppelgänger's one database, shared by every project and left open across switches. */
   db: Database,
   log: (message: string) => void = console.log,
 ): Promise<Workspace> {
-  const appRoot = path.join(repoRoot, layout.root);
-  mkdirSync(path.dirname(layout.graphFile), { recursive: true });
+  const { root, graphFile, featuresFile } = projectPaths(project.slug);
+  const layout = PROJECT_LAYOUT;
+  const projectDir = path.join(repoRoot, root);
+  mkdirSync(path.dirname(graphFile), { recursive: true });
 
   // Fingerprints of each function's code, from the latest extraction. Kept in memory only.
   let fingerprints: Record<string, string> = {};
   const graph = createGraphService({
     build: () => {
-      const extraction = extractWithFingerprints({ repoRoot, root: layout.root, packages: layout.packages });
+      const extraction = extractWithFingerprints({ repoRoot, root, packages: layout.packages });
       fingerprints = extraction.fingerprints;
       return toJson(extraction.graph);
     },
-    outFile: layout.graphFile,
+    outFile: graphFile,
     log,
   });
   await graph.refresh();
@@ -99,14 +66,13 @@ export async function openWorkspace(
     return parsed.graph;
   };
 
-  const project = app.slug;
-  const seeded = seedFeatures(db, project, layout.featuresFile);
-  if (seeded) log(`filled ${app.name}'s features from ${path.relative(repoRoot, layout.featuresFile)}: ${seeded}`);
+  const seeded = seedFeatures(db, project.slug, featuresFile);
+  if (seeded) log(`filled ${project.name}'s features from ${path.relative(repoRoot, featuresFile)}: ${seeded}`);
 
   const features = createFeatureService({
-    interactions: () => findRoutes({ repoRoot, root: layout.root, client: layout.client, graph: currentGraph() }),
-    context: () => ({ graph: currentGraph(), tables: findTables({ repoRoot, root: layout.root, packages: layout.packages, graph: currentGraph() }) }),
-    store: createSqliteFeatureStore(db, project),
+    interactions: () => findRoutes({ repoRoot, root, client: layout.client, graph: currentGraph() }),
+    context: () => ({ graph: currentGraph(), tables: findTables({ repoRoot, root, packages: layout.packages, graph: currentGraph() }) }),
+    store: createSqliteFeatureStore(db, project.slug),
     log,
   });
   // A route only counts if a handler serves it, so a graph change can change them.
@@ -115,33 +81,41 @@ export async function openWorkspace(
   // Explanations follow the code: after any change, the rules in knowledge/reconcile.ts run
   // again. An edit can change a fingerprint without changing graph.json, so they run after
   // every extraction, not only when the graph text changes.
-  const knowledge = createKnowledgeService({ db, project, graph: currentGraph, fingerprints: () => fingerprints, features });
+  const knowledge = createKnowledgeService({ db, project: project.slug, graph: currentGraph, fingerprints: () => fingerprints, features });
+
+  // Build's screens: proposed ones from the database, built ones from the navigator.
+  const screens = createScreenService({ db, project: project.slug, projectDir });
 
   const tests = createTestRunner({
-    appRoot,
+    appRoot: projectDir,
     vitest: path.join(repoRoot, 'node_modules', 'vitest', 'vitest.mjs'),
-    list: () => findNumberedTests({ repoRoot, root: layout.root, packages: layout.testPackages }),
+    list: () => findNumberedTests({ repoRoot, root, packages: layout.testPackages }),
     graph: currentGraph,
   });
 
-  const packageDirs = layout.packages.map((pkg) => path.join(appRoot, pkg));
-  const clientDir = path.join(appRoot, layout.client);
+  const packageDirs = layout.packages.map((pkg) => path.join(projectDir, pkg)).filter((dir) => existsSync(dir));
+  const clientDir = path.join(projectDir, layout.client);
   const stopGraph = watchFolders(packageDirs, () => void graph.refresh().then(() => knowledge.reconcile()));
   const stopClient = watchFolders([clientDir], () => {
     features.refresh();
     knowledge.reconcile();
+    screens.reconcile();
   });
-  log(`reading ${app.name}: watching ${[...packageDirs, clientDir].map((dir) => path.relative(repoRoot, dir) || '.').join(', ')}`);
+  log(`reading ${project.name}: watching ${[...packageDirs, clientDir].map((dir) => path.relative(repoRoot, dir) || '.').join(', ')}`);
 
-  const chat = chatFor(appRoot);
+  const chat = chatFor(projectDir);
   return {
-    app,
+    project,
     graph,
     currentGraph,
     features,
     knowledge,
+    screens,
     tests,
-    database: () => (layout.dbFile ? readDatabase(layout.dbFile) : { file: '', missing: true, tables: [] }),
+    database: () => {
+      const file = serverDatabase(path.join(projectDir, layout.packages[0]));
+      return file ? readDatabase(file) : { file: `${root}/${layout.packages[0]}/*.sqlite`, missing: true, tables: [] };
+    },
     chat,
     close() {
       stopGraph();
@@ -152,7 +126,20 @@ export async function openWorkspace(
   };
 }
 
-/** Something whose changes the page listens to: graph, features, explanations. */
+/**
+ * The project's own database: the .sqlite file its server keeps in its folder, such as the
+ * to-do app's server/todo.sqlite. The most recently changed one when there are several.
+ */
+export function serverDatabase(serverDir: string): string | null {
+  if (!existsSync(serverDir)) return null;
+  const files = readdirSync(serverDir)
+    .filter((name) => name.endsWith('.sqlite'))
+    .map((name) => path.join(serverDir, name))
+    .sort((a, b) => statSync(b).mtimeMs - statSync(a).mtimeMs);
+  return files[0] ?? null;
+}
+
+/** Something whose changes the page listens to: graph, features, explanations, screens. */
 interface Stream {
   current(): string;
   subscribe(listener: (json: string) => void): () => void;
@@ -160,8 +147,8 @@ interface Stream {
 
 /**
  * The services the page, the API and the MCP tools use, following whichever workspace is
- * open. Each call goes to the open one. Switching sends the new app's graph, features and
- * explanations to every listener.
+ * open. Each call goes to the open one. Switching sends the new project's graph, features,
+ * explanations and screens to every listener.
  */
 export function createSwitchable(first: Workspace) {
   let current = first;
@@ -169,9 +156,10 @@ export function createSwitchable(first: Workspace) {
     graph: (ws: Workspace): Stream => ws.graph,
     features: (ws: Workspace): Stream => ws.features,
     knowledge: (ws: Workspace): Stream => ws.knowledge,
+    screens: (ws: Workspace): Stream => ws.screens,
   };
   type Name = keyof typeof streams;
-  const listeners: Record<Name, Set<(json: string) => void>> = { graph: new Set(), features: new Set(), knowledge: new Set() };
+  const listeners: Record<Name, Set<(json: string) => void>> = { graph: new Set(), features: new Set(), knowledge: new Set(), screens: new Set() };
 
   function hook(ws: Workspace) {
     const offs = (Object.keys(streams) as Name[]).map((name) => streams[name](ws).subscribe((json) => listeners[name].forEach((listener) => listener(json))));
@@ -200,11 +188,12 @@ export function createSwitchable(first: Workspace) {
     graph: follow((ws) => ws.graph, 'graph'),
     features: follow((ws) => ws.features, 'features'),
     knowledge: follow((ws) => ws.knowledge, 'knowledge'),
+    screens: follow((ws) => ws.screens, 'screens'),
     tests: follow((ws) => ws.tests),
     chat: follow((ws) => ws.chat),
     currentGraph: () => current.currentGraph(),
     database: () => current.database(),
-    app: () => current.app,
+    project: () => current.project,
     /** Make `next` the open workspace, close the old one, and tell every listener. */
     switchTo(next: Workspace) {
       if (next === current) return;
@@ -216,3 +205,5 @@ export function createSwitchable(first: Workspace) {
     },
   };
 }
+
+export type Open = ReturnType<typeof createSwitchable>;

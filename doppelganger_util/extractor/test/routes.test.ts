@@ -2,14 +2,14 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { miniApp, repoRoot } from '../src/config';
+import { repoRoot, todoApp } from '../src/config';
 import { findRoutes } from '../src/routes';
 import type { Graph } from '../src/schema';
 
-const graph: Graph = JSON.parse(readFileSync(new URL('../../graph.json', import.meta.url), 'utf8'));
+const graph: Graph = JSON.parse(readFileSync(todoApp.graphFile, 'utf8'));
 
 describe('the real todo app', () => {
-  const found = findRoutes({ repoRoot, root: miniApp.root, client: miniApp.client, graph });
+  const found = findRoutes({ repoRoot, root: todoApp.root, client: todoApp.client, graph });
   const routes = Object.fromEntries(found.map((item) => [item.key.slice(item.key.indexOf('#') + 1), item.routes]));
 
   // What the app really sent when each interaction was performed in a browser.
@@ -47,7 +47,7 @@ describe('the real todo app', () => {
   });
 
   it('gives the same result on every run', () => {
-    expect(findRoutes({ repoRoot, root: miniApp.root, client: miniApp.client, graph })).toEqual(found);
+    expect(findRoutes({ repoRoot, root: todoApp.root, client: todoApp.client, graph })).toEqual(found);
   });
 });
 

@@ -1,16 +1,16 @@
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
-import { appsApi, nameFromIdea, type AppInfo, type AppsState } from '../../apps';
+import { nameFromIdea, projectsApi, type ProjectInfo, type ProjectsState } from '../../projects';
 import { Icon } from '../icons';
 import { BlankScreen, MiniPhone, ScreenSkeleton, type BuildState } from './screens';
 import '../workstation.css';
 import './composer.css';
 
-// The page's start screen. It lists the projects there are (the to-do app and every
-// app built here) and offers a new one. The new-app flow is Urja's Composer
-// (origin/Urja), made real: describe the app, say what it is called and which
-// screens it starts with, and Doppelgänger writes the app's folder (outside the repo,
-// in ../doppelganger-apps/<slug>/) from its template and starts it. Nothing is generated from the description yet: an agent fills in the
-// plan later, and the person can still change it.
+// The page's start screen. It lists the projects there are, each a folder in the repo's
+// projects/, and offers a new one. The new-project flow is Urja's Composer (origin/Urja),
+// made real: describe the app, say what it is called and which screens it should have, and
+// Doppelgänger makes the project's folder, projects/<slug>/, from its template (a phone app,
+// a server and shared types, like the to-do app) and starts it. The template has a Home
+// screen; the other screens are proposed on Build, for the agent to build.
 
 const SUGGESTIONS = [
   'A habit tracker with daily streaks',
@@ -26,22 +26,24 @@ interface Plan {
 }
 
 interface Props {
-  apps: AppsState | null;
-  /** Called once the new app is written; the page switches to Build. */
-  onBuilt: (app: AppInfo) => void;
-  /** Open an app that already exists. */
-  onOpen: (app: AppInfo) => void;
+  projects: ProjectsState | null;
+  /** Called once the new project is made; the page switches to Build. */
+  onBuilt: (project: ProjectInfo) => void;
+  /** Open a project that already exists, on the Workstation. */
+  onOpen: (project: ProjectInfo) => void;
+  /** Start on the list, or straight on New project. */
+  initialView?: 'projects' | 'new';
 }
 
 /** The page's first screen: pick a project, or describe a new app, plan it and watch it get built. */
 export function Composer(props: Props) {
-  const [view, setView] = useState<'projects' | 'new'>('projects');
+  const [view, setView] = useState<'projects' | 'new'>(props.initialView ?? 'projects');
   const [idea, setIdea] = useState<string | null>(null);
   const [plan, setPlan] = useState<Plan | null>(null);
   return (
     <div className="ws-root ws-composer">
       {view === 'projects' ? (
-        <ProjectsStage apps={props.apps} onOpen={props.onOpen} onNew={() => setView('new')} />
+        <ProjectsStage projects={props.projects} onOpen={props.onOpen} onNew={() => setView('new')} />
       ) : idea === null ? (
         <PromptStage onSubmit={setIdea} onBack={() => setView('projects')} />
       ) : plan === null ? (
@@ -53,8 +55,8 @@ export function Composer(props: Props) {
   );
 }
 
-function ProjectsStage({ apps, onOpen, onNew }: { apps: AppsState | null; onOpen: (app: AppInfo) => void; onNew: () => void }) {
-  const list = apps?.apps ?? [];
+function ProjectsStage({ projects, onOpen, onNew }: { projects: ProjectsState | null; onOpen: (project: ProjectInfo) => void; onNew: () => void }) {
+  const list = projects?.projects ?? [];
   return (
     <div className="ws-compose">
       <div className="ws-compose-inner ws-home">
@@ -62,21 +64,20 @@ function ProjectsStage({ apps, onOpen, onNew }: { apps: AppsState | null; onOpen
           <h2 id="ws-projects-title" className="ws-home-title">
             Projects
           </h2>
-          {apps === null ? (
+          {projects === null ? (
             <p className="ws-lede">Reading the projects…</p>
           ) : (
             <ul className="ws-projects">
-              {list.map(app => (
-                <li key={app.slug}>
-                  <button type="button" className="ws-project" onClick={() => onOpen(app)}>
+              {list.map(project => (
+                <li key={project.slug}>
+                  <button type="button" className="ws-project" onClick={() => onOpen(project)}>
                     <span className="ws-project-top">
-                      <span className="ws-project-name">{app.name}</span>
-                      <span className={`ws-project-kind ws-kind-${app.kind}`}>{app.kind === 'example' ? 'Example' : 'Built here'}</span>
+                      <span className="ws-project-name">{project.name}</span>
                     </span>
-                    <span className="ws-project-desc">{app.description || 'No description'}</span>
+                    <span className="ws-project-desc">{project.description || 'No description'}</span>
                     <span className="ws-project-foot">
-                      <code>{app.root}</code>
-                      {apps.active === app.slug ? <span className="ws-project-open">Open now</span> : null}
+                      <code>{project.root}</code>
+                      {projects.active === project.slug ? <span className="ws-project-open">Open now</span> : null}
                       <span className="ws-cta-arrow">→</span>
                     </span>
                   </button>
@@ -88,15 +89,15 @@ function ProjectsStage({ apps, onOpen, onNew }: { apps: AppsState | null; onOpen
 
         <section aria-labelledby="ws-new-title">
           <h2 id="ws-new-title" className="ws-home-title">
-            New app
+            New project
           </h2>
           <button type="button" className="ws-new-app" onClick={onNew}>
             <span className="ws-new-plus">
               <Icon.plus />
             </span>
             <span>
-              <span className="ws-project-name">Start a new app</span>
-              <span className="ws-project-desc">Describe it in plain words, choose its first screens, and build it on the graph.</span>
+              <span className="ws-project-name">Start a new project</span>
+              <span className="ws-project-desc">Describe it in plain words, choose its screens, and build them with the agent.</span>
             </span>
             <span className="ws-cta-arrow">→</span>
           </button>
@@ -137,7 +138,7 @@ function PromptStage({ onSubmit, onBack }: { onSubmit: (idea: string) => void; o
         </button>
         <h1 className="ws-hero">What do you want to build today?</h1>
         <p className="ws-lede">
-          Describe it in plain words. Doppelgänger starts a new app in <code>apps/</code>, and you build its screens on the graph.
+          Describe it in plain words. Doppelgänger makes a new project in <code>projects/</code>, and you design its screens on Build.
         </p>
 
         <form className={`ws-prompt-box${text.trim() ? ' ws-has' : ''}`} onSubmit={submit}>
@@ -212,11 +213,11 @@ function PlanStage({ idea, onBack, onBuild }: { idea: string; onBack: () => void
         </label>
 
         <div className="ws-field">
-          <span>First screens</span>
+          <span>Screens</span>
           <ul className="ws-chips">
             {screens.map((s, i) => (
               <li key={s}>
-                {i === 0 ? <em>opens first</em> : null}
+                {i === 0 ? <em>opens first</em> : <em>proposed</em>}
                 {s}
                 <button type="button" aria-label={`Remove ${s}`} onClick={() => setScreens(screens.filter(x => x !== s))}>
                   <Icon.x />
@@ -239,7 +240,7 @@ function PlanStage({ idea, onBack, onBuild }: { idea: string; onBack: () => void
             Back
           </button>
           <button type="submit" className="ws-btn ws-primary ws-cta" disabled={!canBuild}>
-            Build it
+            Make it
             <span className="ws-cta-arrow">→</span>
           </button>
         </div>
@@ -255,8 +256,8 @@ interface Step {
 
 type Phase = 'writing' | 'starting' | 'ready' | 'failed';
 
-function BuildStage({ plan, onBack, onDone }: { plan: Plan; onBack: () => void; onDone: (app: AppInfo) => void }) {
-  const [app, setApp] = useState<AppInfo | null>(null);
+function BuildStage({ plan, onBack, onDone }: { plan: Plan; onBack: () => void; onDone: (project: ProjectInfo) => void }) {
+  const [app, setApp] = useState<ProjectInfo | null>(null);
   const [ready, setReady] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const stageRef = useRef<HTMLDivElement>(null);
@@ -266,17 +267,17 @@ function BuildStage({ plan, onBack, onDone }: { plan: Plan; onBack: () => void; 
   useEffect(() => {
     if (started.current) return;
     started.current = true;
-    appsApi.create({ name: plan.name, description: plan.idea, screens: plan.screens }).then(
-      result => setApp(result.app),
+    projectsApi.create({ name: plan.name, description: plan.idea, screens: plan.screens }).then(
+      result => setApp(result.project),
       (e: Error) => setError(e.message),
     );
   }, [plan]);
 
-  // Ready means the new app answers, not whichever app was open before.
+  // Ready means the new project answers, not whichever one was open before.
   useEffect(() => {
     if (!app || ready) return;
     const timer = setInterval(() => {
-      appsApi.list().then(state => setReady(state.active === app.slug && state.ready), () => undefined);
+      projectsApi.list().then(state => setReady(state.active === app.slug && state.ready), () => undefined);
     }, 1000);
     return () => clearInterval(timer);
   }, [app, ready]);
@@ -299,11 +300,11 @@ function BuildStage({ plan, onBack, onDone }: { plan: Plan; onBack: () => void; 
     return () => ro.disconnect();
   }, [shown.length]);
 
-  const root = app?.root ?? 'apps/…';
+  const root = app?.root ?? 'projects/…';
   const steps: Step[] = [
-    { title: 'Making the folder', detail: `${root} from the Expo template` },
-    { title: 'Writing the screens', detail: plan.screens.join(' · ') },
-    { title: 'Starting the app', detail: 'Expo on port 8081, shown in the phone' },
+    { title: 'Making the folder', detail: `${root}: a phone app, a server and shared types, from the template` },
+    { title: 'Proposing the screens', detail: plan.screens.length > 1 ? `${plan.screens[0]} is built; ${plan.screens.slice(1).join(' · ')} proposed` : `${plan.screens[0]} is built` },
+    { title: 'Starting it', detail: 'The server and the phone app, shown in the phone' },
   ];
   const stepState = (i: number) => {
     if (phase === 'failed') return i === 0 ? 'active' : 'todo';
@@ -335,7 +336,7 @@ function BuildStage({ plan, onBack, onDone }: { plan: Plan; onBack: () => void; 
         </ol>
         {error ? (
           <div className="ws-ready ws-show ws-failed">
-            <div className="ws-ready-title">The app was not made.</div>
+            <div className="ws-ready-title">The project was not made.</div>
             <p>{error}</p>
             <button type="button" className="ws-btn" onClick={onBack}>
               Back to the plan
@@ -344,7 +345,7 @@ function BuildStage({ plan, onBack, onDone }: { plan: Plan; onBack: () => void; 
         ) : (
           <div className={`ws-ready${phase === 'ready' ? ' ws-show' : ''}`}>
             <div className="ws-ready-title">{plan.name} is running.</div>
-            <p>Add screens and link them on the graph. Each change is written to the app's code.</p>
+            <p>Design its screens and links on Build. The agent builds them in the Workstation, after you approve its plan.</p>
             <button type="button" className="ws-btn ws-primary ws-cta" onClick={() => app && onDone(app)} disabled={!app}>
               Open Build
               <span className="ws-cta-arrow">→</span>

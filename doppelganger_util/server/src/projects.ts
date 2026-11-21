@@ -1,0 +1,199 @@
+import { execFile } from 'node:child_process';
+import { cpSync, existsSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
+import { PROJECT_LAYOUT } from '@doppelganger/extractor';
+import { ensureProject, type Database } from './store/db';
+
+// The projects Doppelgänger works on. Each one is a folder in projects/, beside
+// doppelganger_util/ in the repo, and they all have the to-do app's layout (mobile/,
+// server/, shared/). Finding them is a scan of that folder, so a project a teammate
+// commits shows up on its own. What the code can't say, such as a project's description,
+// is in Doppelgänger's database, under the folder's name (vault/Decisions/0031).
+
+export interface ProjectInfo {
+  /** The folder's name, and the project's id in the database. */
+  slug: string;
+  name: string;
+  description: string;
+  /** Relative to the repo root, with /: `projects/todo-app`. */
+  root: string;
+  /** When it was last opened, or null. */
+  opened: string | null;
+}
+
+export class ProjectError extends Error {
+  constructor(
+    readonly status: number,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
+export interface ProjectsOptions {
+  repoRoot: string;
+  /** Absolute. */
+  projectsDir: string;
+  /** The folder a new project is copied from. */
+  templateDir: string;
+  db: Database;
+  /** Links a new project's packages into the repo's install. Defaults to npm install at the root; tests pass a stand-in. */
+  install?: (repoRoot: string) => Promise<void>;
+}
+
+/** Text files in the template whose placeholders are filled in when a project is made. */
+const FILLED = /\.(json|ts|tsx|md)$/;
+
+export function createProjects(options: ProjectsOptions) {
+  const { db, projectsDir } = options;
+  const rowOf = (slug: string) =>
+    db.prepare('SELECT name, description, opened FROM project WHERE id = ?').get(slug) as { name: string; description: string; opened: string | null } | undefined;
+
+  /** Every folder in projects/ with a phone app, by name. A folder seen for the first time gets a row. */
+  function list(): ProjectInfo[] {
+    if (!existsSync(projectsDir)) return [];
+    return readdirSync(projectsDir, { withFileTypes: true })
+      .filter((entry) => entry.isDirectory() && existsSync(path.join(projectsDir, entry.name, PROJECT_LAYOUT.client, 'package.json')))
+      .map((entry) => read(entry.name))
+      .sort((a, b) => a.name.localeCompare(b.name));
+  }
+
+  function read(slug: string): ProjectInfo {
+    if (!rowOf(slug)) ensureProject(db, slug, appName(path.join(projectsDir, slug)) ?? slug);
+    const row = rowOf(slug)!;
+    return {
+      slug,
+      name: row.name,
+      description: row.description,
+      root: path.relative(options.repoRoot, path.join(projectsDir, slug)).split(path.sep).join('/'),
+      opened: row.opened,
+    };
+  }
+
+  function get(slug: string): ProjectInfo {
+    const project = list().find((candidate) => candidate.slug === slug);
+    if (!project) throw new ProjectError(404, `No project called ${slug} in ${path.relative(options.repoRoot, projectsDir)}/`);
+    return project;
+  }
+
+  /**
+   * Makes a project from the template, in a folder named after it. The name is made unique
+   * by a number at the end, for the folder and for its package names alike, so two
+   * projects never share either. Its packages are linked into the repo's install before it
+   * is returned.
+   */
+  async function create(input: { name: string; description?: string }): Promise<ProjectInfo> {
+    const name = input.name.trim();
+    const base = slugify(name);
+    if (!base) throw new ProjectError(400, 'Give the project a name with at least one letter or number');
+    const taken = takenNames();
+    let slug = base;
+    for (let n = 2; taken.has(slug); n++) slug = `${base}-${n}`;
+
+    const dir = path.join(projectsDir, slug);
+    cpSync(options.templateDir, dir, { recursive: true });
+    const description = input.description?.trim() ?? '';
+    for (const file of filesIn(dir)) {
+      if (!FILLED.test(file)) continue;
+      const text = readFileSync(file, 'utf8');
+      const filled = text.replaceAll('__SLUG__', slug).replaceAll('__NAME__', jsonSafe(name)).replaceAll('__DESCRIPTION__', jsonSafe(description));
+      if (filled !== text) writeFileSync(file, filled);
+    }
+    ensureProject(db, slug, name);
+    db.prepare('UPDATE project SET name = ?, description = ? WHERE id = ?').run(name, description, slug);
+    await install();
+    return read(slug);
+  }
+
+  /** Folder names, and the npm scopes their packages use (the to-do app's is `todo`). */
+  function takenNames(): Set<string> {
+    const taken = new Set<string>();
+    if (!existsSync(projectsDir)) return taken;
+    for (const entry of readdirSync(projectsDir, { withFileTypes: true })) {
+      if (!entry.isDirectory()) continue;
+      taken.add(entry.name);
+      for (const pkg of ['mobile', 'server', 'shared']) {
+        const file = path.join(projectsDir, entry.name, pkg, 'package.json');
+        const scope = existsSync(file) ? /^@([^/]+)\//.exec(JSON.parse(readFileSync(file, 'utf8')).name ?? '')?.[1] : undefined;
+        if (scope) taken.add(scope);
+      }
+    }
+    return taken;
+  }
+
+  // One install at a time: two projects made in a row share the repo's node_modules.
+  let installing: Promise<void> = Promise.resolve();
+  function install(): Promise<void> {
+    const next = installing.then(() => (options.install ?? npmInstall)(options.repoRoot));
+    installing = next.catch(() => undefined);
+    return next;
+  }
+
+  return {
+    list,
+    get,
+    create,
+    /** Records that the project was opened now. */
+    opened(slug: string) {
+      db.prepare('UPDATE project SET opened = ? WHERE id = ?').run(new Date().toISOString(), slug);
+    },
+    setDescription(slug: string, description: string) {
+      get(slug);
+      db.prepare('UPDATE project SET description = ? WHERE id = ?').run(description.trim(), slug);
+      return read(slug);
+    },
+  };
+}
+
+export type Projects = ReturnType<typeof createProjects>;
+
+/** The app's name in its Expo config, if it has one. */
+function appName(dir: string): string | null {
+  const file = path.join(dir, PROJECT_LAYOUT.client, 'app.json');
+  if (!existsSync(file)) return null;
+  try {
+    const name = JSON.parse(readFileSync(file, 'utf8')).expo?.name;
+    return typeof name === 'string' && name.trim() ? name.trim() : null;
+  } catch {
+    return null;
+  }
+}
+
+function filesIn(dir: string): string[] {
+  return readdirSync(dir).flatMap((name) => {
+    const file = path.join(dir, name);
+    return statSync(file).isDirectory() ? filesIn(file) : [file];
+  });
+}
+
+/** Text that can go inside a JSON string, as the template's app.json has the name in one. */
+function jsonSafe(text: string): string {
+  return JSON.stringify(text).slice(1, -1);
+}
+
+function npmInstall(repoRoot: string): Promise<void> {
+  // npm is a .cmd file on Windows, which Node only starts through a shell.
+  const windows = process.platform === 'win32';
+  return new Promise((resolve, reject) => {
+    execFile(
+      windows ? 'npm.cmd' : 'npm',
+      ['install', '--prefer-offline', '--no-audit', '--no-fund'],
+      { cwd: repoRoot, timeout: 600_000, maxBuffer: 16 * 1024 * 1024, shell: windows },
+      (error, _stdout, stderr) => {
+        if (error) reject(new ProjectError(500, `npm install failed: ${stderr.trim().split('\n').slice(-3).join(' ') || error.message}`));
+        else resolve();
+      },
+    );
+  });
+}
+
+/** "Habit tracker!" → "habit-tracker". */
+export function slugify(name: string): string {
+  return name
+    .toLowerCase()
+    .normalize('NFKD')
+    .replace(/[^\p{Letter}\p{Number}]+/gu, '-')
+    .replace(/[^a-z0-9-]/g, '')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 40);
+}

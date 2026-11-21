@@ -1,66 +1,68 @@
-import type { AppInfo } from './builtApps';
+import { existsSync } from 'node:fs';
+import path from 'node:path';
+import { PROJECT_LAYOUT } from '@doppelganger/extractor';
 import { isAnswering, PortTaken, startMiniApp, waitForFree } from './miniApp';
+import type { ProjectInfo } from './projects';
 
-// Runs one app at a time on the client port, so the page's phone (/app/) always
-// shows whichever app is open. Opening another app stops this one first.
+// Runs one project at a time, on the same ports, so the page's phone (/app/) always shows
+// whichever project is open. Opening another one stops this one first. Every project
+// starts the same way: its server from server/, its phone app from mobile/.
 
 export interface AppRunnerOptions {
   repoRoot: string;
-  clientPort: number;
-  /** How to start the to-do app, which has a server and a client folder. */
-  example: { slug: string; client: string; serverPort: number; dbFile: string };
-  /** Runs before an app starts, such as installing its packages. */
-  beforeStart?: (app: AppInfo) => Promise<void> | void;
-  /** Runs after an app starts and before open() resolves, such as reading its graph. */
-  onStart?: (app: AppInfo) => Promise<void> | void;
+  ports: { server: number; client: number };
+  /** Runs before a project starts. */
+  beforeStart?: (project: ProjectInfo) => Promise<void> | void;
+  /** Runs after a project starts and before open() resolves, such as reading its graph. */
+  onStart?: (project: ProjectInfo) => Promise<void> | void;
   log?: (message: string) => void;
 }
 
 export function createAppRunner(options: AppRunnerOptions) {
   const log = options.log ?? console.log;
-  let active: AppInfo | null = null;
+  let active: ProjectInfo | null = null;
   let stop: (() => void) | null = null;
   let queue: Promise<unknown> = Promise.resolve();
 
-  async function start(app: AppInfo, first: boolean) {
-    if (active?.slug === app.slug) return;
+  async function start(project: ProjectInfo, first: boolean) {
+    if (active?.slug === project.slug) return;
     if (stop) {
       log(`stopping ${active?.name}`);
       stop();
       stop = null;
       active = null;
-      if (!(await waitForFree(options.clientPort))) {
-        throw new PortTaken(`Port ${options.clientPort} did not free up after stopping the last app`);
+      if (!(await waitForFree(options.ports.client))) {
+        throw new PortTaken(`Port ${options.ports.client} did not free up after stopping the last project`);
       }
     }
-    const example = app.slug === options.example.slug;
-    await options.beforeStart?.(app);
-    log(`starting ${app.name} from ${app.root}`);
+    await options.beforeStart?.(project);
+    log(`starting ${project.name} from ${project.root}`);
+    const hasServer = existsSync(path.join(options.repoRoot, project.root, PROJECT_LAYOUT.packages[0], 'src', 'index.ts'));
     stop = await startMiniApp({
       repoRoot: options.repoRoot,
-      root: app.root,
-      name: app.slug,
-      client: example ? options.example.client : '',
-      server: example ? { port: options.example.serverPort, dbFile: options.example.dbFile } : undefined,
-      clientPort: options.clientPort,
-      // Only the very first start may pick up an app left running by a killed server.
+      root: project.root,
+      name: project.slug,
+      client: PROJECT_LAYOUT.client,
+      server: hasServer ? { port: options.ports.server } : undefined,
+      clientPort: options.ports.client,
+      // Only the very first start may pick up a project left running by a killed server.
       reuse: first,
       log,
     });
-    active = app;
-    await options.onStart?.(app);
+    active = project;
+    await options.onStart?.(project);
   }
 
   return {
-    /** Starts the app, after any open or start already under way. */
-    open(app: AppInfo, first = false): Promise<void> {
-      const next = queue.then(() => start(app, first));
+    /** Starts the project, after any open or start already under way. */
+    open(project: ProjectInfo, first = false): Promise<void> {
+      const next = queue.then(() => start(project, first));
       queue = next.catch(() => undefined);
       return next;
     },
     active: () => active,
-    /** True once the app's dev server answers, which is when the phone can load it. */
-    ready: () => (active ? isAnswering(options.clientPort) : Promise.resolve(false)),
+    /** True once the phone app's dev server answers, which is when the phone can load it. */
+    ready: () => (active ? isAnswering(options.ports.client) : Promise.resolve(false)),
   };
 }
 

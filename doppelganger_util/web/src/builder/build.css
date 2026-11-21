@@ -89,6 +89,11 @@
   color: var(--ws-ink-3);
   font-size: 12.5px;
 }
+/* The hint has a line of its own, so the toolbar keeps its height when the button's label
+   changes with the selection; otherwise the map refits under the cursor mid double-click. */
+.ws-root .ws-bv-toolbar .ws-bv-hint {
+  flex-basis: 100%;
+}
 .ws-root .ws-bv-error,
 .ws-root .ws-bv-problems {
   margin: 0;
@@ -503,4 +508,75 @@
   border: 1px dashed var(--ws-caution);
   color: var(--ws-ink-2);
   font-size: 12px;
+}
+
+/* Proposed: drawn here and kept in Doppelgänger's database, not in the code yet. Dashed, in the
+   colour proposals have over the graph. Gone: it was built and has left the code. */
+.ws-root .ws-bv-node.ws-bv-node-proposed {
+  border-style: dashed;
+  border-color: var(--ws-propose);
+  background: color-mix(in srgb, var(--ws-surface) 92%, var(--ws-propose));
+}
+.ws-root .ws-bv-node-proposed .ws-bv-node-kind {
+  background: var(--ws-propose);
+}
+.ws-root .ws-bv-node.ws-bv-node-gone {
+  opacity: 0.55;
+  border-style: dashed;
+}
+.ws-root .ws-bv-node-gone .ws-bv-node-title {
+  text-decoration: line-through;
+}
+.ws-root .ws-bv-node-proposed .ws-bv-node-links,
+.ws-root .ws-bv-node-gone .ws-bv-node-links {
+  padding-top: 6px;
+}
+.ws-root .ws-bv-node-proposed .ws-btn,
+.ws-root .ws-bv-node-gone .ws-btn {
+  padding: 3px 10px;
+  font-size: 12px;
+}
+.ws-root .ws-bv-chip {
+  padding: 1px 6px;
+  border-radius: 99px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+}
+.ws-root .ws-bv-node-kind .ws-bv-chip {
+  background: rgba(255, 255, 255, 0.22);
+  color: inherit;
+}
+.ws-root .ws-bv-chip-proposed {
+  background: var(--ws-propose-soft);
+  color: var(--ws-propose);
+}
+.ws-root .ws-bv-chip-gone {
+  background: var(--ws-track);
+  color: var(--ws-ink-3);
+}
+.ws-root .ws-bv-edge-proposed path {
+  stroke: var(--ws-propose);
+  stroke-dasharray: 6 4;
+}
+.ws-root .ws-bv-status {
+  margin: 2px 0 10px;
+  font-size: 12px;
+  color: var(--ws-ink-3);
+}
+.ws-root .ws-bv-status-proposed {
+  color: var(--ws-propose);
+}
+.ws-root .ws-bv-in-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+.ws-root .ws-bv-link-row {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
 }

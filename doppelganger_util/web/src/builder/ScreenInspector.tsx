@@ -1,23 +1,30 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { FeatureView } from '@doppelganger/extractor/schema';
-import type { AppInfo, Screen, ScreenMap } from '../apps';
+import type { ProjectInfo, Screen, ScreenMap, ScreenStatus } from '../projects';
 
-// The Build tab's inspector: what the selected screen is, where it lives, what is on it
-// and how it joins the rest of the app. The structure is read from the code (the screen
-// map and the features in its file). The name and the description can be edited here.
-// A description someone writes is the truth about what the screen is for; a generated
-// one is a guess until someone edits it (decision 0030).
+// The Build tab's inspector: what the selected screen is, whether the code has it yet, what
+// is on it and how it joins the rest of the app. A built screen's structure is read from the
+// code; a proposed one is what was drawn. A proposed screen can be renamed here; a built
+// one's title is in its code, so the agent changes it. A description someone writes is the
+// truth about what the screen is for; one the agent writes is a guess until someone edits it.
 
 export interface InspectorActions {
   rename: (name: string, title: string) => Promise<unknown>;
   describe: (name: string, text: string) => Promise<unknown>;
   link: (from: string, to: string) => Promise<unknown>;
+  /** Hands a proposed screen to the Workstation's agent. */
+  build: (name: string) => void;
+  /** Hands a proposed link to the Workstation's agent. */
+  buildLink: (from: string, to: string) => void;
+  /** Takes back a proposed screen, or lets go of a gone one. */
+  cancel: (name: string) => Promise<unknown>;
+  cancelLink: (from: string, to: string) => Promise<unknown>;
 }
 
 interface Props {
-  app: AppInfo;
+  project: ProjectInfo;
   map: ScreenMap | null;
-  /** The features of the open app, for the buttons and state on the screen. */
+  /** The features of the open project, for the buttons on a built screen. */
   features: FeatureView[];
   selected: Screen | null;
   onSelect: (name: string) => void;
@@ -25,58 +32,84 @@ interface Props {
   actions: InspectorActions;
 }
 
-export function ScreenInspector({ app, map, features, selected, onSelect, onOpenCode, actions }: Props) {
+const STATUS_TEXT: Record<ScreenStatus, string> = {
+  proposed: 'Proposed: drawn here, not in the code yet',
+  built: 'Built: the code has it',
+  gone: 'Gone: it was built, and has left the code',
+};
+
+export function ScreenInspector({ project, map, features, selected, onSelect, onOpenCode, actions }: Props) {
   const screens = map?.screens ?? [];
+  const links = map?.links ?? [];
   if (!selected) {
+    const built = screens.filter(s => s.status === 'built');
+    const proposed = screens.filter(s => s.status === 'proposed');
     return (
       <aside className="ws-bv-inspector" aria-label="Inspector">
-        <div className="ws-eyebrow">App</div>
-        <h3 className="ws-bv-in-title">{app.name}</h3>
+        <div className="ws-eyebrow">Project</div>
+        <h3 className="ws-bv-in-title">{project.name}</h3>
         <dl className="ws-bv-facts">
           <Fact label="Folder">
-            <PathCopy path={app.root} />
+            <PathCopy path={project.root} />
           </Fact>
-          {app.description ? <Fact label="Description">{app.description}</Fact> : null}
-          <Fact label="Screens">{screens.length}</Fact>
-          {screens[0] ? <Fact label="Opens on">{screens[0].title}</Fact> : null}
+          {project.description ? <Fact label="What it’s for">{project.description}</Fact> : null}
+          <Fact label="Screens">
+            {built.length} built{proposed.length ? `, ${proposed.length} proposed` : ''}
+          </Fact>
+          {built[0] ? <Fact label="Opens on">{built[0].title}</Fact> : null}
         </dl>
-        <p className="ws-bv-hint">Select a screen on the map to see its details.</p>
+        <p className="ws-bv-hint">Select a screen on the map to see its details. Propose screens and links here; the agent builds them.</p>
       </aside>
     );
   }
 
-  const first = screens[0]?.name === selected.name;
+  const status = selected.status;
+  const first = screens.find(s => s.status === 'built')?.name === selected.name;
+  const statusOf = (from: string, to: string) => links.find(l => l.from === from && l.to === to)?.status ?? 'built';
+  const live = screens.filter(s => s.status !== 'gone' && s.name !== selected.name);
   const opens = selected.links.map(name => screens.find(s => s.name === name) ?? { name, title: name, missing: true as const });
   const openedFrom = screens.filter(s => s.links.includes(selected.name));
-  const canOpen = screens.filter(s => s.name !== selected.name && !selected.links.includes(s.name));
-  const canOpenThis = screens.filter(s => s.name !== selected.name && !s.links.includes(selected.name));
-  const mine = selected.file ? features.filter(f => f.triggers.some(t => t.file === selected.file)) : [];
+  const canOpen = live.filter(s => !selected.links.includes(s.name));
+  const canOpenThis = live.filter(s => !s.links.includes(selected.name));
+  const mine = status === 'built' && selected.file ? features.filter(f => f.triggers.some(t => t.file === selected.file)) : [];
   const buttons = mine.flatMap(f => f.triggers.filter(t => t.file === selected.file));
 
   return (
     <aside className="ws-bv-inspector" aria-label="Inspector">
       <div className="ws-eyebrow">Screen</div>
-      <EditableTitle key={`title-${selected.name}`} title={selected.title} first={first} onSave={title => actions.rename(selected.name, title)} />
+      {status === 'proposed' ? (
+        <EditableTitle key={`title-${selected.name}`} title={selected.title} first={first} onSave={title => actions.rename(selected.name, title)} />
+      ) : (
+        <h3 className="ws-bv-in-title" title={status === 'built' ? 'Its title is in its code: ask the agent to change it' : undefined}>
+          {selected.title}
+          {first ? <span className="ws-bv-first-badge">opens first</span> : null}
+        </h3>
+      )}
+      <p className={`ws-bv-status ws-bv-status-${status}`}>{STATUS_TEXT[status]}</p>
       <Description key={`about-${selected.name}`} screen={selected} actions={actions} />
 
       <dl className="ws-bv-facts">
         <Fact label="Route name">
           <code title="Links use this name, so it stays the same when the screen is renamed">{selected.name}</code>
         </Fact>
-        <Fact label="File">{selected.file ? <PathCopy path={`${app.root}/${selected.file}`} /> : <span className="ws-bv-warn">Not found</span>}</Fact>
-        <Fact label={`Buttons (${buttons.length})`}>
-          {buttons.length ? (
-            <ul className="ws-bv-in-list">
-              {buttons.map(b => (
-                <li key={b.key}>
-                  {b.name} <span className="ws-muted">· {b.element}, line {b.line}</span>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <span className="ws-muted">None yet</span>
-          )}
-        </Fact>
+        {status === 'built' ? (
+          <Fact label="File">{selected.file ? <PathCopy path={`${project.root}/${selected.file}`} /> : <span className="ws-bv-warn">Not found</span>}</Fact>
+        ) : null}
+        {status === 'built' ? (
+          <Fact label={`Buttons (${buttons.length})`}>
+            {buttons.length ? (
+              <ul className="ws-bv-in-list">
+                {buttons.map(b => (
+                  <li key={b.key}>
+                    {b.name} <span className="ws-muted">· {b.element}, line {b.line}</span>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <span className="ws-muted">None yet</span>
+            )}
+          </Fact>
+        ) : null}
         <Fact label="Opens">
           <ul className="ws-bv-in-list">
             {opens.map(s => (
@@ -84,15 +117,20 @@ export function ScreenInspector({ app, map, features, selected, onSelect, onOpen
                 {'missing' in s ? (
                   <span className="ws-bv-warn">{s.name}, which doesn’t exist</span>
                 ) : (
-                  <button type="button" className="ws-bv-in-link" onClick={() => onSelect(s.name)}>
-                    {s.title} →
-                  </button>
+                  <LinkRow
+                    title={`${s.title} →`}
+                    status={statusOf(selected.name, s.name)}
+                    onSelect={() => onSelect(s.name)}
+                    onBuild={() => actions.buildLink(selected.name, s.name)}
+                    onCancel={() => actions.cancelLink(selected.name, s.name)}
+                  />
                 )}
               </li>
             ))}
-            {canOpen.length ? (
+            {!opens.length ? <li className="ws-muted">No screens yet</li> : null}
+            {status !== 'gone' && canOpen.length ? (
               <li>
-                <LinkPicker label="+ Link to a screen…" options={canOpen} onPick={to => actions.link(selected.name, to)} />
+                <LinkPicker label="+ Propose a link to…" options={canOpen} onPick={to => actions.link(selected.name, to)} />
               </li>
             ) : null}
           </ul>
@@ -101,24 +139,65 @@ export function ScreenInspector({ app, map, features, selected, onSelect, onOpen
           <ul className="ws-bv-in-list">
             {openedFrom.map(s => (
               <li key={s.name}>
-                <button type="button" className="ws-bv-in-link" onClick={() => onSelect(s.name)}>
-                  ← {s.title}
-                </button>
+                <LinkRow
+                  title={`← ${s.title}`}
+                  status={statusOf(s.name, selected.name)}
+                  onSelect={() => onSelect(s.name)}
+                  onBuild={() => actions.buildLink(s.name, selected.name)}
+                  onCancel={() => actions.cancelLink(s.name, selected.name)}
+                />
               </li>
             ))}
             {!openedFrom.length ? <li className="ws-muted">{first ? 'Nothing: the app opens here' : 'No screen opens it yet'}</li> : null}
-            {canOpenThis.length ? (
+            {status !== 'gone' && canOpenThis.length ? (
               <li>
-                <LinkPicker label="+ Link from a screen…" options={canOpenThis} onPick={from => actions.link(from, selected.name)} />
+                <LinkPicker label="+ Propose a link from…" options={canOpenThis} onPick={from => actions.link(from, selected.name)} />
               </li>
             ) : null}
           </ul>
         </Fact>
       </dl>
-      <button type="button" className="ws-btn ws-bv-in-code" onClick={() => onOpenCode(selected)}>
-        See its code in the Workstation →
-      </button>
+      {status === 'proposed' ? (
+        <div className="ws-bv-in-actions">
+          <button type="button" className="ws-btn ws-primary" onClick={() => actions.build(selected.name)}>
+            Build it with the agent →
+          </button>
+          <button type="button" className="ws-btn" onClick={() => void actions.cancel(selected.name).catch(() => undefined)}>
+            Take it back
+          </button>
+        </div>
+      ) : status === 'built' ? (
+        <button type="button" className="ws-btn ws-bv-in-code" onClick={() => onOpenCode(selected)}>
+          See its code in the Workstation →
+        </button>
+      ) : (
+        <button type="button" className="ws-btn" onClick={() => void actions.cancel(selected.name).catch(() => undefined)}>
+          Forget it
+        </button>
+      )}
     </aside>
+  );
+}
+
+/** A link in the inspector: a built one selects the other screen; a proposed one can be built or taken back. */
+function LinkRow({ title, status, onSelect, onBuild, onCancel }: { title: string; status: ScreenStatus; onSelect: () => void; onBuild: () => void; onCancel: () => Promise<unknown> }) {
+  return (
+    <span className="ws-bv-link-row">
+      <button type="button" className="ws-bv-in-link" onClick={onSelect}>
+        {title}
+      </button>
+      {status === 'proposed' ? (
+        <>
+          <span className="ws-bv-chip ws-bv-chip-proposed">proposed</span>
+          <button type="button" className="ws-bv-in-link" onClick={onBuild}>
+            Build
+          </button>
+          <button type="button" className="ws-bv-in-link" onClick={() => void onCancel().catch(() => undefined)}>
+            Take back
+          </button>
+        </>
+      ) : null}
+    </span>
   );
 }
 
@@ -183,14 +262,14 @@ function EditableTitle({ title, first, onSave }: { title: string; first: boolean
   );
 }
 
-/** What the screen is for: shown with where it came from, and editable. An edit is the truth. */
+/** What the screen is for: shown with where it came from, and editable. A person's edit is the truth. */
 function Description({ screen, actions }: { screen: Screen; actions: InspectorActions }) {
-  const from = screen.descriptionFrom ?? 'none';
+  const from = screen.descriptionFrom;
   const [editing, setEditing] = useState(false);
-  const [text, setText] = useState(screen.description ?? '');
+  const [text, setText] = useState(screen.description);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
-    if (!editing) setText(screen.description ?? '');
+    if (!editing) setText(screen.description);
   }, [screen.description, editing]);
 
   const save = () =>
@@ -207,7 +286,7 @@ function Description({ screen, actions }: { screen: Screen; actions: InspectorAc
       <div className="ws-bv-about-head">
         <span className="ws-bv-about-label">What it’s for</span>
         {from === 'person' ? <span className="ws-bv-truth">✓ Written by you · kept as its purpose</span> : null}
-        {from === 'generated' ? <span className="ws-bv-guess">Generated · edit to confirm</span> : null}
+        {from === 'generated' ? <span className="ws-bv-guess">Written by the agent · edit to confirm</span> : null}
       </div>
       {editing ? (
         <>
@@ -256,14 +335,14 @@ function Description({ screen, actions }: { screen: Screen; actions: InspectorAc
   );
 }
 
-/** Adds a link without dragging: pick the other screen. */
+/** Proposes a link without dragging: pick the other screen. */
 function LinkPicker({ label, options, onPick }: { label: string; options: Screen[]; onPick: (name: string) => Promise<unknown> }) {
   return (
     <select
       className="ws-bv-link-pick"
       value=""
       onChange={e => {
-        if (e.target.value) void onPick(e.target.value);
+        if (e.target.value) void onPick(e.target.value).catch(() => undefined);
       }}
       aria-label={label}
     >

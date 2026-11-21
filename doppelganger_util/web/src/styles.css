@@ -94,6 +94,23 @@ button {
   letter-spacing: -0.01em;
 }
 
+.project-switcher {
+  max-width: 220px;
+  height: 30px;
+  padding: 0 28px 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  color: inherit;
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.project-switcher:disabled {
+  cursor: progress;
+}
+
 .tabs {
   display: flex;
   gap: 4px;

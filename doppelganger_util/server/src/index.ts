@@ -1,68 +1,56 @@
 import path from 'node:path';
-import { appsDir, featuresFile, graphFile, miniApp, repoRoot, storeFile, target, templatesDir } from '@doppelganger/extractor';
+import { ports, projectsDir, repoRoot, storeFile, templatesDir } from '@doppelganger/extractor';
 import { createChatService } from './agent/chat';
 import { createApi } from './api';
-import { appRoutes } from './api/apps';
 import { chatRoutes } from './api/chat';
 import { pageRoutes } from './api/page';
+import { projectRoutes } from './api/projects';
+import { screenRoutes } from './api/screens';
 import { createAppProxy } from './appProxy';
 import { createAppRunner } from './appRunner';
-import { createBuiltApps, type AppInfo } from './builtApps';
 import { createHttpServer } from './http';
 import { createPageChannel } from './pageChannel';
+import { createProjects } from './projects';
 import { openDatabase } from './store/db';
-import { createSwitchable, layoutOf, openWorkspace, type AppLayout } from './workspace';
+import { createSwitchable, openWorkspace } from './workspace';
 
 const port = Number(process.env.PORT ?? 4000);
 const webDir = path.join(repoRoot, 'doppelganger_util', 'web', 'dist');
-
-// Apps built in Doppelganger sit beside the to-do app, and one app runs at a time.
-const exampleApp: AppInfo = { slug: 'todo-app', name: 'To-do app', description: 'The toy app the graph is built from', root: miniApp.root, kind: 'example' };
-const exampleLayout: AppLayout = {
-  root: target.root,
-  packages: target.packages,
-  client: miniApp.client,
-  testPackages: miniApp.testPackages,
-  graphFile,
-  featuresFile,
-  dbFile: path.join(repoRoot, miniApp.root, miniApp.dbFile),
-};
-
-const builtApps = createBuiltApps({ repoRoot, appsDir, templateDir: path.join(templatesDir, 'expo-app'), example: exampleApp });
 
 // Doppelgänger's one database, for every project. DG_STORE points at another, such as a
 // scratch one for a test run.
 const db = openDatabase(process.env.DG_STORE ? path.resolve(process.env.DG_STORE) : storeFile);
 
+// Every project is a folder in projects/, and one is open at a time.
+const projects = createProjects({ repoRoot, projectsDir, templateDir: path.join(templatesDir, 'project'), db });
+
 // One-off messages and commands to the open Workstation pages.
 const channel = createPageChannel();
 
-// The agent panel: Claude Code in the open app's folder, with the skill and the MCP server.
-const chatFor = (appRoot: string) =>
+// The agent panel: Claude Code in the open project's folder, with the skill and the MCP server.
+const chatFor = (projectRoot: string) =>
   createChatService({
-    appRoot,
+    appRoot: projectRoot,
     pluginDir: path.join(repoRoot, 'doppelganger_util', 'server', 'agent-plugin'),
     mcpEntry: path.join(repoRoot, 'doppelganger_util', 'mcp', 'src', 'index.ts'),
     apiUrl: `http://127.0.0.1:${port}`,
     emit: (event) => channel.send('chat', event),
   });
 
-// The Workstation reads whichever app is open: its graph, features and explanations, tests,
-// database and chat. DG_APP=<slug> opens an app built in Doppelganger instead of the to-do app.
-const first = builtApps.get(process.env.DG_APP ?? exampleApp.slug);
+// The project read first: DG_PROJECT=<folder>, else the one opened last, else the to-do app.
+const all = projects.list();
+const lastOpened = [...all].filter((project) => project.opened).sort((a, b) => (b.opened ?? '').localeCompare(a.opened ?? ''))[0];
+const first = projects.get(process.env.DG_PROJECT ?? lastOpened?.slug ?? 'todo-app');
 console.log(`reading ${first.name}'s graph and interactions...`);
-const open = createSwitchable(await openWorkspace(first, layoutOf(first, repoRoot, exampleLayout), repoRoot, chatFor, db));
-open.graph.subscribe(() => console.log(`${open.app().name}'s graph changed`));
+const open = createSwitchable(await openWorkspace(first, repoRoot, chatFor, db));
+open.graph.subscribe(() => console.log(`${open.project().name}'s graph changed`));
 
 const runner = createAppRunner({
   repoRoot,
-  clientPort: miniApp.clientPort,
-  example: { slug: exampleApp.slug, client: miniApp.client, serverPort: miniApp.serverPort, dbFile: miniApp.dbFile },
-  // A built app's packages are installed in the apps folder before it first starts.
-  beforeStart: (app) => (app.kind === 'built' ? builtApps.install(app.slug) : undefined),
-  async onStart(app) {
-    if (app.slug === open.app().slug) return;
-    open.switchTo(await openWorkspace(app, layoutOf(app, repoRoot, exampleLayout), repoRoot, chatFor, db));
+  ports,
+  async onStart(project) {
+    if (project.slug === open.project().slug) return;
+    open.switchTo(await openWorkspace(project, repoRoot, chatFor, db));
   },
 });
 
@@ -74,13 +62,14 @@ const api = createApi({
   routes: [
     pageRoutes({ channel, features: open.features, graph: open.currentGraph, repoRoot }),
     chatRoutes(open.chat),
-    ...(process.env.DG_NO_APP ? [] : [appRoutes({ built: builtApps, runner })]),
+    projectRoutes({ projects, runner, open }),
+    screenRoutes({ screens: open.screens, projectDir: () => path.join(repoRoot, open.project().root), projectName: () => open.project().name, repoRoot }),
   ],
   pagePorts: [4001],
 });
 
-// The app is served from this port too, under /app/, so the page can look inside it.
-const app = createAppProxy({ port: miniApp.clientPort });
+// The open project's phone app is served from this port too, under /app/, so the page can look inside it.
+const app = createAppProxy({ port: ports.client });
 
 // Local only: the page and the graph are for this machine.
 createHttpServer(open.graph, webDir, {
@@ -88,16 +77,18 @@ createHttpServer(open.graph, webDir, {
   streams: [
     { event: 'features', current: () => open.features.current(), subscribe: (listener) => open.features.subscribe(listener) },
     { event: 'explanations', current: () => open.knowledge.current(), subscribe: (listener) => open.knowledge.subscribe(listener) },
+    { event: 'screens', current: () => open.screens.current(), subscribe: (listener) => open.screens.subscribe(listener) },
   ],
   messages: channel,
   fallback: app.handle,
   upgrade: app.upgrade,
 }).listen(port, '127.0.0.1', () => {
-  console.log(`Doppelganger on http://localhost:${port}, with the app at http://localhost:${port}/app/`);
+  console.log(`Doppelganger on http://localhost:${port}, with the open project at http://localhost:${port}/app/`);
 });
 
 if (process.env.DG_NO_APP) {
-  console.log('DG_NO_APP is set, so the mini-app was not started');
+  console.log('DG_NO_APP is set, so the open project was not started');
 } else {
   await runner.open(first, true);
+  projects.opened(first.slug);
 }

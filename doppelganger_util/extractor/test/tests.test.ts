@@ -1,13 +1,13 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { miniApp, repoRoot } from '../src/config';
+import { repoRoot, todoApp } from '../src/config';
 import { findNumberedTests } from '../src/tests';
 
 const fixtures = path.dirname(fileURLToPath(new URL('./fixtures/numbered/', import.meta.url)));
 
 describe('the real mini-app', () => {
-  const list = findNumberedTests({ repoRoot, root: miniApp.root, packages: miniApp.testPackages });
+  const list = findNumberedTests({ repoRoot, root: todoApp.root, packages: todoApp.testPackages });
 
   it('has T001 to T004, all numbered, none repeated, and all with headers', () => {
     expect(list.tests.map((test) => test.id)).toEqual(['T001', 'T002', 'T003', 'T004']);
@@ -33,7 +33,7 @@ describe('the real mini-app', () => {
   });
 
   it.runIf(process.platform === 'win32')('finds them however the path to the repo is capitalized', () => {
-    const lower = findNumberedTests({ repoRoot: repoRoot.toLowerCase(), root: miniApp.root, packages: miniApp.testPackages });
+    const lower = findNumberedTests({ repoRoot: repoRoot.toLowerCase(), root: todoApp.root, packages: todoApp.testPackages });
     expect(lower.tests).toEqual(list.tests);
   });
 

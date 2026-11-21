@@ -1,0 +1,245 @@
+import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { afterEach, describe, expect, it } from 'vitest';
+import { findScreens, repoRoot, templatesDir } from '@doppelganger/extractor';
+import { linkHandoff, screenHandoff } from '../src/handoff';
+import { createProjects, ProjectError, slugify } from '../src/projects';
+import { addLink, addUnlisted, CodeError, createScreen, screenName } from '../src/screenCode';
+import { createScreenService, ScreenError } from '../src/screens';
+import { openDatabase } from '../src/store/db';
+
+const template = path.join(templatesDir, 'project');
+const cleanup: string[] = [];
+afterEach(() => {
+  while (cleanup.length) rmSync(cleanup.pop()!, { recursive: true, force: true });
+});
+
+function tempDir(prefix: string) {
+  const dir = mkdtempSync(path.join(tmpdir(), prefix));
+  cleanup.push(dir);
+  return dir;
+}
+
+/** A projects folder in a temporary repo, with a copy of the to-do app's phone app for its package names. */
+function setup() {
+  const repo = tempDir('dg-repo-');
+  const projectsDir = path.join(repo, 'projects');
+  cpSync(path.join(repoRoot, 'projects', 'todo-app', 'mobile', 'package.json'), path.join(projectsDir, 'todo-app', 'mobile', 'package.json'));
+  cpSync(path.join(repoRoot, 'projects', 'todo-app', 'mobile', 'app.json'), path.join(projectsDir, 'todo-app', 'mobile', 'app.json'));
+  const db = openDatabase(':memory:');
+  const installs: string[] = [];
+  const projects = createProjects({ repoRoot: repo, projectsDir, templateDir: template, db, install: async (root) => void installs.push(root) });
+  return { repo, projectsDir, db, projects, installs };
+}
+
+describe('projects', () => {
+  it('finds each folder in projects/ with a phone app, and gives it a row named from its app', () => {
+    const { projects, db } = setup();
+    expect(projects.list()).toEqual([{ slug: 'todo-app', name: 'Todo', description: '', root: 'projects/todo-app', opened: null }]);
+    expect(db.prepare('SELECT id, name FROM project').all()).toEqual([{ id: 'todo-app', name: 'Todo' }]);
+  });
+
+  it('makes a project from the template, filled in, and links its packages', async () => {
+    const { projects, projectsDir, repo, installs } = setup();
+    const made = await projects.create({ name: 'Habit tracker', description: 'Keep a streak "going"' });
+    expect(made).toMatchObject({ slug: 'habit-tracker', name: 'Habit tracker', description: 'Keep a streak "going"', root: 'projects/habit-tracker' });
+    const dir = path.join(projectsDir, 'habit-tracker');
+    for (const pkg of ['mobile', 'server', 'shared']) {
+      expect(JSON.parse(readFileSync(path.join(dir, pkg, 'package.json'), 'utf8')).name).toBe(`@habit-tracker/${pkg}`);
+    }
+    expect(JSON.parse(readFileSync(path.join(dir, 'mobile', 'app.json'), 'utf8')).expo).toMatchObject({ name: 'Habit tracker', slug: 'habit-tracker' });
+    expect(readFileSync(path.join(dir, 'server', 'src', 'routes', 'healthRoutes.ts'), 'utf8')).toContain("from '@habit-tracker/shared'");
+    expect(readFileSync(path.join(dir, 'README.md'), 'utf8')).toContain('Keep a streak \\"going\\"');
+    expect(installs).toEqual([repo]);
+    expect(findScreens(dir).screens).toMatchObject([{ name: 'Home', title: 'Home', file: 'mobile/src/screens/HomeScreen.tsx' }]);
+    expect(projects.list().map((project) => project.slug)).toEqual(['habit-tracker', 'todo-app']);
+  });
+
+  it('gives a new project a folder and package names no other project has', async () => {
+    const { projects } = setup();
+    expect((await projects.create({ name: 'Habits' })).slug).toBe('habits');
+    expect((await projects.create({ name: 'Habits!' })).slug).toBe('habits-2');
+    // The to-do app's packages are @todo/..., so a project called Todo can't take that scope.
+    expect((await projects.create({ name: 'Todo' })).slug).toBe('todo-2');
+    await expect(projects.create({ name: '!!!' })).rejects.toThrow(ProjectError);
+  });
+
+  it('keeps what a project is for, and when it was opened, in the database', async () => {
+    const { projects } = setup();
+    projects.setDescription('todo-app', 'The toy app');
+    projects.opened('todo-app');
+    expect(projects.get('todo-app')).toMatchObject({ description: 'The toy app', opened: expect.any(String) });
+    expect(() => projects.get('nope')).toThrow(ProjectError);
+  });
+
+  it('names folders and screens plainly', () => {
+    expect(slugify('Habit tracker!')).toBe('habit-tracker');
+    expect(screenName('Habit details')).toBe('HabitDetails');
+    expect(screenName('settings screen')).toBe('Settings');
+    expect(screenName('42')).toBeNull();
+  });
+});
+
+/** A new project from the template, on its own. */
+function templateProject() {
+  const dir = tempDir('dg-project-');
+  cpSync(template, dir, { recursive: true });
+  return dir;
+}
+
+/** The to-do app's phone app, on its own, to write into. */
+function todoCopy() {
+  const dir = tempDir('dg-todo-');
+  cpSync(path.join(repoRoot, 'projects', 'todo-app', 'mobile', 'src'), path.join(dir, 'mobile', 'src'), { recursive: true });
+  return dir;
+}
+
+describe('writing screens and links from templates', () => {
+  it('writes a screen and registers it in the navigator and its route names', () => {
+    const dir = templateProject();
+    const map = createScreen(dir, { name: 'HabitDetails', title: 'Habit details' });
+    expect(map.screens.map((screen) => [screen.name, screen.title, screen.file])).toEqual([
+      ['Home', 'Home', 'mobile/src/screens/HomeScreen.tsx'],
+      ['HabitDetails', 'Habit details', 'mobile/src/screens/HabitDetailsScreen.tsx'],
+    ]);
+    const navigator = readFileSync(path.join(dir, 'mobile/src/navigation/RootNavigator.tsx'), 'utf8');
+    expect(navigator).toContain("import HabitDetailsScreen from '../screens/HabitDetailsScreen';");
+    expect(navigator).toContain(`      <Stack.Screen name="HabitDetails" component={HabitDetailsScreen} options={{ title: 'Habit details' }} />`);
+    expect(readFileSync(path.join(dir, 'mobile/src/navigation/types.ts'), 'utf8')).toContain('HabitDetails: undefined;');
+    expect(() => createScreen(dir, { name: 'HabitDetails', title: 'Again' })).toThrow(CodeError);
+  });
+
+  it('puts a new screen beside the one it is opened from, so it is there in the same state', () => {
+    const dir = todoCopy();
+    createScreen(dir, { name: 'Archive', title: 'Archive', beside: 'Todos' });
+    const navigator = readFileSync(path.join(dir, 'mobile/src/navigation/RootNavigator.tsx'), 'utf8');
+    // In the logged-in block, after Stats, and not next to Login, which sits alone in its branch.
+    expect(navigator.indexOf('name="Archive"')).toBeGreaterThan(navigator.indexOf('name="Stats"'));
+    expect(navigator.indexOf('name="Archive"')).toBeLessThan(navigator.indexOf('name="Login"'));
+    expect(findScreens(dir).screens.map((screen) => screen.name)).toEqual(['Todos', 'Stats', 'Archive', 'Login']);
+  });
+
+  it('adds a link above the marker, or at the end of a screen that has none', () => {
+    const dir = templateProject();
+    createScreen(dir, { name: 'Settings', title: 'Settings' });
+    expect(addLink(dir, 'Home', 'Settings').screens.find((screen) => screen.name === 'Home')!.links).toEqual(['Settings']);
+    expect(() => addLink(dir, 'Home', 'Settings')).toThrow(/already opens/);
+
+    const todo = todoCopy();
+    createScreen(todo, { name: 'Archive', title: 'Archive', beside: 'Todos' });
+    expect(addLink(todo, 'Todos', 'Archive').screens.find((screen) => screen.name === 'Todos')!.links).toEqual(['Stats', 'Archive']);
+    expect(readFileSync(path.join(todo, 'mobile/src/screens/TodoListScreen.tsx'), 'utf8')).toMatch(/import \{[^}]*Pressable[^}]*\} from 'react-native'/);
+  });
+
+  it("refuses a link from a screen that doesn't take navigation, and says why", () => {
+    const dir = todoCopy();
+    expect(() => addLink(dir, 'Stats', 'Todos')).toThrow(/doesn't take navigation/);
+  });
+
+  it('registers a screen file the navigator does not use, leaving its code as it is', () => {
+    const dir = templateProject();
+    const file = path.join(dir, 'mobile/src/screens/FriendScreen.tsx');
+    const code = 'export function FriendScreen() {\n  return null;\n}\n';
+    writeFileSync(file, code);
+    expect(findScreens(dir).unlisted.map((screen) => screen.name)).toEqual(['Friend']);
+    const map = addUnlisted(dir, 'Friend');
+    expect(map.unlisted).toEqual([]);
+    expect(map.screens.map((screen) => screen.name)).toEqual(['Home', 'Friend']);
+    expect(readFileSync(file, 'utf8')).toBe(code);
+    expect(readFileSync(path.join(dir, 'mobile/src/navigation/RootNavigator.tsx'), 'utf8')).toContain("import { FriendScreen } from '../screens/FriendScreen';");
+  });
+});
+
+describe("Build's screens: proposed, built and gone", () => {
+  function service() {
+    const dir = templateProject();
+    const db = openDatabase(':memory:');
+    return { dir, db, screens: createScreenService({ db, project: 'habits', projectDir: dir }) };
+  }
+
+  it('starts from the code: what the navigator registers is built', () => {
+    const { screens } = service();
+    expect(screens.view()).toMatchObject({ screens: [{ name: 'Home', status: 'built', file: 'mobile/src/screens/HomeScreen.tsx', descriptionFrom: 'none' }], links: [] });
+  });
+
+  it('keeps a drawn screen and link as proposed, writing no code', () => {
+    const { screens, dir } = service();
+    screens.propose({ title: 'Habit details', description: 'One habit and its streak', from: 'Home' });
+    expect(existsSync(path.join(dir, 'mobile/src/screens/HabitDetailsScreen.tsx'))).toBe(false);
+    expect(screens.view()).toMatchObject({
+      screens: [{ name: 'Home', status: 'built', links: ['HabitDetails'] }, { name: 'HabitDetails', title: 'Habit details', status: 'proposed', file: null, description: 'One habit and its streak', descriptionFrom: 'person' }],
+      links: [{ from: 'Home', to: 'HabitDetails', status: 'proposed' }],
+    });
+    expect(() => screens.propose({ title: 'Habit details' })).toThrow(ScreenError);
+    expect(() => screens.proposeLink('Home', 'HabitDetails')).toThrow(/already is proposed to open/);
+  });
+
+  it('marks a proposed screen and link built once the code has them, and a built one gone once it leaves', () => {
+    const { screens, dir } = service();
+    screens.propose({ title: 'Habit details', from: 'Home' });
+    createScreen(dir, { name: 'HabitDetails', title: 'Habit details', beside: 'Home' });
+    addLink(dir, 'Home', 'HabitDetails');
+    screens.reconcile();
+    expect(screens.view().screens.map((screen) => [screen.name, screen.status])).toEqual([['Home', 'built'], ['HabitDetails', 'built']]);
+    expect(screens.view().links).toEqual([{ from: 'Home', to: 'HabitDetails', status: 'built' }]);
+
+    rmSync(path.join(dir, 'mobile/src/screens/HabitDetailsScreen.tsx'));
+    const navigator = path.join(dir, 'mobile/src/navigation/RootNavigator.tsx');
+    writeFileSync(navigator, readFileSync(navigator, 'utf8').replace(/\n.*HabitDetails.*/g, ''));
+    screens.reconcile();
+    expect(screens.view().screens.map((screen) => [screen.name, screen.status])).toEqual([['Home', 'built'], ['HabitDetails', 'gone']]);
+    expect(screens.view().links).toEqual([]);
+    screens.forget('HabitDetails');
+    expect(screens.view().screens.map((screen) => screen.name)).toEqual(['Home']);
+  });
+
+  it("keeps a person's description: the agent's never replaces it", () => {
+    const { screens } = service();
+    expect(screens.describe('Home', 'Where you start', 'generated')).toMatchObject({ description: 'Where you start', descriptionFrom: 'generated' });
+    expect(screens.describe('Home', 'Your habits today', 'person')).toMatchObject({ descriptionFrom: 'person' });
+    expect(() => screens.describe('Home', 'Something else', 'generated')).toThrow(/A person wrote what Home is for/);
+    expect(screens.describe('Home', '', 'person')).toMatchObject({ description: '', descriptionFrom: 'none' });
+  });
+
+  it('renames and takes back only what is proposed; built screens change in code', () => {
+    const { screens } = service();
+    screens.propose({ title: 'Stats', from: 'Home' });
+    expect(screens.rename('Stats', 'Your stats')).toMatchObject({ name: 'Stats', title: 'Your stats' });
+    expect(() => screens.rename('Home', 'Start')).toThrow(/ask the agent/);
+    expect(() => screens.cancel('Home')).toThrow(ScreenError);
+    screens.cancel('Stats');
+    expect(screens.view()).toMatchObject({ screens: [{ name: 'Home' }], links: [] });
+  });
+
+  it("keeps each project's screens apart", () => {
+    const db = openDatabase(':memory:');
+    const one = createScreenService({ db, project: 'one', projectDir: templateProject() });
+    const two = createScreenService({ db, project: 'two', projectDir: templateProject() });
+    one.propose({ title: 'Stats' });
+    expect(two.view().screens.map((screen) => screen.name)).toEqual(['Home']);
+  });
+});
+
+describe('the message that hands a proposed screen to the agent', () => {
+  const db = openDatabase(':memory:');
+  const screens = createScreenService({ db, project: 'habits', projectDir: templateProject() });
+  screens.propose({ title: 'Habit details', description: 'One habit and its streak', from: 'Home' });
+
+  it('says what to build, under which route name, what it is for, and what to do first', () => {
+    const message = screenHandoff('Habits', screens.view(), screens.screen('HabitDetails')!);
+    expect(message).toContain('Build the proposed screen "Habit details" in Habits.');
+    expect(message).toContain('Route name: HabitDetails. Register it under exactly this name in mobile/src/navigation/RootNavigator.tsx');
+    expect(message).toContain('One habit and its streak (written by the person, so it is the requirement)');
+    expect(message).toContain('Home (Home) opens Habit details (HabitDetails)');
+    expect(message).toContain('set_scope');
+    expect(message).toContain('wait for me to approve');
+  });
+
+  it('for a link between built screens, names both ends', () => {
+    const home = screens.screen('Home')!;
+    expect(linkHandoff('Habits', screens.view(), home, { ...home, name: 'Settings', title: 'Settings' })).toContain(
+      `a button on "Home" (Home) that opens "Settings" (Settings), with navigation.navigate('Settings')`,
+    );
+  });
+});

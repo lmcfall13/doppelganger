@@ -1,25 +1,32 @@
 import { existsSync, readdirSync } from 'node:fs';
 import path from 'node:path';
-import { Node, Project, SyntaxKind, type SourceFile } from 'ts-morph';
+import { Node, Project, SyntaxKind, type JsxAttributeLike, type SourceFile } from 'ts-morph';
+import { PROJECT_LAYOUT, type ProjectLayout } from './config';
 
-// Reads a built app's screens and the links between them from its code. Nothing
-// here is stored: the registry (src/screens/index.ts) says which screens exist
-// and in what order, and each `navigation.navigate('Name')` in a screen is a link.
-// A screen file the registry doesn't list yet (written by hand, or by an agent
-// outside Doppelgänger) is reported as unlisted, so it can be added instead of lost.
+// Reads a project's screens and the links between them from its code, as React Navigation
+// has them. The navigator (mobile/src/navigation/RootNavigator.tsx) registers each screen:
+//
+//   <Stack.Screen name="Todos" component={TodoListScreen} options={{ title: 'My todos' }} />
+//
+// and each `navigation.navigate('Stats')` in a screen's file is a link to another screen. A
+// screen file in mobile/src/screens that the navigator doesn't use (written by hand, or by an
+// agent that forgot to register it) is reported as unlisted, so it can be added, not lost.
+// Nothing here is stored: what the code says is what the app has.
 
 export interface Screen {
-  /** The route name, an identifier: `navigate('HabitDetails')`. */
+  /** The route name, an identifier: `navigate('Stats')`. */
   name: string;
-  /** What a person sees in the header. The name when the registry gives none. */
+  /** What a person sees in the header: `options.title`, else the name. */
   title: string;
-  /** Relative to the app's folder. */
+  /** The component's file, relative to the project, with /. Null when it could not be found. */
   file: string | null;
+  /** The component's name, such as `TodoListScreen`. */
+  component: string | null;
   /** The screens this one can open, in the order they appear in its code. */
   links: string[];
 }
 
-/** A screen file in src/screens that the registry does not list, so the app can't open it yet. */
+/** A screen file the navigator doesn't use, so the app can't open it yet. */
 export interface UnlistedScreen extends Screen {
   file: string;
   /** The exported component, `FriendProfileScreen`; its route name drops `Screen`. */
@@ -27,53 +34,50 @@ export interface UnlistedScreen extends Screen {
 }
 
 export interface ScreenMap {
-  /** In registry order. The first one opens first. */
+  /** In the navigator's order. */
   screens: Screen[];
-  /** Screen files the registry does not list yet, in file order. */
+  /** Screen files the navigator doesn't use yet, in file order. */
   unlisted: UnlistedScreen[];
-  /** Registry entries that could not be read, said plainly instead of guessed. */
+  /** Entries that could not be read, said plainly instead of guessed. */
   problems: string[];
 }
 
-// Written with /, as every path the page and the API see is, on Windows too.
-export const SCREENS_DIR = 'src/screens';
-export const REGISTRY = `${SCREENS_DIR}/index.ts`;
-
-export function findScreens(appDir: string): ScreenMap {
-  const registryPath = path.join(appDir, REGISTRY);
-  if (!existsSync(registryPath)) return { screens: [], unlisted: [], problems: [`There is no ${REGISTRY}`] };
+export function findScreens(projectDir: string, layout: ProjectLayout = PROJECT_LAYOUT): ScreenMap {
+  const navigatorPath = path.join(projectDir, layout.navigator);
+  if (!existsSync(navigatorPath)) return { screens: [], unlisted: [], problems: [`There is no ${layout.navigator}`] };
 
   const project = new Project({ skipAddingFilesFromTsConfig: true, compilerOptions: { jsx: 4 /* ReactJSX */, allowJs: false } });
-  const registry = project.addSourceFileAtPath(registryPath);
-  const dir = path.join(appDir, SCREENS_DIR);
-  for (const name of readdirSync(dir)) if (/\.tsx?$/.test(name) && name !== 'index.ts') project.addSourceFileAtPath(path.join(dir, name));
+  const navigator = project.addSourceFileAtPath(navigatorPath);
+  const dir = path.join(projectDir, layout.screensDir);
+  if (existsSync(dir)) for (const name of readdirSync(dir)) if (/\.tsx?$/.test(name)) project.addSourceFileAtPath(path.join(dir, name));
+  project.resolveSourceFileDependencies();
 
   const problems: string[] = [];
   const screens: Screen[] = [];
-  for (const entry of registryEntries(registry)) {
-    const nameProp = entry.getProperty('name');
-    const titleProp = entry.getProperty('title');
-    const componentProp = entry.getProperty('component');
-    const name = Node.isPropertyAssignment(nameProp) ? stringValue(nameProp.getInitializer()) : null;
+  for (const element of stackScreens(navigator)) {
+    const name = stringAttribute(element.getAttribute('name'));
     if (!name) {
-      problems.push(`An entry in ${REGISTRY} has no name written as a string: ${entry.getText()}`);
+      problems.push(`A screen in ${layout.navigator} has no name written as a string: ${element.getText()}`);
       continue;
     }
-    const component = Node.isPropertyAssignment(componentProp) ? componentProp.getInitializer() : undefined;
+    if (screens.some((screen) => screen.name === name)) continue;
+    const component = expressionAttribute(element.getAttribute('component'));
     const source = component && Node.isIdentifier(component) ? definingFile(component) : null;
     if (!source) problems.push(`${name}: its component's file could not be found`);
     screens.push({
       name,
-      title: (Node.isPropertyAssignment(titleProp) ? stringValue(titleProp.getInitializer()) : null) ?? name,
-      file: source ? relativeFile(appDir, source.getFilePath()) : null,
+      title: optionsTitle(element.getAttribute('options')) ?? name,
+      file: source ? relativeFile(projectDir, source.getFilePath()) : null,
+      component: component && Node.isIdentifier(component) ? component.getText() : null,
       links: source ? navigateTargets(source) : [],
     });
   }
+
   const listed = new Set(screens.map((screen) => screen.file));
   const unlisted: UnlistedScreen[] = [];
   for (const source of project.getSourceFiles()) {
-    const file = relativeFile(appDir, source.getFilePath());
-    if (source === registry || listed.has(file) || !file.endsWith('.tsx')) continue;
+    const file = relativeFile(projectDir, source.getFilePath());
+    if (source === navigator || listed.has(file) || !file.startsWith(`${layout.screensDir}/`) || !file.endsWith('.tsx')) continue;
     const component = screenComponent(source);
     const name = component?.replace(/Screen$/, '');
     if (!component || !name || screens.some((screen) => screen.name === name)) continue;
@@ -82,16 +86,48 @@ export function findScreens(appDir: string): ScreenMap {
   return { screens, unlisted, problems };
 }
 
-/** The file's exported screen component: a function whose name ends in `Screen`. */
+/** Every `<X.Screen ... />` in the navigator, such as `<Stack.Screen>`, in source order. */
+export function stackScreens(navigator: SourceFile) {
+  const elements = [
+    ...navigator.getDescendantsOfKind(SyntaxKind.JsxSelfClosingElement),
+    ...navigator.getDescendantsOfKind(SyntaxKind.JsxOpeningElement),
+  ].filter((element) => /\.Screen$/.test(element.getTagNameNode().getText()));
+  return elements.sort((a, b) => a.getStart() - b.getStart());
+}
+
+function stringAttribute(attribute: JsxAttributeLike | undefined): string | null {
+  if (!attribute || !Node.isJsxAttribute(attribute)) return null;
+  const value = attribute.getInitializer();
+  if (value && Node.isStringLiteral(value)) return value.getLiteralText();
+  if (value && Node.isJsxExpression(value)) return stringValue(value.getExpression());
+  return null;
+}
+
+function expressionAttribute(attribute: JsxAttributeLike | undefined): Node | undefined {
+  if (!attribute || !Node.isJsxAttribute(attribute)) return undefined;
+  const value = attribute.getInitializer();
+  return value && Node.isJsxExpression(value) ? value.getExpression() : undefined;
+}
+
+/** `options={{ title: 'My todos' }}`, when the title is written as a string. */
+function optionsTitle(attribute: JsxAttributeLike | undefined): string | null {
+  const options = expressionAttribute(attribute);
+  if (!options || !Node.isObjectLiteralExpression(options)) return null;
+  const title = options.getProperty('title');
+  return title && Node.isPropertyAssignment(title) ? stringValue(title.getInitializer()) : null;
+}
+
+/** The file's screen component: an exported function whose name ends in `Screen`, default or named. */
 function screenComponent(file: SourceFile): string | null {
-  for (const [name, declarations] of file.getExportedDeclarations()) {
-    if (!/^[A-Z]\w*Screen$/.test(name)) continue;
+  for (const [exported, declarations] of file.getExportedDeclarations()) {
     const declaration = declarations[0];
-    if (Node.isFunctionDeclaration(declaration)) return name;
-    if (Node.isVariableDeclaration(declaration)) {
+    let name: string | undefined;
+    if (Node.isFunctionDeclaration(declaration)) name = exported === 'default' ? declaration.getName() : exported;
+    else if (Node.isVariableDeclaration(declaration)) {
       const value = declaration.getInitializer();
-      if (value && (Node.isArrowFunction(value) || Node.isFunctionExpression(value))) return name;
+      if (value && (Node.isArrowFunction(value) || Node.isFunctionExpression(value))) name = exported === 'default' ? declaration.getName() : exported;
     }
+    if (name && /^[A-Z]\w*Screen$/.test(name)) return name;
   }
   return null;
 }
@@ -108,21 +144,16 @@ function headingOf(file: SourceFile): string | null {
 }
 
 /** "FriendProfile" → "Friend profile". */
-function words(name: string): string {
+export function words(name: string): string {
   const spaced = name.replace(/([a-z0-9])([A-Z])/g, '$1 $2').toLowerCase();
   return spaced[0].toUpperCase() + spaced.slice(1);
 }
 
-/** The object literals in `export const screens = [...]`. */
-export function registryEntries(registry: SourceFile) {
-  const array = registry.getVariableDeclaration('screens')?.getInitializerIfKind(SyntaxKind.ArrayLiteralExpression);
-  return array ? array.getElements().filter(Node.isObjectLiteralExpression) : [];
-}
-
+/** Where an identifier is defined, following an import to the file that declares it. */
 function definingFile(identifier: Node): SourceFile | null {
   for (const symbol of [identifier.getSymbol()?.getAliasedSymbol(), identifier.getSymbol()]) {
     const declaration = symbol?.getDeclarations()[0];
-    if (declaration && !Node.isImportSpecifier(declaration)) return declaration.getSourceFile();
+    if (declaration && !Node.isImportSpecifier(declaration) && !Node.isImportClause(declaration)) return declaration.getSourceFile();
   }
   return null;
 }
@@ -143,7 +174,7 @@ function stringValue(node: Node | undefined): string | null {
   return node && (Node.isStringLiteral(node) || Node.isNoSubstitutionTemplateLiteral(node)) ? node.getLiteralText() : null;
 }
 
-/** A file's path inside the app, with / between folders. */
-function relativeFile(appDir: string, file: string): string {
-  return path.relative(appDir, file).split(path.sep).join('/');
+/** A file's path inside the project, with / between folders. */
+function relativeFile(projectDir: string, file: string): string {
+  return path.relative(projectDir, file).split(path.sep).join('/');
 }

@@ -3,33 +3,65 @@ import { fileURLToPath } from 'node:url';
 
 export const repoRoot = path.resolve(fileURLToPath(new URL('../../../', import.meta.url)));
 
-export const graphFile = path.join(repoRoot, 'doppelganger_util', 'graph.json');
+/**
+ * Every project is a folder in projects/, beside doppelganger_util/: the to-do app, and each
+ * one made with New project. They sit side by side in the repo, so the team sees every
+ * project's edits (vault/Decisions/0031).
+ */
+export const projectsDir = path.join(repoRoot, 'projects');
 
-/** The committed seed: read once to fill an empty database, never written. */
-export const featuresFile = path.join(repoRoot, 'doppelganger_util', 'features.json');
-
-/** Doppelganger's own database. Local to each machine, ignored by git. */
+/** Doppelganger's own database, for every project. Local to each machine, ignored by git. */
 export const storeFile = path.join(repoRoot, 'doppelganger_util', 'doppelganger.sqlite');
 
-// The app the graph is built from. Backend first, so only the server package
-// (vault/Decisions/0010 Backend first, frontend and decode deferred.md).
-export const target = { root: 'examples/todo-app', packages: ['server'] };
+/** The template a new project is copied from, and the templates its screens start from. */
+export const templatesDir = path.join(repoRoot, 'doppelganger_util', 'templates');
 
-// The app Doppelganger runs and reads. Everything it owns stays in that app:
-// its code, its tests and its database.
-export const miniApp = {
-  root: 'examples/todo-app',
+/**
+ * Where each part of a project is. Every project has the same layout, the to-do app's: a
+ * React Native app in mobile/, an Express server in server/, and shared types in shared/.
+ * The graph is built from the server (vault/Decisions/0010 Backend first, frontend and
+ * decode deferred.md); numbered tests live in server/ and shared/.
+ */
+export interface ProjectLayout {
+  client: string;
+  packages: string[];
+  testPackages: string[];
+  navigator: string;
+  screensDir: string;
+}
+
+export const PROJECT_LAYOUT: ProjectLayout = {
+  /** The client package: the phone app. */
   client: 'mobile',
+  /** The packages the graph is built from. */
+  packages: ['server'],
+  /** The packages with numbered tests. */
   testPackages: ['server', 'shared'],
-  serverPort: 3000,
-  clientPort: 8081,
-  /** Relative to root. */
-  dbFile: 'server/todo.sqlite',
+  /** The file that registers every screen, relative to the project. */
+  navigator: 'mobile/src/navigation/RootNavigator.tsx',
+  /** Where screen files go, relative to the project. */
+  screensDir: 'mobile/src/screens',
 };
 
-// Apps built in Doppelganger, one folder each, kept outside the repo so the apps people
-// make never land in the team's commits. Beside the repo by default, in
-// ../doppelganger-apps/<slug>/; DG_APPS_DIR points elsewhere. Also the templates a new
-// app and its screens start from.
-export const appsDir = process.env.DG_APPS_DIR ? path.resolve(process.env.DG_APPS_DIR) : path.join(path.dirname(repoRoot), 'doppelganger-apps');
-export const templatesDir = path.join(repoRoot, 'doppelganger_util', 'templates');
+/**
+ * The ports the open project runs on. One project runs at a time, so every project uses the
+ * same ones. A test copy can move them with DG_SERVER_PORT and DG_CLIENT_PORT.
+ */
+export const ports = {
+  server: Number(process.env.DG_SERVER_PORT ?? 3000),
+  client: Number(process.env.DG_CLIENT_PORT ?? 8081),
+};
+
+/**
+ * One project's folder, relative to the repo root, and Doppelganger's files about it, which
+ * are committed with it: the graph (decision 0013) and the seed its features start from
+ * (decision 0024).
+ */
+export function projectPaths(slug: string) {
+  const root = `projects/${slug}`;
+  const own = path.join(repoRoot, root, '.doppelganger');
+  return { root, graphFile: path.join(own, 'graph.json'), featuresFile: path.join(own, 'features.json') };
+}
+
+/** The to-do app: the project the extractor's own tests read. */
+export const todoApp = { slug: 'todo-app', ...projectPaths('todo-app'), ...PROJECT_LAYOUT };

@@ -1,5 +1,5 @@
 {
-  "root": "examples/todo-app",
+  "root": "projects/todo-app",
   "packages": ["server"],
   "nodes": {
     "server/src/app.ts#createApp": {"package":"server","file":"server/src/app.ts","lines":[8,17],"owner":null,"role":"plain","phase":"setup"},

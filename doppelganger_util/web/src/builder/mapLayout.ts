@@ -1,4 +1,10 @@
-import type { Screen } from '../apps';
+/** What the layout reads of a screen: its route name, its title and the screens it opens. */
+export interface MapScreen {
+  name: string;
+  title: string;
+  links: string[];
+}
+type Screen = MapScreen;
 import { depths, isReturn } from './flow';
 
 // The Build tab's screen map, laid out as a tree that reads left to right.
