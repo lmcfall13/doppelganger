@@ -34,7 +34,7 @@ rule).
 | 2 | Test folder and headers | Tests in `<package>/test/`, each written through a helper whose header states its data and has a number like `T002`. | Agent can adapt | Wrapping existing tests in headers is mechanical; an app with no tests needs a human to decide what to test. | **Agent can adapt**, but only partly. Moved the tests to `server/test/` and numbered all 43 (T001–T043); all 43 are found, each flagged "no header", so the Tests tab has no data to show. |
 | 3 | Test runner | Vitest, run by test number. | Works as is | Fine for Vitest apps; Jest or another runner means changing Doppelgänger, not the app. | **Works as is** (guess right). Their Vitest 3 tests run on our Vitest 5: 43 pass, and `-t T005` runs just one. |
 | 4 | Replay recorder | The test helper passes each step through a small hook so Doppelgänger can see which functions ran. | Agent can adapt | It is the same few lines in every helper. | **Needs a human** (guess wrong). Their tests replace the whole service layer with mocks and send no steps, so there is nothing to record or replay. |
-| 5 | Dependency-graph parser | A TypeScript Express server, with routers and handlers written in the ordinary ways. | Works as is | It reads standard Express; anything else it cannot read is listed as unresolved, never guessed. | **Agent can adapt** (guess wrong). Every route handler was wrapped in `asyncHandler(...)`, which the parser can't read: 3 routes found. After unwrapping 8 handlers, 10 routes. |
+| 5 | Dependency-graph parser | A TypeScript Express server, with routers and handlers written in the ordinary ways. | Works as is | It reads standard Express; anything else it cannot read is listed as unresolved, never guessed. | **Agent can adapt** (guess wrong). Every route handler was wrapped in `asyncHandler(...)`, which the parser can't read: 3 routes found. After unwrapping 8 handlers, 11 of 12. |
 | 6 | Feature and interaction listing | React components with handlers such as `onPress` in the phone app's `.tsx` files. | Works as is | It reads handlers straight from the code, wherever the components are. | **Needs a human** (guess wrong). Found only 20 interactions, none of them the app's own add, edit or delete. They go through the app's own `<Button>`, which the finder reads as one shared Button. |
 | 7 | Client-to-server links | Server calls written as `request('POST', '/todos')`. | Agent can adapt | Wrapping each `fetch` in that one helper is a rule. | **Agent can adapt**, but not confirmed. Wrapped 7 `fetch` calls in one `request('GET', …)` helper. No interaction reaches a route yet, because of row 6. |
 | 8 | Tables per function | Plain SQL written as strings in the server code. | Needs a human | An ORM or a hosted database has no SQL to read, and no rule replaces it. | **Needs a human** (guess right, different reason). The SQL is real, but written as `sql\`…\`` templates from the `postgres` library, and the reader finds 0 tables. |
@@ -78,9 +78,36 @@ Doppelgänger's own extractors and test runner on it, not the full app, so rows 
    into `request('GET', '/api/todo', …)`.
 7. Copied `server/src/server.ts` to `server/src/index.ts`.
 
-Before and after: routes found 3 to 10, tests found 0 to 43, interactions found 0 to 20. The changes are saved as a patch:
+Before and after: routes found 3 to 11 (10 different URLs, because `/api/health` is registered twice), tests found 0 to 43, interactions found 0 to 20. The changes are saved as a patch:
 `vault/Specs/adapter-trials/lab1-adaptations.patch`. The mobile changes (5 and 6) could not be
 typechecked because the client's packages were not installed.
+
+## Accuracy on lab1-todoApp
+
+What the app really has, counted straight from its code with a small throwaway script (not
+Doppelgänger's readers), against what Doppelgänger found. Counted on 2026-11-21 at `083a843`.
+
+| What | The app has | Before the fixes | After the fixes |
+|---|---|---|---|
+| Server routes | 12 | 3 (25%) | 11 (92%) |
+| Server tests | 43 | 0 found | 43 found, but 0 have a header (so no data shown) |
+| User actions (handlers like `onPress`) | 49 | 0 (the app's code was not found) | 20 (41%) |
+| Actions that lead to a server route | not counted | 0 | 0 |
+| Database tables | 3 (`todos`, `todo_metadata`, `profiles`) | 0 | 0 |
+
+How the app's numbers were counted: a route is each `get`, `post`, `put` or `delete` registered in the
+server (including `/ping`, `/api-docs` and `/api/health`, which is registered twice); a test is each
+`it()` in `server/test`; an action is each handler prop such as `onPress` or `onValueChange`, leaving
+out typing and scrolling events. The 11 routes found are 10 different URLs. The 49 actions are 20 on
+ordinary elements and 29 on the app's own components.
+
+**Still missed after the fixes:**
+- **1 route, `GET /api-docs`:** it is the Swagger page from a library, not a handler written in the app.
+- **29 of 49 actions:** 23 are `<Button onPress>`, including add, edit and delete, because the finder skips the app's own components and shows one shared Button instead.
+- **Every link from an action to a server route:** none of the 20 actions it finds leads to a route, since the buttons that save to the server are among the 29 it skips.
+- **All 3 tables:** the SQL is written as `sql\`…\`` templates, which the table reader does not read.
+- **All test data:** the 43 tests have no header of data, so the Tests tab and Replay have nothing to show.
+- **242 phone-app tests:** the test reader looks only in `server/` and `shared/`, and the app's 10 phone-app test files are in `mobile/`.
 
 ## How to adapt a project (first draft)
 
