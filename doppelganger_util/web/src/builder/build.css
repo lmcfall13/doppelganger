@@ -151,14 +151,6 @@
   letter-spacing: 0.04em;
   text-transform: uppercase;
 }
-.ws-root .ws-bv-first {
-  padding: 1px 6px;
-  border-radius: 99px;
-  background: rgba(255, 255, 255, 0.22);
-  text-transform: none;
-  letter-spacing: 0;
-  font-weight: 500;
-}
 .ws-root .ws-bv-node-title {
   padding: 10px 12px 2px;
   font-size: 16px;
@@ -206,13 +198,9 @@
   height: 12px;
   left: -7px;
 }
-/* A screen nothing links to yet. */
-.ws-root .ws-bv-node.ws-bv-unlinked {
-  border-style: dashed;
-  border-color: var(--ws-caution);
-}
+/* A screen with no recorded links either way: said plainly, not as a warning. */
 .ws-root .ws-bv-node.ws-bv-unlinked .ws-bv-node-links {
-  color: var(--ws-caution);
+  color: var(--ws-ink-3);
 }
 /* While a link is being dragged, every other screen is a place to drop it. */
 .ws-root .ws-bv-node.ws-bv-drop {
@@ -274,14 +262,6 @@
   margin: -6px 0 0;
   font-size: 20px;
   font-weight: 650;
-}
-.ws-root .ws-bv-first-badge {
-  padding: 2px 8px;
-  border-radius: 99px;
-  background: var(--ws-screen-soft);
-  color: var(--ws-screen);
-  font-size: 11px;
-  font-weight: 600;
 }
 .ws-root .ws-bv-facts {
   display: grid;

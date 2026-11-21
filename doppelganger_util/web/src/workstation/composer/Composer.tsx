@@ -215,9 +215,9 @@ function PlanStage({ idea, onBack, onBuild }: { idea: string; onBack: () => void
         <div className="ws-field">
           <span>Screens</span>
           <ul className="ws-chips">
-            {screens.map((s, i) => (
+            {screens.map(s => (
               <li key={s}>
-                {i === 0 ? <em>opens first</em> : <em>proposed</em>}
+                {s.toLowerCase() === 'home' ? <em>from the template</em> : <em>proposed</em>}
                 {s}
                 <button type="button" aria-label={`Remove ${s}`} onClick={() => setScreens(screens.filter(x => x !== s))}>
                   <Icon.x />

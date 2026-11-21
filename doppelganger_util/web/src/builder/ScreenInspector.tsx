@@ -64,7 +64,6 @@ export function ScreenInspector({ project, map, features, selected, onSelect, on
   }
 
   const status = selected.status;
-  const first = screens.find(s => s.status === 'built')?.name === selected.name;
   const statusOf = (from: string, to: string) => links.find(l => l.from === from && l.to === to)?.status ?? 'built';
   const live = screens.filter(s => s.status !== 'gone' && s.name !== selected.name);
   const opens = selected.links.map(name => screens.find(s => s.name === name) ?? { name, title: name, missing: true as const });
@@ -78,11 +77,10 @@ export function ScreenInspector({ project, map, features, selected, onSelect, on
     <aside className="ws-bv-inspector" aria-label="Inspector">
       <div className="ws-eyebrow">Screen</div>
       {status === 'proposed' ? (
-        <EditableTitle key={`title-${selected.name}`} title={selected.title} first={first} onSave={title => actions.rename(selected.name, title)} />
+        <EditableTitle key={`title-${selected.name}`} title={selected.title} onSave={title => actions.rename(selected.name, title)} />
       ) : (
         <h3 className="ws-bv-in-title" title={status === 'built' ? 'Its title is in its code: ask the agent to change it' : undefined}>
           {selected.title}
-          {first ? <span className="ws-bv-first-badge">opens first</span> : null}
         </h3>
       )}
       <p className={`ws-bv-status ws-bv-status-${status}`}>{STATUS_TEXT[status]}</p>
@@ -127,7 +125,7 @@ export function ScreenInspector({ project, map, features, selected, onSelect, on
                 )}
               </li>
             ))}
-            {!opens.length ? <li className="ws-muted">No screens yet</li> : null}
+            {!opens.length ? <li className="ws-muted">No record of a screen it opens</li> : null}
             {status !== 'gone' && canOpen.length ? (
               <li>
                 <LinkPicker label="+ Propose a link to…" options={canOpen} onPick={to => actions.link(selected.name, to)} />
@@ -148,7 +146,7 @@ export function ScreenInspector({ project, map, features, selected, onSelect, on
                 />
               </li>
             ))}
-            {!openedFrom.length ? <li className="ws-muted">{first ? 'Nothing: the app opens here' : 'No screen opens it yet'}</li> : null}
+            {!openedFrom.length ? <li className="ws-muted">No record of a screen that opens it</li> : null}
             {status !== 'gone' && canOpenThis.length ? (
               <li>
                 <LinkPicker label="+ Propose a link from…" options={canOpenThis} onPick={from => actions.link(from, selected.name)} />
@@ -202,7 +200,7 @@ function LinkRow({ title, status, onSelect, onBuild, onCancel }: { title: string
 }
 
 /** The screen's name. Click to edit; Return saves, Escape puts it back. */
-function EditableTitle({ title, first, onSave }: { title: string; first: boolean; onSave: (title: string) => Promise<unknown> }) {
+function EditableTitle({ title, onSave }: { title: string; onSave: (title: string) => Promise<unknown> }) {
   const [editing, setEditing] = useState(false);
   const [text, setText] = useState(title);
   const [error, setError] = useState<string | null>(null);
@@ -255,7 +253,6 @@ function EditableTitle({ title, first, onSave }: { title: string; first: boolean
             </span>
           </button>
         )}
-        {first ? <span className="ws-bv-first-badge">opens first</span> : null}
       </h3>
       {error ? <p className="ws-bv-warn">{error}</p> : null}
     </div>

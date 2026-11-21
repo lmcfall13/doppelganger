@@ -215,7 +215,7 @@ function Toolbar({ onAdd, selected }: { onAdd: (title: string) => Promise<unknow
 
 
 type ScreenNode =
-  | Node<{ screen: Screen; first: boolean; unlinked: boolean; target: boolean; onBuild: (name: string) => void; onForget: (name: string) => void }, 'screen'>
+  | Node<{ screen: Screen; unlinked: boolean; target: boolean; onBuild: (name: string) => void; onForget: (name: string) => void }, 'screen'>
   | Node<{ screen: UnlistedScreen; onAdd: (name: string) => Promise<unknown> }, 'unlisted'>;
 
 const nodeTypes = { screen: ScreenCard, unlisted: UnlistedCard };
@@ -278,7 +278,6 @@ function ScreenGraph({
   // A link dropped on empty space: where, to ask for the new screen's name there.
   const [drop, setDrop] = useState<{ from: string; x: number; y: number } | null>(null);
 
-  const firstBuilt = screens.find(s => s.status === 'built')?.name;
   const [nodes, setNodes] = useState<ScreenNode[]>([]);
   useEffect(() => {
     setNodes([
@@ -291,8 +290,8 @@ function ScreenGraph({
           height: CARD_H,
           data: {
             screen,
-            first: screen.name === firstBuilt,
-            unlinked: screen.status !== 'gone' && screen.name !== firstBuilt && !all.some(other => other.links.includes(screen.name)),
+            // Nothing recorded either way: it opens no screen, and no screen opens it.
+            unlinked: screen.status !== 'gone' && !screen.links.length && !all.some(other => other.links.includes(screen.name)),
             target: !!linkingFrom && linkingFrom !== screen.name && linkable.has(screen.name),
             onBuild,
             onForget,
@@ -314,7 +313,7 @@ function ScreenGraph({
         }),
       ),
     ]);
-  }, [screens, unlisted, all, onAddUnlisted, onBuild, onForget, placed, layout, selected, linkingFrom, linkable, firstBuilt]);
+  }, [screens, unlisted, all, onAddUnlisted, onBuild, onForget, placed, layout, selected, linkingFrom, linkable]);
 
   // Forward links are solid and run left to right. A return link (Back, Home) is muted and
   // dashed: it leaves from the left of its screen and arrives on the right of the one it
@@ -521,7 +520,7 @@ function UnlistedCard({ data }: NodeProps<Extract<ScreenNode, { type: 'unlisted'
 }
 
 function ScreenCard({ data }: NodeProps<Extract<ScreenNode, { type: 'screen' }>>) {
-  const { screen, first, unlinked, target, onBuild, onForget } = data;
+  const { screen, unlinked, target, onBuild, onForget } = data;
   const status = screen.status;
   return (
     <div className={`ws-bv-node ws-bv-node-${status}${unlinked ? ' ws-bv-unlinked' : ''}${target ? ' ws-bv-drop' : ''}`}>
@@ -531,7 +530,6 @@ function ScreenCard({ data }: NodeProps<Extract<ScreenNode, { type: 'screen' }>>
       <Handle type="target" position={Position.Right} id="return" className="ws-bv-pin-hidden ws-bv-pin-return" isConnectable={false} />
       <div className="ws-bv-node-kind">
         {status === 'proposed' ? <span className="ws-bv-chip ws-bv-chip-proposed">Proposed</span> : status === 'gone' ? <span className="ws-bv-chip ws-bv-chip-gone">Gone from the code</span> : 'Screen'}
-        {first ? <span className="ws-bv-first">opens first</span> : null}
       </div>
       <div className="ws-bv-node-title">{screen.title}</div>
       {status === 'built' ? <code className="ws-bv-node-file">{screen.file ?? 'file not found'}</code> : null}
@@ -561,7 +559,7 @@ function ScreenCard({ data }: NodeProps<Extract<ScreenNode, { type: 'screen' }>>
         ) : target ? (
           'Drop to link here'
         ) : unlinked ? (
-          'Not linked yet: drag another screen’s ⊕ here'
+          'No record of how this page links to other pages'
         ) : screen.links.length ? (
           `Opens ${screen.links.length} screen${screen.links.length > 1 ? 's' : ''}`
         ) : (
