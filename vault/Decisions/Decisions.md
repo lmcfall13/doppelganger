@@ -82,6 +82,10 @@ merged. 0019 (features stored in `features.json`) was replaced by 0024.
   the work, `set_scope` picks the nodes to show (or none). Proposals go over a feature or a scope.
 - [[0035 Build's tools are a second MCP server]]: `accepted`. `@doppelganger/mcp-build`, attached
   to the agent panel beside `@doppelganger/mcp`, owned by Luke. Amends 0025.
+- [[0036 Imported projects are adapted by structure only, installed per project and kept out of git]]:
+  `proposed`. Imports change structure only, never behavior, and log every change. Four choices
+  (licence block, install per project, gitignored, one Approve) are Urja's proposals for Jerry to
+  confirm. Would amend 0031.
 
 ---
 

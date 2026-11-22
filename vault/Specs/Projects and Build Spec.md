@@ -46,6 +46,8 @@ T001, and package names `@<slug>/…`, filled in on copy (`doppelganger_util/ser
 
 ### Importing an existing app (not built)
 
+The plan for it is [[Import Spec]], and the adapter study behind it is [[Adapters]].
+
 New project is the only way a project is made today. Each project is saved as a folder in
 `projects/<slug>/`, beside `projects/todo-app/`, and the list of projects finds it there.
 

@@ -1,7 +1,7 @@
 ---
 type: state
 status: active
-updated: 2026-11-20
+updated: 2026-11-22
 ---
 
 # Project State
@@ -127,6 +127,9 @@ Each one becomes a note in [[Decisions]] once it is made.
   `review`.
 - **Next:** Jerry decides when `Jerry` goes to `main`. Sharing Build screens and descriptions
   between teammates is not designed (each person's database is local).
+- **Planned, not built** (2026-11-22): the adapter study ([[Adapters]]) and the Import plan
+  ([[Import Spec]], with the draft [[0036 Imported projects are adapted by structure only, installed per project and kept out of git]]).
+  Four answers are Urja's proposals for Jerry to confirm.
 - **Not in this lane:** importing an existing app. It is onboarding, needs adapters, and is not
   built ([[Projects and Build Spec]]). Imported apps would go in `projects/<slug>/`, beside the
   to-do app.
