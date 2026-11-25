@@ -118,9 +118,8 @@ pins each term down. Add terms as they come up. To change a definition, record t
 | **Element** | Proposed: one thing in a layout: its kind (field, button, list…), label, purpose, input type and, if a person drew it, its box |
 | **Comment** | Proposed: a note pinned to an element or a spot on a screen, with an author, a status (`open`, `addressed`, `resolved`) and replies. Only a person resolves one |
 | **Data item** | Proposed: a piece of information the app passes or keeps, at a high level (Session, User profile), with a kind: `link` (passed when a screen opens), `app` (kept app-wide) or `server` (loaded from the server) ([[0037 Build records the data each screen needs and provides]]) |
-| **Storage node** | Proposed: somewhere the app keeps data (Device storage, App state, Server), drawn as its own node on Build with the same pins as a screen |
-| **Needs / provides pin** | Proposed: a row on a Build card. Data the node uses is a pin on its left; data it hands on or keeps is a pin on its right. A need nothing provides is hollow |
-| **Data wire** | Proposed: a curve on Build from a provides pin to a needs pin: one node provides an item to another. A record, drawn by a person or the agent (`wire_data`) |
+| **Needs / provides pin** | Proposed: a row on a Build card. Data the screen uses is a pin on its left; data it hands on or keeps is a pin on its right. A need nothing provides is hollow |
+| **Data wire** | Proposed: a curve on Build from a provides pin to a needs pin: one screen provides an item to another. A record, drawn by a person or the agent (`wire_data`) |
 | **Gone screen** | A screen that was built and has left the code. Faded on the map until someone forgets it |
 | **Link** | A record that one screen leads to another, drawn as a wire on Build or added by the agent with `propose_link`. Kept in the database and never read from the code ([[0033 Build designs proposed screens, and only the agent writes code]]) |
 | **Route name** | A screen's identifier, such as `HabitDetails`: what `navigate` takes and what the navigator registers. Made from the title when the screen is drawn, and kept when it is renamed |

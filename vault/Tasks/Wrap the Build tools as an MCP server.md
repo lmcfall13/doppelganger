@@ -27,8 +27,8 @@ review on PR #8 says, Jerry wraps the Build API into the server, and Luke owns i
   agent run used it to build Counter's Stats screen from Build. Over to Luke from here: any change
   to Build's API needs a matching change in this package.
 
-- **2026-11-24 (Luke):** added the data tools (`propose_data_item`, `propose_storage`,
-  `record_data_use`, `wire_data` and their update and cancel tools), plus `rename_screen`,
+- **2026-11-24 (Luke):** added the data tools (`propose_data_item`, `record_data_use`,
+  `wire_data` and their update and cancel tools), plus `rename_screen`,
   `cancel_link` and `list_screen_file`. A test now fails if a Build route that changes something
   has no tool ([[0037 Build records the data each screen needs and provides]]).
 

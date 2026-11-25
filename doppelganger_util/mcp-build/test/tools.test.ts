@@ -57,13 +57,10 @@ const CALLS: [string, Record<string, unknown>, string, string, unknown][] = [
     ['propose_data_item', { name: 'Session', kind: 'app', description: 'The token' }, 'POST', '/api/data', { name: 'Session', kind: 'app', description: 'The token' }],
     ['update_data_item', { name: 'Session', rename: 'Auth session', kind: 'app' }, 'PATCH', '/api/data/Session', { kind: 'app', name: 'Auth session' }],
     ['cancel_data_item', { name: 'User profile' }, 'DELETE', '/api/data/User%20profile', undefined],
-    ['propose_storage', { title: 'Device storage', kind: 'device' }, 'POST', '/api/storage', { title: 'Device storage', kind: 'device' }],
-    ['update_storage', { name: 'DeviceStorage', description: 'Secure storage' }, 'PATCH', '/api/storage/DeviceStorage', { description: 'Secure storage' }],
-    ['cancel_storage', { name: 'DeviceStorage' }, 'DELETE', '/api/storage/DeviceStorage', undefined],
     ['record_data_use', { node: 'Login', item: 'Session', side: 'provides' }, 'POST', '/api/uses', { node: 'Login', item: 'Session', side: 'provides' }],
     ['remove_data_use', { node: 'Todos', item: 'User profile', side: 'needs' }, 'DELETE', '/api/uses/Todos/needs/User%20profile', undefined],
-    ['wire_data', { item: 'Session', from: 'Login', to: 'DeviceStorage' }, 'POST', '/api/wires', { item: 'Session', from: 'Login', to: 'DeviceStorage' }],
-    ['unwire_data', { item: 'Session', from: 'Login', to: 'DeviceStorage' }, 'DELETE', '/api/wires/Session/Login/DeviceStorage', undefined],
+    ['wire_data', { item: 'Session', from: 'Login', to: 'Todos' }, 'POST', '/api/wires', { item: 'Session', from: 'Login', to: 'Todos' }],
+    ['unwire_data', { item: 'Session', from: 'Login', to: 'Todos' }, 'DELETE', '/api/wires/Session/Login/Todos', undefined],
     ['propose_screen', { title: 'Habit details', description: 'One habit', from: 'Home' }, 'POST', '/api/screens', { title: 'Habit details', description: 'One habit', from: 'Home' }],
     ['propose_link', { from: 'Home', to: 'Stats' }, 'POST', '/api/links', { from: 'Home', to: 'Stats' }],
     ['describe_screen', { name: 'Stats', description: 'Your totals' }, 'PATCH', '/api/screens/Stats', { description: 'Your totals', from: 'generated' }],
@@ -85,7 +82,7 @@ describe("Build's MCP server", () => {
     expect(seen).toEqual([{ method, path, body }]);
   });
 
-  // Anything a person can draw on Build, the agent can draw too (vault/Decisions/0036). The
+  // Anything a person can draw on Build, the agent can draw too (vault/Decisions/0037). The
   // routes are the ones listed at the top of the server's Build route files. Asking the agent
   // to build something (/build) is the page's own action, so it has no tool.
   it('has a tool for every Build route that changes something', () => {

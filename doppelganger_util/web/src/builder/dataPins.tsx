@@ -1,23 +1,15 @@
-import { Handle, Position, type Edge, type EdgeProps, type Node, type NodeProps } from '@xyflow/react';
-import { useState } from 'react';
-import type { DataItem, DataKind, DataWire, ScreenMap, StorageKind, StorageNode } from '../projects';
-import { Icon } from '../workstation/icons';
+import { Handle, Position, type Edge, type EdgeProps } from '@xyflow/react';
+import type { DataItem, DataKind, ScreenMap } from '../projects';
 
-// What moves between the screens on Build, drawn like Blueprint nodes (vault/Decisions/0036):
-// each data item a node needs is a pin on its left, each it provides is a pin on its right,
-// and a wire runs from a provider to each node that needs the item. Storage (device storage,
-// app state, the server) is a node of its own with the same pins. A person draws these here;
-// the agent draws them with Build's tools, through the same API. Where a card's rows and pins
-// sit comes from mapLayout.ts (cardHeight, pinY), so the CSS and the layout agree.
+// What moves between the screens on Build, drawn like Blueprint nodes (vault/Decisions/0037):
+// each data item a screen needs is a pin on its left, each it provides is a pin on its right,
+// and a wire runs from the screen that provides an item to each screen that needs it. A person
+// draws these here; the agent draws them with Build's tools, through the same API. Where a
+// card's rows and pins sit comes from mapLayout.ts (cardHeight, pinY), so the CSS and the
+// layout agree.
 
 export const KIND_TEXT: Record<DataKind, string> = { link: 'passed when a screen opens', app: 'kept app-wide', server: 'loaded from the server' };
 export const KIND_SHORT: Record<DataKind, string> = { link: 'Passed on', app: 'App-wide', server: 'From server' };
-export const STORAGE_TEXT: Record<StorageKind, string> = { device: 'On the device', app: 'App state', server: 'Server', other: 'Storage' };
-export const STORAGE_PRESETS: { title: string; kind: StorageKind; description: string }[] = [
-  { title: 'Device storage', kind: 'device', description: 'Kept on the phone: secure storage and preferences' },
-  { title: 'App state', kind: 'app', description: 'Kept in memory while the app runs' },
-  { title: 'Server', kind: 'server', description: "The project's server and its database" },
-];
 
 /** Handle ids for a data pin: needs on the left, provides on the right. */
 export const needHandle = (item: string) => `need:${item}`;
@@ -27,14 +19,9 @@ export const itemOfHandle = (handle: string | null | undefined) => (handle && /^
 /** How many pin rows a node shows: its needs and provides sit side by side. */
 export const pinRows = (node: { needs: string[]; provides: string[] }) => Math.max(node.needs.length, node.provides.length);
 
-/** The needs of `node` that some wire feeds. */
+/** The needs of a screen that some wire feeds. */
 export function wiredNeeds(map: ScreenMap | null, node: string): Set<string> {
   return new Set((map?.wires ?? []).filter(wire => wire.to === node).map(wire => wire.item));
-}
-
-/** Every node a node has a data wire to or from, for placing storage under them. */
-export function wiredTo(wires: DataWire[], node: string): string[] {
-  return wires.flatMap(wire => (wire.from === node ? [wire.to] : wire.to === node ? [wire.from] : []));
 }
 
 /** The pin rows on a card. Each pin is coloured by its item's kind; a need nothing feeds is hollow. */
@@ -83,29 +70,6 @@ export function PinRows({ needs, provides, data, wired, connectable }: { needs: 
   );
 }
 
-export type StorageFlowNode = Node<{ storage: StorageNode; data: DataItem[]; wired: Set<string>; showPins: boolean; target: boolean }, 'storage'>;
-
-/** Somewhere the app keeps data: a node of its own, with the same pins as a screen. */
-export function StorageCard({ data }: NodeProps<StorageFlowNode>) {
-  const { storage, showPins, target } = data;
-  const kept = new Set([...storage.needs, ...storage.provides]).size;
-  return (
-    <div className={`ws-bv-node ws-bv-node-storage ws-bv-storage-${storage.kind}${target ? ' ws-bv-drop' : ''}`}>
-      <div className="ws-bv-node-kind">
-        <span className="ws-bv-storage-kind">
-          <Icon.db /> {STORAGE_TEXT[storage.kind]}
-        </span>
-      </div>
-      <div className="ws-bv-node-body">
-        <div className="ws-bv-node-title">{storage.title}</div>
-        {storage.description ? <div className="ws-bv-node-desc">{storage.description}</div> : null}
-      </div>
-      {showPins ? <PinRows needs={storage.needs} provides={storage.provides} data={data.data} wired={data.wired} connectable /> : null}
-      <div className="ws-bv-node-links">{target ? 'Drop to wire it here' : kept ? `Keeps ${kept} item${kept > 1 ? 's' : ''}` : 'Keeps nothing yet'}</div>
-    </div>
-  );
-}
-
 export type DataFlowEdge = Edge<{ kind: DataKind; item: string }, 'data'>;
 
 /** A data wire: a curve from a provides pin to a needs pin, in the item's colour. */
@@ -120,9 +84,8 @@ export function DataEdge({ id, sourceX, sourceY, targetX, targetY, data }: EdgeP
   );
 }
 
-/** Above the map: show or hide the data pins, add storage, and what each pin colour means. */
-export function DataBar({ on, onToggle, onAddStorage }: { on: boolean; onToggle: (on: boolean) => void; onAddStorage: (input: { title: string; kind: StorageKind; description?: string }) => Promise<unknown> }) {
-  const [custom, setCustom] = useState<string | null>(null);
+/** Above the map: show or hide the data pins, and what each pin colour means. */
+export function DataBar({ on, onToggle }: { on: boolean; onToggle: (on: boolean) => void }) {
   return (
     <div className="ws-bv-databar">
       <div className="ws-seg" role="group" aria-label="Data on the map">
@@ -133,42 +96,6 @@ export function DataBar({ on, onToggle, onAddStorage }: { on: boolean; onToggle:
           Flow + data
         </button>
       </div>
-      {custom === null ? (
-        <select
-          className="ws-bv-link-pick"
-          value=""
-          aria-label="Add storage"
-          onChange={e => {
-            const value = e.target.value;
-            if (value === 'other') setCustom('');
-            else {
-              const preset = STORAGE_PRESETS.find(p => p.title === value);
-              if (preset) void onAddStorage(preset).catch(() => undefined);
-            }
-          }}
-        >
-          <option value="">+ Add storage…</option>
-          {STORAGE_PRESETS.map(p => (
-            <option key={p.title} value={p.title}>
-              {p.title}
-            </option>
-          ))}
-          <option value="other">Other…</option>
-        </select>
-      ) : (
-        <form
-          className="ws-bv-databar-form"
-          onSubmit={e => {
-            e.preventDefault();
-            if (custom.trim()) void onAddStorage({ title: custom.trim(), kind: 'other' }).then(() => setCustom(null), () => undefined);
-          }}
-        >
-          <input autoFocus value={custom} onChange={e => setCustom(e.target.value)} onKeyDown={e => e.key === 'Escape' && setCustom(null)} placeholder="Storage name" aria-label="Storage name" />
-          <button type="submit" className="ws-btn" disabled={!custom.trim()}>
-            Add
-          </button>
-        </form>
-      )}
       {on ? (
         <span className="ws-bv-legend" aria-label="Pin colours">
           {(Object.keys(KIND_SHORT) as DataKind[]).map(kind => (

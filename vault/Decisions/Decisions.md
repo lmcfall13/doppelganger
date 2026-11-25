@@ -85,8 +85,8 @@ merged. 0019 (features stored in `features.json`) was replaced by 0024.
 - [[0036 Build has a design-only agent, and layouts and comments are records]]: `proposed`. A
   second setup of the one agent, with design skills and Build's design tools, that never writes
   code. A proposed screen gets a layout of elements; comments are pinned to elements.
-- [[0037 Build records the data each screen needs and provides]]: `proposed`. Data items, storage
-  nodes, what each screen needs and provides, and wires between them, as records (schema v4).
+- [[0037 Build records the data each screen needs and provides]]: `proposed`. Data items, what
+  each screen needs and provides, and wires between screens, as records (schema v4).
   Drawn like Blueprint nodes; anything a person draws, the agent can draw through `mcp-build`.
 
 ---

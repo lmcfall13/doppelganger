@@ -153,18 +153,6 @@ describe('the Build map with data pins', () => {
     expect(route.at(-1)!.y).toBe(layout.positions.Home.y + returnY(tall.Home));
   });
 
-  it('puts storage in a row below the screens, under what it is wired to, never overlapping', async () => {
-    const { positions: p } = await layoutMap(sized, [
-      { name: 'DeviceStorage', wiredTo: ['Home', 'Friends'] },
-      { name: 'Server', wiredTo: ['Item'] },
-      { name: 'AppState', wiredTo: ['Home'] },
-    ]);
-    const bottom = Math.max(...shop.map((each) => p[each.name].y + (tall[each.name as keyof typeof tall] ?? CARD_H)));
-    for (const name of ['DeviceStorage', 'Server', 'AppState']) expect(p[name].y).toBeGreaterThan(bottom);
-    const row = ['DeviceStorage', 'Server', 'AppState'].map((name) => p[name].x).sort((a, b) => a - b);
-    for (let i = 1; i < row.length; i++) expect(row[i] - row[i - 1]).toBeGreaterThanOrEqual(CARD_W + GAP_Y);
-    expect(p.Server.x).toBeGreaterThan(p.AppState.x);
-  });
 });
 
 describe('where the tree starts', () => {

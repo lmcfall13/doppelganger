@@ -89,17 +89,17 @@ written by the agent is a guess, and the agent's is refused once a person has wr
 
 What moves between the screens, as records ([[0037 Build records the data each screen needs and provides]]):
 - **Data items:** a name, a kind (`link`, `app`, `server`) and one line.
-- **Storage nodes:** device storage, app state, the server, or another, each a node of its own.
 - **Needs and provides:** pins on a card's left and right, one row each.
-- **Wires:** from a provides pin to a needs pin.
+- **Wires:** from one screen's provides pin to another screen's needs pin.
 
-Cards are drawn like Blueprint nodes. The flow pins sit in the header, a card is as tall as its
-pin rows, and storage sits in a row below the screens. A **Flow / Flow + data** switch above the
-map hides the pins and wires. A need nothing provides is a hollow pin.
+Cards are drawn like Blueprint nodes. The flow pins sit in the header, and a card is as tall as
+its pin rows. A **Flow / Flow + data** switch above the map hides the pins and wires. A need
+nothing provides is a hollow pin. Where the app keeps data (device storage, the server) isn't
+drawn on Build; that belongs on the Workstation.
 
 The agent draws the same records with Build's tools, as it builds. The login story: Log in
-provides Session to Device storage, Device storage provides Session to My todos and Stats, and
-My todos needs User profile.
+provides Session to My todos and Stats, and My todos needs User profile, which no screen
+provides.
 
 ## The hand-off
 
@@ -139,7 +139,6 @@ In `doppelganger_util/server/src/api/screens.ts` and `doppelganger_util/server/s
   - `POST /api/links/:from/:to/build`: the hand-off for its button
 - **Data** (`doppelganger_util/server/src/api/data.ts`):
   - `POST /api/data`, `PATCH /api/data/:name`, `DELETE /api/data/:name`
-  - `POST /api/storage`, `PATCH /api/storage/:name`, `DELETE /api/storage/:name`
   - `POST /api/uses {node, item, side}`, `DELETE /api/uses/:node/:side/:item`
   - `POST /api/wires {item, from, to}`: gives `to` the need if it lacks it;
     `DELETE /api/wires/:item/:from/:to`
@@ -156,8 +155,7 @@ In `doppelganger_util/server/src/api/screens.ts` and `doppelganger_util/server/s
 - **No code, rows only:** `propose_screen`, `propose_link` (records a link), `describe_screen`,
   `rename_screen`, `cancel_link` and `cancel_screen`.
 - **Data, rows only:** `propose_data_item`, `update_data_item`, `cancel_data_item`,
-  `propose_storage`, `update_storage`, `cancel_storage`, `record_data_use`, `remove_data_use`,
-  `wire_data` and `unwire_data`.
+  `record_data_use`, `remove_data_use`, `wire_data` and `unwire_data`.
 - **Anything a person can draw, the agent can draw:** a test fails if a Build route that changes
   something has no tool.
 - **Template writers, for after Approve:** `create_screen`, `add_link` and `list_screen_file`.

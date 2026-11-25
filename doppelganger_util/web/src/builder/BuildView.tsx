@@ -20,8 +20,8 @@ import { buildApi, useScreens, type DataItem, type ProjectInfo, type Screen, typ
 import { useFeatures } from '../useFeatures';
 import { ScreenInspector } from './ScreenInspector';
 import { place } from './flow';
-import { CARD_H, CARD_W, cardHeight, layoutMap, linkId, roundedPath, type MapLayout, type MapScreen, type MapStorage } from './mapLayout';
-import { DataBar, DataEdge, itemOfHandle, PinRows, pinRows, StorageCard, wiredNeeds, wiredTo, type DataFlowEdge, type StorageFlowNode } from './dataPins';
+import { CARD_H, CARD_W, cardHeight, layoutMap, linkId, roundedPath, type MapLayout, type MapScreen } from './mapLayout';
+import { DataBar, DataEdge, itemOfHandle, PinRows, pinRows, wiredNeeds, type DataFlowEdge } from './dataPins';
 import { showScreenIn } from './showScreen';
 import { PhoneFrame } from '../workstation/phone/PhoneFrame';
 import { Icon } from '../workstation/icons';
@@ -37,10 +37,10 @@ import './build.css';
 // added to the app. Links are only records, drawn here or added by the agent: the code is
 // never read for them, so a page with none recorded says so.
 //
-// With data showing, cards are drawn like Blueprint nodes (vault/Decisions/0036): the data
-// each node needs is a pin row on its left, what it provides is on its right, and wires run
-// from a provider to what needs it. Storage is a node of its own. These are records too, and
-// the agent draws the same ones with Build's tools.
+// With data showing, cards are drawn like Blueprint nodes (vault/Decisions/0037): the data
+// each screen needs is a pin row on its left, what it provides is on its right, and wires run
+// from the screen that provides an item to each screen that needs it. These are records too,
+// and the agent draws the same ones with Build's tools.
 
 const SAME_ORIGIN = !import.meta.env.DEV;
 const DATA_KEY = 'dg.build.data';
@@ -83,7 +83,6 @@ export function BuildView({ project, ready, onOpenScreen, onBuild }: Props) {
   const [error, setError] = useState<string | null>(null);
   const [reloads, setReloads] = useState(0);
   const selectedScreen = (selected && map?.screens.find(s => s.name === selected)) || null;
-  const selectedStorage = (selected && map?.storage?.find(s => s.name === selected)) || null;
   const [dataOn, setDataOn] = useDataShown();
 
   // Selecting a built screen shows it in the phone, and keeps showing it after a reload.
@@ -176,7 +175,7 @@ export function BuildView({ project, ready, onOpenScreen, onBuild }: Props) {
             Add {map.unlisted.length === 1 ? 'it' : 'them'} from the dashed card{map.unlisted.length === 1 ? '' : 's'} on the map.
           </p>
         ) : null}
-        <DataBar on={dataOn} onToggle={setDataOn} onAddStorage={input => change(buildApi.addStorage(input)).then(node => setSelected(node.name))} />
+        <DataBar on={dataOn} onToggle={setDataOn} />
         <ScreenGraph
           map={map}
           dataOn={dataOn}
@@ -197,15 +196,12 @@ export function BuildView({ project, ready, onOpenScreen, onBuild }: Props) {
         map={map}
         features={features}
         selected={selectedScreen}
-        selectedStorage={selectedStorage}
         onSelect={setSelected}
         onOpenCode={onOpenScreen}
         dataActions={{
           proposeItem: body => change(buildApi.proposeItem(body)),
           updateItem: (name, patch) => change(buildApi.updateItem(name, patch)),
           removeItem: name => change(buildApi.removeItem(name)),
-          updateStorage: (name, patch) => change(buildApi.updateStorage(name, patch)),
-          removeStorage: name => change(buildApi.removeStorage(name)).then(() => setSelected(null)),
           addUse: (node, item, side) => change(buildApi.addUse(node, item, side)),
           removeUse: (node, item, side) => change(buildApi.removeUse(node, item, side)),
           wire: (item, from, to) => change(buildApi.wire(item, from, to)),
@@ -273,10 +269,9 @@ type ScreenNode =
       },
       'screen'
     >
-  | Node<{ screen: UnlistedScreen; onAdd: (name: string) => Promise<unknown> }, 'unlisted'>
-  | StorageFlowNode;
+  | Node<{ screen: UnlistedScreen; onAdd: (name: string) => Promise<unknown> }, 'unlisted'>;
 
-const nodeTypes = { screen: ScreenCard, unlisted: UnlistedCard, storage: StorageCard };
+const nodeTypes = { screen: ScreenCard, unlisted: UnlistedCard };
 
 type LinkFlowEdge = Edge<{ points: { x: number; y: number }[] }, 'map'>;
 type MapFlowEdge = LinkFlowEdge | DataFlowEdge;
@@ -320,7 +315,6 @@ function ScreenGraph({
 }) {
   const screens = useMemo(() => map?.screens ?? [], [map]);
   const unlisted = useMemo(() => map?.unlisted ?? [], [map]);
-  const storage = useMemo(() => map?.storage ?? [], [map]);
   const wires = useMemo(() => map?.wires ?? [], [map]);
   /** A card is as tall as its pin rows, when they show. */
   const heightOf = useCallback((node: { needs?: string[]; provides?: string[] }) => (dataOn ? cardHeight(pinRows({ needs: node.needs ?? [], provides: node.provides ?? [] })) : CARD_H), [dataOn]);
@@ -328,15 +322,14 @@ function ScreenGraph({
   // Until it answers, a simple column layout stands in. Cards stay where the layout puts them, so routes stay right.
   const [layout, setLayout] = useState<MapLayout | null>(null);
   const all = useMemo<MapScreen[]>(() => [...screens.map(screen => ({ ...screen, height: heightOf(screen) })), ...unlisted.map(file => ({ ...file, links: [] }))], [screens, unlisted, heightOf]);
-  const stores = useMemo<MapStorage[]>(() => storage.map(node => ({ name: node.name, height: heightOf(node), wiredTo: wiredTo(wires, node.name) })), [storage, wires, heightOf]);
-  // Nodes a data wire can start from or end on: screens that aren't gone, and storage.
-  const wireable = useMemo(() => new Set([...screens.filter(s => s.status !== 'gone').map(s => s.name), ...storage.map(s => s.name)]), [screens, storage]);
+  // Screens a data wire can start from or end on: those that aren't gone.
+  const wireable = useMemo(() => new Set(screens.filter(s => s.status !== 'gone').map(s => s.name)), [screens]);
   // Screens a link can start from or go to: built and proposed ones, not gone ones or files not in the app.
   const linkable = useMemo(() => new Set(screens.filter(s => s.status !== 'gone').map(s => s.name)), [screens]);
-  const shapeKey = [...all.map(s => `${s.name}:${s.links.join(',')}:${s.height ?? ''}`), ...stores.map(s => `${s.name}:${s.height}:${s.wiredTo.join(',')}`)].join('|');
+  const shapeKey = all.map(s => `${s.name}:${s.links.join(',')}:${s.height ?? ''}`).join('|');
   useEffect(() => {
     let alive = true;
-    void layoutMap(all, stores).then(next => alive && setLayout(next));
+    void layoutMap(all).then(next => alive && setLayout(next));
     return () => {
       alive = false;
     };
@@ -386,19 +379,8 @@ function ScreenGraph({
           connectable: false,
         }),
       ),
-      ...storage.map(
-        (node): ScreenNode => ({
-          id: node.name,
-          type: 'storage',
-          position: layout?.positions[node.name] ?? { x: 0, y: -CARD_H * 2 },
-          width: CARD_W,
-          height: heightOf(node),
-          data: { storage: node, data: map?.data ?? [], wired: wiredNeeds(map, node.name), showPins: dataOn, target: !!wiring && wiring.from !== node.name },
-          selected: node.name === selected,
-        }),
-      ),
     ]);
-  }, [screens, unlisted, storage, map, all, onAddUnlisted, onBuild, onForget, placed, layout, selected, linkingFrom, linkable, wiring, wireable, dataOn, heightOf]);
+  }, [screens, unlisted, map, all, onAddUnlisted, onBuild, onForget, placed, layout, selected, linkingFrom, linkable, wiring, wireable, dataOn, heightOf]);
 
   // Forward links are solid and run left to right. A return link (Back, Home) is muted and
   // dashed: it leaves from the left of its screen and arrives on the right of the one it
@@ -501,7 +483,7 @@ function ScreenGraph({
       const point = 'changedTouches' in event ? event.changedTouches[0] : event;
       const under = document.elementFromPoint(point.clientX, point.clientY);
       const card = under?.closest('.react-flow__node') as HTMLElement | null;
-      // A wire dropped anywhere on a node gives it the need and wires it, as wire_data does.
+      // A wire dropped anywhere on a screen gives it the need and wires it, as wire_data does.
       if (wire) {
         if (card?.dataset.id && card.dataset.id !== wire.from && wireable.has(card.dataset.id)) onWire(wire.item, wire.from, card.dataset.id);
         return;
@@ -537,7 +519,7 @@ function ScreenGraph({
         connectionRadius={48}
         onInit={instance => (flow.current = instance)}
         // A file not in the app yet can't be selected or opened: its card's button adds it.
-        onNodeClick={(_, node) => (screens.some(s => s.name === node.id) || storage.some(s => s.name === node.id)) && onSelect(node.id)}
+        onNodeClick={(_, node) => screens.some(s => s.name === node.id) && onSelect(node.id)}
         onNodeDoubleClick={(_, node) => onOpen(node.id)}
         zoomOnDoubleClick={false}
         onPaneClick={() => {

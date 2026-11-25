@@ -43,7 +43,6 @@ export interface Screen {
 
 /** `link`: passed when a screen opens. `app`: kept app-wide. `server`: loaded from the server. */
 export type DataKind = 'link' | 'app' | 'server';
-export type StorageKind = 'device' | 'app' | 'server' | 'other';
 export type DataSide = 'needs' | 'provides';
 
 /** A piece of information the app passes or keeps, at a high level: Session, User profile. */
@@ -53,17 +52,7 @@ export interface DataItem {
   description: string;
 }
 
-/** Somewhere the app keeps data, drawn as a node beside the screens. */
-export interface StorageNode {
-  name: string;
-  title: string;
-  kind: StorageKind;
-  description: string;
-  needs: string[];
-  provides: string[];
-}
-
-/** `from` provides `item` to `to`, which needs it. */
+/** The screen `from` provides `item` to the screen `to`, which needs it. */
 export interface DataWire {
   item: string;
   from: string;
@@ -88,7 +77,6 @@ export interface ScreenMap {
   screens: Screen[];
   links: ScreenLink[];
   data: DataItem[];
-  storage: StorageNode[];
   wires: DataWire[];
   unlisted: UnlistedScreen[];
   problems: string[];
@@ -130,14 +118,11 @@ export const buildApi = {
   handoffLink: (from: string, to: string) => call<{ message: string }>(`/api/links/${seg(from)}/${seg(to)}/build`, { method: 'POST' }),
   addUnlisted: (name: string) => call<ScreenMap>(`/api/screens/${seg(name)}/list`, { method: 'POST' }),
 
-  // What moves between the screens (vault/Decisions/0036). The agent makes the same records
+  // What moves between the screens (vault/Decisions/0037). The agent makes the same records
   // through Build's tools, with the same routes.
   proposeItem: (body: { name: string; kind: DataKind; description?: string }) => call<DataItem>('/api/data', { method: 'POST', body }),
   updateItem: (name: string, patch: { name?: string; kind?: DataKind; description?: string }) => call<DataItem>(`/api/data/${seg(name)}`, { method: 'PATCH', body: patch }),
   removeItem: (name: string) => call<ScreenMap>(`/api/data/${seg(name)}`, { method: 'DELETE' }),
-  addStorage: (body: { title: string; kind: StorageKind; description?: string }) => call<StorageNode>('/api/storage', { method: 'POST', body }),
-  updateStorage: (name: string, patch: { title?: string; kind?: StorageKind; description?: string }) => call<StorageNode>(`/api/storage/${seg(name)}`, { method: 'PATCH', body: patch }),
-  removeStorage: (name: string) => call<ScreenMap>(`/api/storage/${seg(name)}`, { method: 'DELETE' }),
   addUse: (node: string, item: string, side: DataSide) => call<unknown>('/api/uses', { method: 'POST', body: { node, item, side } }),
   removeUse: (node: string, item: string, side: DataSide) => call<ScreenMap>(`/api/uses/${seg(node)}/${side}/${seg(item)}`, { method: 'DELETE' }),
   /** `from` must provide the item; `to` is given the need if it doesn't have it. */

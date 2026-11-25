@@ -7,13 +7,6 @@ export interface MapScreen {
   height?: number;
 }
 
-/** A storage node, laid out in a row below the screens, under the screens it is wired to. */
-export interface MapStorage {
-  name: string;
-  height?: number;
-  /** The screens and storage it has data wires to or from. */
-  wiredTo: string[];
-}
 type Screen = MapScreen;
 import { depths, isReturn, startFirst } from './flow';
 
@@ -34,12 +27,11 @@ import { depths, isReturn, startFirst } from './flow';
 // Each runs down the empty gaps between columns, on a lane of its own, and crosses columns
 // in a free row between cards.
 //
-// Cards are drawn like Blueprint nodes (vault/Decisions/0036): the flow pins, for links, sit
-// in the header; below the title, each data item a node needs is a pin row on the left and
+// Cards are drawn like Blueprint nodes (vault/Decisions/0037): the flow pins, for links, sit
+// in the header; below the title, each data item a screen needs is a pin row on the left and
 // each it provides is one on the right. So a card is as tall as its rows, and every height
 // and pin position here comes from cardHeight and pinY. Data wires are curves drawn between
-// the pins themselves (BuildView's DataEdge), not routed here. Storage nodes sit in a row
-// below the tree, each under the screens it is wired to.
+// the pins themselves (BuildView's DataEdge), not routed here.
 
 export const CARD_W = 220;
 /** A card with no pin rows: its header, its title and file, and its footer line. */
@@ -96,11 +88,11 @@ export const linkId = (from: string, to: string) => `${from}->${to}`;
 
 const columnX = (column: number) => column * (CARD_W + GAP_X);
 
-export async function layoutMap(given: Screen[], storage: MapStorage[] = []): Promise<MapLayout> {
+export async function layoutMap(given: Screen[]): Promise<MapLayout> {
   // The tree grows from the screens the flow starts at, such as Log in (flow.ts).
   const screens = startFirst(given);
   const names = new Set(screens.map(s => s.name));
-  const heights = new Map<string, number>([...screens, ...storage].map(node => [node.name, node.height ?? CARD_H]));
+  const heights = new Map<string, number>(screens.map(node => [node.name, node.height ?? CARD_H]));
   const h = (name: string) => heights.get(name) ?? CARD_H;
   const linksOf = (name: string) => (screens.find(s => s.name === name)?.links ?? []).filter(to => names.has(to) && to !== name);
 
@@ -177,30 +169,7 @@ export async function layoutMap(given: Screen[], storage: MapStorage[] = []): Pr
       routes[id] = tidy([start, { x: xa, y: start.y }, { x: xa, y }, { x: xb, y }, { x: xb, y: end.y }, end]);
     }
   }
-  placeStorage(storage, positions, h);
   return { positions, routes, returns };
-}
-
-/**
- * Storage goes in a row below everything else. Each node wants to sit under the middle of
- * the screens it is wired to; in that order, each moves right just enough to clear the one
- * before it.
- */
-function placeStorage(storage: MapStorage[], positions: Record<string, Point>, h: (name: string) => number) {
-  if (!storage.length) return;
-  const placed = Object.entries(positions);
-  const below = placed.length ? Math.max(...placed.map(([name, p]) => p.y + h(name))) + GAP_Y * 2 : 0;
-  const wanted = storage.map((node, index) => {
-    const xs = node.wiredTo.map(name => positions[name]?.x).filter((x): x is number => x !== undefined);
-    return { node, index, x: xs.length ? xs.reduce((sum, x) => sum + x, 0) / xs.length : 0 };
-  });
-  wanted.sort((a, b) => a.x - b.x || a.index - b.index);
-  let next = -Infinity;
-  for (const { node, x } of wanted) {
-    const at = Math.max(x, next);
-    positions[node.name] = { x: at, y: below };
-    next = at + CARD_W + GAP_Y;
-  }
 }
 
 /** Each column's top and bottom, for a subtree laid out with its root at 0. */

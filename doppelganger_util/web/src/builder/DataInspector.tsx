@@ -1,17 +1,15 @@
 import { useState, type ReactNode } from 'react';
-import type { DataItem, DataKind, DataSide, ScreenMap, StorageKind, StorageNode } from '../projects';
-import { KIND_SHORT, KIND_TEXT, STORAGE_TEXT } from './dataPins';
+import type { DataItem, DataKind, DataSide, ScreenMap } from '../projects';
+import { KIND_SHORT, KIND_TEXT } from './dataPins';
 
-// The inspector's data parts (vault/Decisions/0036): what the selected screen or storage needs
-// and provides and where each comes from, a storage node's own details, and the project's data
-// items. Every change here is one call to the same API the agent's Build tools use.
+// The inspector's data parts (vault/Decisions/0037): what the selected screen needs and
+// provides and where each comes from, and the project's data items. Every change here is one
+// call to the same API the agent's Build tools use.
 
 export interface DataActions {
   proposeItem: (body: { name: string; kind: DataKind; description?: string }) => Promise<unknown>;
   updateItem: (name: string, patch: { name?: string; kind?: DataKind; description?: string }) => Promise<unknown>;
   removeItem: (name: string) => Promise<unknown>;
-  updateStorage: (name: string, patch: { title?: string; kind?: StorageKind; description?: string }) => Promise<unknown>;
-  removeStorage: (name: string) => Promise<unknown>;
   addUse: (node: string, item: string, side: DataSide) => Promise<unknown>;
   removeUse: (node: string, item: string, side: DataSide) => Promise<unknown>;
   wire: (item: string, from: string, to: string) => Promise<unknown>;
@@ -20,9 +18,9 @@ export interface DataActions {
 
 const quiet = (work: Promise<unknown>) => void work.catch(() => undefined);
 
-/** A screen's or storage node's title, for naming the other end of a wire. */
+/** A screen's title, for naming the other end of a wire. */
 function titleOf(map: ScreenMap, name: string): string {
-  return map.screens.find(s => s.name === name)?.title ?? map.storage.find(s => s.name === name)?.title ?? name;
+  return map.screens.find(s => s.name === name)?.title ?? name;
 }
 
 /** An item's name with its kind's colour. */
@@ -35,7 +33,7 @@ export function ItemChip({ item, data }: { item: string; data: DataItem[] }) {
   );
 }
 
-/** What a node needs (fed by wires from providers) and provides (wired to what needs it). */
+/** What a screen needs (fed by wires from the screens that provide it) and provides (wired to the screens that need it). */
 export function DataUses({ node, needs, provides, map, actions, onSelect, editable }: {
   node: string;
   needs: string[];
@@ -46,7 +44,7 @@ export function DataUses({ node, needs, provides, map, actions, onSelect, editab
   editable: boolean;
 }) {
   const wires = map.wires ?? [];
-  const nodes = [...map.screens.filter(s => s.status !== 'gone'), ...map.storage];
+  const nodes = map.screens.filter(s => s.status !== 'gone');
   return (
     <>
       <Fact label={`Needs (${needs.length})`}>
@@ -188,41 +186,10 @@ export function NewItem({ onSave, onCancel }: { onSave: (body: { name: string; k
   );
 }
 
-/** A selected storage node: what it is, what it keeps, and where that goes. */
-export function StorageInspector({ storage, map, actions, onSelect }: { storage: StorageNode; map: ScreenMap; actions: DataActions; onSelect: (name: string) => void }) {
-  return (
-    <aside className="ws-bv-inspector" aria-label="Inspector">
-      <div className="ws-eyebrow">Storage</div>
-      <InlineText key={`t-${storage.name}`} className="ws-bv-in-title" value={storage.title} label="Storage name" onSave={title => actions.updateStorage(storage.name, { title })} />
-      <dl className="ws-bv-facts">
-        <Fact label="Kind">
-          <select className="ws-bv-link-pick" value={storage.kind} onChange={e => quiet(actions.updateStorage(storage.name, { kind: e.target.value as StorageKind }))} aria-label="Kind">
-            {(Object.keys(STORAGE_TEXT) as StorageKind[]).map(k => (
-              <option key={k} value={k}>
-                {STORAGE_TEXT[k]}
-              </option>
-            ))}
-          </select>
-        </Fact>
-        <Fact label="What it is">
-          <InlineText key={`d-${storage.name}`} value={storage.description} placeholder="Add a line about it" label="What it is" onSave={description => actions.updateStorage(storage.name, { description })} />
-        </Fact>
-        <Fact label="Name">
-          <code title="Wires and the agent use this name">{storage.name}</code>
-        </Fact>
-        <DataUses node={storage.name} needs={storage.needs} provides={storage.provides} map={map} actions={actions} onSelect={onSelect} editable />
-      </dl>
-      <button type="button" className="ws-btn" onClick={() => quiet(actions.removeStorage(storage.name))}>
-        Remove this storage
-      </button>
-    </aside>
-  );
-}
-
 /** The project's data items, for the inspector when nothing is selected. */
 export function DataItems({ map, actions }: { map: ScreenMap; actions: DataActions }) {
   const [adding, setAdding] = useState(false);
-  const uses = (item: string) => [...map.screens, ...map.storage].filter(n => n.needs.includes(item) || n.provides.includes(item)).length;
+  const uses = (item: string) => map.screens.filter(n => n.needs.includes(item) || n.provides.includes(item)).length;
   return (
     <section className="ws-bv-data-items" aria-label="Data items">
       <div className="ws-eyebrow">Data</div>

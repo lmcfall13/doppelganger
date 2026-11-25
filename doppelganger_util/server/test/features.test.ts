@@ -144,7 +144,8 @@ describe('the database', () => {
     expect(schemaVersion(db)).toBe(4);
     expect(db.prepare('SELECT from_screen, to_screen FROM screen_link').all()).toEqual([{ from_screen: 'Login', to_screen: 'Todos' }]);
     const tables = (db.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all() as { name: string }[]).map((table) => table.name);
-    expect(tables).toEqual(expect.arrayContaining(['data_item', 'storage', 'data_use', 'data_wire']));
+    expect(tables).toEqual(expect.arrayContaining(['data_item', 'data_use', 'data_wire']));
+    expect(tables).not.toContain('storage');
     db.close();
     const backup = new DatabaseSync(`${file}.v3.bak`);
     expect(schemaVersion(backup)).toBe(3);

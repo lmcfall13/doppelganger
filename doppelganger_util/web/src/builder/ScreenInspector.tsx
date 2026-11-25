@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { FeatureView } from '@doppelganger/extractor/schema';
-import type { ProjectInfo, Screen, ScreenMap, ScreenStatus, StorageNode } from '../projects';
-import { DataItems, DataUses, StorageInspector, type DataActions } from './DataInspector';
+import type { ProjectInfo, Screen, ScreenMap, ScreenStatus } from '../projects';
+import { DataItems, DataUses, type DataActions } from './DataInspector';
 
 // The Build tab's inspector: what the selected screen is, whether the code has it yet, what
 // is on it and how it joins the rest of the app. A built screen's structure is read from the
@@ -28,8 +28,6 @@ interface Props {
   /** The features of the open project, for the buttons on a built screen. */
   features: FeatureView[];
   selected: Screen | null;
-  /** A storage node selected on the map, shown instead of a screen. */
-  selectedStorage?: StorageNode | null;
   onSelect: (name: string) => void;
   onOpenCode: (screen: Screen) => void;
   actions: InspectorActions;
@@ -43,9 +41,8 @@ const STATUS_TEXT: Record<ScreenStatus, string> = {
   gone: 'Gone: it was built, and has left the code',
 };
 
-export function ScreenInspector({ project, map, features, selected, selectedStorage, onSelect, onOpenCode, actions, dataActions }: Props) {
+export function ScreenInspector({ project, map, features, selected, onSelect, onOpenCode, actions, dataActions }: Props) {
   const screens = map?.screens ?? [];
-  if (selectedStorage && map) return <StorageInspector storage={selectedStorage} map={map} actions={dataActions} onSelect={onSelect} />;
   if (!selected) {
     const built = screens.filter(s => s.status === 'built');
     const proposed = screens.filter(s => s.status === 'proposed');

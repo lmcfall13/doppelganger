@@ -127,7 +127,8 @@ Each one becomes a note in [[Decisions]] once it is made.
   on `Luke-build`, for Jerry and Zirui to review. Not built ([[Build the Build agent and screen layouts]]).
 - **Built, proposed (Luke, 2026-11-24):** data on Build, on `Luke-build`, for Jerry and Zirui to review
   ([[0037 Build records the data each screen needs and provides]]):
-  - Data items, storage nodes, needs and provides, and wires, as records (schema v4).
+  - Data items, needs and provides, and wires between screens, as records (schema v4).
+    Storage isn't on Build; where the app keeps data is for the Workstation.
   - Cards drawn like Blueprint nodes, with a Flow / Flow + data switch.
   - A Build MCP tool for every Build route, with a test that keeps it so.
   - `npm run dg:test` passes. The to-do app's login story was drawn through the tools and shows
