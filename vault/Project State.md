@@ -122,6 +122,9 @@ Each one becomes a note in [[Decisions]] once it is made.
     screen and the link, and Build showed both built; the code typechecked and its 3 tests passed.
     The proposal stayed `approved`, because it drew calls from the router function instead of its
     handlers; the skill now says handlers are their own nodes.
+- **Proposed (Luke, 2026-11-24):** a design-only Build agent with layouts and comments as records
+  ([[Build Agent Spec]], [[0036 Build has a design-only agent, and layouts and comments are records]]),
+  on `Luke-build`, for Jerry and Zirui to review. Not built ([[Build the Build agent and screen layouts]]).
 - **Built, proposed (Luke, 2026-11-24):** data on Build, on `Luke-build`, for Jerry and Zirui to review
   ([[0037 Build records the data each screen needs and provides]]):
   - Data items, storage nodes, needs and provides, and wires, as records (schema v4).

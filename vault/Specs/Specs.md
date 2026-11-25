@@ -1,7 +1,7 @@
 ---
 type: map
 status: active
-updated: 2026-11-20
+updated: 2026-11-24
 ---
 
 # Specs
@@ -16,6 +16,9 @@ the spec links to it.
   Doppelgänger's database. Built on 2026-11-14. `active`.
 - [[Projects and Build Spec]]: projects as folders in `projects/`, the Build tab's proposed and
   built screens, the hand-off to the agent, and Build's tools. Built on 2026-11-20. `active`.
+- [[Build Agent Spec]]: a design-only agent on Build, with skills for phone screens' input layouts,
+  layouts kept as records, and boxes and comments drawn on the phone. Proposed by Luke on
+  2026-11-24, not built. `draft`.
 - [[Toy App Spec]]: the app the first graph is built from, which Doppelgänger runs as the mini-app.
   Built 2026-10-11 in `projects/todo-app/`, with its tests and its known security holes.
 

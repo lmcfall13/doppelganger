@@ -112,6 +112,11 @@ pins each term down. Add terms as they come up. To change a definition, record t
 | **Screen map** | Build's graph: a project's screens as cards and its links as wires. Which screens are built is read from `mobile/src/navigation/RootNavigator.tsx`; proposed screens and every link come from the database |
 | **Proposed screen** | A screen drawn on Build and kept in the database, not in the code yet. Dashed, in the proposal colour. Building it hands it to the agent |
 | **Built screen** | A screen the navigator registers as a `<Stack.Screen>`. Double-clicking it opens the Workstation |
+| **Build agent** | Proposed: the one agent in a design-only setup on Build, which designs screens, layouts and flows and never writes code ([[0036 Build has a design-only agent, and layouts and comments are records]]) |
+| **Suggested screen** | Proposed: a screen the agent suggests, in the new-project flow or on Build, awaiting the person's Add or Dismiss. Never handed to the agent to build until added |
+| **Layout** | Proposed: a proposed screen's elements, top to bottom, kept in the database and shown as a wireframe in the phone. A built screen's layout is its code |
+| **Element** | Proposed: one thing in a layout: its kind (field, button, list…), label, purpose, input type and, if a person drew it, its box |
+| **Comment** | Proposed: a note pinned to an element or a spot on a screen, with an author, a status (`open`, `addressed`, `resolved`) and replies. Only a person resolves one |
 | **Data item** | Proposed: a piece of information the app passes or keeps, at a high level (Session, User profile), with a kind: `link` (passed when a screen opens), `app` (kept app-wide) or `server` (loaded from the server) ([[0037 Build records the data each screen needs and provides]]) |
 | **Storage node** | Proposed: somewhere the app keeps data (Device storage, App state, Server), drawn as its own node on Build with the same pins as a screen |
 | **Needs / provides pin** | Proposed: a row on a Build card. Data the node uses is a pin on its left; data it hands on or keeps is a pin on its right. A need nothing provides is hollow |
