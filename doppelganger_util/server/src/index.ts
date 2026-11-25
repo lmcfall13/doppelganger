@@ -5,6 +5,7 @@ import { createApi } from './api';
 import { chatRoutes } from './api/chat';
 import { pageRoutes } from './api/page';
 import { projectRoutes } from './api/projects';
+import { dataRoutes } from './api/data';
 import { screenRoutes } from './api/screens';
 import { createAppProxy } from './appProxy';
 import { createAppRunner } from './appRunner';
@@ -65,6 +66,7 @@ const api = createApi({
     chatRoutes(open.chat),
     projectRoutes({ projects, runner, open }),
     screenRoutes({ screens: open.screens, projectDir: () => path.join(repoRoot, open.project().root), projectName: () => open.project().name, repoRoot }),
+    dataRoutes({ screens: open.screens }),
   ],
   pagePorts: [4001],
 });

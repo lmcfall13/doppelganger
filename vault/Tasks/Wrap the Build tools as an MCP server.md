@@ -7,7 +7,7 @@ week: 2026-W47
 due:
 blocked_by: []
 pr:
-updated: 2026-11-20
+updated: 2026-11-24
 ---
 
 # Wrap the Build tools as an MCP server
@@ -26,6 +26,11 @@ review on PR #8 says, Jerry wraps the Build API into the server, and Luke owns i
 - **2026-11-20:** Wrapped on `Jerry` (commit `882f3b4`), with tests against a stand-in API. One real
   agent run used it to build Counter's Stats screen from Build. Over to Luke from here: any change
   to Build's API needs a matching change in this package.
+
+- **2026-11-24 (Luke):** added the data tools (`propose_data_item`, `propose_storage`,
+  `record_data_use`, `wire_data` and their update and cancel tools), plus `rename_screen`,
+  `cancel_link` and `list_screen_file`. A test now fails if a Build route that changes something
+  has no tool ([[0037 Build records the data each screen needs and provides]]).
 
 ---
 

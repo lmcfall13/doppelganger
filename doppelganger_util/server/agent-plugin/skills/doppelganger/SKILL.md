@@ -29,6 +29,10 @@ files in it. There is no shell: run tests with `run_tests`, and typecheck the ph
   *proposed* one was drawn on Build and is not in the code yet; a *gone* one was built and has
   left the code. A link is only a record that one screen leads to another, made on Build or with
   `propose_link`. Links are never read from the code, so writing a button doesn't add one.
+  `list_screens` also returns Build's **data map**: data items (Session, User profile), storage
+  nodes (Device storage, App state, Server), what each screen and storage node needs and
+  provides, and the wires from a provider to what needs it. These are records too, never read
+  from the code.
 
 ## Explain every feature you visit
 
@@ -146,7 +150,8 @@ you to build one comes from there.
      `navigation.navigate('<RouteName>')`. If you add a way from one screen to another that
      isn't recorded, record it with `propose_link`.
   4. Make any server changes to match the approved proposal.
-  5. Run `check_types`, and `run_tests` for anything you changed.
+  5. Record the data the screen moves (see below).
+  6. Run `check_types`, and `run_tests` for anything you changed.
 
   Build shows the screen as built once the navigator registers it.
 - **Other Build tools:**
@@ -154,6 +159,32 @@ you to build one comes from there.
     asks you to plan screens.
   - `describe_screen` records your guess of what a screen is for. It never replaces what a
     person wrote.
+  - `rename_screen` renames a proposed screen, `cancel_link` removes a link's record, and
+    `list_screen_file` registers a screen file the navigator doesn't use yet.
+
+## Keeping Build's data map true
+
+Build shows what moves between the screens, so a person can see that logging in keeps a session
+that the home screen reads. You draw most of it, as you build. Anything a person can draw there,
+you can draw with these tools, and the map should match the code you write.
+
+- **Data items** (`propose_data_item`): a name a person would use, a kind and one line.
+  - `link`: passed when one screen opens another, like a todo's ID.
+  - `app`: kept app-wide, like a session.
+  - `server`: loaded from the server, like a user profile.
+- **Storage** (`propose_storage`): somewhere the app keeps data, as its own node. Kinds:
+  `device` (secure storage, preferences), `app` (context or a store in memory), `server`.
+- **Needs and provides** (`record_data_use`): a pin on a node's left for data it uses, and on its
+  right for data it hands on or keeps.
+- **Wires** (`wire_data`): from whatever provides an item to each node that needs it. `wire_data`
+  adds the need if it's missing.
+- **The login story, as an example:**
+  1. Login provides Session, wired into Device storage, where it's saved.
+  2. Device storage provides Session, wired to the screens that read it.
+  3. Home needs User profile, wired from Server.
+- **When you change the code,** update the map with the same change: `update_data_item`,
+  `remove_data_use`, `unwire_data` and the `cancel_` tools.
+- A need with no wire shows on Build as missing. Wire it, or say why nothing provides it yet.
 
 ## When the user names a feature
 

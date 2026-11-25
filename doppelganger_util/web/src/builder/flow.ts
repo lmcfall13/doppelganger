@@ -6,12 +6,29 @@ import type { MapScreen as Screen } from './mapLayout';
 export const COLUMN = 300;
 export const ROW = 170;
 
-/** How many taps each screen is from the first one. Screens nothing reaches are left out. */
+/**
+ * Where the flow starts: the screens that lead somewhere but that nothing leads to, such as
+ * Log in. Build doesn't know which screen the app opens on (0033), so the links say it. When
+ * every screen is led to (a Home that Back buttons return to), the first screen is the start.
+ */
+export function starts(screens: Screen[]): string[] {
+  const names = new Set(screens.map(s => s.name));
+  const ledTo = new Set(screens.flatMap(s => s.links.filter(to => to !== s.name && names.has(to))));
+  const found = screens.filter(s => !ledTo.has(s.name) && s.links.some(to => to !== s.name && names.has(to))).map(s => s.name);
+  return found.length ? found : screens[0] ? [screens[0].name] : [];
+}
+
+/** The screens with the starts first, so the tree grows from them. Otherwise in the order given. */
+export function startFirst<T extends Screen>(screens: T[]): T[] {
+  const first = new Set(starts(screens));
+  return [...screens.filter(s => first.has(s.name)), ...screens.filter(s => !first.has(s.name))];
+}
+
+/** How many taps each screen is from a start. Screens nothing reaches are left out. */
 export function depths(screens: Screen[]): Map<string, number> {
   const depth = new Map<string, number>();
-  if (!screens[0]) return depth;
-  depth.set(screens[0].name, 0);
-  const queue = [screens[0].name];
+  const queue = starts(screens);
+  for (const name of queue) depth.set(name, 0);
   while (queue.length) {
     const name = queue.shift()!;
     for (const to of screens.find(s => s.name === name)?.links ?? []) {

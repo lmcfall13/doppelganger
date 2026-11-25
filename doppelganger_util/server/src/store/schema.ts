@@ -15,6 +15,12 @@
 // Version 3: a Build link is a record that one screen leads to another, made by a person
 // or the agent. Links are no longer read from the code, so they have no status. The ones
 // that were read from the code (built, or gone from it) are dropped; drawn ones are kept.
+//
+// Version 4: what moves between Build's screens (vault/Decisions/0037). Data items, which
+// items each screen needs and provides, and the wires from a screen that provides an item to
+// one that needs it. All are records, with no status. A use or wire names its screen by name
+// with no foreign key, as a gone screen keeps its name: the Build service deletes them with the
+// screen. Renaming an item cascades.
 
 export const MIGRATIONS: string[] = [
   `
@@ -230,5 +236,39 @@ export const MIGRATIONS: string[] = [
 
   INSERT INTO screen_link SELECT project_id, from_screen, to_screen, label, created FROM screen_link_v2 WHERE status = 'proposed';
   DROP TABLE screen_link_v2;
+  `,
+  `
+  -- A piece of information the app passes or keeps, at a high level: Session, User profile.
+  -- 'link': passed when one screen opens another. 'app': kept app-wide. 'server': loaded from it.
+  CREATE TABLE data_item (
+    project_id  TEXT NOT NULL REFERENCES project(id),
+    name        TEXT NOT NULL,
+    kind        TEXT NOT NULL CHECK (kind IN ('link', 'app', 'server')),
+    description TEXT NOT NULL DEFAULT '',
+    created     TEXT NOT NULL,
+    PRIMARY KEY (project_id, name)
+  );
+
+  -- A screen that needs an item (a pin on its left) or provides one (on its right).
+  CREATE TABLE data_use (
+    project_id TEXT NOT NULL,
+    node       TEXT NOT NULL,
+    item       TEXT NOT NULL,
+    side       TEXT NOT NULL CHECK (side IN ('needs', 'provides')),
+    created    TEXT NOT NULL,
+    PRIMARY KEY (project_id, node, item, side),
+    FOREIGN KEY (project_id, item) REFERENCES data_item(project_id, name) ON UPDATE CASCADE
+  );
+
+  -- \`from_node\` provides \`item\` to \`to_node\`, which needs it.
+  CREATE TABLE data_wire (
+    project_id TEXT NOT NULL,
+    item       TEXT NOT NULL,
+    from_node  TEXT NOT NULL,
+    to_node    TEXT NOT NULL,
+    created    TEXT NOT NULL,
+    PRIMARY KEY (project_id, item, from_node, to_node),
+    FOREIGN KEY (project_id, item) REFERENCES data_item(project_id, name) ON UPDATE CASCADE
+  );
   `,
 ];

@@ -1,7 +1,7 @@
 ---
 type: note
 status: active
-updated: 2026-11-20
+updated: 2026-11-24
 ---
 
 # Glossary
@@ -112,6 +112,10 @@ pins each term down. Add terms as they come up. To change a definition, record t
 | **Screen map** | Build's graph: a project's screens as cards and its links as wires. Which screens are built is read from `mobile/src/navigation/RootNavigator.tsx`; proposed screens and every link come from the database |
 | **Proposed screen** | A screen drawn on Build and kept in the database, not in the code yet. Dashed, in the proposal colour. Building it hands it to the agent |
 | **Built screen** | A screen the navigator registers as a `<Stack.Screen>`. Double-clicking it opens the Workstation |
+| **Data item** | Proposed: a piece of information the app passes or keeps, at a high level (Session, User profile), with a kind: `link` (passed when a screen opens), `app` (kept app-wide) or `server` (loaded from the server) ([[0037 Build records the data each screen needs and provides]]) |
+| **Storage node** | Proposed: somewhere the app keeps data (Device storage, App state, Server), drawn as its own node on Build with the same pins as a screen |
+| **Needs / provides pin** | Proposed: a row on a Build card. Data the node uses is a pin on its left; data it hands on or keeps is a pin on its right. A need nothing provides is hollow |
+| **Data wire** | Proposed: a curve on Build from a provides pin to a needs pin: one node provides an item to another. A record, drawn by a person or the agent (`wire_data`) |
 | **Gone screen** | A screen that was built and has left the code. Faded on the map until someone forgets it |
 | **Link** | A record that one screen leads to another, drawn as a wire on Build or added by the agent with `propose_link`. Kept in the database and never read from the code ([[0033 Build designs proposed screens, and only the agent writes code]]) |
 | **Route name** | A screen's identifier, such as `HabitDetails`: what `navigate` takes and what the navigator registers. Made from the title when the screen is drawn, and kept when it is renamed |

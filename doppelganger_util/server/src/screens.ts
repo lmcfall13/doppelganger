@@ -1,4 +1,5 @@
 import { findScreens, type ScreenMap, type UnlistedScreen } from '@doppelganger/extractor';
+import { createDataFlow, type DataItem, type DataWire } from './dataFlow';
 import { screenName } from './screenCode';
 import { ensureProject, transaction, type Database } from './store/db';
 
@@ -25,6 +26,9 @@ export interface BuildScreen {
   file: string | null;
   /** The screens it is recorded to lead to, in the order they were recorded. */
   links: string[];
+  /** The data items it is recorded to need (pins on its left) and provide (on its right). */
+  needs: string[];
+  provides: string[];
 }
 
 /** A record that `from` leads to `to`. */
@@ -38,6 +42,9 @@ export interface BuildMap {
   screens: BuildScreen[];
   /** Every recorded link. */
   links: BuildLink[];
+  /** The project's data items, and the wires between screens. */
+  data: DataItem[];
+  wires: DataWire[];
   /** Screen files the navigator doesn't use yet. */
   unlisted: UnlistedScreen[];
   /** What the code reader could not read. */
@@ -81,6 +88,15 @@ export function createScreenService(options: { db: Database; project: string; pr
   const linkRows = () => db.prepare('SELECT * FROM screen_link WHERE project_id = ? ORDER BY rowid').all(project) as unknown as LinkRow[];
   const linkRow = (from: string, to: string) =>
     db.prepare('SELECT * FROM screen_link WHERE project_id = ? AND from_screen = ? AND to_screen = ?').get(project, from, to) as unknown as LinkRow | undefined;
+  const data = createDataFlow({
+    db,
+    project,
+    fail: (status, message) => {
+      throw new ScreenError(status, message);
+    },
+    screenNamed: (name) => !!row(name),
+    changed: (work) => changed(work),
+  });
 
   /** Reads the code again and brings every screen's row in step with it. Links are left as recorded. */
   function reconcile() {
@@ -107,6 +123,7 @@ export function createScreenService(options: { db: Database; project: string; pr
     const rank = (screen: ScreenRow) => (screen.status === 'built' ? 0 : screen.status === 'proposed' ? 1 : 2);
     const all = rows().sort((a, b) => rank(a) - rank(b) || (order.get(a.name) ?? 0) - (order.get(b.name) ?? 0));
     const links = linkRows().map((link) => ({ from: link.from_screen, to: link.to_screen }));
+    const flow = data.view();
     return {
       screens: all.map((screen) => ({
         name: screen.name,
@@ -116,8 +133,11 @@ export function createScreenService(options: { db: Database; project: string; pr
         descriptionFrom: screen.description_from,
         file: screen.status === 'proposed' ? null : screen.file,
         links: links.filter((link) => link.from === screen.name).map((link) => link.to),
+        ...flow.sides(screen.name),
       })),
       links,
+      data: flow.data,
+      wires: flow.wires,
       unlisted: code.unlisted,
       problems: code.problems,
     };
@@ -212,10 +232,11 @@ export function createScreenService(options: { db: Database; project: string; pr
       return view().screens.find((screen) => screen.name === name)!;
     },
 
-    /** Takes back a proposed screen, and the links to and from it. */
+    /** Takes back a proposed screen, the links to and from it, and its data records. */
     cancel(name: string) {
       requireScreen(name, ['proposed']);
       changed(() => {
+        data.forgetNode(name);
         db.prepare('DELETE FROM screen_link WHERE project_id = ? AND (from_screen = ? OR to_screen = ?)').run(project, name, name);
         db.prepare('DELETE FROM screen WHERE project_id = ? AND name = ?').run(project, name);
       });
@@ -227,10 +248,11 @@ export function createScreenService(options: { db: Database; project: string; pr
       changed(() => db.prepare('DELETE FROM screen_link WHERE project_id = ? AND from_screen = ? AND to_screen = ?').run(project, from, to));
     },
 
-    /** Lets go of a screen that has left the code, and its description. */
+    /** Lets go of a screen that has left the code, its description and its data records. */
     forget(name: string) {
       requireScreen(name, ['gone']);
       changed(() => {
+        data.forgetNode(name);
         db.prepare('DELETE FROM screen_link WHERE project_id = ? AND (from_screen = ? OR to_screen = ?)').run(project, name, name);
         db.prepare('DELETE FROM screen WHERE project_id = ? AND name = ?').run(project, name);
       });
@@ -239,6 +261,15 @@ export function createScreenService(options: { db: Database; project: string; pr
     screen(name: string): BuildScreen | undefined {
       return view().screens.find((screen) => screen.name === name);
     },
+
+    // What moves between the screens (dataFlow.ts): the same records for the page and the agent.
+    proposeItem: data.proposeItem,
+    updateItem: data.updateItem,
+    removeItem: data.removeItem,
+    addUse: data.addUse,
+    removeUse: data.removeUse,
+    wire: data.wire,
+    unwire: data.unwire,
   };
 
   function proposeLinkRow(from: string, to: string) {

@@ -36,6 +36,38 @@ export interface Screen {
   file: string | null;
   /** The screens it is recorded to lead to. Never read from the code. */
   links: string[];
+  /** The data items it needs (pins on its left) and provides (on its right). Records only. */
+  needs: string[];
+  provides: string[];
+}
+
+/** `link`: passed when a screen opens. `app`: kept app-wide. `server`: loaded from the server. */
+export type DataKind = 'link' | 'app' | 'server';
+export type StorageKind = 'device' | 'app' | 'server' | 'other';
+export type DataSide = 'needs' | 'provides';
+
+/** A piece of information the app passes or keeps, at a high level: Session, User profile. */
+export interface DataItem {
+  name: string;
+  kind: DataKind;
+  description: string;
+}
+
+/** Somewhere the app keeps data, drawn as a node beside the screens. */
+export interface StorageNode {
+  name: string;
+  title: string;
+  kind: StorageKind;
+  description: string;
+  needs: string[];
+  provides: string[];
+}
+
+/** `from` provides `item` to `to`, which needs it. */
+export interface DataWire {
+  item: string;
+  from: string;
+  to: string;
 }
 
 /** A record that `from` leads to `to`, made on Build or by the agent. */
@@ -55,6 +87,9 @@ export interface UnlistedScreen {
 export interface ScreenMap {
   screens: Screen[];
   links: ScreenLink[];
+  data: DataItem[];
+  storage: StorageNode[];
+  wires: DataWire[];
   unlisted: UnlistedScreen[];
   problems: string[];
 }
@@ -94,6 +129,20 @@ export const buildApi = {
   handoff: (name: string) => call<{ message: string }>(`/api/screens/${seg(name)}/build`, { method: 'POST' }),
   handoffLink: (from: string, to: string) => call<{ message: string }>(`/api/links/${seg(from)}/${seg(to)}/build`, { method: 'POST' }),
   addUnlisted: (name: string) => call<ScreenMap>(`/api/screens/${seg(name)}/list`, { method: 'POST' }),
+
+  // What moves between the screens (vault/Decisions/0036). The agent makes the same records
+  // through Build's tools, with the same routes.
+  proposeItem: (body: { name: string; kind: DataKind; description?: string }) => call<DataItem>('/api/data', { method: 'POST', body }),
+  updateItem: (name: string, patch: { name?: string; kind?: DataKind; description?: string }) => call<DataItem>(`/api/data/${seg(name)}`, { method: 'PATCH', body: patch }),
+  removeItem: (name: string) => call<ScreenMap>(`/api/data/${seg(name)}`, { method: 'DELETE' }),
+  addStorage: (body: { title: string; kind: StorageKind; description?: string }) => call<StorageNode>('/api/storage', { method: 'POST', body }),
+  updateStorage: (name: string, patch: { title?: string; kind?: StorageKind; description?: string }) => call<StorageNode>(`/api/storage/${seg(name)}`, { method: 'PATCH', body: patch }),
+  removeStorage: (name: string) => call<ScreenMap>(`/api/storage/${seg(name)}`, { method: 'DELETE' }),
+  addUse: (node: string, item: string, side: DataSide) => call<unknown>('/api/uses', { method: 'POST', body: { node, item, side } }),
+  removeUse: (node: string, item: string, side: DataSide) => call<ScreenMap>(`/api/uses/${seg(node)}/${side}/${seg(item)}`, { method: 'DELETE' }),
+  /** `from` must provide the item; `to` is given the need if it doesn't have it. */
+  wire: (item: string, from: string, to: string) => call<DataWire>('/api/wires', { method: 'POST', body: { item, from, to } }),
+  unwire: (item: string, from: string, to: string) => call<ScreenMap>(`/api/wires/${seg(item)}/${seg(from)}/${seg(to)}`, { method: 'DELETE' }),
 };
 
 /** Polls the server, faster while the open project is still starting. */

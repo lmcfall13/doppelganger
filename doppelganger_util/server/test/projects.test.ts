@@ -234,6 +234,100 @@ describe("Build's screens (proposed, built and gone) and recorded links", () => 
   });
 });
 
+describe("Build's data: items, storage, needs and provides, and wires", () => {
+  function loginStory() {
+    const db = openDatabase(':memory:');
+    const screens = createScreenService({ db, project: 'todo-app', projectDir: todoCopy() });
+    screens.addStorage({ title: 'Device storage', kind: 'device' });
+    screens.proposeItem({ name: 'Session', kind: 'app', description: "the signed-in user's token" });
+    screens.proposeItem({ name: 'User profile', kind: 'server' });
+    screens.addUse('Login', 'Session', 'provides');
+    screens.wire('Session', 'Login', 'DeviceStorage');
+    screens.addUse('DeviceStorage', 'Session', 'provides');
+    screens.wire('Session', 'DeviceStorage', 'Todos');
+    screens.addUse('Todos', 'User profile', 'needs');
+    return { db, screens };
+  }
+
+  it('records the login story: Login keeps a session on the device, and My todos reads it back', () => {
+    const { screens } = loginStory();
+    const map = screens.view();
+    expect(map.data).toEqual([
+      { name: 'Session', kind: 'app', description: "the signed-in user's token" },
+      { name: 'User profile', kind: 'server', description: '' },
+    ]);
+    expect(map.storage).toEqual([{ name: 'DeviceStorage', title: 'Device storage', kind: 'device', description: '', needs: ['Session'], provides: ['Session'] }]);
+    expect(map.screens.find((screen) => screen.name === 'Login')).toMatchObject({ needs: [], provides: ['Session'] });
+    // Wiring to My todos gave it the need, as dropping a wire on it by hand does.
+    expect(map.screens.find((screen) => screen.name === 'Todos')).toMatchObject({ needs: ['Session', 'User profile'], provides: [] });
+    expect(map.wires).toEqual([
+      { item: 'Session', from: 'Login', to: 'DeviceStorage' },
+      { item: 'Session', from: 'DeviceStorage', to: 'Todos' },
+    ]);
+  });
+
+  it('refuses a wire from a node that does not provide the item, and names that clash with screens', () => {
+    const { screens } = loginStory();
+    expect(() => screens.wire('User profile', 'Login', 'Todos')).toThrow(/doesn't provide User profile/);
+    expect(() => screens.wire('Session', 'Login', 'DeviceStorage')).toThrow(/already provides/);
+    expect(() => screens.wire('Session', 'Login', 'Login')).toThrow(/itself/);
+    expect(() => screens.addUse('Nowhere', 'Session', 'needs')).toThrow(/No screen or storage called Nowhere/);
+    expect(() => screens.addStorage({ title: 'Stats', kind: 'app' })).toThrow(/There is a screen called Stats/);
+    expect(() => screens.propose({ title: 'Device storage' })).toThrow(/There is storage called DeviceStorage/);
+    expect(() => screens.proposeItem({ name: 'Token', kind: 'cookie' })).toThrow(/kind must be one of link, app, server/);
+  });
+
+  it('carries a renamed item through its uses and wires, and removing it takes them away', () => {
+    const { screens } = loginStory();
+    screens.updateItem('Session', { name: 'Auth session', kind: 'app' });
+    const map = screens.view();
+    expect(map.screens.find((screen) => screen.name === 'Login')?.provides).toEqual(['Auth session']);
+    expect(map.wires.map((wire) => wire.item)).toEqual(['Auth session', 'Auth session']);
+    screens.removeItem('Auth session');
+    expect(screens.view()).toMatchObject({ data: [{ name: 'User profile' }], wires: [] });
+    expect(screens.view().storage[0]).toMatchObject({ needs: [], provides: [] });
+  });
+
+  it('taking back a provide drops its wires, and taking back storage drops all of its records', () => {
+    const { screens } = loginStory();
+    screens.removeUse('Login', 'Session', 'provides');
+    expect(screens.view().wires).toEqual([{ item: 'Session', from: 'DeviceStorage', to: 'Todos' }]);
+    screens.removeStorage('DeviceStorage');
+    expect(screens.view()).toMatchObject({ storage: [], wires: [] });
+    // My todos still needs the session; nothing provides it now.
+    expect(screens.view().screens.find((screen) => screen.name === 'Todos')?.needs).toEqual(['Session', 'User profile']);
+  });
+
+  it("drops a screen's data records when it is taken back or let go", () => {
+    const db = openDatabase(':memory:');
+    const screens = createScreenService({ db, project: 'habits', projectDir: templateProject() });
+    screens.propose({ title: 'Habit details', from: 'Home' });
+    screens.proposeItem({ name: 'Habit ID', kind: 'link' });
+    screens.addUse('Home', 'Habit ID', 'provides');
+    screens.wire('Habit ID', 'Home', 'HabitDetails');
+    screens.cancel('HabitDetails');
+    expect(screens.view().wires).toEqual([]);
+    expect(db.prepare("SELECT COUNT(*) AS n FROM data_use WHERE node = 'HabitDetails'").get()).toEqual({ n: 0 });
+  });
+
+  it("keeps each project's data apart", () => {
+    const db = openDatabase(':memory:');
+    const one = createScreenService({ db, project: 'one', projectDir: templateProject() });
+    const two = createScreenService({ db, project: 'two', projectDir: templateProject() });
+    one.proposeItem({ name: 'Session', kind: 'app' });
+    expect(two.view().data).toEqual([]);
+    expect(two.proposeItem({ name: 'Session', kind: 'server' })).toMatchObject({ kind: 'server' });
+  });
+
+  it('tells the agent what a screen needs and provides, where each comes from, and to record what it builds', () => {
+    const { screens } = loginStory();
+    const message = screenHandoff('To-do app', screens.view(), screens.screen('Todos')!);
+    expect(message).toContain("Data it needs: Session (kept app-wide: the signed-in user's token), from Device storage; User profile (loaded from the server), which nothing provides yet.");
+    expect(message).toContain('No data is recorded as provided yet.');
+    expect(message).toContain('wire_data');
+  });
+});
+
 describe('the message that hands a proposed screen to the agent', () => {
   const db = openDatabase(':memory:');
   const screens = createScreenService({ db, project: 'habits', projectDir: templateProject() });

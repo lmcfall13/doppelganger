@@ -1,7 +1,7 @@
 ---
 type: map
 status: active
-updated: 2026-11-14
+updated: 2026-11-24
 ---
 
 # Decisions
@@ -82,6 +82,9 @@ merged. 0019 (features stored in `features.json`) was replaced by 0024.
   the work, `set_scope` picks the nodes to show (or none). Proposals go over a feature or a scope.
 - [[0035 Build's tools are a second MCP server]]: `accepted`. `@doppelganger/mcp-build`, attached
   to the agent panel beside `@doppelganger/mcp`, owned by Luke. Amends 0025.
+- [[0037 Build records the data each screen needs and provides]]: `proposed`. Data items, storage
+  nodes, what each screen needs and provides, and wires between them, as records (schema v4).
+  Drawn like Blueprint nodes; anything a person draws, the agent can draw through `mcp-build`.
 
 ---
 

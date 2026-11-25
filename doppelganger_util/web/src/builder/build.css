@@ -7,6 +7,11 @@
 .ws-root.ws-buildview {
   --ws-screen: #8b5cf6;
   --ws-screen-soft: rgba(139, 92, 246, 0.12);
+  --ws-storage: #3d6b7a;
+  /* Data pins, by kind (vault/Decisions/0036): passed on, kept app-wide, loaded from the server. */
+  --ws-pin-link: var(--ws-r-middleware);
+  --ws-pin-app: var(--ws-r-handler);
+  --ws-pin-server: var(--ws-r-implements);
   display: grid;
   grid-template-columns: minmax(300px, 380px) minmax(0, 1fr) minmax(260px, 320px);
   grid-template-rows: minmax(0, 1fr);
@@ -19,6 +24,7 @@
   .ws-root.ws-buildview {
     --ws-screen: #a78bfa;
     --ws-screen-soft: rgba(167, 139, 250, 0.16);
+    --ws-storage: #6aa3b4;
   }
 }
 
@@ -127,7 +133,6 @@
 
 .ws-root .ws-bv-node {
   width: 220px;
-  padding: 0 0 12px;
   border-radius: 12px;
   background: var(--ws-surface);
   border: 1px solid var(--ws-line-2);
@@ -442,19 +447,239 @@
   background: transparent;
   pointer-events: none;
 }
-/* The pins sit where the map's layout puts them (mapLayout.ts: PIN_Y and RETURN_Y). */
+/*
+ * A card is drawn like a Blueprint node, and its parts sit where the map's layout expects
+ * them (mapLayout.ts): a 26px header with the flow pins at its middle (FLOW_Y), a 56px body
+ * with the title and file, a 22px row per data pin (pinY), and a 22px footer whose top edge
+ * holds the return pins (returnY). The card is as tall as the layout says (cardHeight).
+ */
 .ws-root .ws-bv-node {
   box-sizing: border-box;
-  height: 104px;
+  height: 100%;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
   overflow: visible;
+}
+.ws-root .ws-bv-node > .ws-bv-node-kind {
+  box-sizing: border-box;
+  flex: 0 0 26px;
+  height: 26px;
+  padding: 0 12px;
+}
+.ws-root .ws-bv-node-body {
+  flex: 0 0 56px;
+  height: 56px;
+  overflow: hidden;
+}
+.ws-root .ws-bv-node > .ws-bv-node-links {
+  box-sizing: border-box;
+  flex: 0 0 22px;
+  height: 22px;
+  margin-top: auto;
+  padding: 0 12px;
+  display: flex;
+  align-items: center;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.ws-root .ws-bv-node > .ws-bv-node-links .ws-btn {
+  padding: 1px 8px;
+  font-size: 11.5px;
+  line-height: 16px;
 }
 .ws-root .ws-bv-pin.ws-bv-pin-in,
 .ws-root .ws-bv-pin.ws-bv-pin-out {
-  top: 40px;
+  top: 13px;
 }
 .ws-root .ws-bv-pin-back,
 .ws-root .ws-bv-pin-return {
-  top: 82px;
+  top: calc(100% - 22px);
+}
+
+/* Data pins: needs on the left, provides on the right, one row each, coloured by kind. */
+.ws-root .ws-bv-pins {
+  padding-bottom: 6px;
+}
+.ws-root .ws-bv-pin-row {
+  position: relative;
+  height: 22px;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  align-items: center;
+  padding: 0 12px;
+  gap: 6px;
+  font-size: 11.5px;
+}
+.ws-root .ws-bv-pin-cell {
+  min-width: 0;
+}
+.ws-root .ws-bv-pin-cell-out {
+  text-align: right;
+}
+.ws-root .ws-bv-dpin-label {
+  display: inline-block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  vertical-align: middle;
+  color: var(--ws-ink-2);
+}
+.ws-root .ws-bv-dpin-missing {
+  color: var(--ws-caution);
+}
+.ws-root .ws-bv-dpin-link { --ws-pin: var(--ws-pin-link); }
+.ws-root .ws-bv-dpin-app { --ws-pin: var(--ws-pin-app); }
+.ws-root .ws-bv-dpin-server { --ws-pin: var(--ws-pin-server); }
+.ws-root .react-flow__handle.ws-bv-dpin {
+  width: 11px;
+  height: 11px;
+  min-width: 0;
+  min-height: 0;
+  border: 2px solid var(--ws-pin, var(--ws-ink-3));
+  background: var(--ws-pin, var(--ws-ink-3));
+  cursor: crosshair;
+}
+/* A need nothing provides yet: a hollow pin, so it stands out. */
+.ws-root .react-flow__handle.ws-bv-dpin.ws-bv-dpin-open {
+  background: var(--ws-surface);
+  border-color: var(--ws-caution);
+}
+.ws-root .react-flow__handle.ws-bv-dpin:hover {
+  transform: translate(-50%, -50%) scale(1.25);
+}
+.ws-root .react-flow__handle-right.ws-bv-dpin:hover {
+  transform: translate(50%, -50%) scale(1.25);
+}
+
+/* Data wires: curves between pins, in the item's colour. */
+.ws-root .ws-bv-wire path {
+  fill: none;
+  stroke: var(--ws-pin, var(--ws-ink-3));
+  stroke-width: 2.25;
+  opacity: 0.85;
+}
+.ws-root .ws-bv-wire-link { --ws-pin: var(--ws-pin-link); }
+.ws-root .ws-bv-wire-app { --ws-pin: var(--ws-pin-app); }
+.ws-root .ws-bv-wire-server { --ws-pin: var(--ws-pin-server); }
+/* With data showing, links step back a little so the wires read. */
+.ws-root .ws-bv-data-on .ws-bv-edge .react-flow__edge-path {
+  opacity: 0.7;
+}
+
+/* Storage: somewhere the app keeps data, its own kind of node. */
+.ws-root .ws-bv-node-storage > .ws-bv-node-kind {
+  background: var(--ws-storage);
+}
+.ws-root .ws-bv-node-storage {
+  border-style: solid;
+  border-color: color-mix(in srgb, var(--ws-storage) 45%, var(--ws-line-2));
+}
+.ws-root .react-flow__node.selected .ws-bv-node-storage {
+  border-color: var(--ws-storage);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--ws-storage) 18%, transparent);
+}
+.ws-root .ws-bv-storage-kind {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.ws-root .ws-bv-storage-kind svg {
+  width: 12px;
+  height: 12px;
+}
+.ws-root .ws-bv-node-desc {
+  padding: 0 12px;
+  font-size: 11.5px;
+  color: var(--ws-ink-3);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Above the map: flow or flow and data, add storage, and what the pin colours mean. */
+.ws-root .ws-bv-databar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 12px;
+  border-bottom: 1px solid var(--ws-line);
+  font-size: 12px;
+}
+.ws-root .ws-bv-databar-form {
+  display: inline-flex;
+  gap: 6px;
+}
+.ws-root .ws-bv-legend {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  color: var(--ws-ink-3);
+}
+.ws-root .ws-bv-legend-item,
+.ws-root .ws-bv-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.ws-root .ws-bv-legend-item i,
+.ws-root .ws-bv-item i {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--ws-pin, var(--ws-ink-3));
+  border: 2px solid var(--ws-pin, var(--ws-ink-3));
+  box-sizing: border-box;
+}
+.ws-root .ws-bv-legend-item.ws-bv-dpin-open i {
+  background: transparent;
+  border-color: var(--ws-caution);
+}
+.ws-root .ws-bv-item {
+  font-weight: 600;
+}
+
+/* Inspector: what a node needs and provides, and the project's data items. */
+.ws-root .ws-bv-use {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  margin-bottom: 4px;
+}
+.ws-root .ws-bv-x {
+  border: 0;
+  background: transparent;
+  color: var(--ws-ink-4);
+  font-size: 15px;
+  line-height: 1;
+  cursor: pointer;
+  padding: 0 2px;
+}
+.ws-root .ws-bv-x:hover {
+  color: var(--ws-caution);
+}
+.ws-root .ws-bv-item-form {
+  display: grid;
+  gap: 6px;
+  margin: 4px 0;
+}
+.ws-root .ws-bv-data-items {
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px solid var(--ws-line);
+}
+.ws-root .ws-bv-data-item {
+  display: grid;
+  gap: 2px;
+  margin-bottom: 8px;
+}
+.ws-root .ws-bv-data-item-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
 .ws-root .ws-bv-edge-back .react-flow__edge-path {
   stroke: var(--ws-ink-4);

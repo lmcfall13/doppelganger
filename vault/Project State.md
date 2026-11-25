@@ -1,7 +1,7 @@
 ---
 type: state
 status: active
-updated: 2026-11-20
+updated: 2026-11-24
 ---
 
 # Project State
@@ -122,6 +122,13 @@ Each one becomes a note in [[Decisions]] once it is made.
     screen and the link, and Build showed both built; the code typechecked and its 3 tests passed.
     The proposal stayed `approved`, because it drew calls from the router function instead of its
     handlers; the skill now says handlers are their own nodes.
+- **Built, proposed (Luke, 2026-11-24):** data on Build, on `Luke-build`, for Jerry and Zirui to review
+  ([[0037 Build records the data each screen needs and provides]]):
+  - Data items, storage nodes, needs and provides, and wires, as records (schema v4).
+  - Cards drawn like Blueprint nodes, with a Flow / Flow + data switch.
+  - A Build MCP tool for every Build route, with a test that keeps it so.
+  - `npm run dg:test` passes. The to-do app's login story was drawn through the tools and shows
+    on Build. Not yet tried in a real agent run.
 - **Owners:** Luke owns `doppelganger_util/mcp-build`
   ([[Wrap the Build tools as an MCP server]]). [[Show the agent's scope in the Workstation]] is in
   `review`.

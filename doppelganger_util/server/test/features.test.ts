@@ -115,7 +115,7 @@ describe('the database', () => {
     old.close();
 
     const db = openDatabase(file);
-    expect(schemaVersion(db)).toBe(3);
+    expect(schemaVersion(db)).toBe(MIGRATIONS.length);
     // The link read from the code is gone; the one a person drew stays, with no status.
     expect(db.prepare('SELECT from_screen, to_screen FROM screen_link').all()).toEqual([{ from_screen: 'Login', to_screen: 'Todos' }]);
     expect((db.prepare('PRAGMA table_info(screen_link)').all() as { name: string }[]).map((column) => column.name)).not.toContain('status');
@@ -123,6 +123,31 @@ describe('the database', () => {
     db.close();
     const backup = new DatabaseSync(`${file}.v2.bak`);
     expect(schemaVersion(backup)).toBe(2);
+    backup.close();
+  });
+
+  it('adds the data tables when a version 3 database moves to version 4, keeping screens and links', () => {
+    const file = path.join(mkdtempSync(path.join(tmpdir(), 'dg-db-')), 'v3.sqlite');
+    const old = new DatabaseSync(file, { enableForeignKeyConstraints: false });
+    for (const migration of MIGRATIONS.slice(0, 3)) old.exec(migration);
+    old.exec('PRAGMA user_version = 3');
+    old.exec(`
+      INSERT INTO project (id, name, created) VALUES ('todo-app', 'To-do app', '2026-11-20');
+      INSERT INTO screen (project_id, name, title, status, created) VALUES
+        ('todo-app', 'Login', 'Log in', 'built', '2026-11-20'),
+        ('todo-app', 'Todos', 'My todos', 'built', '2026-11-20');
+      INSERT INTO screen_link (project_id, from_screen, to_screen, created) VALUES ('todo-app', 'Login', 'Todos', '2026-11-20');
+    `);
+    old.close();
+
+    const db = openDatabase(file);
+    expect(schemaVersion(db)).toBe(4);
+    expect(db.prepare('SELECT from_screen, to_screen FROM screen_link').all()).toEqual([{ from_screen: 'Login', to_screen: 'Todos' }]);
+    const tables = (db.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all() as { name: string }[]).map((table) => table.name);
+    expect(tables).toEqual(expect.arrayContaining(['data_item', 'storage', 'data_use', 'data_wire']));
+    db.close();
+    const backup = new DatabaseSync(`${file}.v3.bak`);
+    expect(schemaVersion(backup)).toBe(3);
     backup.close();
   });
 
