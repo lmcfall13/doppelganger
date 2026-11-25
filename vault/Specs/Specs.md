@@ -16,10 +16,12 @@ the spec links to it.
   Doppelgänger's database. Built on 2026-11-14. `active`.
 - [[Projects and Build Spec]]: projects as folders in `projects/`, the Build tab's proposed and
   built screens, the hand-off to the agent, and Build's tools. Built on 2026-11-20. `active`.
-- [[Adapters]]: what Doppelgänger needs from a project, and how hard it is to bring another app
-  up to that. A study with a guess for each of 13 adapters. `draft`.
-- [[Import Spec]]: importing an existing Expo + Express project from a GitHub URL and adapting it
-  to Doppelgänger. A plan, not built; four answers are proposals for Jerry. `draft`.
+- [[Adapters]]: the 10 adapter types a project needs, each with its output contract, what it may and
+  may not do, and a skill outline; and where adapter code lives. A plan, not built. `draft`.
+- [[Adapter Trial lab1-todoApp]]: the evidence: the first adapter list tried on lab1-todoApp, its
+  accuracy numbers, and how each problem is handled under adapters. `draft`.
+- [[Import Spec]]: importing an existing project from a GitHub URL by writing its adapters. A plan, not
+  built. `draft`.
 - [[Toy App Spec]]: the app the first graph is built from, which Doppelgänger runs as the mini-app.
   Built 2026-10-11 in `projects/todo-app/`, with its tests and its known security holes.
 

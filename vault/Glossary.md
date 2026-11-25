@@ -119,8 +119,9 @@ pins each term down. Add terms as they come up. To change a definition, record t
 | **Screen description** | What a person uses a screen for. `generated` when the agent wrote it; `person` once someone writes it, and then the truth, given to the agent as the requirement ([[0033 Build designs proposed screens, and only the agent writes code]]) |
 | **Unlisted screen** | A `*Screen.tsx` file in `mobile/src/screens` whose component the navigator doesn't use, so the app can't open it. A dashed card on the map, with **Add to app** |
 | **Scope** | The part of the graph the agent chose to show with `set_scope`, when no feature covers the work: a title, node IDs (none to start from scratch) and the Build screen it is for. Proposals can be drawn over it ([[0034 The agent chooses what the graph shows with a scope]]) |
-| **Adapter** | One thing Doppelgänger needs from a project to work (its folder layout, test headers, test runner, code parser and so on). 13 are listed in [[Adapters]]. None is built yet: there is one fixed layout |
-| **Import** | Bringing an existing Expo + Express project in from a GitHub URL and adapting it, planned in [[Import Spec]]. Not built |
+| **Adapter** | Code written for one project that gives Doppelgänger one thing it needs from it, such as its schema or its tests. Doppelgänger reads only adapters' output. 10 types are planned in [[Adapters]]; none is built |
+| **Contract** | The one fixed output format of an adapter type, so Doppelgänger reads any project's adapter of that type the same way ([[Adapters]]) |
+| **Import** | Bringing an existing project in from a GitHub URL and writing its adapters, planned in [[Import Spec]]. Not built |
 | **Adaptation log** | The agent's list of every change it made to an imported project, each with its adapter, the files touched and a one-line reason ([[Import Spec]]) |
 | **Agent panel** | The side panel for the agent: Claude Code in the open project's folder, through the Agent SDK, with the doppelganger skill and two MCP servers, the graph's and Build's ([[0025 The agent runs through the Claude Agent SDK, with an MCP server over the API]], [[0035 Build's tools are a second MCP server]]) |
 

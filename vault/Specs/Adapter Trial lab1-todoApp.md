@@ -1,0 +1,146 @@
+---
+type: spec
+status: draft
+updated: 2026-11-25
+---
+
+# Adapter Trial lab1-todoApp
+
+**The evidence behind [[Adapters]] and [[Import Spec]]: what happened when the first draft of the
+adapter list was tried on `warteamx/lab1-todoApp`.** The trial used the old approach, reshaping the
+app until Doppelgänger's readers could read it. Jerry's review of PR #9 ruled that approach out (see
+[[0036 Each project gets its own adapters, and Doppelganger reads only their output]]), so the changes
+listed here are what **not** to do. The trial and the numbers stay as evidence, and the last section
+says how each problem is handled under adapters.
+
+## The 13 rows, as first written
+
+**Where it lands** is my guess before trying; the last column is what happened on `warteamx/lab1-todoApp`.
+These rows describe assumptions (`mobile/`, `request('POST', …)`, a `.sqlite` file). [[Adapters]] replaces
+them with types defined by their output, and it says where each row went.
+
+**Where it lands:** *works as is* (a matching app needs nothing), *agent can adapt* (small,
+rule-based edits such as adding test headers or moving folders), *needs a human* (no reliable
+rule).
+
+| # | Adapter | What it expects | Where it lands | Why | Tried on lab1-todoApp |
+|---|---|---|---|---|---|
+| 1 | Folder layout | A phone app in `mobile/`, an Express server in `server/`, shared types in `shared/`. | Agent can adapt | Renaming or moving folders follows a rule. | **Agent can adapt** (guess right). Renamed `client/` to `mobile/`. No `shared/` folder, which is fine. |
+| 2 | Test folder and headers | Tests in `<package>/test/`, each written through a helper whose header states its data and has a number like `T002`. | Agent can adapt | Wrapping existing tests in headers is mechanical; an app with no tests needs a human to decide what to test. | **Agent can adapt**, but only partly. Moved the tests to `server/test/` and numbered all 43 (T001–T043); all 43 are found, each flagged "no header", so the Tests tab has no data to show. |
+| 3 | Test runner | Vitest, run by test number. | Works as is | Fine for Vitest apps; Jest or another runner means changing Doppelgänger, not the app. | **Works as is** (guess right). Their Vitest 3 tests run on our Vitest 5: 43 pass, and `-t T005` runs just one. |
+| 4 | Replay recorder | The test helper passes each step through a small hook so Doppelgänger can see which functions ran. | Agent can adapt | It is the same few lines in every helper. | **Needs a human** (guess wrong). Their tests replace the whole service layer with mocks and send no steps, so there is nothing to record or replay. |
+| 5 | Dependency-graph parser | A TypeScript Express server, with routers and handlers written in the ordinary ways. | Works as is | It reads standard Express; anything else it cannot read is listed as unresolved, never guessed. | **Agent can adapt** (guess wrong). Every route handler was wrapped in `asyncHandler(...)`, which the parser can't read: 3 routes found. After unwrapping 8 handlers, 11 of 12. |
+| 6 | Feature and interaction listing | React components with handlers such as `onPress` in the phone app's `.tsx` files. | Works as is | It reads handlers straight from the code, wherever the components are. | **Needs a human** (guess wrong). Found only 20 interactions, none of them the app's own add, edit or delete. They go through the app's own `<Button>`, which the finder reads as one shared Button. |
+| 7 | Client-to-server links | Server calls written as `request('POST', '/todos')`. | Agent can adapt | Wrapping each `fetch` in that one helper is a rule. | **Agent can adapt**, but not confirmed. Wrapped 7 `fetch` calls in one `request('GET', …)` helper. No interaction reaches a route yet, because of row 6. |
+| 8 | Tables per function | Plain SQL written as strings in the server code. | Needs a human | An ORM or a hosted database has no SQL to read, and no rule replaces it. | **Needs a human** (guess right, different reason). The SQL is real, but written as `sql\`…\`` templates from the `postgres` library, and the reader finds 0 tables. |
+| 9 | Database viewer | A `.sqlite` file inside `server/`. | Needs a human | Postgres, MongoDB or Supabase need a new way to read them. | **Needs a human** (guess right). No `.sqlite` file: the data is in Postgres on Supabase. |
+| 10 | Screens (Build tab) | One navigator file that lists every `<Stack.Screen>`. | Needs a human | Tabs, nested navigators and file-based routing (expo-router) have no reader yet. | **Needs a human** (guess right). expo-router has no navigator file; the finder reports "There is no mobile/src/navigation/RootNavigator.tsx". |
+| 11 | How the app starts | The server starts with `tsx watch src/index.ts` on port 3000, the phone app with Expo on 8081, and the app reads its server address from `EXPO_PUBLIC_API_URL`. | Agent can adapt | Entry file, scripts and address are small, rule-based edits. | **Needs a human** (guess wrong). The entry is `src/server.ts`, not `src/index.ts` (a copy fixes that), and it crashes without Supabase keys. With dummy keys: `/ping` and `/api/health` answer, `/api/todo` gives 401. |
+| 12 | Inspecting the live app | The app runs in development mode and is served through Doppelgänger's port. | Works as is | It needs nothing from the code, only an Expo dev server. | **Not tried.** Needs the Expo web app running, and the client's packages are not installed. |
+| 13 | Doppelgänger's files in the project | A `.doppelganger/` folder, and the packages listed in the repo's workspaces under `projects/<slug>/`. | Agent can adapt | Doppelgänger makes the folder itself, and the workspace entries and package names are routine edits. | **Not tried.** It means adding the project to our repo's workspaces, which changes our repo. |
+
+Code for each: 1 `extractor/src/config.ts`; 2 `extractor/src/tests.ts`; 3
+`server/src/miniAppTests.ts`; 4 `server/src/stepRecorder.ts`; 5 `extractor/src/extract.ts`; 6
+`extractor/src/interactions.ts`; 7 `extractor/src/routes.ts`; 8 `extractor/src/tables.ts`; 9
+`server/src/workspace.ts`; 10 `extractor/src/screens.ts`; 11 `server/src/miniApp.ts` and
+`server/src/appRunner.ts`; 12 `server/src/appProxy.ts`; 13 `extractor/src/config.ts`. All paths are
+under `doppelganger_util/`.
+
+## The trial (2026-11-21)
+
+Done on a clone in a temporary folder outside our repo, with no Doppelgänger code changed. I ran
+Doppelgänger's own extractors and test runner on it, not the full app, so rows 12 and 13 are untried.
+
+**Score:** 1 works as is (row 3), 4 the agent can adapt (rows 1, 2, 5, 7), 6 need a human (rows 4, 6, 8,
+9, 10, 11), 2 not tried (rows 12, 13).
+
+**Where my guesses were wrong:**
+- **Row 5 (parser):** I said it works as is. A wrapper around every handler hid all but 3 routes.
+- **Row 6 (interactions):** I said it works as is. It runs, but misses the app's real actions.
+- **Row 4 (replay):** I said the agent can adapt. The tests have no steps to record.
+- **Row 11 (start):** I said the agent can adapt. The server can't do anything without real Supabase keys.
+- **Row 8:** right, but for a different reason (SQL in tagged templates, not an ORM).
+
+**Exactly what I changed in the clone** (the old approach; changes 1, 2 (the move), 4, 5, 6 and 7 are
+now ruled out):
+1. Renamed `client/` to `mobile/`.
+2. Moved `server/src/__tests__/` to `server/test/`, changed `'../../` to `'../../src/` in their imports,
+   and pointed `setupFiles` in `server/vitest.config.ts` at `./test/setup.ts`.
+3. Put `T001`–`T043` at the start of the 43 `it(...)` titles.
+4. Removed `asyncHandler(...)` from the 8 handlers in the health, todo and profile controllers. Express 5
+   already passes async errors on. The typecheck stayed clean and the 43 tests still passed.
+5. Moved the client's folders into `mobile/src/` and changed the `@/*` alias in its `tsconfig.json`.
+6. Added `mobile/src/api/request.ts` and turned 7 `fetch` calls in `todo.api.ts` and `profile.api.ts`
+   into `request('GET', '/api/todo', …)`.
+7. Copied `server/src/server.ts` to `server/src/index.ts`.
+
+Before and after: routes found 3 to 11 (10 different URLs, because `/api/health` is registered twice), tests found 0 to 43, interactions found 0 to 20. The changes are saved as a patch:
+`vault/Specs/adapter-trials/lab1-adaptations.patch`. The mobile changes (5 and 6) could not be
+typechecked because the client's packages were not installed.
+
+## Accuracy on lab1-todoApp
+
+What the app really has, counted straight from its code with a small throwaway script (not
+Doppelgänger's readers), against what Doppelgänger found. Counted on 2026-11-21 at `083a843`.
+
+| What | The app has | Before the fixes | After the fixes |
+|---|---|---|---|
+| Server routes | 12 | 3 (25%) | 11 (92%) |
+| Server tests | 43 | 0 found | 43 found, but 0 have a header (so no data shown) |
+| User actions (handlers like `onPress`) | 49 | 0 (the app's code was not found) | 20 (41%) |
+| Actions that lead to a server route | not counted | 0 | 0 |
+| Database tables | 3 (`todos`, `todo_metadata`, `profiles`) | 0 | 0 |
+
+How the app's numbers were counted: a route is each `get`, `post`, `put` or `delete` registered in the
+server (including `/ping`, `/api-docs` and `/api/health`, which is registered twice); a test is each
+`it()` in `server/test`; an action is each handler prop such as `onPress` or `onValueChange`, leaving
+out typing and scrolling events. The 11 routes found are 10 different URLs. The 49 actions are 20 on
+ordinary elements and 29 on the app's own components.
+
+**Still missed after the fixes:**
+- **1 route, `GET /api-docs`:** it is the Swagger page from a library, not a handler written in the app.
+- **29 of 49 actions:** 23 are `<Button onPress>`, including add, edit and delete, because the finder skips the app's own components and shows one shared Button instead.
+- **Every link from an action to a server route:** none of the 20 actions it finds leads to a route, since the buttons that save to the server are among the 29 it skips.
+- **All 3 tables:** the SQL is written as `sql\`…\`` templates, which the table reader does not read.
+- **All test data:** the 43 tests have no header of data, so the Tests tab and Replay have nothing to show.
+- **242 phone-app tests:** the test reader looks only in `server/` and `shared/`, and the app's 10 phone-app test files are in `mobile/`.
+
+## How each problem is handled under adapters
+
+A plan, not tried: no adapter exists yet. "Unavailable" means the adapter says it cannot read this
+exactly ([[Adapters]], no guessing). Whether lab1 defines its tables in its repo at all, or only in the
+Supabase dashboard, has not been checked.
+
+| Problem on lab1 | Under adapters |
+|---|---|
+| 3 of 12 routes: every handler wrapped in `asyncHandler(...)` | The **Routes** and **Graph** adapters read `asyncHandler(fn)` as written, and the handler is `fn`. Nothing is unwrapped. `GET /api-docs` comes from a library, so Routes lists it with no handler function in the app |
+| 20 of 49 actions: the app's own `<Button>` hides add, edit and delete | The **Interactions** adapter knows `<Button>` passes `onPress` on, so each button is an action |
+| No action leads to a route; 7 `fetch` calls rewritten into `request()` | The Interactions adapter reads the `fetch` calls and React Query `mutate` as written and outputs each action's server calls. A call whose path it cannot read exactly is listed as unresolved. No rewriting |
+| 0 of 3 tables: SQL in `sql\`…\`` templates | The **Table use** adapter reads the templates. The **Database schema** adapter reads how the project defines its tables, or says unavailable if they are not defined in the project |
+| No `.sqlite` file: the data is in Supabase | The **Database rows** adapter reads Supabase with keys the person supplies, read-only. Without keys it says unavailable |
+| 43 server tests found, none with a header | The **Tests** adapter numbers them in place, T001 to T043 (format change), and writes a header only where a test is exactly data. A test that mocks the service layer gets no header. Moving tests to `server/test/` and changing imports is not needed: it finds tests where they are |
+| 242 phone-app tests never looked at | The Tests adapter finds tests wherever the project keeps them, including `mobile/`. The **Test results** adapter runs them with Jest. Not tried |
+| Tests mock the service layer, so nothing to record | The Test results adapter records which of the app's functions each test ran, through a hook into Jest. A test that ran none is flagged as not testing the app. These tests still run the routes and controllers, so they are not flagged by that rule alone; what they ran is shown. To be checked on lab1 |
+| Starts from `src/server.ts` and crashes without Supabase keys | The **Run** adapter starts `src/server.ts` as it is and lists the keys it needs. Without them the project opens, says the app is not running, and why |
+| `client/` renamed to `mobile/`, folders moved, `@/*` alias changed | Not needed. Each adapter finds its own files |
+| expo-router has no navigator file | The **Screens** adapter reads the file-based routes as written, or says unavailable |
+| Expo ~56 against the to-do app's ~57 | One environment per project, installed in the project's own folder |
+
+## Next projects
+
+Checked on GitHub on 2026-11-21. Neither has been cloned or run, so the fit is a guess.
+
+| Project | Scope | Last push | Stack | Likely trouble |
+|---|---|---|---|---|
+| `warteamx/lab1-todoApp` | In scope | 2026-09-24 | Expo + Express 5 in TypeScript, Vitest and supertest on the server, Supabase as the database | expo-router; Supabase |
+| `vicksidhu/TripN` | In scope | 2026-11-20 (created 2026-11-19) | Expo + Express 5 in TypeScript, in `mobile/` and `server/`, MongoDB through Mongoose | No tests found; expo-router; MongoDB |
+| `Tharun-Kumaran/todo-app` | Out of scope, for comparison | 2026-11-15 | React + Vite (web, not Expo) with a local JSON API backend | No phone app, so Interactions, Screens and Run all change. Test framework not checked |
+
+`lab1-todoApp` is the better first try, because it has real tests. `TripN` has exactly our folder
+names but nothing to run.
+
+**Still to do:** write the adapters for lab1-todoApp and run the full app, then a second project.
+
+---
+
+**Parent:** [[Specs]]

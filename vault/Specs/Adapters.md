@@ -1,156 +1,188 @@
 ---
 type: spec
 status: draft
-updated: 2026-11-21
+updated: 2026-11-25
 ---
 
 # Adapters
 
-**What Doppelgänger needs from a project to work, and how hard it is to bring another app up to
-that.** A study, not a plan. Nothing here is built, and every "where it lands" is a guess until it
-is tried on a real app (see the projects below).
+**An adapter is code, written for one project, that gives Doppelgänger one thing it needs from that
+project.** Its database schema, its tests, what a person can press and which server call each press
+leads to. A project's adapters are its doppelgänger. A plan, not built: Doppelgänger has one fixed
+layout today ([[0031 Projects are folders in projects, one open at a time, with the same layout]],
+`doppelganger_util/extractor/src/config.ts:33`). The decision is
+[[0036 Each project gets its own adapters, and Doppelganger reads only their output]], and the evidence
+is [[Adapter Trial lab1-todoApp]].
 
-## Main finding
+## Rules for every adapter
 
-**There are no adapters yet, only one fixed layout.** Every project must look like the to-do app,
-and the layout is one constant with no per-project settings
-([[0031 Projects are folders in projects, one open at a time, with the same layout]],
-`doppelganger_util/extractor/src/config.ts:33`). Importing an existing app is the open question in
-[[Projects and Build Spec]]. An adapter would turn each row below from a fixed assumption into a
-per-project setting.
+- **Doppelgänger reads only what adapters output.** It never reads a project's code itself.
+- **One fixed output per type, its contract.** Every database adapter outputs the schema in the same
+  format, so Doppelgänger connects to any project's the same way.
+- **No guessing.** An adapter reads the project exactly. Anything it cannot read exactly goes in the
+  output's `unresolved` list, with the line and why. If a whole adapter cannot be exact, its status is
+  `unavailable` with a reason, and that tab shows the reason.
+- **Two ways to build one.**
+  - **Way A, read the project as it is.** The project is not touched. Every type may use it.
+  - **Way B, change the project's format** so a stock adapter can read it. Only where the contract is
+    a format, which today is **Tests** alone. It edits test files only, never the app's code, and a
+    test must do the same before and after.
+- **Never allowed:** refactoring the app's own code to fit a reader (unwrapping `asyncHandler`,
+  rewriting `fetch` into `request()`, renaming folders).
+- **Read-only** on the project, except Way B on tests and writes to a temporary folder.
 
-## The 13 adapters
+**The skill every outline below starts with:** find where the project defines the thing; write the
+adapter; run it (`run_adapter`); count the same thing straight from the code and compare; if it
+cannot match exactly, mark it `unavailable`. Each outline lists only what is specific to its type. The
+skills go in `doppelganger_util/server/agent-plugin/skills/adapt/`, one file per type, loaded only on import.
 
-**Where it lands** is my guess before trying; the last column is what happened on `warteamx/lab1-todoApp`
-(below).
+## The 10 types
 
-**Where it lands:** *works as is* (a matching app needs nothing), *agent can adapt* (small,
-rule-based edits such as adding test headers or moving folders), *needs a human* (no reliable
-rule).
-
-| # | Adapter | What it expects | Where it lands | Why | Tried on lab1-todoApp |
-|---|---|---|---|---|---|
-| 1 | Folder layout | A phone app in `mobile/`, an Express server in `server/`, shared types in `shared/`. | Agent can adapt | Renaming or moving folders follows a rule. | **Agent can adapt** (guess right). Renamed `client/` to `mobile/`. No `shared/` folder, which is fine. |
-| 2 | Test folder and headers | Tests in `<package>/test/`, each written through a helper whose header states its data and has a number like `T002`. | Agent can adapt | Wrapping existing tests in headers is mechanical; an app with no tests needs a human to decide what to test. | **Agent can adapt**, but only partly. Moved the tests to `server/test/` and numbered all 43 (T001–T043); all 43 are found, each flagged "no header", so the Tests tab has no data to show. |
-| 3 | Test runner | Vitest, run by test number. | Works as is | Fine for Vitest apps; Jest or another runner means changing Doppelgänger, not the app. | **Works as is** (guess right). Their Vitest 3 tests run on our Vitest 5: 43 pass, and `-t T005` runs just one. |
-| 4 | Replay recorder | The test helper passes each step through a small hook so Doppelgänger can see which functions ran. | Agent can adapt | It is the same few lines in every helper. | **Needs a human** (guess wrong). Their tests replace the whole service layer with mocks and send no steps, so there is nothing to record or replay. |
-| 5 | Dependency-graph parser | A TypeScript Express server, with routers and handlers written in the ordinary ways. | Works as is | It reads standard Express; anything else it cannot read is listed as unresolved, never guessed. | **Agent can adapt** (guess wrong). Every route handler was wrapped in `asyncHandler(...)`, which the parser can't read: 3 routes found. After unwrapping 8 handlers, 11 of 12. |
-| 6 | Feature and interaction listing | React components with handlers such as `onPress` in the phone app's `.tsx` files. | Works as is | It reads handlers straight from the code, wherever the components are. | **Needs a human** (guess wrong). Found only 20 interactions, none of them the app's own add, edit or delete. They go through the app's own `<Button>`, which the finder reads as one shared Button. |
-| 7 | Client-to-server links | Server calls written as `request('POST', '/todos')`. | Agent can adapt | Wrapping each `fetch` in that one helper is a rule. | **Agent can adapt**, but not confirmed. Wrapped 7 `fetch` calls in one `request('GET', …)` helper. No interaction reaches a route yet, because of row 6. |
-| 8 | Tables per function | Plain SQL written as strings in the server code. | Needs a human | An ORM or a hosted database has no SQL to read, and no rule replaces it. | **Needs a human** (guess right, different reason). The SQL is real, but written as `sql\`…\`` templates from the `postgres` library, and the reader finds 0 tables. |
-| 9 | Database viewer | A `.sqlite` file inside `server/`. | Needs a human | Postgres, MongoDB or Supabase need a new way to read them. | **Needs a human** (guess right). No `.sqlite` file: the data is in Postgres on Supabase. |
-| 10 | Screens (Build tab) | One navigator file that lists every `<Stack.Screen>`. | Needs a human | Tabs, nested navigators and file-based routing (expo-router) have no reader yet. | **Needs a human** (guess right). expo-router has no navigator file; the finder reports "There is no mobile/src/navigation/RootNavigator.tsx". |
-| 11 | How the app starts | The server starts with `tsx watch src/index.ts` on port 3000, the phone app with Expo on 8081, and the app reads its server address from `EXPO_PUBLIC_API_URL`. | Agent can adapt | Entry file, scripts and address are small, rule-based edits. | **Needs a human** (guess wrong). The entry is `src/server.ts`, not `src/index.ts` (a copy fixes that), and it crashes without Supabase keys. With dummy keys: `/ping` and `/api/health` answer, `/api/todo` gives 401. |
-| 12 | Inspecting the live app | The app runs in development mode and is served through Doppelgänger's port. | Works as is | It needs nothing from the code, only an Expo dev server. | **Not tried.** Needs the Expo web app running, and the client's packages are not installed. |
-| 13 | Doppelgänger's files in the project | A `.doppelganger/` folder, and the packages listed in the repo's workspaces under `projects/<slug>/`. | Agent can adapt | Doppelgänger makes the folder itself, and the workspace entries and package names are routine edits. | **Not tried.** It means adding the project to our repo's workspaces, which changes our repo. |
-
-Code for each: 1 `extractor/src/config.ts`; 2 `extractor/src/tests.ts`; 3
-`server/src/miniAppTests.ts`; 4 `server/src/stepRecorder.ts`; 5 `extractor/src/extract.ts`; 6
-`extractor/src/interactions.ts`; 7 `extractor/src/routes.ts`; 8 `extractor/src/tables.ts`; 9
-`server/src/workspace.ts`; 10 `extractor/src/screens.ts`; 11 `server/src/miniApp.ts` and
-`server/src/appRunner.ts`; 12 `server/src/appProxy.ts`; 13 `extractor/src/config.ts`. All paths are
-under `doppelganger_util/`.
-
-## Tried on lab1-todoApp (2026-11-21)
-
-Done on a clone in a temporary folder outside our repo, with no Doppelgänger code changed. I ran
-Doppelgänger's own extractors and test runner on it, not the full app, so rows 12 and 13 are untried.
-
-**Score:** 1 works as is (row 3), 4 the agent can adapt (rows 1, 2, 5, 7), 6 need a human (rows 4, 6, 8,
-9, 10, 11), 2 not tried (rows 12, 13).
-
-**Where my guesses were wrong:**
-- **Row 5 (parser):** I said it works as is. A wrapper around every handler hid all but 3 routes.
-- **Row 6 (interactions):** I said it works as is. It runs, but misses the app's real actions.
-- **Row 4 (replay):** I said the agent can adapt. The tests have no steps to record.
-- **Row 11 (start):** I said the agent can adapt. The server can't do anything without real Supabase keys.
-- **Row 8:** right, but for a different reason (SQL in tagged templates, not an ORM).
-
-**Exactly what I changed in the clone** (the start of a "how to adapt a project" tutorial):
-1. Renamed `client/` to `mobile/`.
-2. Moved `server/src/__tests__/` to `server/test/`, changed `'../../` to `'../../src/` in their imports,
-   and pointed `setupFiles` in `server/vitest.config.ts` at `./test/setup.ts`.
-3. Put `T001`–`T043` at the start of the 43 `it(...)` titles.
-4. Removed `asyncHandler(...)` from the 8 handlers in the health, todo and profile controllers. Express 5
-   already passes async errors on. The typecheck stayed clean and the 43 tests still passed.
-5. Moved the client's folders into `mobile/src/` and changed the `@/*` alias in its `tsconfig.json`.
-6. Added `mobile/src/api/request.ts` and turned 7 `fetch` calls in `todo.api.ts` and `profile.api.ts`
-   into `request('GET', '/api/todo', …)`.
-7. Copied `server/src/server.ts` to `server/src/index.ts`.
-
-Before and after: routes found 3 to 11 (10 different URLs, because `/api/health` is registered twice), tests found 0 to 43, interactions found 0 to 20. The changes are saved as a patch:
-`vault/Specs/adapter-trials/lab1-adaptations.patch`. The mobile changes (5 and 6) could not be
-typechecked because the client's packages were not installed.
-
-## Accuracy on lab1-todoApp
-
-What the app really has, counted straight from its code with a small throwaway script (not
-Doppelgänger's readers), against what Doppelgänger found. Counted on 2026-11-21 at `083a843`.
-
-| What | The app has | Before the fixes | After the fixes |
+| Type | Output | Ways | Replaces rows |
 |---|---|---|---|
-| Server routes | 12 | 3 (25%) | 11 (92%) |
-| Server tests | 43 | 0 found | 43 found, but 0 have a header (so no data shown) |
-| User actions (handlers like `onPress`) | 49 | 0 (the app's code was not found) | 20 (41%) |
-| Actions that lead to a server route | not counted | 0 | 0 |
-| Database tables | 3 (`todos`, `todo_metadata`, `profiles`) | 0 | 0 |
+| Run | How to install and start the app, and where it answers | A | 11, 12 |
+| Graph | The functions and who calls whom | A | 5 |
+| Routes | The server's routes and their handlers | A | 5, 7 |
+| Interactions | What a person can do, and the server calls each leads to | A | 6, 7 |
+| Screens | The app's screens | A | 10 |
+| Table use | Which tables each function touches | A | 8 |
+| Database schema | Tables and columns | A | 8 |
+| Database rows | A page of a table's rows | A | 9 |
+| Tests | The project's tests | A or B | 2 |
+| Test results | Running tests, and which app functions each ran | A | 3, 4 |
 
-How the app's numbers were counted: a route is each `get`, `post`, `put` or `delete` registered in the
-server (including `/ping`, `/api-docs` and `/api/health`, which is registered twice); a test is each
-`it()` in `server/test`; an action is each handler prop such as `onPress` or `onValueChange`, leaving
-out typing and scrolling events. The 11 routes found are 10 different URLs. The 49 actions are 20 on
-ordinary elements and 29 on the app's own components.
+Row 1 (folder layout) and row 13 (Doppelgänger's files) have no type: adapters find their own files, and
+where adapters live is below. Contracts that exist today are links to the code; the rest are drafts.
 
-**Still missed after the fixes:**
-- **1 route, `GET /api-docs`:** it is the Swagger page from a library, not a handler written in the app.
-- **29 of 49 actions:** 23 are `<Button onPress>`, including add, edit and delete, because the finder skips the app's own components and shows one shared Button instead.
-- **Every link from an action to a server route:** none of the 20 actions it finds leads to a route, since the buttons that save to the server are among the 29 it skips.
-- **All 3 tables:** the SQL is written as `sql\`…\`` templates, which the table reader does not read.
-- **All test data:** the 43 tests have no header of data, so the Tests tab and Replay have nothing to show.
-- **242 phone-app tests:** the test reader looks only in `server/` and `shared/`, and the app's 10 phone-app test files are in `mobile/`.
+## Run
 
-## How to adapt a project (first draft)
+- **Output (draft):** `install` (steps, each a working folder and an argv list), `start` (per part: argv,
+  working folder, how to tell it is ready, and port placeholders Doppelgänger fills in), `web` (the page
+  that shows the app, or null), `needs` (names of the keys and variables it cannot run without, and
+  where they come from).
+- **May:** read `package.json`, scripts and docs; declare commands; set environment values.
+- **May not:** hold secret values, use shell strings, edit the app (the server address it reads, such
+  as `EXPO_PUBLIC_API_URL`, is set as an environment value).
+- **Way:** A.
+- **Skill:** read scripts and docs; run the install in the project's own folder; start each part and
+  check it answers; list every key it needed. If it cannot start without a key, say so in `needs`.
 
-Written from the seven changes made to lab1-todoApp. Each step says who does it: **agent** (a rule
-the agent can follow) or **human** (needs a person's judgment or access). Nothing here has been
-tried on a second app.
+## Graph
 
-1. **Rename the phone app's folder to `mobile/`.** Agent.
-2. **Move the server's tests to `server/test/`.** Agent. Fix their imports (`'../../` becomes
-   `'../../src/`) and the test setup path in `vitest.config.ts`, then run the tests to check.
-3. **Put a number (`T001`, `T002`, …) at the start of each test title.** Agent. Writing each test's
-   header of data, so the Tests tab can show it, is **human**: the agent can't work out what a
-   mocked test is meant to prove.
-4. **Unwrap handlers wrapped in helpers such as `asyncHandler(...)`.** Agent, once a human has
-   confirmed it is safe. It was safe here because Express 5 passes async errors on; check the
-   Express version first. Run the typecheck and the tests after.
-5. **Move the phone app's code into `mobile/src/`** and update the `@/*` alias in `tsconfig.json`.
-   Agent. Typecheck after (not done on lab1-todoApp).
-6. **Route every call to the server through one `request('GET', '/path')` helper.** Agent. A human
-   should check that each link now shows up; on lab1-todoApp none did, because of the custom
-   `<Button>`.
-7. **Make the server start from `server/src/index.ts`.** Agent. Giving it working keys, such as
-   Supabase's, is **human**.
+- **Output:** `Graph` (`doppelganger_util/extractor/src/schema.ts:25`), one per part. Its `unresolved`
+  already says what it could not follow.
+- **May:** read the code any way it takes. **May not:** add an edge it did not see.
+- **Way:** A.
+- **Skill:** find the entry file, routers and handlers; read wrappers such as `asyncHandler(fn)` as
+  they are written, the handler being `fn`; list dynamic calls as unresolved.
 
-**No step fixes these yet** (all human): actions hidden behind a custom `<Button>`, SQL written as
-tagged templates, a database that isn't SQLite, screens in expo-router, and tests that have no steps
-to replay.
+## Routes
 
-## Projects to try it on
+- **Output (draft):** `routes`, each `{ method, path, handler }`, the path complete with every mount
+  and `handler` a Graph node ID or null (a library handler, such as Swagger), plus `unresolved`.
+  Today this is `findRoutes` in `doppelganger_util/extractor/src/routes.ts:24`, mixed with interactions.
+- **May:** read registrations in any style. **May not:** invent a path from a variable.
+- **Way:** A.
+- **Skill:** follow `app.use` mounts to full paths; match each handler to a Graph node.
 
-Checked on GitHub on 2026-11-21. Neither has been cloned or run, so the fit is a guess.
+## Interactions
 
-| Project | Scope | Licence | Last push | Stack | Likely trouble |
-|---|---|---|---|---|---|---|
-| `warteamx/lab1-todoApp` | In scope | MIT | 2026-09-24 | Expo + Express 5 in TypeScript, Vitest and supertest on the server, Supabase as the database | Folders are `client/` and `server/`; expo-router (rows 1, 10); Supabase (rows 8, 9) |
-| `vicksidhu/TripN` | In scope | None stated | 2026-11-20 (created 2026-11-19) | Expo + Express 5 in TypeScript, in `mobile/` and `server/`, MongoDB through Mongoose | No tests found (row 2); expo-router (row 10); MongoDB (rows 8, 9). No licence means we have no permission to copy it into the repo |
-| `Tharun-Kumaran/todo-app` | Out of scope, for comparison | None stated | 2026-11-15 | React + Vite (web, not Expo) with a local JSON API backend | No phone app, so rows 1, 6, 10, 11 and 12 all change. Test framework not checked |
+- **Output:** `InteractionRoutes` (`doppelganger_util/extractor/src/schema.ts:69`) minus `routes`, with `calls` in their place: each
+  server call written as a route is, `DELETE /todos/:id`. Doppelgänger matches `calls` to Routes.
+- **May:** understand the app's own components (`<Button>`) and its call helpers (React Query
+  `mutate`, `fetch`). **May not:** drop an action it cannot place; list it with an unresolved call.
+- **Way:** A.
+- **Skill:** list the app's components that pass a handler on; follow each handler to the calls it
+  makes; check the count against a count of handler props.
 
-`lab1-todoApp` is the better first try, because it has real tests and a licence. `TripN` has
-exactly our folder names but nothing to run. The licence gap matters before either goes into
-`projects/`.
+## Screens
 
-**Still to do:** the full app on lab1-todoApp (rows 12 and 13), and a second project.
+- **Output:** `ScreenMap` (`doppelganger_util/extractor/src/screens.ts:38`).
+- **May:** read a navigator file or file-based routing (expo-router). **May not:** guess a screen's
+  title or file. Links between screens stay records in the database ([[0033 Build designs proposed screens, and only the agent writes code]]).
+- **Way:** A.
+- **Skill:** find how screens are registered; list each with its file; list the rest as unlisted or in `problems`.
+
+## Table use
+
+- **Output:** node ID to tables (`doppelganger_util/extractor/src/tables.ts:25`).
+- **May:** read SQL in strings, `sql\`…\`` templates, query builders and ORM calls. **May not:** name a
+  table it only inferred.
+- **Way:** A.
+- **Skill:** find how the code talks to the database; read each call to its table; unresolved if dynamic.
+
+## Database schema
+
+- **Output (draft):** `tables`, each with its columns (name, type, nullable, key, references).
+- **May:** read where the project defines its tables: migrations, models, SQL files, templates.
+  **May not:** connect to a live database, or fill a gap from the table-use output.
+- **Way:** A. If the tables are not defined in the project, it is `unavailable`.
+- **Skill:** find the definitions; read each table; compare the table names with Table use.
+
+## Database rows
+
+- **Output (draft):** for a table name, a limit and an offset: `columns`, `rows`, `total`.
+- **May:** read only, with keys the person supplies. **May not:** write, or put a key in its output.
+- **Way:** A. Without keys it is `unavailable`, and says which.
+- **Skill:** find how the project connects (a file, Postgres, Supabase, MongoDB); read through the
+  same driver; use a read-only call.
+
+## Tests
+
+- **Output:** `TestList` (`doppelganger_util/extractor/src/schema.ts:296`): each test with its number,
+  name, kind and file, and its header of data only when the test is exactly data.
+- **May:** find tests wherever the project keeps them. **Way B only:** number titles in place
+  (T001, T002, …) and add a header where a test is exactly data. **May not:** change what a test does or
+  checks, move tests, or touch app code. A test that mocks the app's functions gets no header.
+- **Way:** A or B.
+- **Skill:** find the test files; read each test; number them; write a header only where exact; run
+  the project's tests before and after and compare names and results.
+
+## Test results
+
+- **Output (draft):** for `--all` or a list of numbers, per test: `status`, `message`, the app's
+  functions it ran (file, line, name, count; per step where the test has steps), and `testsApp`, false
+  when it ran none of the app's functions, so the test is not testing the app.
+- **May:** run the project's own runner (Jest or Vitest) with no shell, a 120 second limit and an
+  adapter-owned config that extends the project's. **May not:** edit tests or the project's config.
+- **Way:** A.
+- **How the step recorder hooks into Jest (to try on lab1):** the adapter runs Jest in one process
+  (`--runInBand`) with `setupFilesAfterEnv` pointing at a small file that loads the recorder
+  (`doppelganger_util/server/src/stepRecorder.ts`). The recorder's V8 coverage counters work as with
+  Vitest. The setup file resets them in `beforeEach` and reads them in `afterEach`, filing the result
+  under the test's name. Jest's transform supplies the source maps. A `jest.mock`ed module is never
+  loaded, so its functions never show as run. If lines cannot be mapped exactly, `ran` is `unavailable`.
+- **Skill:** find the runner and config; run once; add the hook; check one test's functions by hand.
+
+## Is anything missing?
+
+I think the 10 cover what Doppelgänger does today. Two things I weighed and **did not** add:
+- **Sign-in:** how to act as a signed-in user. Tests carry their own tokens, and nothing but tests calls
+  the server today. It becomes a type if Doppelgänger ever calls a protected route itself.
+- **Route shapes:** what each route takes and returns. Nothing uses them yet.
+
+One thing is not a type but a field: each adapter lists the files it **reads**, so the file watcher
+([[0013 The graph file is the source of truth, served and watched on port 4000]]) knows when to run it again.
+
+## Where adapter code lives, and how Doppelgänger runs it
+
+In the project, `projects/<slug>/.doppelganger/` (out of git for imports, see the decision):
+
+- **`adapters.json`**, one entry per type: `type`, `entry`, `reads`, `contract` and version, `status`
+  (`exact` or `unavailable`) and `reason`.
+- **`adapters/`**, a small package with the adapter files (JavaScript modules) and its own
+  dependencies, installed with the project.
+
+`entry` is a file there, or `stock:<name>` with `settings`: the stock adapters are today's extractor,
+moved to `doppelganger_util/adapters/`, for projects shaped like the to-do app. The to-do app's own
+`adapters.json` uses them.
+
+**Finding and running:** when a project opens, Doppelgänger reads `adapters.json`. With none, every tab
+is empty and says so. For each `exact` adapter it starts `node <entry>` with the project as the working
+folder, an argument list and no shell, a time limit, and only the environment the person supplied. It
+takes one JSON document from stdout and checks it against the contract. A bad document is shown as
+"does not match the contract", never repaired. Outputs are kept in memory, as routes and tables are
+today ([[0018 Routes and tables are read from the code, never stored]]).
 
 ---
 
