@@ -1,6 +1,6 @@
 import type { AdapterResult } from '@doppelganger/adapters';
 import { AdaptationError, checkAdaptation, logChange, readLog } from '../adaptation';
-import { runInstall } from '../adaptationInstall';
+import { readInstall, runInstall } from '../adaptationInstall';
 import { compareRuns, readRun, saveRun, summarizeRun } from '../adaptationResults';
 import { decidePlan, isApproved, PlanError, proposePlan, readPlan } from '../adaptationPlan';
 import { importProject } from '../importProject';
@@ -48,7 +48,7 @@ export function adaptationRoutes(options: {
         const dir = options.projectDir();
         const before = readRun(dir, 'before');
         const after = readRun(dir, 'after');
-        send(res, 200, { plan: readPlan(dir), changes: readLog(dir), check: checkAdaptation(dir), tests: { before, after, ...(before && after ? { comparison: compareRuns(before, after) } : {}) } });
+        send(res, 200, { plan: readPlan(dir), install: readInstall(dir), changes: readLog(dir), check: checkAdaptation(dir), tests: { before, after, ...(before && after ? { comparison: compareRuns(before, after) } : {}) } });
         return true;
       }
       if (pathname === '/api/adaptation/log' && method === 'POST') {

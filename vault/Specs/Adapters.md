@@ -266,6 +266,10 @@ On `urja-adapter-runner`, with tests (`npm run dg:test`):
   Actual Budget's own migrations it is `unavailable`: both migration folders mix `.sql` with `.js` and `.ts`
   migrations (16 of 71 in `loot-core` and `sync-server` together are code), which also settles that Actual
   keeps its data in SQLite, not Postgres. The to-do app's database viewer still reads its file directly.
+- **The Import page** (`web/src/ImportView.tsx`, `importFlow.ts`): an Import tab with the address box, where the import
+  stands, the plan with its details, Approve and Cancel, Install, the tests before and after compared, the log and
+  what is wrong with it, and the accuracy table. Which step is next and which buttons can be pressed is plain logic
+  with tests; the page is drawn to markup and read in tests. It has not been clicked through in a browser.
 - **Several packages:** `settings.cwds` is a list of folders, one run in each (Actual Budget's tests are in 11
   packages); if any one can't be run the whole answer is `unavailable`, naming it, so results for some packages are
   never passed off as the project's.
@@ -298,9 +302,10 @@ On `urja-adapter-runner`, with tests (`npm run dg:test`):
   `install` steps in the project's own folder (argument lists, no shell, a trimmed environment, a time limit).
 
 **Not built:** the database viewer going through the Database adapters (it still reads the to-do app's file directly);
-the Database adapters for anything but SQLite (Postgres, MongoDB, Supabase: an agent writes those per project); `replaced` and `testsApp` are shown to nobody yet, nor are the before, the after and the accuracy table (they are
-API calls); the before and after
-test step and the accuracy table; the Approve button and the Import page (the Approve is an API call); moving the extractor into the adapters package; the `replaced` list.
+the Database adapters for anything but SQLite (Postgres, MongoDB, Supabase: an agent writes those per project);
+`replaced` and `testsApp` are shown to nobody yet; Luke's Design rework is not merged, so the Import tab sits beside
+the old Build tab; the Import page has not been used in a browser, nor has the whole import been done on a real
+project (each part has been tried on lab1-todoApp, TripN or Actual Budget, but never one after another).
 
 ---
 

@@ -137,8 +137,9 @@ Each one becomes a note in [[Decisions]] once it is made.
   starts a project from its Run adapter. The tests now run through a stock Test results adapter (contract with per-step
   data), and any project's Jest or Vitest through `stock:test-results-runner` (lab1: 430 Jest tests, 10 not
   testing the app; 43 Vitest tests, 35 with stand-ins). Also built: the before and after test check and the accuracy table
-  (API calls). The SQLite Database adapters (schema from `.sql` migrations, rows from a file) exist. Not built: the
-  Import page that shows all this, and the database viewer going through the adapters. Merge note: `Luke-build`
+  (API calls). The SQLite Database adapters (schema from `.sql` migrations, rows from a file) exist. The Import page (a tab) shows all this.
+  Not built or not tried: the database viewer going through the adapters; the page in a browser; a whole import,
+  start to finish, on a real project. Merge note: `Luke-build`
   also rewrites `workspace.ts` (agent chats, screen options); the conflict is mechanical, and the screens
   service there needs `read: adapters.screens` where it reads the navigator. The types, where adapters live and the Jest hook
   are still Urja's proposals for Jerry to confirm.

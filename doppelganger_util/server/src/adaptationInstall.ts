@@ -1,5 +1,5 @@
 import { spawn } from 'node:child_process';
-import { existsSync, mkdirSync, realpathSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, realpathSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import type { CommandStep } from '@doppelganger/adapters';
 import { OWN_DIR } from './importProject';
@@ -45,6 +45,15 @@ export async function runInstall(projectDir: string, steps: CommandStep[], optio
     if (result.exitCode !== 0) return finish(projectDir, { ok: false, steps: results, stopped: `${step.argv.join(' ')} ${result.timedOut ? `took longer than ${Math.round(timeoutMs / 1000)} seconds` : `exited with code ${result.exitCode}`}` });
   }
   return finish(projectDir, { ok: true, steps: results });
+}
+
+/** What the last install did, or null if none has run. */
+export function readInstall(projectDir: string): InstallResult | null {
+  try {
+    return JSON.parse(readFileSync(path.join(projectDir, OWN_DIR, 'install.json'), 'utf8')) as InstallResult;
+  } catch {
+    return null;
+  }
 }
 
 function finish(projectDir: string, result: InstallResult): InstallResult {

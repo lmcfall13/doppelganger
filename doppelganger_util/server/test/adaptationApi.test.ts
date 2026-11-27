@@ -109,6 +109,7 @@ describe('the plan and the install', () => {
     const { base, post, repo, projectsDir, use, runWith } = await start();
     await post('/api/import', { url: repo.dir });
     use('trip-app');
+    expect(((await (await fetch(`${base}/api/adaptation`)).json()) as { install: unknown }).install).toBeNull();
     expect(((await (await fetch(`${base}/api/adaptation/plan`)).json()) as { plan: unknown }).plan).toBeNull();
     expect((await post('/api/adaptation/plan', { lines })).status).toBe(201);
     expect(((await (await fetch(`${base}/api/adaptation`)).json()) as { plan: { status: string } }).plan.status).toBe('open');
@@ -126,6 +127,9 @@ describe('the plan and the install', () => {
     const installed = await post('/api/adaptation/install', {});
     expect(installed.status).toBe(200);
     expect(await installed.json()).toMatchObject({ ok: true });
+    // The page reads what the install did from the same place as the plan and the log.
+    const status = (await (await fetch(`${base}/api/adaptation`)).json()) as { install: { ok: boolean } | null };
+    expect(status.install).toMatchObject({ ok: true });
     expect(existsSync(path.join(projectsDir, 'trip-app', 'installed'))).toBe(true);
   });
 
