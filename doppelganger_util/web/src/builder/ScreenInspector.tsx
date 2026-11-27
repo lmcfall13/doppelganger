@@ -12,7 +12,12 @@ import { DataItems, DataUses, type DataActions } from './DataInspector';
 export interface InspectorActions {
   rename: (name: string, title: string) => Promise<unknown>;
   describe: (name: string, text: string) => Promise<unknown>;
+  setDesignNotes: (name: string, text: string) => Promise<unknown>;
   link: (from: string, to: string) => Promise<unknown>;
+  /** Accepts a link the Design agent suggested. */
+  acceptLink: (from: string, to: string) => Promise<unknown>;
+  /** Asks the Design agent where and how the screen should be reached. */
+  suggestNavigation: (name: string) => void;
   /** Hands a proposed screen to the Workstation's agent. */
   build: (name: string) => void;
   /** Hands a recorded link to the Workstation's agent, to write its button. */
@@ -70,6 +75,7 @@ export function ScreenInspector({ project, map, features, selected, onSelect, on
   const live = screens.filter(s => s.status !== 'gone' && s.name !== selected.name);
   const opens = selected.links.map(name => screens.find(s => s.name === name) ?? { name, title: name, missing: true as const });
   const openedFrom = screens.filter(s => s.links.includes(selected.name));
+  const linkOf = (from: string, to: string) => map?.links.find(link => link.from === from && link.to === to);
   const canOpen = live.filter(s => !selected.links.includes(s.name));
   const canOpenThis = live.filter(s => !s.links.includes(selected.name));
   const mine = status === 'built' && selected.file ? features.filter(f => f.triggers.some(t => t.file === selected.file)) : [];
@@ -87,6 +93,7 @@ export function ScreenInspector({ project, map, features, selected, onSelect, on
       )}
       <p className={`ws-bv-status ws-bv-status-${status}`}>{STATUS_TEXT[status]}</p>
       <Description key={`about-${selected.name}`} screen={selected} actions={actions} />
+      {selected.status !== 'gone' ? <DesignNotes key={`notes-${selected.name}`} screen={selected} actions={actions} /> : null}
 
       <dl className="ws-bv-facts">
         <Fact label="Route name">
@@ -119,8 +126,10 @@ export function ScreenInspector({ project, map, features, selected, onSelect, on
                 ) : (
                   <LinkRow
                     title={`${s.title} →`}
+                    link={linkOf(selected.name, s.name)}
                     onSelect={() => onSelect(s.name)}
                     onBuild={() => actions.buildLink(selected.name, s.name)}
+                    onAccept={() => actions.acceptLink(selected.name, s.name)}
                     onCancel={() => actions.cancelLink(selected.name, s.name)}
                   />
                 )}
@@ -140,8 +149,10 @@ export function ScreenInspector({ project, map, features, selected, onSelect, on
               <li key={s.name}>
                 <LinkRow
                   title={`← ${s.title}`}
+                  link={linkOf(s.name, selected.name)}
                   onSelect={() => onSelect(s.name)}
                   onBuild={() => actions.buildLink(s.name, selected.name)}
+                  onAccept={() => actions.acceptLink(s.name, selected.name)}
                   onCancel={() => actions.cancelLink(s.name, selected.name)}
                 />
               </li>
@@ -152,16 +163,30 @@ export function ScreenInspector({ project, map, features, selected, onSelect, on
                 <LinkPicker label="+ Add a link from…" options={canOpenThis} onPick={from => actions.link(from, selected.name)} />
               </li>
             ) : null}
+            {status !== 'gone' ? (
+              <li>
+                <button type="button" className="ws-bv-in-link" onClick={() => actions.suggestNavigation(selected.name)}>
+                  Ask the Design agent where it’s opened from
+                </button>
+              </li>
+            ) : null}
           </ul>
         </Fact>
-        {map ? (
-          <DataUses node={selected.name} needs={selected.needs ?? []} provides={selected.provides ?? []} map={map} actions={dataActions} onSelect={onSelect} editable={status !== 'gone'} />
-        ) : null}
       </dl>
+      {/* The data this screen works with: what it needs to show itself and where that comes
+          from, and what it hands on. Shown only here, not on the map (vault/Decisions/0037). */}
+      {map ? (
+        <section className="ws-bv-in-data" aria-label="Data">
+          <div className="ws-eyebrow">Data</div>
+          <dl className="ws-bv-facts">
+            <DataUses node={selected.name} needs={selected.needs ?? []} provides={selected.provides ?? []} map={map} actions={dataActions} onSelect={onSelect} editable={status !== 'gone'} />
+          </dl>
+        </section>
+      ) : null}
       {status === 'proposed' ? (
         <div className="ws-bv-in-actions">
           <button type="button" className="ws-btn ws-primary" onClick={() => actions.build(selected.name)}>
-            Build it with the agent →
+            Design it with the agent →
           </button>
           <button type="button" className="ws-btn" onClick={() => void actions.cancel(selected.name).catch(() => undefined)}>
             Take it back
@@ -180,19 +205,51 @@ export function ScreenInspector({ project, map, features, selected, onSelect, on
   );
 }
 
-/** A recorded link in the inspector: select the other screen, ask the agent to build its button, or remove the record. */
-function LinkRow({ title, onSelect, onBuild, onCancel }: { title: string; onSelect: () => void; onBuild: () => void; onCancel: () => Promise<unknown> }) {
+/**
+ * A link in the inspector: select the other screen, and how it opens. A recorded one can go to the
+ * Design agent to make its control, or be removed; a suggested one is accepted or dismissed.
+ */
+function LinkRow({
+  title,
+  link,
+  onSelect,
+  onBuild,
+  onAccept,
+  onCancel,
+}: {
+  title: string;
+  link?: { how: string; suggested: boolean };
+  onSelect: () => void;
+  onBuild: () => void;
+  onAccept: () => Promise<unknown>;
+  onCancel: () => Promise<unknown>;
+}) {
   return (
-    <span className="ws-bv-link-row">
+    <span className={`ws-bv-link-row${link?.suggested ? ' ws-bv-link-suggested' : ''}`}>
       <button type="button" className="ws-bv-in-link" onClick={onSelect}>
         {title}
       </button>
-      <button type="button" className="ws-bv-in-link" onClick={onBuild}>
-        Build
-      </button>
-      <button type="button" className="ws-bv-in-link" onClick={() => void onCancel().catch(() => undefined)}>
-        Remove
-      </button>
+      {link?.suggested ? <span className="ws-bv-guess">Suggested</span> : null}
+      {link?.suggested ? (
+        <>
+          <button type="button" className="ws-bv-in-link" onClick={() => void onAccept().catch(() => undefined)}>
+            Accept
+          </button>
+          <button type="button" className="ws-bv-in-link" onClick={() => void onCancel().catch(() => undefined)}>
+            Dismiss
+          </button>
+        </>
+      ) : (
+        <>
+          <button type="button" className="ws-bv-in-link" onClick={onBuild}>
+            Design
+          </button>
+          <button type="button" className="ws-bv-in-link" onClick={() => void onCancel().catch(() => undefined)}>
+            Remove
+          </button>
+        </>
+      )}
+      {link?.how ? <span className="ws-bv-link-how">{link.how}</span> : null}
     </span>
   );
 }
@@ -321,6 +378,66 @@ function Description({ screen, actions }: { screen: Screen; actions: InspectorAc
           <div className="ws-bv-about-actions">
             <button type="button" className="ws-btn" onClick={() => setEditing(true)}>
               Write one
+            </button>
+          </div>
+        </>
+      )}
+      {error ? <p className="ws-bv-warn">{error}</p> : null}
+    </section>
+  );
+}
+
+/** How the person wants the screen to look and feel, for the Design agent: shown, and editable. */
+function DesignNotes({ screen, actions }: { screen: Screen; actions: InspectorActions }) {
+  const [editing, setEditing] = useState(false);
+  const [text, setText] = useState(screen.designNotes);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    if (!editing) setText(screen.designNotes);
+  }, [screen.designNotes, editing]);
+  const save = () =>
+    actions.setDesignNotes(screen.name, text).then(
+      () => {
+        setEditing(false);
+        setError(null);
+      },
+      (e: Error) => setError(e.message),
+    );
+  return (
+    <section className="ws-bv-about ws-bv-about-notes" aria-label="Design notes">
+      <div className="ws-bv-about-head">
+        <span className="ws-bv-about-label">Design notes</span>
+        <span className="ws-muted">For the Design agent</span>
+      </div>
+      {editing ? (
+        <>
+          <textarea
+            value={text}
+            onChange={e => setText(e.target.value)}
+            rows={4}
+            autoFocus
+            placeholder="How it should look and feel"
+            aria-label="Design notes"
+            onKeyDown={e => {
+              if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) void save();
+              if (e.key === 'Escape') setEditing(false);
+            }}
+          />
+          <div className="ws-bv-about-actions">
+            <button type="button" className="ws-btn ws-primary" onClick={() => void save()}>
+              Save notes
+            </button>
+            <button type="button" className="ws-btn" onClick={() => setEditing(false)}>
+              Cancel
+            </button>
+          </div>
+        </>
+      ) : (
+        <>
+          <p className={`ws-bv-about-text${screen.designNotes ? '' : ' ws-muted'}`}>{screen.designNotes || 'No design notes yet.'}</p>
+          <div className="ws-bv-about-actions">
+            <button type="button" className="ws-btn" onClick={() => setEditing(true)}>
+              {screen.designNotes ? 'Edit' : 'Write some'}
             </button>
           </div>
         </>

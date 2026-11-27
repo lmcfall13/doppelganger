@@ -4,7 +4,7 @@ import { useExplanations, useFeatures } from '../../useFeatures';
 import { publish } from '../bus';
 import { Icon } from '../icons';
 import { parseMessage, type Citation, type Inline } from './citations';
-import { chat, useChat } from './store';
+import { chats, useChat, type AgentName } from './store';
 import './chat.css';
 
 /** Ways to start, for whichever project is open: its first described feature, then general questions. */
@@ -13,12 +13,54 @@ function suggestionsFor(features: { description: string }[]): string[] {
   return [described ? `Explain ${described.description.trim()}` : null, 'How does this app work?', 'What would you build next?'].filter((s): s is string => !!s);
 }
 
+/** What each agent's panel says before a conversation starts (vault/Decisions/0040). */
+const COPY: Record<AgentName, { name: string; hello: string; about: string; placeholder: string; suggestions?: string[] }> = {
+  design: {
+    name: 'Design agent',
+    hello: "Design the app's screens.",
+    about: 'The Design agent changes the phone app only, on fake data, so each change shows in the phone straight away. When a design is ready, it drafts a brief for the Build agent.',
+    placeholder: 'Ask for a design change…',
+    suggestions: ['Make a design plan for this app', 'Make the first screen feel like this app', 'What does the design still need from the server?'],
+  },
+  build: {
+    name: 'Build agent',
+    hello: 'Ask about the app, or for a change.',
+    about: 'The Build agent explains features on the graph, and proposes changes there before it writes any code.',
+    placeholder: 'Ask about the app, or for a change…',
+  },
+  test: {
+    name: 'Test agent',
+    hello: 'Check what the Build agent built.',
+    about: "The Test agent writes and runs the app's tests, and never changes the code they test.",
+    placeholder: 'Ask for a test, or to run them…',
+    suggestions: ['Run all the tests', 'Which routes have no tests yet?'],
+  },
+};
+
 /**
  * The agent panel: a conversation with Claude Code working on the app, through
  * Doppelganger's tools. Citations in its replies light up the graph when clicked.
  */
-export function ChatPanel({ onClose, graph, width }: { onClose: () => void; graph: Graph | null; width?: number }) {
-  const state = useChat();
+export function ChatPanel({
+  onClose,
+  graph,
+  width,
+  agent = 'build',
+  agents,
+  onAgent,
+}: {
+  onClose: () => void;
+  graph: Graph | null;
+  width?: number;
+  /** Which agent this panel talks to. */
+  agent?: AgentName;
+  /** The agents this panel can switch between, such as the Workstation's Build and Test agents. */
+  agents?: AgentName[];
+  onAgent?: (agent: AgentName) => void;
+}) {
+  const chat = chats[agent];
+  const copy = COPY[agent];
+  const state = useChat(chat);
   const features = useFeatures();
   const explanations = useExplanations();
   const [draft, setDraft] = useState('');
@@ -35,7 +77,7 @@ export function ChatPanel({ onClose, graph, width }: { onClose: () => void; grap
   // Past conversations, refreshed whenever a turn ends.
   useEffect(() => {
     if (!state.running) void chat.sessions().then(setSessions);
-  }, [state.running]);
+  }, [state.running, chat]);
 
   const send = (text = draft) => {
     const body = text.trim();
@@ -55,7 +97,18 @@ export function ChatPanel({ onClose, graph, width }: { onClose: () => void; grap
   const valid = (citation: Citation) => citationHolds(citation, graph, features, explanations);
 
   return (
-    <aside className="ws-chat" aria-label="Agent" style={width ? { width } : undefined}>
+    <aside className="ws-chat" aria-label={copy.name} style={width ? { width } : undefined}>
+      {agents && agents.length > 1 ? (
+        <div className="ws-chat-agents" role="tablist" aria-label="Agent">
+          {agents.map((name) => (
+            <button key={name} type="button" role="tab" aria-selected={name === agent} className={name === agent ? 'is-on' : ''} onClick={() => onAgent?.(name)}>
+              {COPY[name].name}
+            </button>
+          ))}
+        </div>
+      ) : (
+        <div className="ws-chat-agents ws-chat-agent-one">{copy.name}</div>
+      )}
       <header className="ws-chat-head">
         <select
           className="ws-chat-sessions"
@@ -85,10 +138,10 @@ export function ChatPanel({ onClose, graph, width }: { onClose: () => void; grap
       <div className="ws-chat-list" ref={listRef}>
         {state.turns.length === 0 && !state.running ? (
           <div className="ws-chat-empty">
-            <p className="ws-chat-hello">Ask about the app, or for a change.</p>
-            <p>The agent explains features on the graph, and proposes changes there before it writes any code.</p>
+            <p className="ws-chat-hello">{copy.hello}</p>
+            <p>{copy.about}</p>
             <div className="ws-chat-sugs">
-              {suggestionsFor(features).map((s) => (
+              {(copy.suggestions ?? suggestionsFor(features)).map((s) => (
                 <button key={s} type="button" onClick={() => send(s)}>
                   {s}
                 </button>
@@ -132,8 +185,8 @@ export function ChatPanel({ onClose, graph, width }: { onClose: () => void; grap
           ref={inputRef}
           rows={2}
           value={draft}
-          placeholder={state.running ? 'The agent is working. Your message will wait for it.' : 'Ask about the app, or for a change…'}
-          aria-label="Message the agent"
+          placeholder={state.running ? 'The agent is working. Your message will wait for it.' : copy.placeholder}
+          aria-label={`Message the ${copy.name}`}
           onChange={(e) => setDraft(e.target.value)}
           onKeyDown={onKey}
         />

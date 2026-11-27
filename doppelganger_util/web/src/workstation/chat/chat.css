@@ -485,3 +485,32 @@ body.ws-resizing.ws-resizing-x,
 body.ws-resizing.ws-resizing-x * {
   cursor: col-resize !important;
 }
+
+/* Which agent the panel talks to (vault/Decisions/0040): a switch in the Workstation, a name on Design. */
+.ws-chat-agents {
+  display: flex;
+  gap: 4px;
+  padding: 8px 12px 0;
+}
+.ws-chat-agents button {
+  flex: 1;
+  padding: 6px 10px;
+  border: 1px solid var(--ws-line);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ws-ink-2);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+.ws-chat-agents button.is-on {
+  border-color: var(--ws-signal);
+  background: var(--ws-signal-soft);
+  color: var(--ws-ink);
+  font-weight: 600;
+}
+.ws-chat-agent-one {
+  color: var(--ws-ink-2);
+  font-size: 13px;
+  font-weight: 600;
+}

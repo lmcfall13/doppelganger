@@ -7,6 +7,10 @@ decided-by:
 
 # 0036 Build has a design-only agent, and layouts and comments are records
 
+> Partly replaced by [[0040 Each part of Doppelganger has its own agent, and design hands off to build with a brief]]
+> (proposed): the design agent writes the frontend on fake data, so it does write code, and layouts
+> are the screens' code rather than `screen_element` records.
+
 ## Context
 
 On Build, a proposed screen is only a name, a title and a description
@@ -34,9 +38,10 @@ Proposed. The details are in [[Build Agent Spec]].
 - **A proposed screen has a layout:** an ordered list of elements (kind, label, purpose, input type,
   the screen a button opens, an optional box as fractions of the screen), kept in the database in
   `screen_element`. The code owns a built screen's layout.
-- **Comments are records,** in `screen_comment`, pinned to an element or a point, with an author,
-  a status (`open`, `addressed`, `resolved`) and replies. The agent may mark one `addressed`; only a
-  person resolves it.
+- **Annotations are records,** in `screen_annotation` (schema version 5, built 2026-11-24): a box,
+  a comment or a drawing on a screen, at a position as fractions of the screen, with a note, an
+  author, a status (`open`, `addressed`, `resolved`) and the agent's reply. The agent may mark one
+  `addressed`; only a person resolves it.
 - **A person's element is the truth for where it goes,** as a person's description is (0033). The
   agent suggests changes to it and the person accepts them.
 - **Handing a screen to the Workstation's agent carries its layout and open comments** as the brief.
@@ -54,7 +59,7 @@ Proposed. The details are in [[Build Agent Spec]].
 
 - People can see and shape a screen's layout before any code exists, and the coding agent gets a
   brief instead of guessing.
-- Schema versions 5 to 7 (after 0037's version 4), new routes in `doppelganger_util/server/src/api/screens.ts`, and new tools in
+- Schema versions 5 (annotations, built) to 7 (after 0037's version 4), new routes in `doppelganger_util/server/src/api/screens.ts`, and new tools in
   `doppelganger_util/mcp-build`, which Luke owns ([[0035 Build's tools are a second MCP server]]).
 - Two setups of the one agent to keep consistent: a change to how the agent runs touches both.
 - Revisit if the team prefers one agent setup that switches skills by tab.

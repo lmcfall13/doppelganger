@@ -87,7 +87,18 @@ merged. 0019 (features stored in `features.json`) was replaced by 0024.
   code. A proposed screen gets a layout of elements; comments are pinned to elements.
 - [[0037 Build records the data each screen needs and provides]]: `proposed`. Data items, what
   each screen needs and provides, and wires between screens, as records (schema v4).
-  Drawn like Blueprint nodes; anything a person draws, the agent can draw through `mcp-build`.
+  Shown in each screen's inspector, not on the map; anything a person records, the agent can
+  record through `mcp-build`.
+- [[0038 Build shows gates and scopes as areas]]: `proposed`. An `app` or `server` data item can
+  be a gate ("signed in") or a scope ("a workspace is chosen"), schema v6. The screens that need it
+  are drawn inside a shaded area on the map, or carry chips where an area wouldn't be honest.
+- [[0039 Build runs the app in build mode with fake data]]: `proposed`. Build's phone loads the app
+  with `?doppelganger=build`: every screen is registered, a fake user is signed in, and `request()`
+  answers from `mobile/src/api/fake.ts`. The Workstation keeps the real server.
+- [[0040 Each part of Doppelganger has its own agent, and design hands off to build with a brief]]:
+  `proposed`. The Build tab becomes Design. Three setups of the one agent: Design (frontend only,
+  on fakes), Build (Jerry's skill, after Approve) and Test. Design hands off with a brief whose
+  contract is the fake routes no server route answers yet. Amends 0033; replaces part of 0036.
 
 ---
 

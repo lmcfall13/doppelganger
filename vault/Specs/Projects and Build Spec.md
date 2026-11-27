@@ -89,13 +89,18 @@ written by the agent is a guess, and the agent's is refused once a person has wr
 
 What moves between the screens, as records ([[0037 Build records the data each screen needs and provides]]):
 - **Data items:** a name, a kind (`link`, `app`, `server`) and one line.
-- **Needs and provides:** pins on a card's left and right, one row each.
-- **Wires:** from one screen's provides pin to another screen's needs pin.
+- **Needs and provides:** what a screen uses and what it hands on.
+- **Wires:** one screen provides an item to another that needs it.
 
-Cards are drawn like Blueprint nodes. The flow pins sit in the header, and a card is as tall as
-its pin rows. A **Flow / Flow + data** switch above the map hides the pins and wires. A need
-nothing provides is a hollow pin. Where the app keeps data (device storage, the server) isn't
-drawn on Build; that belongs on the Workstation.
+All of it is shown in the inspector for the selected screen, under **Data**, and edited there.
+The map shows only screens and links. A need nothing provides is flagged. Where the app keeps
+data (device storage, the server) isn't on Build; that belongs on the Workstation.
+
+**The phone follows the selected screen.** Each project's `mobile/App.tsx` exposes
+`window.__doppelganger.show(name)` and `routes()`, the screens its navigator registers right now.
+A screen registered only in some states (the to-do app's My todos, only once logged in) isn't
+open to the app until then: the phone says so under it, and moves there as soon as it can
+(`doppelganger_util/web/src/builder/showScreen.ts`).
 
 The agent draws the same records with Build's tools, as it builds. The login story: Log in
 provides Session to My todos and Stats, and My todos needs User profile, which no screen

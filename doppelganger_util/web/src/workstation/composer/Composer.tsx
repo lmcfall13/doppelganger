@@ -138,7 +138,7 @@ function PromptStage({ onSubmit, onBack }: { onSubmit: (idea: string) => void; o
         </button>
         <h1 className="ws-hero">What do you want to build today?</h1>
         <p className="ws-lede">
-          Describe it in plain words. Doppelgänger makes a new project in <code>projects/</code>, and you design its screens on Build.
+          Describe it in plain words. Doppelgänger makes a new project in <code>projects/</code>, and you design its screens on Design.
         </p>
 
         <form className={`ws-prompt-box${text.trim() ? ' ws-has' : ''}`} onSubmit={submit}>
@@ -345,9 +345,9 @@ function BuildStage({ plan, onBack, onDone }: { plan: Plan; onBack: () => void; 
         ) : (
           <div className={`ws-ready${phase === 'ready' ? ' ws-show' : ''}`}>
             <div className="ws-ready-title">{plan.name} is running.</div>
-            <p>Design its screens and links on Build. The agent builds them in the Workstation, after you approve its plan.</p>
+            <p>Design its screens with the Design agent. Then the Build agent builds what they need in the Workstation, after you approve its plan.</p>
             <button type="button" className="ws-btn ws-primary ws-cta" onClick={() => app && onDone(app)} disabled={!app}>
-              Open Build
+              Open Design
               <span className="ws-cta-arrow">→</span>
             </button>
           </div>
@@ -359,7 +359,7 @@ function BuildStage({ plan, onBack, onDone }: { plan: Plan; onBack: () => void; 
           <span className="ws-eyebrow">{phase === 'ready' ? 'Built' : phase === 'failed' ? 'Stopped' : 'Building'}</span>
           {app && phase !== 'ready' ? (
             <button type="button" className="ws-skip" onClick={() => onDone(app)}>
-              Open Build now
+              Open Design now
             </button>
           ) : null}
           <span className="ws-progress">

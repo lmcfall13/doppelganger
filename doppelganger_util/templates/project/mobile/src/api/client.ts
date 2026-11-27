@@ -1,5 +1,7 @@
 import type { Health } from '@__SLUG__/shared';
+import { BUILD_MODE } from '../buildMode';
 import { API_URL } from '../config';
+import { fakeRequest } from './fake';
 
 // One function per server route. Each one names the route it calls with request(method,
 // path), so the link from the app to the server is written down here, and Doppelgänger
@@ -10,6 +12,8 @@ export function getHealth(): Promise<Health> {
 }
 
 async function request<T>(method: string, path: string, token?: string, body?: unknown): Promise<T> {
+  // On Doppelgänger's Build tab, the fake server answers instead (fake.ts, ../buildMode.ts).
+  if (BUILD_MODE) return fakeRequest<T>(method, path, token, body);
   const res = await fetch(`${API_URL}${path}`, {
     method,
     headers: {

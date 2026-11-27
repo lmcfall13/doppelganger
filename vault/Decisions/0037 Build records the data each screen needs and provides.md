@@ -32,18 +32,18 @@ exist. How data moves can't be read that way either.
   - **Wires** (`data_wire`): one screen provides an item to another, which needs it.
 
   None of them has a status, the same as links.
-- **Drawn like Blueprint nodes.** A card's flow pins (links) sit in its header. Below the title,
-  each item it needs is a pin on the left and each item it provides is a pin on the right,
-  coloured by kind. Wires are curves from a provides pin to a needs pin. A need that nothing
-  provides is a hollow pin, flagged. A card is as tall as its rows. A toggle switches between the
-  flow alone and the flow with data.
+- **Shown in the inspector, not on the map.** Selecting a screen shows, under **Data**, what it
+  needs and where each comes from, and what it provides and to whom, each item coloured by kind.
+  A need nothing provides is flagged. Needs, provides and wires are added and removed there.
+  The map shows only screens and links. Luke, 2026-11-24: the data first drawn on the map as
+  Blueprint-style pins and wires made it busy; it belongs in each page's inspector.
 - **Anything a person can draw on Build, the agent can draw too.**
   - Every record has one route in `doppelganger_util/server/src/api/data.ts`, and Build's MCP
     server (`doppelganger_util/mcp-build`) has a tool for each.
   - A test in `mcp-build` fails if a Build route that changes something has no tool. That test
     also added tools for three things only the page could do before: renaming a proposed
     screen, removing a link, and adding an unlisted screen file.
-  - Dropping a wire on a node gives it the need, by hand or with `wire_data`.
+  - Wiring an item to a screen gives it the need, in the inspector or with `wire_data`.
 - **The agent keeps the map true to the code.**
   - The hand-off lists what a screen needs and provides, and where each comes from.
   - The hand-off and the skill both ask the agent to record the items, uses and wires of what

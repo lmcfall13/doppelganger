@@ -1,6 +1,5 @@
 import {
   Background,
-  Controls,
   Handle,
   MarkerType,
   Position,
@@ -15,14 +14,16 @@ import {
   type ReactFlowInstance,
   applyNodeChanges,
 } from '@xyflow/react';
-import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
-import { buildApi, useScreens, type DataItem, type ProjectInfo, type Screen, type ScreenMap, type UnlistedScreen } from '../projects';
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type RefObject } from 'react';
+import { buildApi, useScreens, type ProjectInfo, type Screen, type ScreenMap, type UnlistedScreen } from '../projects';
 import { useFeatures } from '../useFeatures';
 import { ScreenInspector } from './ScreenInspector';
+import { AnnotateToolbar, AnnotationLayer, AnnotationList, type AnnotateActions, type Tool } from './Annotate';
 import { place } from './flow';
-import { CARD_H, CARD_W, cardHeight, layoutMap, linkId, roundedPath, type MapLayout, type MapScreen } from './mapLayout';
-import { DataBar, DataEdge, itemOfHandle, PinRows, pinRows, wiredNeeds, type DataFlowEdge } from './dataPins';
-import { showScreenIn } from './showScreen';
+import { planAreas, type AreaChip, type DrawnArea } from './areas';
+import { BriefsDialog, waitingOnYou, type BriefActions } from './Briefs';
+import { CARD_H, CARD_W, layoutMap, linkId, roundedPath, type MapLayout, type MapScreen } from './mapLayout';
+import { showScreenIn, type ShowState } from './showScreen';
 import { PhoneFrame } from '../workstation/phone/PhoneFrame';
 import { Icon } from '../workstation/icons';
 import '../workstation/workstation.css';
@@ -37,34 +38,17 @@ import './build.css';
 // added to the app. Links are only records, drawn here or added by the agent: the code is
 // never read for them, so a page with none recorded says so.
 //
-// With data showing, cards are drawn like Blueprint nodes (vault/Decisions/0037): the data
-// each screen needs is a pin row on its left, what it provides is on its right, and wires run
-// from the screen that provides an item to each screen that needs it. These are records too,
-// and the agent draws the same ones with Build's tools.
+// The map shows only the flow between screens. What each screen needs and provides (the data
+// in vault/Decisions/0037) is shown in the inspector, for the selected screen.
+//
+// Under the phone, the annotation tools: draw a box, pin a comment or sketch on the selected
+// screen, saying what should change there (Annotate.tsx). A proposed screen isn't in the app
+// yet, so the phone shows a blank page for it to be drawn on.
 
 const SAME_ORIGIN = !import.meta.env.DEV;
-const DATA_KEY = 'dg.build.data';
-
-/** Whether data pins show, remembered in this browser. */
-function useDataShown(): [boolean, (on: boolean) => void] {
-  const [on, setOn] = useState(() => {
-    try {
-      return localStorage.getItem(DATA_KEY) !== 'off';
-    } catch {
-      return true;
-    }
-  });
-  const set = (next: boolean) => {
-    setOn(next);
-    try {
-      localStorage.setItem(DATA_KEY, next ? 'on' : 'off');
-    } catch {
-      // Storage may be blocked; it is only a convenience.
-    }
-  };
-  return [on, set];
-}
-const APP_URL = SAME_ORIGIN ? '/app/' : 'http://localhost:4000/app/';
+// Build runs the app in build mode (vault/Decisions/0039): every screen registered, a fake user
+// signed in, and fake data instead of the server. The Workstation's phone runs it for real.
+const APP_URL = `${SAME_ORIGIN ? '/app/' : 'http://localhost:4000/app/'}?doppelganger=build`;
 
 interface Props {
   project: ProjectInfo;
@@ -72,24 +56,55 @@ interface Props {
   ready: boolean;
   /** Double-clicking a built screen opens the code behind it in the Workstation. */
   onOpenScreen: (screen: Screen) => void;
-  /** Building a proposed screen or link: send this message to the Workstation's agent. */
+  /** A drawn screen, a link or a screen's annotations: send this message to the Design agent (vault/Decisions/0040). */
+  onDesign: (message: string) => void;
+  /** A design brief handed off: send this message to the Build agent, in the Workstation. */
   onBuild: (message: string) => void;
+  /** A built brief: send this message to the Test agent, in the Workstation. */
+  onTest: (message: string) => void;
 }
 
-export function BuildView({ project, ready, onOpenScreen, onBuild }: Props) {
+export function BuildView({ project, ready, onOpenScreen, onDesign, onBuild, onTest }: Props) {
   const map = useScreens();
   const features = useFeatures();
   const [selected, setSelected] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [reloads, setReloads] = useState(0);
   const selectedScreen = (selected && map?.screens.find(s => s.name === selected)) || null;
-  const [dataOn, setDataOn] = useDataShown();
 
-  // Selecting a built screen shows it in the phone, and keeps showing it after a reload.
+  // Selecting a built screen shows it in the phone, and keeps showing it after a reload. An
+  // app may register a screen only in some states (the to-do app has My todos only once logged
+  // in), so the phone says when it can't open one yet, and opens it as soon as it can.
   const frameRef = useRef<HTMLIFrameElement>(null);
   const [frameLoads, setFrameLoads] = useState(0);
   const shown = selectedScreen?.status === 'built' ? selectedScreen.name : null;
-  useEffect(() => showScreenIn(frameRef.current, shown), [shown, frameLoads]);
+  const [showState, setShowState] = useState<ShowState>('idle');
+  useEffect(() => showScreenIn(frameRef.current, shown, setShowState), [shown, frameLoads]);
+
+  // Annotations on the selected screen. A built screen can be drawn on once the phone is on it.
+  const [tool, setTool] = useState<Tool>('select');
+  const [showResolved, setShowResolved] = useState(false);
+  const [note, setNote] = useState<string | null>(null);
+  useEffect(() => {
+    setTool('select');
+    setNote(null);
+  }, [selected]);
+  const screenNotes = useMemo(() => (selectedScreen ? (map?.annotations ?? []).filter(n => n.screen === selectedScreen.name) : []), [map, selectedScreen]);
+  const numbers = useMemo(() => new Map(screenNotes.map((n, i) => [n.id, i + 1])), [screenNotes]);
+  const visibleNotes = useMemo(() => screenNotes.filter(n => showResolved || n.status !== 'resolved'), [screenNotes, showResolved]);
+  const onScreen = !!selectedScreen && (selectedScreen.status === 'proposed' || (selectedScreen.status === 'built' && showState === 'shown'));
+  const cantDraw = !ready
+    ? 'The app is starting'
+    : !selectedScreen
+      ? 'Select a screen on the map to annotate it'
+      : selectedScreen.status === 'gone'
+        ? `${selectedScreen.title} has left the code`
+        : !onScreen
+          ? `The phone isn’t on ${selectedScreen.title} yet`
+          : null;
+  useEffect(() => {
+    if (cantDraw) setTool('select');
+  }, [cantDraw]);
 
   /** Runs a change and shows its error, if any. The map itself comes back on the live stream. */
   const change = useCallback(<T,>(write: Promise<T>) =>
@@ -105,13 +120,52 @@ export function BuildView({ project, ready, onOpenScreen, onBuild }: Props) {
     ), []);
 
   /** Draws a screen, linked from `from` when given, and selects it so the inspector shows it. */
-  const propose = (title: string, from: string | null) =>
-    change(buildApi.propose(title, from)).then(screen => setSelected(screen.name));
+  const propose = (title: string, from: string | null, description?: string, designNotes?: string) =>
+    change(buildApi.propose(title, from, description, designNotes)).then(screen => setSelected(screen.name));
+  const [adding, setAdding] = useState(false);
+  const [briefsOpen, setBriefsOpen] = useState(false);
 
+  /** Hands work to the Design agent: designing a screen or link, or the changes annotations ask for. */
   const build = useCallback(
-    (handoff: Promise<{ message: string }>) => void change(handoff).then(({ message }) => onBuild(message), () => undefined),
-    [change, onBuild],
+    (handoff: Promise<{ message: string }>) => void change(handoff).then(({ message }) => onDesign(message), () => undefined),
+    [change, onDesign],
   );
+  /** Hands a design brief on, to the Build agent or the Test agent. */
+  const handOff = useCallback(
+    (handoff: Promise<{ message: string }>, to: (message: string) => void) => change(handoff).then(({ message }) => to(message)),
+    [change],
+  );
+  const annotate: AnnotateActions = useMemo(
+    () => ({
+      create: body => change(buildApi.annotate({ screen: selected!, ...body })),
+      update: (id, patch) => change(buildApi.updateAnnotation(id, patch)),
+      remove: id => change(buildApi.removeAnnotation(id)).then(() => setNote(current => (current === id ? null : current))),
+    }),
+    [change, selected],
+  );
+
+  const briefActions: BriefActions = useMemo(
+    () => ({
+      draft: body => change(buildApi.draftBrief(body)),
+      update: (id, body) => change(buildApi.updateBrief(id, body)),
+      remove: id => change(buildApi.removeBrief(id)),
+      build: id => handOff(buildApi.buildBrief(id), onBuild),
+      test: id => handOff(buildApi.testBrief(id), onTest),
+    }),
+    [change, handOff, onBuild, onTest],
+  );
+
+  /**
+   * Adds a screen, with a link from each screen that opens it, and asks the Design agent to
+   * suggest where else it should be opened from, and how, when the person wants that.
+   */
+  const addScreen = async (title: string, froms: EntryPoint[], ask: boolean, description?: string, designNotes?: string) => {
+    const screen = await change(buildApi.propose(title, null, description, designNotes));
+    for (const entry of froms) await change(buildApi.proposeLink(entry.name, screen.name, entry.how.trim() || undefined));
+    setSelected(screen.name);
+    if (ask) build(buildApi.navigationHandoff(screen.name));
+  };
+
   const open = useCallback(
     (name: string) => {
       const screen = map?.screens.find(s => s.name === name);
@@ -144,16 +198,44 @@ export function BuildView({ project, ready, onOpenScreen, onBuild }: Props) {
               title={project.name}
               onLoad={() => setFrameLoads(n => n + 1)}
             />
-          ) : (
+          ) : null}
+          {ready && selectedScreen?.status === 'proposed' ? (
+            <div className="ws-bv-blank" aria-label={`${selectedScreen.title}, not built yet`}>
+              <div className="ws-bv-blank-title">{selectedScreen.title}</div>
+              <p>Proposed: not in the app yet. Sketch what goes on it.</p>
+            </div>
+          ) : null}
+          {ready && selectedScreen && onScreen ? (
+            <AnnotationLayer notes={visibleNotes} numbers={numbers} tool={tool} selected={note} onSelect={setNote} actions={annotate} onDrawn={() => undefined} />
+          ) : null}
+          {ready ? null : (
             <div className="ws-bv-wait">
               <span className="ws-s-spin" /> Starting {project.name}…
             </div>
           )}
         </PhoneFrame>
+        {ready && selectedScreen && showState === 'unavailable' ? (
+          <p className="ws-bv-phone-note" role="status">
+            The app doesn’t have <strong>{selectedScreen.title}</strong> open to it right now: its navigator registers that screen only in some states, such as after logging in.
+            Use the app to get there, and the phone moves to {selectedScreen.title} as soon as it can.
+          </p>
+        ) : null}
+        <AnnotateToolbar tool={tool} onTool={setTool} count={screenNotes.filter(n => n.status === 'open').length} showResolved={showResolved} onShowResolved={setShowResolved} disabled={cantDraw} />
+        {selectedScreen && selectedScreen.status !== 'gone' ? (
+          <AnnotationList
+            screen={selectedScreen}
+            notes={screenNotes.filter(n => showResolved || n.status !== 'resolved')}
+            numbers={numbers}
+            selected={note}
+            onSelect={setNote}
+            actions={annotate}
+            sendable={screenNotes.some(n => n.status === 'open')}
+            onSend={() => build(buildApi.notesHandoff(selectedScreen.name))}
+          />
+        ) : null}
       </section>
 
       <section className="ws-bv-graph">
-        <Toolbar onAdd={title => propose(title, selectedScreen && selectedScreen.status !== 'gone' ? selectedScreen.name : null)} selected={selectedScreen && selectedScreen.status !== 'gone' ? selectedScreen.title : null} />
         {error ? (
           <div className="ws-bv-error" role="alert">
             {error}
@@ -175,11 +257,8 @@ export function BuildView({ project, ready, onOpenScreen, onBuild }: Props) {
             Add {map.unlisted.length === 1 ? 'it' : 'them'} from the dashed card{map.unlisted.length === 1 ? '' : 's'} on the map.
           </p>
         ) : null}
-        <DataBar on={dataOn} onToggle={setDataOn} />
         <ScreenGraph
           map={map}
-          dataOn={dataOn}
-          onWire={(item, from, to) => void change(buildApi.wire(item, from, to)).catch(() => undefined)}
           onAddUnlisted={name => change(buildApi.addUnlisted(name)).then(() => setSelected(name), () => undefined)}
           onLink={(from, to) => void change(buildApi.proposeLink(from, to)).catch(() => undefined)}
           onLinkNew={(from, title) => propose(title, from)}
@@ -188,7 +267,19 @@ export function BuildView({ project, ready, onOpenScreen, onBuild }: Props) {
           selected={selected}
           onSelect={setSelected}
           onOpen={open}
+          onAddScreen={() => setAdding(true)}
+          onBriefs={() => setBriefsOpen(true)}
+          waiting={waitingOnYou(map?.briefs ?? []).length}
         />
+        {briefsOpen && map ? <BriefsDialog map={map} actions={briefActions} onClose={() => setBriefsOpen(false)} /> : null}
+        {adding && map ? (
+          <AddScreenDialog
+            screens={map.screens.filter(s => s.status !== 'gone')}
+            from={selectedScreen && selectedScreen.status !== 'gone' ? selectedScreen.name : null}
+            onCancel={() => setAdding(false)}
+            onAdd={(title, froms, ask, description, designNotes) => addScreen(title, froms, ask, description, designNotes).then(() => setAdding(false))}
+          />
+        ) : null}
       </section>
 
       <ScreenInspector
@@ -210,7 +301,10 @@ export function BuildView({ project, ready, onOpenScreen, onBuild }: Props) {
         actions={{
           rename: (name, title) => change(buildApi.rename(name, title)),
           describe: (name, text) => change(buildApi.describe(name, text)),
+          setDesignNotes: (name, text) => change(buildApi.setDesignNotes(name, text)),
           link: (from, to) => change(buildApi.proposeLink(from, to)),
+          acceptLink: (from, to) => change(buildApi.acceptLink(from, to)),
+          suggestNavigation: name => build(buildApi.navigationHandoff(name)),
           build: name => build(buildApi.handoff(name)),
           buildLink: (from, to) => build(buildApi.handoffLink(from, to)),
           cancel: name => change(buildApi.remove(name)).then(() => setSelected(null)),
@@ -221,60 +315,185 @@ export function BuildView({ project, ready, onOpenScreen, onBuild }: Props) {
   );
 }
 
-function Toolbar({ onAdd, selected }: { onAdd: (title: string) => Promise<unknown>; selected: string | null }) {
+/** A screen that opens the new one, and how: "a row in the friends list". */
+export interface EntryPoint {
+  name: string;
+  how: string;
+}
+
+/**
+ * The larger pop-up for a new screen: its name, what it is for, how it should look, and where it
+ * is opened from. A screen can be opened from several others, and the Design agent can suggest
+ * where and how instead.
+ */
+function AddScreenDialog({
+  screens,
+  from: initialFrom,
+  onCancel,
+  onAdd,
+}: {
+  screens: Screen[];
+  from: string | null;
+  onCancel: () => void;
+  onAdd: (title: string, froms: EntryPoint[], ask: boolean, description?: string, designNotes?: string) => Promise<unknown>;
+}) {
   const [title, setTitle] = useState('');
+  const [description, setDescription] = useState('');
+  const [designNotes, setDesignNotes] = useState('');
+  const [froms, setFroms] = useState<EntryPoint[]>(initialFrom ? [{ name: initialFrom, how: '' }] : []);
+  const [ask, setAsk] = useState(true);
   const [busy, setBusy] = useState(false);
-  const submit = (e: FormEvent) => {
-    e.preventDefault();
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onCancel();
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onCancel]);
+  const submit = (e?: FormEvent) => {
+    e?.preventDefault();
     if (!title.trim() || busy) return;
     setBusy(true);
-    void onAdd(title.trim()).catch(() => undefined).finally(() => {
-      setBusy(false);
-      setTitle('');
-    });
+    void onAdd(title.trim(), froms, ask, description.trim() || undefined, designNotes.trim() || undefined)
+      .catch(() => undefined)
+      .finally(() => setBusy(false));
   };
+  const picked = (name: string) => froms.find(entry => entry.name === name);
+  const toggle = (name: string, on: boolean) => setFroms(current => (on ? [...current, { name, how: '' }] : current.filter(entry => entry.name !== name)));
+  const setHow = (name: string, how: string) => setFroms(current => current.map(entry => (entry.name === name ? { ...entry, how } : entry)));
   return (
-    <form className="ws-bv-toolbar" onSubmit={submit}>
-      <span className="ws-eyebrow">Screens</span>
-      {/* The label stays the same whatever is selected, so the toolbar never changes height under a double-click. */}
-      <input
-        value={title}
-        onChange={e => setTitle(e.target.value)}
-        placeholder={selected ? `New screen opened from ${selected}` : 'New screen, e.g. Settings'}
-        aria-label="New screen name"
-      />
-      <button type="submit" className="ws-btn ws-primary" disabled={!title.trim() || busy}>
-        <Icon.plus /> Propose
-      </button>
-      <span className="ws-bv-hint">
-        Drag a screen’s ⊕ onto another screen to record a link, or onto empty space for a new linked screen. Nothing is written to the code until the agent builds it:
-        double-click a proposed screen to build it, or a built one to see its code.
-      </span>
-    </form>
+    <div className="ws-bv-modal-backdrop" onMouseDown={e => e.target === e.currentTarget && onCancel()}>
+      <form className="ws-bv-modal" role="dialog" aria-modal="true" aria-labelledby="ws-bv-add-title" onSubmit={submit}>
+        <h2 id="ws-bv-add-title">Add a screen</h2>
+        <p className="ws-muted">It is proposed: nothing is written to the code until the agent builds it.</p>
+        <label>
+          <span>Name</span>
+          <input autoFocus value={title} onChange={e => setTitle(e.target.value)} placeholder="e.g. Settings" />
+        </label>
+        <label>
+          <span>Description</span>
+          <textarea
+            rows={5}
+            value={description}
+            onChange={e => setDescription(e.target.value)}
+            onKeyDown={e => (e.metaKey || e.ctrlKey) && e.key === 'Enter' && submit()}
+            placeholder="What the screen is for, and what someone does on it"
+          />
+        </label>
+        <label>
+          <span>Design notes</span>
+          <textarea
+            rows={4}
+            value={designNotes}
+            onChange={e => setDesignNotes(e.target.value)}
+            onKeyDown={e => (e.metaKey || e.ctrlKey) && e.key === 'Enter' && submit()}
+            placeholder="How it should look and feel: calm, lots of space, one big Add button"
+            aria-describedby="ws-bv-add-notes-hint"
+          />
+          <small id="ws-bv-add-notes-hint" className="ws-muted">
+            For the Design agent: it follows these when it designs the screen.
+          </small>
+        </label>
+        <fieldset className="ws-bv-add-from">
+          <legend>Opened from</legend>
+          {screens.length ? (
+            <ul>
+              {screens.map(s => {
+                const entry = picked(s.name);
+                return (
+                  <li key={s.name}>
+                    <label className="ws-bv-brief-check">
+                      <input type="checkbox" checked={!!entry} onChange={e => toggle(s.name, e.target.checked)} />
+                      {s.title}
+                    </label>
+                    {entry ? (
+                      <input
+                        value={entry.how}
+                        onChange={e => setHow(s.name, e.target.value)}
+                        placeholder="How, if you know: a button, a row in a list, a tab"
+                        aria-label={`How ${s.title} opens it`}
+                      />
+                    ) : null}
+                  </li>
+                );
+              })}
+            </ul>
+          ) : (
+            <p className="ws-muted">It is the first screen.</p>
+          )}
+          <label className="ws-bv-brief-check">
+            <input type="checkbox" checked={ask} onChange={e => setAsk(e.target.checked)} />
+            {froms.length ? 'Ask the Design agent where else it should be opened from, and how' : 'Ask the Design agent where it should be opened from, and how'}
+          </label>
+          <small className="ws-muted">The agent suggests each way in as a dashed link on the map, for you to accept or dismiss.</small>
+        </fieldset>
+        <div className="ws-bv-modal-actions">
+          <button type="button" className="ws-btn" onClick={onCancel}>
+            Cancel
+          </button>
+          <button type="submit" className="ws-btn ws-primary" disabled={!title.trim() || busy}>
+            <Icon.plus /> Add screen
+          </button>
+        </div>
+      </form>
+    </div>
   );
 }
 
+/** The bar along the bottom of the map: adding a screen, the design briefs, and moving around the map. */
+function GraphBar({
+  onAddScreen,
+  onBriefs,
+  waiting,
+  flow,
+}: {
+  onAddScreen: () => void;
+  onBriefs: () => void;
+  /** Briefs waiting on the person: to hand off, to redesign, or to test. */
+  waiting: number;
+  flow: RefObject<ReactFlowInstance<ScreenNode, MapFlowEdge> | null>;
+}) {
+  return (
+    <div className="ws-bv-bar" role="toolbar" aria-label="Map tools">
+      <button type="button" className="ws-btn ws-primary" onClick={onAddScreen}>
+        <Icon.plus /> Add screen
+      </button>
+      <button type="button" className="ws-btn" onClick={onBriefs} title="Hand a finished design to the Build agent">
+        Briefs{waiting ? <span className="ws-bv-bar-count" aria-label={`${waiting} waiting on you`}>{waiting}</span> : null}
+      </button>
+      <span className="ws-bv-bar-sep" aria-hidden="true" />
+      <button type="button" className="ws-bv-bar-icon" onClick={() => void flow.current?.zoomOut()} aria-label="Zoom out" title="Zoom out">
+        <Icon.minus />
+      </button>
+      <button type="button" className="ws-bv-bar-icon" onClick={() => void flow.current?.zoomIn()} aria-label="Zoom in" title="Zoom in">
+        <Icon.plus />
+      </button>
+      <button type="button" className="ws-bv-bar-icon" onClick={() => void flow.current?.fitView({ padding: 0.3, maxZoom: 1 })} aria-label="Fit the map" title="Fit the map">
+        <Icon.fit />
+      </button>
+    </div>
+  );
+}
 
 type ScreenNode =
   | Node<
       {
         screen: Screen;
         unlinked: boolean;
-        /** A link or a data wire is being dragged, and could be dropped here. */
-        target: false | 'link' | 'wire';
+        /** A link is being dragged, and could be dropped here. */
+        target: boolean;
         onBuild: (name: string) => void;
         onForget: (name: string) => void;
-        /** The project's data items and which of this screen's needs are wired; null hides the pins. */
-        pins: { data: DataItem[]; wired: Set<string> } | null;
+        /** Gates and scopes it is in that couldn't be drawn as areas (areas.ts). */
+        chips: AreaChip[];
       },
       'screen'
     >
-  | Node<{ screen: UnlistedScreen; onAdd: (name: string) => Promise<unknown> }, 'unlisted'>;
+  | Node<{ screen: UnlistedScreen; onAdd: (name: string) => Promise<unknown> }, 'unlisted'>
+  | Node<DrawnArea, 'area'>;
 
-const nodeTypes = { screen: ScreenCard, unlisted: UnlistedCard };
+const nodeTypes = { screen: ScreenCard, unlisted: UnlistedCard, area: AreaCard };
 
 type LinkFlowEdge = Edge<{ points: { x: number; y: number }[] }, 'map'>;
-type MapFlowEdge = LinkFlowEdge | DataFlowEdge;
+type MapFlowEdge = LinkFlowEdge;
 
 /** A link drawn along the route the layout found for it, with rounded corners. */
 function MapEdge({ id, data, markerEnd }: EdgeProps<LinkFlowEdge>) {
@@ -283,12 +502,10 @@ function MapEdge({ id, data, markerEnd }: EdgeProps<LinkFlowEdge>) {
   return <BaseEdge id={id} path={roundedPath(points)} markerEnd={markerEnd} />;
 }
 
-const edgeTypes = { map: MapEdge, data: DataEdge };
+const edgeTypes = { map: MapEdge };
 
 function ScreenGraph({
   map,
-  dataOn,
-  onWire,
   onAddUnlisted,
   selected,
   onLink,
@@ -297,12 +514,11 @@ function ScreenGraph({
   onForget,
   onSelect,
   onOpen,
+  onAddScreen,
+  onBriefs,
+  waiting,
 }: {
   map: ScreenMap | null;
-  /** Show the data pins and wires. */
-  dataOn: boolean;
-  /** A wire drawn from `from`'s provides pin to `to`, which is given the need if it lacks it. */
-  onWire: (item: string, from: string, to: string) => void;
   onAddUnlisted: (name: string) => Promise<unknown>;
   selected: string | null;
   onLink: (from: string, to: string) => void;
@@ -312,21 +528,19 @@ function ScreenGraph({
   onForget: (name: string) => void;
   onSelect: (name: string | null) => void;
   onOpen: (name: string) => void;
+  onAddScreen: () => void;
+  onBriefs: () => void;
+  waiting: number;
 }) {
   const screens = useMemo(() => map?.screens ?? [], [map]);
   const unlisted = useMemo(() => map?.unlisted ?? [], [map]);
-  const wires = useMemo(() => map?.wires ?? [], [map]);
-  /** A card is as tall as its pin rows, when they show. */
-  const heightOf = useCallback((node: { needs?: string[]; provides?: string[] }) => (dataOn ? cardHeight(pinRows({ needs: node.needs ?? [], provides: node.provides ?? [] })) : CARD_H), [dataOn]);
   // The map is laid out as a tree, with every link routed around the cards (mapLayout.ts).
   // Until it answers, a simple column layout stands in. Cards stay where the layout puts them, so routes stay right.
   const [layout, setLayout] = useState<MapLayout | null>(null);
-  const all = useMemo<MapScreen[]>(() => [...screens.map(screen => ({ ...screen, height: heightOf(screen) })), ...unlisted.map(file => ({ ...file, links: [] }))], [screens, unlisted, heightOf]);
-  // Screens a data wire can start from or end on: those that aren't gone.
-  const wireable = useMemo(() => new Set(screens.filter(s => s.status !== 'gone').map(s => s.name)), [screens]);
+  const all = useMemo<MapScreen[]>(() => [...screens, ...unlisted.map(file => ({ ...file, links: [] }))], [screens, unlisted]);
   // Screens a link can start from or go to: built and proposed ones, not gone ones or files not in the app.
   const linkable = useMemo(() => new Set(screens.filter(s => s.status !== 'gone').map(s => s.name)), [screens]);
-  const shapeKey = all.map(s => `${s.name}:${s.links.join(',')}:${s.height ?? ''}`).join('|');
+  const shapeKey = all.map(s => `${s.name}:${s.links.join(',')}`).join('|');
   useEffect(() => {
     let alive = true;
     void layoutMap(all).then(next => alive && setLayout(next));
@@ -339,29 +553,47 @@ function ScreenGraph({
   const placed = useMemo(() => place(all), [all]);
   // The screen a link is being dragged from, so every other screen can show it is a target.
   const [linkingFrom, setLinkingFrom] = useState<string | null>(null);
-  // A data wire being dragged from a provides pin: which item, and from which node.
-  const [wiring, setWiring] = useState<{ from: string; item: string } | null>(null);
   // A link dropped on empty space: where, to ask for the new screen's name there.
   const [drop, setDrop] = useState<{ from: string; x: number; y: number } | null>(null);
+
+  // Gates and scopes (vault/Decisions/0038), drawn once the layout has placed the cards.
+  const plan = useMemo(() => planAreas(map?.data ?? [], screens, layout?.positions ?? {}, { w: CARD_W, h: CARD_H }), [map, screens, layout]);
 
   const [nodes, setNodes] = useState<ScreenNode[]>([]);
   useEffect(() => {
     setNodes([
+      // Behind the cards, and never in the way of a click or a link being dragged.
+      ...plan.areas.map(
+        (area): ScreenNode => ({
+          id: `area:${area.item}`,
+          type: 'area',
+          position: { x: area.x, y: area.y },
+          width: area.w,
+          height: area.h,
+          data: area,
+          zIndex: -1,
+          selectable: false,
+          draggable: false,
+          connectable: false,
+          focusable: false,
+          style: { pointerEvents: 'none' },
+        }),
+      ),
       ...screens.map(
         (screen): ScreenNode => ({
           id: screen.name,
           type: 'screen',
           position: layout?.positions[screen.name] ?? placed[screen.name],
           width: CARD_W,
-          height: heightOf(screen),
+          height: CARD_H,
           data: {
             screen,
-            pins: dataOn ? { data: map?.data ?? [], wired: wiredNeeds(map, screen.name) } : null,
             // Nothing recorded either way: it opens no screen, and no screen opens it.
             unlinked: screen.status !== 'gone' && !screen.links.length && !all.some(other => other.links.includes(screen.name)),
-            target: linkingFrom && linkingFrom !== screen.name && linkable.has(screen.name) ? 'link' : wiring && wiring.from !== screen.name && wireable.has(screen.name) ? 'wire' : false,
+            target: !!linkingFrom && linkingFrom !== screen.name && linkable.has(screen.name),
             onBuild,
             onForget,
+            chips: plan.chips[screen.name] ?? [],
           },
           selected: screen.name === selected,
           connectable: screen.status !== 'gone',
@@ -380,7 +612,7 @@ function ScreenGraph({
         }),
       ),
     ]);
-  }, [screens, unlisted, map, all, onAddUnlisted, onBuild, onForget, placed, layout, selected, linkingFrom, linkable, wiring, wireable, dataOn, heightOf]);
+  }, [screens, unlisted, all, onAddUnlisted, onBuild, onForget, placed, layout, selected, linkingFrom, linkable, plan]);
 
   // Forward links are solid and run left to right. A return link (Back, Home) is muted and
   // dashed: it leaves from the left of its screen and arrives on the right of the one it
@@ -394,6 +626,7 @@ function ScreenGraph({
           const id = linkId(screen.name, to);
           const back = layout.returns.has(id);
           const unlistedEnd = !linkable.has(screen.name) || !linkable.has(to);
+          const suggested = !!map?.links.some(link => link.from === screen.name && link.to === to && link.suggested);
           return {
             id,
             source: screen.name,
@@ -403,28 +636,12 @@ function ScreenGraph({
             type: 'map',
             data: { points: layout.routes[id] ?? [] },
             markerEnd: back ? { type: MarkerType.ArrowClosed, width: 12, height: 12, color: '#8e8e93' } : { type: MarkerType.ArrowClosed, width: 18, height: 18 },
-            className: `${back ? 'ws-bv-edge-back' : 'ws-bv-edge'}${unlistedEnd ? ' ws-bv-edge-unlisted' : ''}`,
+            className: `${back ? 'ws-bv-edge-back' : 'ws-bv-edge'}${unlistedEnd ? ' ws-bv-edge-unlisted' : ''}${suggested ? ' ws-bv-edge-suggested' : ''}`,
             selectable: false,
           } satisfies LinkFlowEdge;
         }),
     );
-  }, [all, linkable, layout]);
-  // Data wires: curves between the pins themselves, drawn only while data shows.
-  const dataEdges = useMemo<DataFlowEdge[]>(() => {
-    if (!dataOn || !layout) return [];
-    const kindOf = (item: string) => map?.data.find(d => d.name === item)?.kind ?? 'app';
-    return wires.map(wire => ({
-      id: `data:${wire.item}:${wire.from}->${wire.to}`,
-      source: wire.from,
-      target: wire.to,
-      sourceHandle: `give:${wire.item}`,
-      targetHandle: `need:${wire.item}`,
-      type: 'data',
-      data: { kind: kindOf(wire.item), item: wire.item },
-      selectable: false,
-    }));
-  }, [dataOn, layout, wires, map]);
-  const allEdges = useMemo<MapFlowEdge[]>(() => [...edges, ...dataEdges], [edges, dataEdges]);
+  }, [all, linkable, layout, map]);
 
   const onNodesChange = useCallback((changes: NodeChange<ScreenNode>[]) => setNodes(ns => applyNodeChanges(changes, ns)), []);
 
@@ -453,22 +670,13 @@ function ScreenGraph({
   }, []);
 
   const onConnect = useCallback((c: Connection) => {
-    if (!c.source || !c.target || c.source === c.target) return;
-    const item = itemOfHandle(c.sourceHandle);
-    if (item) onWire(item, c.source, c.target);
-    else onLink(c.source, c.target);
-  }, [onLink, onWire]);
+    if (c.source && c.target && c.source !== c.target) onLink(c.source, c.target);
+  }, [onLink]);
   // Only the ⊕ pin starts a link; the pins return links are drawn to are for show.
-  // A screen not in the app yet can't be linked to: add it first. A data wire runs from a
-  // provides pin to a needs pin for the same item, on another node.
+  // A screen not in the app yet can't be linked to: add it first.
   const isValidConnection = useCallback(
-    (c: Connection | Edge) => {
-      if (c.source === c.target) return false;
-      const item = itemOfHandle(c.sourceHandle);
-      if (item) return c.targetHandle === `need:${item}` && wireable.has(c.target);
-      return c.sourceHandle === 'out' && c.targetHandle === 'in' && linkable.has(c.target);
-    },
-    [linkable, wireable],
+    (c: Connection | Edge) => c.source !== c.target && c.sourceHandle === 'out' && c.targetHandle === 'in' && linkable.has(c.target),
+    [linkable],
   );
 
   // Dropping anywhere on a screen links to it, not only on its pin. Dropping on empty space
@@ -476,18 +684,11 @@ function ScreenGraph({
   const onConnectEnd = useCallback(
     (event: MouseEvent | TouchEvent, state: { isValid: boolean | null; fromNode?: { id: string } | null }) => {
       const from = state.fromNode?.id ?? linkingFrom;
-      const wire = wiring;
       setLinkingFrom(null);
-      setWiring(null);
       if (state.isValid || !from) return;
       const point = 'changedTouches' in event ? event.changedTouches[0] : event;
       const under = document.elementFromPoint(point.clientX, point.clientY);
       const card = under?.closest('.react-flow__node') as HTMLElement | null;
-      // A wire dropped anywhere on a screen gives it the need and wires it, as wire_data does.
-      if (wire) {
-        if (card?.dataset.id && card.dataset.id !== wire.from && wireable.has(card.dataset.id)) onWire(wire.item, wire.from, card.dataset.id);
-        return;
-      }
       if (card?.dataset.id) {
         if (card.dataset.id !== from && linkable.has(card.dataset.id)) onLink(from, card.dataset.id);
         return;
@@ -495,14 +696,14 @@ function ScreenGraph({
       const box = canvas.current?.getBoundingClientRect();
       if (box && under?.closest('.react-flow__pane')) setDrop({ from, x: point.clientX - box.left, y: point.clientY - box.top });
     },
-    [linkingFrom, wiring, onLink, onWire, linkable, wireable],
+    [linkingFrom, onLink, linkable],
   );
 
   return (
-    <div className={`ws-bv-canvas${linkingFrom || wiring ? ' ws-bv-linking' : ''}${dataOn ? ' ws-bv-data-on' : ''}`} ref={canvas}>
+    <div className={`ws-bv-canvas${linkingFrom ? ' ws-bv-linking' : ''}`} ref={canvas}>
       <ReactFlow
         nodes={nodes}
-        edges={allEdges}
+        edges={edges}
         nodeTypes={nodeTypes}
         edgeTypes={edgeTypes}
         nodesDraggable={false}
@@ -511,9 +712,7 @@ function ScreenGraph({
         isValidConnection={isValidConnection}
         onConnectStart={(_, params) => {
           setDrop(null);
-          const item = itemOfHandle(params.handleId);
-          if (item && params.handleType === 'source' && params.nodeId) setWiring({ from: params.nodeId, item });
-          else if (!item) setLinkingFrom(params.nodeId ?? null);
+          setLinkingFrom(params.nodeId ?? null);
         }}
         onConnectEnd={onConnectEnd}
         connectionRadius={48}
@@ -534,8 +733,8 @@ function ScreenGraph({
         deleteKeyCode={null}
       >
         <Background gap={20} />
-        <Controls showInteractive={false} />
       </ReactFlow>
+      <GraphBar onAddScreen={onAddScreen} onBriefs={onBriefs} waiting={waiting} flow={flow} />
       {drop ? (
         <NewLinkedScreen
           from={screens.find(s => s.name === drop.from)?.title ?? drop.from}
@@ -620,8 +819,22 @@ function UnlistedCard({ data }: NodeProps<Extract<ScreenNode, { type: 'unlisted'
   );
 }
 
+/** An area's label: its condition, as a name ("Signed in"). The border tells a gate from a scope. */
+export function areaLabel(area: { condition: string }): string {
+  return area.condition.charAt(0).toUpperCase() + area.condition.slice(1);
+}
+
+/** A gate or scope: a shaded area behind the screens that need its item. */
+function AreaCard({ data }: NodeProps<Extract<ScreenNode, { type: 'area' }>>) {
+  return (
+    <div className={`ws-bv-area ws-bv-area-${data.area}`} title={`${data.area === 'gate' ? 'Gate' : 'Scope'}: ${data.item}`}>
+      <span className="ws-bv-area-label">{areaLabel(data)}</span>
+    </div>
+  );
+}
+
 function ScreenCard({ data }: NodeProps<Extract<ScreenNode, { type: 'screen' }>>) {
-  const { screen, unlinked, target, onBuild, onForget, pins } = data;
+  const { screen, unlinked, target, onBuild, onForget, chips } = data;
   const status = screen.status;
   return (
     <div className={`ws-bv-node ws-bv-node-${status}${unlinked ? ' ws-bv-unlinked' : ''}${target ? ' ws-bv-drop' : ''}`}>
@@ -631,12 +844,20 @@ function ScreenCard({ data }: NodeProps<Extract<ScreenNode, { type: 'screen' }>>
       <Handle type="target" position={Position.Right} id="return" className="ws-bv-pin-hidden ws-bv-pin-return" isConnectable={false} />
       <div className="ws-bv-node-kind">
         {status === 'proposed' ? <span className="ws-bv-chip ws-bv-chip-proposed">Proposed</span> : status === 'gone' ? <span className="ws-bv-chip ws-bv-chip-gone">Gone from the code</span> : 'Screen'}
+        {chips.length ? (
+          <span className="ws-bv-area-chips">
+            {chips.map(chip => (
+              <span key={chip.item} className={`ws-bv-area-chip ws-bv-area-chip-${chip.area}`} title={areaLabel(chip)}>
+                {chip.item}
+              </span>
+            ))}
+          </span>
+        ) : null}
       </div>
       <div className="ws-bv-node-body">
         <div className="ws-bv-node-title">{screen.title}</div>
         {status === 'built' ? <code className="ws-bv-node-file">{screen.file ?? 'file not found'}</code> : null}
       </div>
-      {pins ? <PinRows needs={screen.needs ?? []} provides={screen.provides ?? []} data={pins.data} wired={pins.wired} connectable={status !== 'gone'} /> : null}
       <div className="ws-bv-node-links">
         {status === 'proposed' ? (
           <button
@@ -647,7 +868,7 @@ function ScreenCard({ data }: NodeProps<Extract<ScreenNode, { type: 'screen' }>>
               onBuild(screen.name);
             }}
           >
-            Build with the agent
+            Design with the agent
           </button>
         ) : status === 'gone' ? (
           <button
@@ -661,7 +882,7 @@ function ScreenCard({ data }: NodeProps<Extract<ScreenNode, { type: 'screen' }>>
             Forget it
           </button>
         ) : target ? (
-          target === 'wire' ? 'Drop to wire it here' : 'Drop to link here'
+          'Drop to link here'
         ) : unlinked ? (
           'No record of how this page links to other pages'
         ) : screen.links.length ? (

@@ -141,7 +141,7 @@ describe('the database', () => {
     old.close();
 
     const db = openDatabase(file);
-    expect(schemaVersion(db)).toBe(4);
+    expect(schemaVersion(db)).toBe(MIGRATIONS.length);
     expect(db.prepare('SELECT from_screen, to_screen FROM screen_link').all()).toEqual([{ from_screen: 'Login', to_screen: 'Todos' }]);
     const tables = (db.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all() as { name: string }[]).map((table) => table.name);
     expect(tables).toEqual(expect.arrayContaining(['data_item', 'data_use', 'data_wire']));
@@ -150,6 +150,103 @@ describe('the database', () => {
     const backup = new DatabaseSync(`${file}.v3.bak`);
     expect(schemaVersion(backup)).toBe(3);
     backup.close();
+  });
+
+  it('adds the annotations table when a version 4 database moves to version 5, keeping its rows', () => {
+    const file = path.join(mkdtempSync(path.join(tmpdir(), 'dg-db-')), 'v4.sqlite');
+    const old = new DatabaseSync(file, { enableForeignKeyConstraints: false });
+    for (const migration of MIGRATIONS.slice(0, 4)) old.exec(migration);
+    old.exec('PRAGMA user_version = 4');
+    old.exec(`
+      INSERT INTO project (id, name, created) VALUES ('todo-app', 'To-do app', '2026-11-24');
+      INSERT INTO screen (project_id, name, title, status, created) VALUES ('todo-app', 'Login', 'Log in', 'built', '2026-11-24');
+      INSERT INTO data_item (project_id, name, kind, created) VALUES ('todo-app', 'Session', 'app', '2026-11-24');
+    `);
+    old.close();
+
+    const db = openDatabase(file);
+    expect(schemaVersion(db)).toBe(MIGRATIONS.length);
+    expect(db.prepare('SELECT name FROM screen').all()).toEqual([{ name: 'Login' }]);
+    expect(db.prepare('SELECT name FROM data_item').all()).toEqual([{ name: 'Session' }]);
+    expect(db.prepare('SELECT COUNT(*) AS n FROM screen_annotation').get()).toEqual({ n: 0 });
+    db.close();
+    const backup = new DatabaseSync(`${file}.v4.bak`);
+    expect(schemaVersion(backup)).toBe(4);
+    backup.close();
+  });
+
+  it('adds the area fields to data items when a version 5 database moves to version 6, keeping each item', () => {
+    const file = path.join(mkdtempSync(path.join(tmpdir(), 'dg-db-')), 'v5.sqlite');
+    const old = new DatabaseSync(file, { enableForeignKeyConstraints: false });
+    for (const migration of MIGRATIONS.slice(0, 5)) old.exec(migration);
+    old.exec('PRAGMA user_version = 5');
+    old.exec(`
+      INSERT INTO project (id, name, created) VALUES ('todo-app', 'To-do app', '2026-11-25');
+      INSERT INTO data_item (project_id, name, kind, description, created) VALUES ('todo-app', 'Session', 'app', 'the token', '2026-11-25');
+    `);
+    old.close();
+
+    const db = openDatabase(file);
+    expect(schemaVersion(db)).toBe(MIGRATIONS.length);
+    expect(db.prepare('SELECT name, kind, description, area, condition FROM data_item').all()).toEqual([
+      { name: 'Session', kind: 'app', description: 'the token', area: null, condition: '' },
+    ]);
+    expect(() => db.exec("UPDATE data_item SET area = 'wall'")).toThrow(/CHECK/);
+    db.close();
+  });
+
+  it('adds the agent and brief tables when a version 6 database moves to version 7, keeping its rows', () => {
+    const file = path.join(mkdtempSync(path.join(tmpdir(), 'dg-db-')), 'v6.sqlite');
+    const old = new DatabaseSync(file, { enableForeignKeyConstraints: false });
+    for (const migration of MIGRATIONS.slice(0, 6)) old.exec(migration);
+    old.exec('PRAGMA user_version = 6');
+    old.exec(`
+      INSERT INTO project (id, name, created) VALUES ('todo-app', 'To-do app', '2026-11-26');
+      INSERT INTO data_item (project_id, name, kind, area, condition, created) VALUES ('todo-app', 'Session', 'app', 'gate', 'signed in', '2026-11-26');
+    `);
+    old.close();
+
+    const db = openDatabase(file);
+    expect(schemaVersion(db)).toBe(MIGRATIONS.length);
+    expect(db.prepare('SELECT name, area FROM data_item').all()).toEqual([{ name: 'Session', area: 'gate' }]);
+    for (const table of ['agent_session', 'agent_edit', 'design_brief']) expect(db.prepare(`SELECT COUNT(*) AS n FROM ${table}`).get()).toEqual({ n: 0 });
+    expect(() => db.exec("INSERT INTO agent_session (project_id, session_id, role, created) VALUES ('todo-app', 's', 'helper', 'x')")).toThrow(/CHECK/);
+    db.close();
+  });
+
+  it("adds design notes to screens when a version 7 database moves to version 8, keeping each screen", () => {
+    const file = path.join(mkdtempSync(path.join(tmpdir(), 'dg-db-')), 'v7.sqlite');
+    const old = new DatabaseSync(file, { enableForeignKeyConstraints: false });
+    for (const migration of MIGRATIONS.slice(0, 7)) old.exec(migration);
+    old.exec('PRAGMA user_version = 7');
+    old.exec(`
+      INSERT INTO project (id, name, created) VALUES ('todo-app', 'To-do app', '2026-11-26');
+      INSERT INTO screen (project_id, name, title, status, description, description_from, created) VALUES ('todo-app', 'Stats', 'Stats', 'proposed', 'Your totals', 'person', '2026-11-26');
+    `);
+    old.close();
+
+    const db = openDatabase(file);
+    expect(schemaVersion(db)).toBe(MIGRATIONS.length);
+    expect(db.prepare('SELECT name, description, design_notes FROM screen').all()).toEqual([{ name: 'Stats', description: 'Your totals', design_notes: '' }]);
+    db.close();
+  });
+
+  it('marks every link as recorded, not suggested, when a version 8 database moves to version 9', () => {
+    const file = path.join(mkdtempSync(path.join(tmpdir(), 'dg-db-')), 'v8.sqlite');
+    const old = new DatabaseSync(file, { enableForeignKeyConstraints: false });
+    for (const migration of MIGRATIONS.slice(0, 8)) old.exec(migration);
+    old.exec('PRAGMA user_version = 8');
+    old.exec(`
+      INSERT INTO project (id, name, created) VALUES ('todo-app', 'To-do app', '2026-11-26');
+      INSERT INTO screen (project_id, name, title, status, created) VALUES ('todo-app', 'Login', 'Log in', 'built', '2026-11-26'), ('todo-app', 'Todos', 'My todos', 'built', '2026-11-26');
+      INSERT INTO screen_link (project_id, from_screen, to_screen, created) VALUES ('todo-app', 'Login', 'Todos', '2026-11-26');
+    `);
+    old.close();
+
+    const db = openDatabase(file);
+    expect(schemaVersion(db)).toBe(9);
+    expect(db.prepare('SELECT from_screen, to_screen, label, suggested FROM screen_link').all()).toEqual([{ from_screen: 'Login', to_screen: 'Todos', label: '', suggested: 0 }]);
+    db.close();
   });
 
   it("keeps each project's rows apart", () => {

@@ -1,6 +1,8 @@
 import { createContext, useContext, useState, type ReactNode } from 'react';
 import type { User } from '@todo/shared';
 import * as api from '../api/client';
+import { FAKE_SESSION } from '../api/fake';
+import { BUILD_MODE } from '../buildMode';
 
 interface AuthState {
   token: string | null;
@@ -12,8 +14,9 @@ interface AuthState {
 const AuthContext = createContext<AuthState | null>(null);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [token, setToken] = useState<string | null>(null);
-  const [user, setUser] = useState<User | null>(null);
+  // On Doppelgänger's Build tab, the app starts signed in as the fake user (../buildMode.ts).
+  const [token, setToken] = useState<string | null>(BUILD_MODE ? FAKE_SESSION.token : null);
+  const [user, setUser] = useState<User | null>(BUILD_MODE ? FAKE_SESSION.user : null);
 
   async function signIn(username: string, password: string) {
     const res = await api.login(username, password);

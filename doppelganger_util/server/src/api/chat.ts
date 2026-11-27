@@ -1,15 +1,20 @@
 import { ChatBusy, type ChatService } from '../agent/chat';
 import { ApiError, match, readObject, send, text, type Routes } from './common';
 
-// The agent panel's chat. The conversation streams to the page as `chat` events.
+// An agent panel's chat (vault/Decisions/0040). The Build agent's is at /api/chat and streams to
+// the page as `chat` events; the Design agent's is at /api/design-chat (`design-chat` events) and
+// the Test agent's at /api/test-chat (`test-chat` events). Each has the same routes:
 //
 // POST /api/chat                  {text, session?}: start a turn, or continue a session
 // POST /api/chat/stop             interrupt the turn in progress
 // GET  /api/chat/sessions         past conversations, newest first
 // GET  /api/chat/sessions/:id     one conversation's messages
 
-export function chatRoutes(chat: ChatService): Routes {
-  return async ({ req, res, method, pathname, checkWrite, checkOrigin }) => {
+export function chatRoutes(chat: ChatService, base = '/api/chat'): Routes {
+  return async ({ req, res, method, pathname: full, checkWrite, checkOrigin }) => {
+    if (full !== base && !full.startsWith(`${base}/`)) return false;
+    // Each agent's routes are the Build agent's, under its own base.
+    const pathname = `/api/chat${full.slice(base.length)}`;
     if (pathname === '/api/chat' && method === 'POST') {
       checkWrite();
       const body = await readObject(req);

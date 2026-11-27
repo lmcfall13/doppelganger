@@ -111,20 +111,35 @@ layout here. For a built screen, the code is the layout.
 
 ## Annotations
 
-**Two kinds, both drawn on the phone in Annotate mode,** which catches clicks before the app does,
-as Inspect does, so tapping doesn't navigate.
+**Built first, on 2026-11-24, ahead of the rest of this spec,** at Luke's ask
+(`doppelganger_util/web/src/builder/Annotate.tsx`, `doppelganger_util/server/src/annotations.ts`).
 
-1. **A box** is a new element: drag a rectangle, then pick its kind and label. On a built screen,
-   it becomes a change request ("add a button here") instead.
-2. **A comment** is a numbered pin with a note. Each has an author (`person` or `agent`), a status
-   (`open`, `addressed`, `resolved`) and replies. The agent may mark a comment `addressed`. Only a
-   person resolves it. Resolved comments are hidden unless asked for.
+**A toolbar under the phone** picks what a click on the phone does: **Use the app** (clicks reach
+the app; clicking an annotation selects it), **Box**, **Comment** or **Draw**. With a drawing tool
+chosen, a layer over the app takes every click, so the app doesn't navigate. A proposed screen
+isn't in the app yet, so the phone shows a blank page with its title to draw on. A built screen
+can be drawn on once the phone is on it.
 
-**Where a comment is pinned:**
-- On a proposed screen, to the layout element's ID, which is stable.
-- On a built screen, to the element Inspect finds under the click (`matchObjects` in
-  `doppelganger_util/web/src/workstation/inspect.ts`), with the point kept as well, so the pin follows
-  the button when the layout shifts and still shows when the button is gone.
+Three kinds, each with a note saying what should change there:
+1. **A box:** drag a rectangle where something should go ("a Sign in with Google button here").
+2. **A comment:** click a spot; the note is required. It shows as a numbered pin.
+3. **A drawing:** a freehand stroke, with an optional note.
+
+Each has an author (`person` or `agent`) and a status: `open`, `addressed` or `resolved`. The agent
+may mark one `addressed`, with a one-line reply saying what it changed; only a person resolves it,
+or reopens it. A person's text is theirs. Resolved ones are hidden unless **Show resolved** is ticked.
+
+**The list under the toolbar** numbers the selected screen's annotations as the phone does, with
+their text (editable), status, the agent's reply, **Resolve**, **Reopen** and remove.
+
+**Handing them to the agent:**
+- Building a proposed screen hands its open annotations over with it, each with where it sits.
+- A built screen has **Send to the agent** (`POST /api/screens/:name/notes/build`), which asks the
+  Workstation's agent to make the changes, propose first, and mark each one addressed.
+
+**Not yet:** a box doesn't become a layout element (the layout isn't built), and pins are placed by
+position only, not anchored to the element under them, so they don't follow a scrolled list or a
+moved button.
 
 ## Storage
 
@@ -132,13 +147,14 @@ New schema versions in `doppelganger_util/server/src/store/schema.ts`, after ver
 [[0037 Build records the data each screen needs and provides]]), keyed by project like every table
 ([[0032 One database holds every project's knowledge, keyed by project]]), one per phase:
 
-- **Version 5, `screen`:** its status also allows `suggested`, the agent's suggestion awaiting the
+- **Version 5, `screen_annotation` (built):** `project_id`, `id`, `screen`, `kind` (box, comment,
+  sketch), `x`, `y`, `w`, `h`, `points` (a sketch's stroke), `text`, `author`, `status`, `reply`,
+  `created`. One table for all three kinds, in place of the `screen_comment` planned here.
+- **Version 6, `screen`:** its status also allows `suggested`, the agent's suggestion awaiting the
   person. The table is rebuilt (new table, copy, drop, rename), since `screen_link` and the data
   tables point at it.
-- **Version 6, `screen_element`:** `project_id`, `screen`, `id`, `position`, the fields in the
+- **Version 7, `screen_element`:** `project_id`, `screen`, `id`, `position`, the fields in the
   layout table, and `data_item` (nullable).
-- **Version 7, `screen_comment`:** `project_id`, `id`, `screen`, `element` (nullable), `x`, `y`,
-  `text`, `author`, `status`, `reply_to` (nullable), `created`.
 
 Both are streamed to the page with the screens, as the screens stream is today.
 
@@ -151,9 +167,9 @@ Added to `doppelganger_util/mcp-build` (Luke owns it), each one call to the API:
 | `suggest_screen` | Adds a suggested screen, with its purpose and the screens it leads to. It stays suggested until the person adds it |
 | `get_layout` | A screen's elements, including the person's boxes |
 | `set_layout` | Replaces a proposed screen's elements. Refused for a built screen, and it keeps a person's elements unless the person accepts a change |
-| `list_comments` | A screen's open comments, with their pins |
-| `reply_comment` | Adds a reply |
-| `mark_addressed` | Marks a comment addressed |
+| `add_annotation` | Built. Leaves a comment or a box on a screen, from the agent |
+| `mark_annotation_addressed` | Built. Marks an annotation addressed, with a reply |
+| `remove_annotation` | Built. Removes one the agent made |
 
 `list_screens`, `propose_screen`, `propose_link` and `describe_screen` stay as they are. The Build
 agent uses `suggest_screen` when it suggests on its own, and `propose_screen` only when the person
@@ -186,8 +202,8 @@ Estimates are Luke's guesses, not measured.
 3. **The layout:** schema version 6, the API, `get_layout` and `set_layout`, and the wireframe in
    the phone. About a day.
 4. **`input-layout`:** about an hour.
-5. **Comments,** on proposed and built screens: about half a day.
-6. **Boxes,** and `sketch-to-layout`: about half a day.
+5. **Annotations:** built on 2026-11-24 (boxes, comments and drawings).
+6. **Boxes as layout elements,** and `sketch-to-layout`: about half a day, once the layout exists.
 
 ## Not in this spec
 

@@ -3,7 +3,8 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { findScreens, repoRoot, templatesDir } from '@doppelganger/extractor';
-import { linkHandoff, screenHandoff } from '../src/handoff';
+import { briefHandoff, linkHandoff, navigationHandoff, notesHandoff, screenHandoff, testHandoff } from '../src/handoff';
+import { fakeRoutes, sameRoute } from '../src/briefs';
 import { createProjects, ProjectError, slugify } from '../src/projects';
 import { addLink, addUnlisted, CodeError, createScreen, screenName } from '../src/screenCode';
 import { createScreenService, ScreenError } from '../src/screens';
@@ -185,7 +186,7 @@ describe("Build's screens (proposed, built and gone) and recorded links", () => 
     addLink(dir, 'Home', 'HabitDetails');
     screens.reconcile();
     expect(screens.view().screens.map((screen) => [screen.name, screen.status])).toEqual([['Home', 'built'], ['HabitDetails', 'built']]);
-    expect(screens.view().links).toEqual([{ from: 'Home', to: 'HabitDetails' }]);
+    expect(screens.view().links).toEqual([{ from: 'Home', to: 'HabitDetails', how: '', suggested: false }]);
 
     rmSync(path.join(dir, 'mobile/src/screens/HabitDetailsScreen.tsx'));
     const navigator = path.join(dir, 'mobile/src/navigation/RootNavigator.tsx');
@@ -202,7 +203,7 @@ describe("Build's screens (proposed, built and gone) and recorded links", () => 
     expect(screens.view().screens.map((screen) => screen.name)).toEqual(['Todos', 'Stats', 'Login']);
     expect(screens.view().links).toEqual([]);
     screens.proposeLink('Login', 'Todos');
-    expect(screens.view().links).toEqual([{ from: 'Login', to: 'Todos' }]);
+    expect(screens.view().links).toEqual([{ from: 'Login', to: 'Todos', how: '', suggested: false }]);
     screens.cancelLink('Login', 'Todos');
     expect(screens.view().links).toEqual([]);
   });
@@ -251,8 +252,8 @@ describe("Build's data: items, needs and provides, and wires between screens", (
     const { screens } = loginStory();
     const map = screens.view();
     expect(map.data).toEqual([
-      { name: 'Session', kind: 'app', description: "the signed-in user's token" },
-      { name: 'User profile', kind: 'server', description: '' },
+      { name: 'Session', kind: 'app', description: "the signed-in user's token", area: null, condition: '' },
+      { name: 'User profile', kind: 'server', description: '', area: null, condition: '' },
     ]);
     expect(map.screens.find((screen) => screen.name === 'Login')).toMatchObject({ needs: [], provides: ['Session'] });
     // Wiring to My todos gave it the need, as dropping a wire on it by hand does.
@@ -302,6 +303,27 @@ describe("Build's data: items, needs and provides, and wires between screens", (
     expect(db.prepare("SELECT COUNT(*) AS n FROM data_use WHERE node = 'HabitDetails'").get()).toEqual({ n: 0 });
   });
 
+  it('makes an app-wide item a gate, and names the gate in the hand-off of a screen behind it (0038)', () => {
+    const { screens } = loginStory();
+    expect(screens.updateItem('Session', { area: 'gate', condition: 'signed in' })).toMatchObject({ area: 'gate', condition: 'signed in' });
+    const message = screenHandoff('To-do app', screens.view(), screens.screen('Todos')!);
+    expect(message).toContain('It sits behind the gate "signed in" (Session, set by Log in). It must not be reachable unless the gate holds.');
+    expect(screenHandoff('To-do app', screens.view(), screens.screen('Login')!)).not.toContain('behind the gate');
+    // A new kind or description keeps the area; 'none' takes it away, with its condition.
+    expect(screens.updateItem('Session', { description: 'the token' })).toMatchObject({ area: 'gate', condition: 'signed in' });
+    expect(screens.updateItem('Session', { area: 'none' })).toMatchObject({ area: null, condition: '' });
+    expect(screens.proposeItem({ name: 'Workspace', kind: 'server', area: 'scope', condition: 'a workspace is chosen' })).toMatchObject({ area: 'scope' });
+  });
+
+  it('refuses an area on an item passed along a link, an area with no condition, and unknown areas', () => {
+    const { screens } = loginStory();
+    expect(() => screens.proposeItem({ name: 'Todo ID', kind: 'link', area: 'scope', condition: 'a todo is open' })).toThrow(/can’t mark an area/);
+    expect(() => screens.updateItem('Session', { area: 'gate' })).toThrow(/Say what must be true/);
+    expect(() => screens.updateItem('Session', { area: 'wall', condition: 'x' })).toThrow(/area must be one of gate, scope/);
+    screens.updateItem('Session', { area: 'gate', condition: 'signed in' });
+    expect(() => screens.updateItem('Session', { kind: 'link' })).toThrow(/can’t mark an area/);
+  });
+
   it("keeps each project's data apart", () => {
     const db = openDatabase(':memory:');
     const one = createScreenService({ db, project: 'one', projectDir: templateProject() });
@@ -320,19 +342,102 @@ describe("Build's data: items, needs and provides, and wires between screens", (
   });
 });
 
+describe("Build's annotations: boxes, comments and sketches drawn on a screen", () => {
+  function service() {
+    const db = openDatabase(':memory:');
+    const screens = createScreenService({ db, project: 'habits', projectDir: templateProject() });
+    screens.propose({ title: 'Habit details' });
+    return screens;
+  }
+  const status = (work: () => unknown) => {
+    try {
+      work();
+    } catch (error) {
+      return error instanceof ScreenError ? error.status : 'other';
+    }
+    return 'no error';
+  };
+
+  it('keeps each kind on its screen, as fractions of the screen, with the person as author', () => {
+    const screens = service();
+    const box = screens.annotate({ screen: 'Home', kind: 'box', x: 0.1, y: 0.8, w: 0.8, h: 0.1, text: 'A big Add button here' });
+    const pin = screens.annotate({ screen: 'Home', kind: 'comment', x: 0.5, y: 0.2, text: 'Show the streak' });
+    const sketch = screens.annotate({ screen: 'Home', kind: 'sketch', points: [{ x: 0.2, y: 0.3 }, { x: 0.6, y: 0.5 }, { x: 0.4, y: 0.9 }] });
+    expect(box).toMatchObject({ id: 'a1', kind: 'box', x: 0.1, y: 0.8, w: 0.8, h: 0.1, author: 'person', status: 'open' });
+    expect(pin).toMatchObject({ id: 'a2', kind: 'comment', w: 0, h: 0, text: 'Show the streak' });
+    expect(sketch).toMatchObject({ kind: 'sketch', x: 0.2, y: 0.3, points: [{ x: 0.2, y: 0.3 }, { x: 0.6, y: 0.5 }, { x: 0.4, y: 0.9 }] });
+    expect(sketch.w).toBeCloseTo(0.4);
+    expect(sketch.h).toBeCloseTo(0.6);
+    expect(screens.view().annotations.map((note) => note.id)).toEqual(['a1', 'a2', 'a3']);
+  });
+
+  it('turns down what makes no sense', () => {
+    const screens = service();
+    expect(status(() => screens.annotate({ screen: 'Nowhere', kind: 'comment', x: 0, y: 0, text: 'Hi' }))).toBe(404);
+    expect(status(() => screens.annotate({ screen: 'Home', kind: 'arrow', x: 0, y: 0 }))).toBe(400);
+    expect(status(() => screens.annotate({ screen: 'Home', kind: 'comment', x: 0.5, y: 0.5, text: '  ' }))).toBe(400);
+    expect(status(() => screens.annotate({ screen: 'Home', kind: 'box', x: 0.5, y: 0.5, w: 0, h: 0.2 }))).toBe(400);
+    expect(status(() => screens.annotate({ screen: 'Home', kind: 'sketch', points: [{ x: 0.5, y: 0.5 }] }))).toBe(400);
+  });
+
+  it('lets the agent mark one addressed and reply, but only a person resolves it or changes their words', () => {
+    const screens = service();
+    const note = screens.annotate({ screen: 'Home', kind: 'comment', x: 0.5, y: 0.2, text: 'Show the streak' });
+    expect(screens.updateAnnotation(note.id, { status: 'addressed', reply: 'Added a streak line', from: 'agent' })).toMatchObject({ status: 'addressed', reply: 'Added a streak line', text: 'Show the streak' });
+    expect(status(() => screens.updateAnnotation(note.id, { status: 'resolved', from: 'agent' }))).toBe(409);
+    expect(status(() => screens.updateAnnotation(note.id, { text: 'Something else', from: 'agent' }))).toBe(409);
+    expect(status(() => screens.removeAnnotation(note.id, 'agent'))).toBe(409);
+    expect(screens.updateAnnotation(note.id, { status: 'resolved' })).toMatchObject({ status: 'resolved' });
+
+    const mine = screens.annotate({ screen: 'Home', kind: 'comment', x: 0.1, y: 0.1, text: 'Is this the list?', from: 'agent' });
+    screens.removeAnnotation(mine.id, 'agent');
+    expect(screens.view().annotations.map((each) => each.id)).toEqual([note.id]);
+  });
+
+  it("goes with its screen when the screen is taken back", () => {
+    const screens = service();
+    screens.annotate({ screen: 'HabitDetails', kind: 'comment', x: 0.5, y: 0.5, text: 'Show the streak' });
+    screens.cancel('HabitDetails');
+    expect(screens.view().annotations).toEqual([]);
+  });
+
+  it('is in the message that hands the screen to the agent, open ones only', () => {
+    const screens = service();
+    screens.annotate({ screen: 'HabitDetails', kind: 'box', x: 0.1, y: 0.8, w: 0.8, h: 0.1, text: 'A big Add button here' });
+    const done = screens.annotate({ screen: 'HabitDetails', kind: 'comment', x: 0.5, y: 0.2, text: 'Old note' });
+    screens.updateAnnotation(done.id, { status: 'resolved' });
+    const message = screenHandoff('Habits', screens.view(), screens.screen('HabitDetails')!);
+    expect(message).toContain('a1, a box at 10% across, 80% down, 80% wide and 10% tall: A big Add button here');
+    expect(message).not.toContain('Old note');
+
+    screens.annotate({ screen: 'Home', kind: 'comment', x: 0.5, y: 0.25, text: 'Show the streak' });
+    const notes = notesHandoff('Habits', screens.view(), screens.screen('Home')!);
+    expect(notes).toContain('Change the built screen "Home" (Home) in Habits, as the annotations drawn on it ask.');
+    expect(notes).toContain('a comment at 50% across, 25% down: Show the streak');
+    expect(notes).toContain('mark_annotation_addressed');
+    // Annotations are design requests: the frontend first, on fakes (0040).
+    expect(notes).toContain('Change the frontend only');
+    expect(notes).not.toContain('propose them with propose');
+  });
+});
+
 describe('the message that hands a proposed screen to the agent', () => {
   const db = openDatabase(':memory:');
   const screens = createScreenService({ db, project: 'habits', projectDir: templateProject() });
   screens.propose({ title: 'Habit details', description: 'One habit and its streak', from: 'Home' });
 
-  it('says what to build, under which route name, what it is for, and what to do first', () => {
+  it('asks the Design agent to design it, on the frontend only, under which route name and what it is for (0040)', () => {
     const message = screenHandoff('Habits', screens.view(), screens.screen('HabitDetails')!);
-    expect(message).toContain('Build the proposed screen "Habit details" in Habits.');
+    expect(message).toContain('Design the proposed screen "Habit details" in Habits.');
     expect(message).toContain('Route name: HabitDetails. Register it under exactly this name in mobile/src/navigation/RootNavigator.tsx');
     expect(message).toContain('One habit and its streak (written by the person, so it is the requirement)');
     expect(message).toContain('Home (Home) opens Habit details (HabitDetails)');
-    expect(message).toContain('set_scope');
-    expect(message).toContain('wait for me to approve');
+    expect(message).toContain('mobile-design');
+    expect(message).toContain('mobile/src/api/fake.ts');
+    expect(message).toContain('draft_brief');
+    // The server side waits for the Build agent, from a brief.
+    expect(message).not.toContain('propose them with propose');
+    expect(message).not.toContain('set_scope');
   });
 
   it('for a link between built screens, names both ends', () => {
@@ -340,5 +445,179 @@ describe('the message that hands a proposed screen to the agent', () => {
     expect(linkHandoff('Habits', screens.view(), home, { ...home, name: 'Settings', title: 'Settings' })).toContain(
       `a button on "Home" (Home) that opens "Settings" (Settings), with navigation.navigate('Settings')`,
     );
+  });
+});
+
+describe("a screen's design notes, for the Design agent", () => {
+  function service() {
+    const db = openDatabase(':memory:');
+    return createScreenService({ db, project: 'habits', projectDir: templateProject() });
+  }
+
+  it('are kept apart from what the screen is for, and can be changed or cleared', () => {
+    const screens = service();
+    const drawn = screens.propose({ title: 'Habit details', description: 'One habit and its streak', designNotes: ' Calm, lots of space, one big Done button ' });
+    expect(drawn).toMatchObject({ description: 'One habit and its streak', designNotes: 'Calm, lots of space, one big Done button' });
+    expect(screens.setDesignNotes('HabitDetails', 'Use the habit colour as the background').designNotes).toBe('Use the habit colour as the background');
+    expect(screens.screen('HabitDetails')?.description).toBe('One habit and its streak');
+    expect(screens.setDesignNotes('HabitDetails', '  ').designNotes).toBe('');
+    expect(() => screens.setDesignNotes('Nowhere', 'x')).toThrow(/No screen called Nowhere/);
+  });
+
+  it('go to the Design agent with the screen, and with its annotations', () => {
+    const screens = service();
+    screens.propose({ title: 'Habit details', designNotes: 'Calm, one big Done button' });
+    expect(screenHandoff('Habits', screens.view(), screens.screen('HabitDetails')!)).toContain(
+      '- Design notes from the person (follow them, and ask before going against one): Calm, one big Done button',
+    );
+    screens.annotate({ screen: 'HabitDetails', kind: 'comment', x: 0.5, y: 0.5, text: 'Bigger' });
+    expect(notesHandoff('Habits', screens.view(), screens.screen('HabitDetails')!)).toContain('Design notes from the person');
+    screens.propose({ title: 'Settings' });
+    expect(screenHandoff('Habits', screens.view(), screens.screen('Settings')!)).not.toContain('Design notes');
+  });
+});
+
+describe('where a screen is opened from: several screens, and links the Design agent suggests', () => {
+  function service() {
+    const db = openDatabase(':memory:');
+    const screens = createScreenService({ db, project: 'habits', projectDir: templateProject() });
+    screens.propose({ title: 'Habit details', description: 'One habit and its streak' });
+    screens.propose({ title: 'Friends' });
+    return screens;
+  }
+  const linkOf = (screens: ReturnType<typeof service>, from: string, to: string) => screens.view().links.find((link) => link.from === from && link.to === to);
+
+  it('records a link from each screen that opens it, with how', () => {
+    const screens = service();
+    screens.proposeLink('Home', 'HabitDetails', ' a row for each habit ');
+    screens.proposeLink('Friends', 'HabitDetails');
+    expect(screens.view().links).toEqual([
+      { from: 'Home', to: 'HabitDetails', how: 'a row for each habit', suggested: false },
+      { from: 'Friends', to: 'HabitDetails', how: '', suggested: false },
+    ]);
+  });
+
+  it("keeps the Design agent's links as suggestions until the person accepts them", () => {
+    const screens = service();
+    expect(screens.suggestLink('Home', 'HabitDetails', 'a row for each habit')).toEqual({ from: 'Home', to: 'HabitDetails', how: 'a row for each habit', suggested: true });
+    expect(screens.describeLink('Home', 'HabitDetails', 'a card for each habit').how).toBe('a card for each habit');
+    expect(screens.acceptLink('Home', 'HabitDetails')).toEqual({ from: 'Home', to: 'HabitDetails', how: 'a card for each habit', suggested: false });
+    // Drawing the same link by hand accepts a suggestion too.
+    screens.suggestLink('Friends', 'HabitDetails', "a tap on a friend's habit");
+    screens.proposeLink('Friends', 'HabitDetails');
+    expect(linkOf(screens, 'Friends', 'HabitDetails')?.suggested).toBe(false);
+    // Dismissing is removing it.
+    screens.suggestLink('Home', 'Friends', 'a Friends tab');
+    screens.cancelLink('Home', 'Friends');
+    expect(linkOf(screens, 'Home', 'Friends')).toBeUndefined();
+  });
+
+  it("refuses a suggestion over a person's link, and one that doesn't say how", () => {
+    const screens = service();
+    screens.proposeLink('Home', 'HabitDetails');
+    expect(() => screens.suggestLink('Home', 'HabitDetails', 'a row')).toThrow(/already recorded/);
+    expect(() => screens.suggestLink('Friends', 'HabitDetails', ' ')).toThrow(/Say how/);
+  });
+
+  it('asks the Design agent where and how a screen is reached, and shows how and suggestions in hand-offs', () => {
+    const screens = service();
+    screens.proposeLink('Home', 'HabitDetails', 'a row for each habit');
+    const ask = navigationHandoff('Habits', screens.view(), screens.screen('HabitDetails')!);
+    expect(ask).toContain('Suggest where and how people get to "Habit details" (HabitDetails) in Habits');
+    expect(ask).toContain('Already recorded: Home (Home) opens Habit details (HabitDetails) with a row for each habit.');
+    expect(ask).toContain('suggest_link');
+    expect(ask).toContain('Friends (Friends, proposed)');
+    screens.suggestLink('Friends', 'HabitDetails', "a tap on a friend's habit");
+    expect(screenHandoff('Habits', screens.view(), screens.screen('HabitDetails')!)).toContain("Friends (Friends) opens Habit details (HabitDetails) with a tap on a friend's habit (suggested, not accepted yet)");
+  });
+});
+
+describe('design briefs: the Design agent hands a design to the Build agent (0040)', () => {
+  // The to-do app fakes five routes. Its server here answers three, one with another parameter name.
+  const handlers = ['POST /auth/login', 'GET /todos', 'PATCH /todos/:todoId'];
+  /** The to-do app, with a fake.ts of its five routes, whatever the real one has grown to. */
+  function project() {
+    const dir = todoCopy();
+    writeFileSync(
+      path.join(dir, 'mobile', 'src', 'api', 'fake.ts'),
+      ["const routes = {", "  'POST /auth/login': () => null,", "  'GET /todos': () => [],", '  "POST /todos": () => null,', "  'PATCH /todos/:id': () => null,", "  'DELETE /todos/:id': () => null,", '};', ''].join('\n'),
+    );
+    return dir;
+  }
+  function service() {
+    const db = openDatabase(':memory:');
+    const screens = createScreenService({ db, project: 'todo-app', projectDir: project(), handlers: () => handlers, designEdits: () => ['mobile/src/screens/TodoListScreen.tsx'] });
+    screens.reconcile();
+    return screens;
+  }
+
+  it("reads the fake routes from the app's fake.ts, and matches routes whatever their parameters are called", () => {
+    expect(fakeRoutes(project())).toEqual(['POST /auth/login', 'GET /todos', 'POST /todos', 'PATCH /todos/:id', 'DELETE /todos/:id']);
+    expect(sameRoute('patch /todos/:id')).toBe(sameRoute('PATCH /todos/:todoId'));
+    expect(fakeRoutes(mkdtempSync(path.join(tmpdir(), 'dg-none-')))).toEqual([]);
+  });
+
+  it('works out the contract: the fake routes no server route answers yet', () => {
+    expect(service().openRoutes()).toEqual(['POST /todos', 'DELETE /todos/:id']);
+    expect(service().view().openRoutes).toEqual(['POST /todos', 'DELETE /todos/:id']);
+  });
+
+  it("drafts a brief, and handing it off freezes the contract with the Design agent's notes and the files it changed", () => {
+    const screens = service();
+    const draft = screens.draftBrief({ title: 'Adding to-dos', screens: ['Todos'], routes: [{ route: 'POST /todos', takes: '{ title }', returns: 'the new Todo', why: 'the Add button' }] });
+    expect(draft).toMatchObject({ id: 'b1', status: 'draft', screens: ['Todos'], files: [] });
+    const sent = screens.handOffBrief('b1');
+    expect(sent.status).toBe('building');
+    expect(sent.routes).toEqual([
+      { route: 'POST /todos', takes: '{ title }', returns: 'the new Todo', why: 'the Add button' },
+      { route: 'DELETE /todos/:id', takes: '', returns: '', why: '' },
+    ]);
+    expect(sent.files).toEqual(['mobile/src/screens/TodoListScreen.tsx']);
+    expect(screens.view().briefs.map((brief) => brief.status)).toEqual(['building']);
+    // Once handed off, its design is fixed until it is sent back.
+    expect(() => screens.updateBrief('b1', { summary: 'More' })).toThrow(/building/);
+    expect(() => screens.removeBrief('b1')).toThrow(/kept/);
+  });
+
+  it('moves on from building to testing to done, and goes back to design only with a reason', () => {
+    const screens = service();
+    screens.draftBrief({ title: 'Adding to-dos' });
+    expect(() => screens.setBriefStatus('b1', 'testing')).toThrow(/still a draft/);
+    screens.handOffBrief('b1');
+    expect(() => screens.setBriefStatus('b1', 'needs_design')).toThrow(/Say what the design needs/);
+    expect(() => screens.setBriefStatus('b1', 'draft')).toThrow(/status must be/);
+    expect(screens.setBriefStatus('b1', 'needs_design', 'The list needs paging')).toMatchObject({ status: 'needs_design', note: 'The list needs paging' });
+    expect(screens.updateBrief('b1', { summary: 'With paging' }).summary).toBe('With paging');
+    screens.handOffBrief('b1');
+    expect(screens.setBriefStatus('b1', 'testing').status).toBe('testing');
+    expect(screens.setBriefStatus('b1', 'done').status).toBe('done');
+  });
+
+  it('refuses a brief with no title, an unknown screen, or a route that is not a route', () => {
+    const screens = service();
+    expect(() => screens.draftBrief({ title: ' ' })).toThrow(/title/);
+    expect(() => screens.draftBrief({ title: 'X', screens: ['Nowhere'] })).toThrow(/No screen called Nowhere/);
+    expect(() => screens.draftBrief({ title: 'X', routes: [{ route: 'todos' }] })).toThrow(/GET \/todos/);
+    screens.draftBrief({ title: 'Kept' });
+    screens.removeBrief('b1');
+    expect(screens.view().briefs).toEqual([]);
+  });
+
+  it('hands the Build agent the contract and the steps, and the Test agent the contract to check', () => {
+    const screens = service();
+    screens.draftBrief({ title: 'Adding to-dos', summary: 'Add a to-do from the list', screens: ['Todos'], routes: [{ route: 'POST /todos', returns: 'the new Todo' }] });
+    const brief = screens.handOffBrief('b1');
+    const build = briefHandoff('To-do app', screens.view(), brief);
+    expect(build).toContain('Build design brief b1, "Adding to-dos", in To-do app.');
+    expect(build).toContain('  - POST /todos: returns the new Todo');
+    expect(build).toContain("  - DELETE /todos/:id: read its fake for what it takes and returns");
+    expect(build).toContain('Files the Design agent changed: mobile/src/screens/TodoListScreen.tsx.');
+    expect(build).toContain('set brief b1 to testing with set_brief_status');
+    expect(build).toContain('needs_design');
+    expect(build).toContain('wait for me to approve');
+    const test = testHandoff('To-do app', screens.setBriefStatus('b1', 'testing'));
+    expect(test).toContain('contract-tests');
+    expect(test).toContain('set brief b1 to done');
+    expect(test).toContain('Change only test files.');
   });
 });

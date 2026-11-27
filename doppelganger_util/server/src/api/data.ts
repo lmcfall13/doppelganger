@@ -8,9 +8,11 @@ import { ApiError, match, readObject, send, text, type Routes } from './common';
 // same routes, so anything a person draws, the agent can draw too. Every write answers with
 // the record made, or with the whole Build map after a delete; the map also streams to the page.
 //
-// POST   /api/data                        record a data item, { name, kind, description? }
+// POST   /api/data                        record a data item, { name, kind, description?, area?, condition? }
 //                                         (kind: link, passed when a screen opens; app, kept app-wide; server, loaded from it)
-// PATCH  /api/data/:name                  { name?, kind?, description? }; a new name carries its uses and wires
+//                                         (area: gate or scope, an area on the map round the screens that need it, 0038)
+// PATCH  /api/data/:name                  { name?, kind?, description?, area?, condition? }; a new name carries its uses
+//                                         and wires; area '' or 'none' marks no area
 // DELETE /api/data/:name                  take back an item, with its uses and wires
 // POST   /api/uses                        { node, item, side }: a screen needs or provides an item
 // DELETE /api/uses/:node/:side/:item      take that back, with the wires to or from it
@@ -37,14 +39,14 @@ export function dataRoutes(options: { screens: ScreenService }): Routes {
     if (pathname === '/api/data' && method === 'POST') {
       checkWrite();
       const body = await readObject(req);
-      send(res, 201, screens.proposeItem({ name: text(body, 'name', true), kind: text(body, 'kind', true), description: text(body, 'description') }));
+      send(res, 201, screens.proposeItem({ name: text(body, 'name', true), kind: text(body, 'kind', true), description: text(body, 'description'), area: areaText(body), condition: text(body, 'condition') }));
       return true;
     }
     if ((p = match('/api/data/:name', pathname))) {
       if (method === 'PATCH') {
         checkWrite();
         const body = await readObject(req);
-        send(res, 200, screens.updateItem(p.name, { name: text(body, 'name'), kind: text(body, 'kind'), description: text(body, 'description') }));
+        send(res, 200, screens.updateItem(p.name, { name: text(body, 'name'), kind: text(body, 'kind'), description: text(body, 'description'), area: areaText(body), condition: text(body, 'condition') }));
         return true;
       }
       if (method === 'DELETE') {
@@ -83,6 +85,11 @@ export function dataRoutes(options: { screens: ScreenService }): Routes {
 
     return false;
   }
+}
+
+/** An area, where null (as an agent may send) means none. */
+function areaText(body: Record<string, unknown>): string | undefined {
+  return body.area === null ? '' : text(body, 'area');
 }
 
 function side(value: string): DataSide {

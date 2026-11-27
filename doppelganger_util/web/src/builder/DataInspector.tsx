@@ -1,14 +1,17 @@
 import { useState, type ReactNode } from 'react';
-import type { DataItem, DataKind, DataSide, ScreenMap } from '../projects';
-import { KIND_SHORT, KIND_TEXT } from './dataPins';
+import type { DataArea, DataItem, DataKind, DataSide, ScreenMap } from '../projects';
 
 // The inspector's data parts (vault/Decisions/0037): what the selected screen needs and
-// provides and where each comes from, and the project's data items. Every change here is one
-// call to the same API the agent's Build tools use.
+// provides and where each comes from, and the project's data items. Data is shown only here,
+// never on the map, so the map stays a picture of the flow between screens. Every change here
+// is one call to the same API the agent's Build tools use.
+
+export const KIND_TEXT: Record<DataKind, string> = { link: 'passed when a screen opens', app: 'kept app-wide', server: 'loaded from the server' };
+export const KIND_SHORT: Record<DataKind, string> = { link: 'Passed on', app: 'App-wide', server: 'From server' };
 
 export interface DataActions {
   proposeItem: (body: { name: string; kind: DataKind; description?: string }) => Promise<unknown>;
-  updateItem: (name: string, patch: { name?: string; kind?: DataKind; description?: string }) => Promise<unknown>;
+  updateItem: (name: string, patch: { name?: string; kind?: DataKind; description?: string; area?: DataArea | 'none'; condition?: string }) => Promise<unknown>;
   removeItem: (name: string) => Promise<unknown>;
   addUse: (node: string, item: string, side: DataSide) => Promise<unknown>;
   removeUse: (node: string, item: string, side: DataSide) => Promise<unknown>;
@@ -210,6 +213,7 @@ export function DataItems({ map, actions }: { map: ScreenMap; actions: DataActio
                 <Remove label={`Remove ${item.name}`} onClick={() => quiet(actions.removeItem(item.name))} />
               </span>
               <InlineText key={`${item.name}-d`} value={item.description} placeholder="Add a line about it" label={`What ${item.name} is`} onSave={description => actions.updateItem(item.name, { description })} />
+              {item.kind !== 'link' ? <AreaEditor item={item} actions={actions} /> : null}
             </li>
           ))}
         </ul>
@@ -224,6 +228,74 @@ export function DataItems({ map, actions }: { map: ScreenMap; actions: DataActio
         </button>
       )}
     </section>
+  );
+}
+
+const AREA_TEXT: Record<DataArea, string> = {
+  gate: 'Gate: its screens show only while this holds',
+  scope: 'Scope: its screens work inside one chosen thing',
+};
+
+/**
+ * Whether an app-wide or server item marks an area on the map round the screens that need it
+ * (vault/Decisions/0038), and what must be true for them. Choosing a gate or scope asks for the
+ * condition first, as the server needs one.
+ */
+function AreaEditor({ item, actions }: { item: DataItem; actions: DataActions }) {
+  const [pending, setPending] = useState<DataArea | null>(null);
+  const [condition, setCondition] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const choose = (value: string) => {
+    setError(null);
+    if (value === 'none') return quiet(actions.updateItem(item.name, { area: 'none' }));
+    const area = value as DataArea;
+    if (item.condition) return quiet(actions.updateItem(item.name, { area, condition: item.condition }));
+    setPending(area);
+    setCondition('');
+  };
+  return (
+    <div className="ws-bv-area-edit">
+      <select value={pending ?? item.area ?? 'none'} onChange={e => choose(e.target.value)} aria-label={`Area ${item.name} marks on the map`}>
+        <option value="none">No area on the map</option>
+        <option value="gate">{AREA_TEXT.gate}</option>
+        <option value="scope">{AREA_TEXT.scope}</option>
+      </select>
+      {pending ? (
+        <form
+          className="ws-bv-area-condition"
+          onSubmit={e => {
+            e.preventDefault();
+            if (!condition.trim()) return;
+            actions.updateItem(item.name, { area: pending, condition: condition.trim() }).then(
+              () => setPending(null),
+              (err: Error) => setError(err.message),
+            );
+          }}
+        >
+          <input
+            autoFocus
+            value={condition}
+            onChange={e => setCondition(e.target.value)}
+            placeholder={pending === 'gate' ? 'What must be true, e.g. signed in' : 'What is chosen, e.g. a workspace is chosen'}
+            aria-label={`What must be true for ${item.name}'s screens`}
+          />
+          <button type="submit" className="ws-btn ws-primary" disabled={!condition.trim()}>
+            Save
+          </button>
+          <button type="button" className="ws-btn" onClick={() => setPending(null)}>
+            Cancel
+          </button>
+        </form>
+      ) : item.area ? (
+        <InlineText
+          key={`${item.name}-c`}
+          value={item.condition}
+          label={`What must be true for ${item.name}'s screens`}
+          onSave={text => (text ? actions.updateItem(item.name, { condition: text }) : Promise.resolve())}
+        />
+      ) : null}
+      {error ? <p className="ws-bv-warn">{error}</p> : null}
+    </div>
   );
 }
 
