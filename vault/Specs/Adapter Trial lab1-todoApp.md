@@ -187,6 +187,8 @@ Checked on GitHub on 2026-11-21. Neither has been cloned or run, so the fit is a
 | `vicksidhu/TripN` | In scope | 2026-11-20 (created 2026-11-19) | Expo + Express 5 in TypeScript, in `mobile/` and `server/`, MongoDB through Mongoose | No tests found; expo-router; MongoDB |
 | `Tharun-Kumaran/todo-app` | Out of scope, for comparison | 2026-11-15 | React + Vite (web, not Expo) with a local JSON API backend | No phone app, so Interactions, Screens and Run all change. Test framework not checked |
 
+| `actualbudget/actual` (from Tim) | In scope, surveyed only (2026-11-27, `9409bbe`; nothing installed or run) | Yarn 4 workspaces monorepo of 14 packages: React 19 and react-router in `desktop-client`, an Express 5 server in `sync-server`, local-first logic in `loot-core`. **SQLite** (better-sqlite3, sql.js), not Postgres: no Postgres driver is declared anywhere, and `loot-core` has 62 `.sql` migrations. Vitest 5 in every package, 385 test files | Server code is mixed `.js` and `.ts`, and the extractor reads only TypeScript; tests are spread over 11 packages, but the runner adapter takes one folder; a full install is very large |
+
 `lab1-todoApp` is the better first try, because it has real tests. `TripN` has exactly our folder
 names but nothing to run.
 
