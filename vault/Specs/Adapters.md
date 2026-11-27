@@ -166,8 +166,7 @@ where adapters live is below. Contracts that exist today are links to the code; 
 - **May:** run the project's own runner (Jest or Vitest) with no shell, a 120 second limit and an
   adapter-owned config that extends the project's. **May not:** edit tests or the project's config.
 - **Way:** A.
-- **How the step recorder hooks into Jest (tried on lab1's Jest client tests, 7 `api/__tests__`
-  tests):** the adapter runs Jest in one process (`--runInBand`) with its own config that extends the
+- **How the step recorder hooks into Jest (tried on lab1's Jest client tests: all 430 pass, and 7 checked by hand):** the adapter runs Jest in one process (`--runInBand`) with its own config that extends the
   project's and adds `setupFilesAfterEnv` pointing at a small file that loads the recorder
   (`doppelganger_util/server/src/stepRecorder.ts`), and adds the adapter's folder to
   `transformIgnorePatterns`. The setup file resets V8's coverage counters in `beforeEach` and reads them in
@@ -175,7 +174,9 @@ where adapters live is below. Contracts that exist today are links to the code; 
   Babel's async wrappers map to a neighbouring line, so **a mapped line counts only where the original
   source starts a function**, and credit goes by line, not V8's name. A `jest.mock`ed module is never
   loaded, so its functions never show as run. If lines cannot be mapped exactly, `ran` is `unavailable`.
-  Not yet measured: the count of tests that ran nothing, service-layer mocks, and the hook on Vitest.
+  Measured on all 430: 10 ran none of the app's functions (`testsApp` false), all in one file whose tests
+  render a stand-in component defined in the test itself. Not yet measured: service-layer mocks (lab1's
+  server tests are Vitest) and the hook on Vitest.
 - **Skill:** find the runner and config; run once; add the hook; check one test's functions by hand.
 
 ## Is anything missing?
