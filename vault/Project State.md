@@ -132,8 +132,11 @@ Each one becomes a note in [[Decisions]] once it is made.
   ([[Import Spec]]) and the draft [[0036 Each project gets its own adapters, and Doppelganger reads only their output]].
   Branch `urja-adapter-runner` (no PR yet) builds the runner, the contracts, six stock adapters and the
   agent's `list_adapters` and `run_adapter`; the workspace reads the graph, interactions, table use, tests
-  and screens only through them, and the to-do app opens that way with the same graph. Not built: the Run,
-  Database and Test results adapters, and the Import flow. The types, where adapters live and the Jest hook
+  and screens only through them, and the to-do app opens that way with the same graph. Also built there: the
+  import core (clone, out of git, `log_change`, the log check, the agent's write guard). Not built: the Run,
+  Database and Test results adapters, `propose_adaptation` and the Import page. Merge note: `Luke-build`
+  also rewrites `workspace.ts` (agent chats, screen options); the conflict is mechanical, and the screens
+  service there needs `read: adapters.screens` where it reads the navigator. The types, where adapters live and the Jest hook
   are still Urja's proposals for Jerry to confirm.
 - **Not in this lane:** importing an existing app. It is onboarding, needs adapters, and is not
   built ([[Projects and Build Spec]]). Imported apps would go in `projects/<slug>/`, beside the

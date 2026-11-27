@@ -241,11 +241,15 @@ On `urja-adapter-runner`, with tests (`npm run dg:test`):
   status is `workspace.adapters()`.
 - **For the agent:** `GET /api/adapters`, `POST /api/adapters/:type/run`, the `list_adapters` and
   `run_adapter` tools, and the `adapt` skill (`doppelganger_util/server/agent-plugin/skills/adapt/`).
+- **The Import core** ([[Import Spec]]): `importProject.ts` (clone, out of git, hash of every file),
+  `adaptation.ts` (`log_change`, the check of the log against the files, and the guard that limits an imported
+  project's agent to `.doppelganger/` and test files), `POST /api/import`, `/api/adaptation`, and the
+  `log_change` and `adaptation_status` tools. An imported project's agent loads the `adapt` skill.
 
 **Not built:** the Run, Database schema, Database rows and Test results adapters (stock or otherwise), so
 the app runner, the database viewer and the test runner still read the project directly; the Import flow
-(`importer.ts`, `log_change`, `propose_adaptation`, the guard that limits where the agent writes, the
-check of the log) and its page; moving the extractor into the adapters package; the `replaced` list.
+(the grouped `propose_adaptation` with its Approve, the install and before/after test step, the accuracy
+table) and its page; moving the extractor into the adapters package; the `replaced` list.
 
 ---
 

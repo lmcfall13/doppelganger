@@ -61,9 +61,12 @@ From Jerry's review of PR #9:
 On `urja-adapter-runner`: the adapter hub, the contracts and six stock adapters
 (`doppelganger_util/adapters/`); the workspace reading through them; `list_adapters` and `run_adapter`;
 the `adapt` skill. Detail in [[Adapters]]. Still to build, in this order: the Run and Test results adapters
-(so the app runner and the before and after test check go through adapters), the importer and its
-`.gitignore`, `log_change` and `propose_adaptation`, the guard on where the agent writes and the log check,
-then the Import page.
+(so the app runner and the before and after test check go through adapters), `propose_adaptation` with its
+grouped Approve, the install and before and after step, the accuracy table, then the Import page. Built since:
+the importer (`https://github.com/owner/repo` only; no shell, no prompts or hooks; `.git` removed; a block
+added to the project's own `.gitignore`), `log_change`, the check of the log (a changed file must be logged, a
+logged file must have changed, and a changed file must be a test file), the guard that limits the agent to
+`.doppelganger/` and test files, and `POST /api/import`.
 
 ## What changes in Doppelgänger
 
