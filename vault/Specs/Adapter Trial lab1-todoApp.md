@@ -193,6 +193,10 @@ Checked on GitHub on 2026-11-21. Neither has been cloned or run, so the fit is a
 
 | `actualbudget/actual` (from Tim) | In scope, surveyed only (2026-11-27, `9409bbe`; nothing installed or run) | Yarn 4 workspaces monorepo of 14 packages: React 19 and react-router in `desktop-client`, an Express 5 server in `sync-server`, local-first logic in `loot-core`. **SQLite** (better-sqlite3, sql.js), not Postgres: no Postgres driver is declared anywhere, and `loot-core` has 62 `.sql` migrations. Vitest 5 in every package, 385 test files | Server code is mixed `.js` and `.ts`, and the extractor reads only TypeScript; tests are spread over 11 packages, but the runner adapter takes one folder; a full install is very large |
 
+Tried on Actual's migrations (2026-11-27): the SQLite schema adapter is `unavailable` for both of its migration
+folders, naming the code migrations (`packages/loot-core/migrations/1632571489012_remove_cache.js` and others). That
+is the adapter keeping to "no guessing"; an agent-written adapter could read the SQL strings inside those files.
+
 `lab1-todoApp` is the better first try, because it has real tests. `TripN` has exactly our folder
 names but nothing to run.
 

@@ -11,7 +11,7 @@ project.** Its database schema, its tests, what a person can press and which ser
 leads to. A project's adapters are its doppelgänger. **Partly built (branch `urja-adapter-runner`, 2026-11-27):** the runner, the contracts and
 six stock adapters exist, and the workspace reads a project's graph, interactions, table use, tests and
 screens only through them (see "What is built" below). Database schema and Database rows exist
-only as the contract, the skill and trials; Test results exists for Vitest tests written like the to-do app's and,
+for SQLite (and as the contract and skill for the rest); Test results exists for Vitest tests written like the to-do app's and,
 through `stock:test-results-runner`, for any project's Jest or Vitest. The decision is
 [[0036 Each project gets its own adapters, and Doppelganger reads only their output]], and the
 evidence is [[Adapter Trial lab1-todoApp]].
@@ -255,6 +255,17 @@ On `urja-adapter-runner`, with tests (`npm run dg:test`):
   was placed, false only if nothing at all ran, and null otherwise. On lab1-todoApp: the Jest client, 430 tests,
   420 run app code and 10 don't (all `AvatarUpload`), 91 carry a note; the Vitest server, 43 tests, 35 replace app
   files with stand-ins.
+- **SQLite** (`adapters/src/stock/sqlite.ts`): `stock:database-schema-sqlite` (settings `migrations`, a folder or
+  folders) applies the project's `.sql` migrations in file-name order to an empty in-memory database, in a process of
+  its own with a time limit, and reads the schema that results (columns, types, keys, references, nullability), so it
+  is exact for what the SQL says. It is `unavailable`, naming the file, when a migration is code (it would mean
+  running the project), fails to apply, never finishes, or uses `ATTACH`, `VACUUM`, `load_extension` and the like,
+  which reach outside the database. `stock:database-rows-sqlite` (settings `file`, or `dir` for the most recently
+  changed `.sqlite` or `.db`) reads a page of one table, read-only, with the table name checked against the
+  database's own list, integers read as BigInt so none is rounded, and no database made if there is none. On
+  Actual Budget's own migrations it is `unavailable`: both migration folders mix `.sql` with `.js` and `.ts`
+  migrations (16 of 71 in `loot-core` and `sync-server` together are code), which also settles that Actual
+  keeps its data in SQLite, not Postgres. The to-do app's database viewer still reads its file directly.
 - **Several packages:** `settings.cwds` is a list of folders, one run in each (Actual Budget's tests are in 11
   packages); if any one can't be run the whole answer is `unavailable`, naming it, so results for some packages are
   never passed off as the project's.
@@ -286,8 +297,8 @@ On `urja-adapter-runner`, with tests (`npm run dg:test`):
   refuses every write until then, and `POST /api/adaptation/install`, which after Approve runs the Run adapter's
   `install` steps in the project's own folder (argument lists, no shell, a trimmed environment, a time limit).
 
-**Not built:** the Database schema and Database rows adapters, so the database viewer still reads the project
-directly; `replaced` and `testsApp` are shown to nobody yet, nor are the before, the after and the accuracy table (they are
+**Not built:** the database viewer going through the Database adapters (it still reads the to-do app's file directly);
+the Database adapters for anything but SQLite (Postgres, MongoDB, Supabase: an agent writes those per project); `replaced` and `testsApp` are shown to nobody yet, nor are the before, the after and the accuracy table (they are
 API calls); the before and after
 test step and the accuracy table; the Approve button and the Import page (the Approve is an API call); moving the extractor into the adapters package; the `replaced` list.
 
