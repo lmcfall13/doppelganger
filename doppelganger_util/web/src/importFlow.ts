@@ -55,6 +55,8 @@ export interface Difference {
 }
 export interface Comparison {
   same: boolean;
+  /** Differences in tests that are flaky: they come and go on their own, so they are left out. */
+  ignored?: Difference[];
   before: RunCounts;
   after: RunCounts;
   differences: Difference[];
@@ -141,6 +143,12 @@ export function problemLines(check: Check): string[] {
 export function accuracyText(row: AccuracyRow): string {
   if (row.found === null) return row.adapter.status === 'ok' ? 'not run yet' : `${row.adapter.status}${row.adapter.reason ? `: ${row.adapter.reason}` : ''}`;
   return `${row.found} of ${row.appHas}${row.percent === null ? '' : ` (${row.percent}%)`}`;
+}
+
+/** A line about flaky tests that were left out, or null. */
+export function ignoredLine(comparison: Comparison): string | null {
+  const n = comparison.ignored?.length ?? 0;
+  return n === 0 ? null : `${n === 1 ? '1 test' : `${n} tests`} that pass and fail on their own ${n === 1 ? 'was' : 'were'} left out of the comparison: ${comparison.ignored!.slice(0, 2).map((each) => each.name).join('; ')}${n > 2 ? '; …' : ''}`;
 }
 
 /** How the "before" and "after" differ, as plain lines (at most the first few). */

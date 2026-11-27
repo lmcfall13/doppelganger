@@ -16,6 +16,8 @@ export interface RunCounts {
 
 export interface RunSummary extends RunCounts {
   at: string;
+  /** Tests that gave different results when the same run was repeated: they are left out when two runs are compared. */
+  flaky?: { file: string; name: string }[];
   /** Each test, by file and name without its number, and how it went: the same name twice is two entries. */
   tests: { file: string; name: string; status: string }[];
 }
@@ -43,8 +45,10 @@ export interface Difference {
 }
 
 export interface RunComparison {
-  /** True when the same tests are there, with the same results. */
+  /** True when the same tests are there, with the same results, not counting tests known to be flaky. */
   same: boolean;
+  /** Differences in tests that are flaky, which is no evidence the changes did anything. */
+  ignored: Difference[];
   before: RunCounts;
   after: RunCounts;
   differences: Difference[];
@@ -53,7 +57,7 @@ export interface RunComparison {
 const counts = ({ total, passed, failed, skipped }: RunSummary): RunCounts => ({ total, passed, failed, skipped });
 
 /** Pairs the tests of two runs by file and name (the same name twice, in order) and lists what is different. */
-export function compareRuns(before: RunSummary, after: RunSummary): RunComparison {
+function differencesBetween(before: RunSummary, after: RunSummary): Difference[] {
   const queue = new Map<string, string[]>();
   const key = (test: { file: string; name: string }) => `${test.file}\0${test.name}`;
   for (const test of after.tests) queue.set(key(test), [...(queue.get(key(test)) ?? []), test.status]);
@@ -69,7 +73,23 @@ export function compareRuns(before: RunSummary, after: RunSummary): RunCompariso
       queue.set(key(test), []);
     }
   }
-  return { same: differences.length === 0, before: counts(before), after: counts(after), differences };
+  return differences;
+}
+
+/** The tests that did not do the same thing when the same run was done twice. */
+export function flakyTests(first: RunSummary, second: RunSummary): { file: string; name: string }[] {
+  const seen = new Set<string>();
+  return differencesBetween(first, second)
+    .map(({ file, name }) => ({ file, name }))
+    .filter(({ file, name }) => !seen.has(`${file}\0${name}`) && seen.add(`${file}\0${name}`));
+}
+
+/** Compares two runs. A test known to be flaky in either one is not counted as a difference, and is listed as ignored. */
+export function compareRuns(before: RunSummary, after: RunSummary): RunComparison {
+  const flaky = new Set([...(before.flaky ?? []), ...(after.flaky ?? [])].map((test) => `${test.file}\0${test.name}`));
+  const all = differencesBetween(before, after);
+  const differences = all.filter((each) => !flaky.has(`${each.file}\0${each.name}`));
+  return { same: differences.length === 0, ignored: all.filter((each) => flaky.has(`${each.file}\0${each.name}`)), before: counts(before), after: counts(after), differences };
 }
 
 export type Moment = 'before' | 'after';

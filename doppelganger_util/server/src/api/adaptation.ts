@@ -1,7 +1,7 @@
 import type { AdapterResult } from '@doppelganger/adapters';
 import { AdaptationError, checkAdaptation, logChange, readLog } from '../adaptation';
 import { readInstall, runInstall } from '../adaptationInstall';
-import { compareRuns, readRun, saveRun, summarizeRun } from '../adaptationResults';
+import { compareRuns, flakyTests, readRun, saveRun, summarizeRun, type RunSummary } from '../adaptationResults';
 import { decidePlan, isApproved, PlanError, proposePlan, readPlan } from '../adaptationPlan';
 import { importProject } from '../importProject';
 import { accuracyReport, type AdapterFacts } from '../importReport';
@@ -83,9 +83,17 @@ export function adaptationRoutes(options: {
         if (moment === 'before' && checkAdaptation(dir).changed.length > 0) throw new ApiError(409, 'The project has already been changed, so this is no longer the "before". Run the baseline first');
         const before = readRun(dir, 'before');
         if (moment === 'after' && !before) throw new ApiError(409, 'There is no "before" yet: run the baseline first');
-        const run = await options.runTests?.();
-        if (!run || run.status !== 'ok') throw new ApiError(409, `The Test results adapter can't run the tests: ${run ? ('reason' in run ? run.reason : 'message' in run ? run.message : run.problems.join('; ')) : 'it is not available'}`);
-        const summary = summarizeRun((run.output as { results: Parameters<typeof summarizeRun>[0] }).results);
+        const once = async (): Promise<RunSummary> => {
+          const run = await options.runTests?.();
+          if (!run || run.status !== 'ok') throw new ApiError(409, `The Test results adapter can't run the tests: ${run ? ('reason' in run ? run.reason : 'message' in run ? run.message : run.problems.join('; ')) : 'it is not available'}`);
+          return summarizeRun((run.output as { results: Parameters<typeof summarizeRun>[0] }).results);
+        };
+        let summary = await once();
+        // A test that fails on one run and passes on the next says nothing about the changes. So when a run has
+        // failures (the before), or differs from the before (the after), it is repeated once, and the tests that
+        // disagree with themselves are marked flaky and left out of the comparison, and told about.
+        if (moment === 'before' && summary.failed > 0) summary = { ...summary, flaky: flakyTests(summary, await once()) };
+        if (moment === 'after' && !compareRuns(before!, summary).same) summary = { ...summary, flaky: flakyTests(summary, await once()) };
         saveRun(dir, moment, summary);
         send(res, 200, moment === 'before' ? { moment, ...summary } : { moment, ...compareRuns(before!, summary), check: checkAdaptation(dir) });
         return true;

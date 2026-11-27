@@ -270,6 +270,14 @@ On `urja-adapter-runner`, with tests (`npm run dg:test`):
   stands, the plan with its details, Approve and Cancel, Install, the tests before and after compared, the log and
   what is wrong with it, and the accuracy table. Which step is next and which buttons can be pressed is plain logic
   with tests; the page is drawn to markup and read in tests. It has not been clicked through in a browser.
+- **Flaky tests in the check:** a run with failures (the before) is repeated once, and a differing after is repeated
+  once; the tests that disagree with themselves are marked flaky, left out of the comparison, and listed (`ignored`) on
+  the page. A difference that stays on the second run is real.
+- **The whole chain, on a real project:** import from GitHub, plan, Approve, install, tests before, the agent's change
+  logged, tests after, accuracy, and a change to the app itself caught, were run one after another on
+  `warteamx/lab1-todoApp` with scripted steps in place of the model (the model agent itself has not been run).
+  Two runs: import 1 to 2 s, install 11 to 56 s, 430 tests in 25 to 45 s; the first run's before had one failure that
+  passed every time after, which is what the flaky handling is for.
 - **Several packages:** `settings.cwds` is a list of folders, one run in each (Actual Budget's tests are in 11
   packages); if any one can't be run the whole answer is `unavailable`, naming it, so results for some packages are
   never passed off as the project's.
@@ -304,8 +312,8 @@ On `urja-adapter-runner`, with tests (`npm run dg:test`):
 **Not built:** the database viewer going through the Database adapters (it still reads the to-do app's file directly);
 the Database adapters for anything but SQLite (Postgres, MongoDB, Supabase: an agent writes those per project);
 `replaced` and `testsApp` are shown to nobody yet; Luke's Design rework is not merged, so the Import tab sits beside
-the old Build tab; the Import page has not been used in a browser, nor has the whole import been done on a real
-project (each part has been tried on lab1-todoApp, TripN or Actual Budget, but never one after another).
+the old Build tab; the Import page has not been used in a browser, and the language-model agent has not been run on a real import (the whole
+chain has, on lab1-todoApp, with scripted steps in its place).
 
 ---
 

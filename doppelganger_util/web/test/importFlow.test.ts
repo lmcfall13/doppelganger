@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { accuracyText, actions, differenceLines, importUrlError, problemLines, steps, type AdaptationView, type Check } from '../src/importFlow';
+import { accuracyText, actions, differenceLines, ignoredLine, importUrlError, problemLines, steps, type AdaptationView, type Check } from '../src/importFlow';
 
 const clean: Check = { ok: true, changed: [], unlogged: [], loggedButUnchanged: [], outsideTests: [] };
 const view = (over: Partial<AdaptationView> = {}): AdaptationView => ({ plan: null, install: null, changes: [], check: clean, tests: { before: null, after: null }, ...over });
@@ -119,4 +119,16 @@ describe('how before and after differ, in words', () => {
     expect(lines[1]).toBe('t1: not there before, passed after');
     expect(lines[5]).toBe('and 2 more');
   });
+});
+
+describe('flaky tests that were left out, in words', () => {
+  const counts = { total: 1, passed: 1, failed: 0, skipped: 0 };
+  const base = { same: true, before: counts, after: counts, differences: [] };
+  const left = (n: number) => Array.from({ length: n }, (_, i) => ({ file: 'f', name: `t${i}`, before: 'failed', after: 'passed' }));
+  it('says nothing when there are none', () => {
+    expect(ignoredLine(base)).toBeNull();
+    expect(ignoredLine({ ...base, ignored: [] })).toBeNull();
+  });
+  it('says one in the singular', () => expect(ignoredLine({ ...base, ignored: left(1) })).toBe('1 test that pass and fail on their own was left out of the comparison: t0'));
+  it('names two and counts the rest', () => expect(ignoredLine({ ...base, ignored: left(4) })).toBe('4 tests that pass and fail on their own were left out of the comparison: t0; t1; …'));
 });

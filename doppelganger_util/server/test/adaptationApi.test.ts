@@ -25,12 +25,17 @@ async function start() {
   const projects = createProjects({ repoRoot: root, projectsDir, templateDir: path.join(root, 'none'), db, install: async () => undefined });
   let open = '';
   let runResult: AdapterResult = { status: 'missing', type: 'run', reason: 'This project lists no run adapter' };
-  let testResult: AdapterResult = { status: 'missing', type: 'test-results', reason: 'This project lists no test-results adapter' };
+  let testQueue: AdapterResult[] = [{ status: 'missing', type: 'test-results', reason: 'This project lists no test-results adapter' }];
+  let testRuns = 0;
   const handle = createApi({
     features: {} as never,
     tests: { list: () => ({ tests: [], unnumbered: [], duplicates: [], unstructured: [] }), run: async () => [] },
     database: () => ({ file: 'x', missing: true, tables: [] }),
-    routes: [adaptationRoutes({ projects, projectsDir, projectDir: () => path.join(projectsDir, open), allowLocal: true, runAdapter: async () => runResult, runTests: async () => testResult, facts: () => ({ routes: 3, statuses: [{ type: 'routes', status: 'ok' }] }) })],
+    routes: [adaptationRoutes({ projects, projectsDir, projectDir: () => path.join(projectsDir, open), allowLocal: true, runAdapter: async () => runResult, runTests: async () => {
+      testRuns++;
+      // Each run takes the next result; the last one is repeated.
+      return testQueue.length > 1 ? testQueue.shift()! : testQueue[0];
+    }, facts: () => ({ routes: 3, statuses: [{ type: 'routes', status: 'ok' }] }) })],
   });
   const server = createServer((req, res) => {
     if (!handle(req, res, new URL(req.url ?? '/', 'http://localhost').pathname)) res.writeHead(404).end();
@@ -42,7 +47,7 @@ async function start() {
   });
   const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
   const post = (url: string, body: unknown, headers: Record<string, string> = {}) => fetch(`${base}${url}`, { method: 'POST', headers: { 'content-type': 'application/json', ...headers }, body: JSON.stringify(body) });
-  return { base, post, repo, projects, projectsDir, use: (slug: string) => void (open = slug), runWith: (result: AdapterResult) => void (runResult = result), testsWith: (result: AdapterResult) => void (testResult = result) };
+  return { base, post, repo, projects, projectsDir, use: (slug: string) => void (open = slug), runWith: (result: AdapterResult) => void (runResult = result), testsWith: (...results: AdapterResult[]) => void ((testQueue = results), (testRuns = 0)), testRuns: () => testRuns };
 }
 
 describe('POST /api/import', () => {
@@ -184,6 +189,60 @@ describe('the before and after tests, and the accuracy table', () => {
 
     const status = (await (await fetch(`${base}/api/adaptation`)).json()) as { tests: { before: { total: number }; after: { total: number }; comparison: { same: boolean } } };
     expect(status.tests).toMatchObject({ before: { total: 1 }, after: { total: 1 }, comparison: { same: true } });
+  });
+
+  it('runs the before again when a test failed, and marks the ones that disagree with themselves as flaky', async () => {
+    const { post, testsWith, testRuns } = await approved();
+    testsWith(tests({ name: 'a', status: 'passed' }, { name: 'flaky', status: 'failed' }), tests({ name: 'a', status: 'passed' }, { name: 'flaky', status: 'passed' }));
+    const before = (await (await post('/api/adaptation/baseline', {})).json()) as { total: number; failed: number; flaky: { name: string }[] };
+    expect(testRuns()).toBe(2);
+    expect(before).toMatchObject({ total: 2, failed: 1, flaky: [{ name: 'flaky' }] });
+  });
+
+  it('does not run the before again when nothing failed', async () => {
+    const { post, testsWith, testRuns } = await approved();
+    testsWith(tests({ name: 'a', status: 'passed' }));
+    await post('/api/adaptation/baseline', {});
+    expect(testRuns()).toBe(1);
+  });
+
+  it('a test that failed on its own in the before is not a difference when it passes in the after', async () => {
+    const { post, testsWith } = await approved();
+    testsWith(tests({ name: 'a', status: 'passed' }, { name: 'flaky', status: 'failed' }), tests({ name: 'a', status: 'passed' }, { name: 'flaky', status: 'passed' }));
+    await post('/api/adaptation/baseline', {});
+    testsWith(tests({ name: 'T001 a', status: 'passed' }, { name: 'T002 flaky', status: 'passed' }));
+    const after = (await (await post('/api/adaptation/verify', {})).json()) as { same: boolean; ignored: { name: string }[]; differences: unknown[] };
+    expect(after).toMatchObject({ same: true, differences: [], ignored: [{ name: 'flaky' }] });
+  });
+
+  it('repeats the after when it differs, and a difference that goes away was flaky', async () => {
+    const { post, testsWith, testRuns } = await approved();
+    testsWith(tests({ name: 'a', status: 'passed' }));
+    await post('/api/adaptation/baseline', {});
+    testsWith(tests({ name: 'T001 a', status: 'failed' }), tests({ name: 'T001 a', status: 'passed' }));
+    const after = (await (await post('/api/adaptation/verify', {})).json()) as { same: boolean; ignored: unknown[] };
+    expect(testRuns()).toBe(2);
+    expect(after).toMatchObject({ same: true });
+    expect(after.ignored).toHaveLength(1);
+  });
+
+  it('a difference that stays on the second run is a real one', async () => {
+    const { post, testsWith, testRuns } = await approved();
+    testsWith(tests({ name: 'a', status: 'passed' }));
+    await post('/api/adaptation/baseline', {});
+    testsWith(tests({ name: 'T001 a', status: 'failed' }));
+    const after = (await (await post('/api/adaptation/verify', {})).json()) as { same: boolean; differences: { name: string }[] };
+    expect(testRuns()).toBe(2);
+    expect(after).toMatchObject({ same: false, differences: [{ name: 'a' }] });
+  });
+
+  it('does not repeat the after when it is the same', async () => {
+    const { post, testsWith, testRuns } = await approved();
+    testsWith(tests({ name: 'a', status: 'passed' }));
+    await post('/api/adaptation/baseline', {});
+    testsWith(tests({ name: 'T001 a', status: 'passed' }));
+    await post('/api/adaptation/verify', {});
+    expect(testRuns()).toBe(1);
   });
 
   it('says which test changed when the after is not the same', async () => {

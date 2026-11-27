@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { TestRunResult } from '@doppelganger/adapters';
-import { compareRuns, readRun, saveRun, summarizeRun, unnumbered } from '../src/adaptationResults';
+import { compareRuns, flakyTests, readRun, saveRun, summarizeRun, unnumbered } from '../src/adaptationResults';
 
 const cleanup: string[] = [];
 afterEach(() => {
@@ -68,6 +68,39 @@ describe('comparing before and after', () => {
 
   it('two empty runs are the same, which is a thing to be told about elsewhere', () => {
     expect(compareRuns(run(), run())).toMatchObject({ same: true, before: { total: 0 } });
+  });
+});
+
+describe('tests that come and go on their own', () => {
+  const run = (...results: TestRunResult[]) => summarizeRun(results, at);
+
+  it('finds the tests that did not do the same thing when the same run was repeated', () => {
+    const first = run(result('steady'), result('flaky', 'failed'), result('also steady', 'failed'));
+    const second = run(result('steady'), result('flaky', 'passed'), result('also steady', 'failed'));
+    expect(flakyTests(first, second)).toEqual([{ file: 'server/a.test.ts', name: 'flaky' }]);
+    expect(flakyTests(first, first)).toEqual([]);
+  });
+
+  it('names a test once, however it differs', () => {
+    expect(flakyTests(run(result('x'), result('x')), run(result('x', 'failed'), result('x', 'failed')))).toEqual([{ file: 'server/a.test.ts', name: 'x' }]);
+  });
+
+  it('leaves a flaky test out of the comparison, and says it did', () => {
+    const before = { ...run(result('a'), result('flaky', 'failed')), flaky: [{ file: 'server/a.test.ts', name: 'flaky' }] };
+    const after = run(result('T001 a'), result('T002 flaky', 'passed'));
+    const found = compareRuns(before, after);
+    expect(found.same).toBe(true);
+    expect(found.differences).toEqual([]);
+    expect(found.ignored).toEqual([{ file: 'server/a.test.ts', name: 'flaky', before: 'failed', after: 'passed' }]);
+  });
+
+  it('a flaky mark on the after counts too, and a real difference is still a difference', () => {
+    const before = run(result('a'), result('b'), result('flaky'));
+    const after = { ...run(result('a', 'failed'), result('b'), result('flaky', 'failed')), flaky: [{ file: 'server/a.test.ts', name: 'flaky' }] };
+    const found = compareRuns(before, after);
+    expect(found.same).toBe(false);
+    expect(found.differences).toEqual([{ file: 'server/a.test.ts', name: 'a', before: 'passed', after: 'failed' }]);
+    expect(found.ignored.map((each) => each.name)).toEqual(['flaky']);
   });
 });
 

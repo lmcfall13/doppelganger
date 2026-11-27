@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
-import { accuracyText, actions, differenceLines, importApi, importUrlError, problemLines, steps, type AccuracyRow, type AdaptationView } from './importFlow';
+import { accuracyText, actions, differenceLines, ignoredLine, importApi, importUrlError, problemLines, steps, type AccuracyRow, type AdaptationView } from './importFlow';
 import './import.css';
 
 // The Import page (vault/Specs/Import Spec.md): paste a GitHub address, and the project comes in, out of git.
@@ -178,6 +178,7 @@ export function ImportPage({ url, busy, error, view, rows, notImported, onUrl, o
                   : `Not the same: ${differenceLines(view.tests.comparison).join('; ')}.`}
               </p>
             ) : null}
+            {view.tests.comparison && ignoredLine(view.tests.comparison) ? <p className="imp-note">{ignoredLine(view.tests.comparison)}</p> : null}
           </div>
 
           <h2>What was done</h2>

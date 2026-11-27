@@ -163,6 +163,15 @@ The accuracy counters (`importReport.ts`), run on the same clone, reproduce the 
 server tests and 0 tables; for the Jest client they count 276 `it(` calls where Jest ran 430 tests, because an `it.each`
 makes several (this is what the earlier "242" was).
 
+## The whole import on lab1, one step after another (2026-11-27)
+
+Scripted steps in place of the model, through the real API code: clone from GitHub (1 to 2 s, `.git` removed, kept out of
+git), plan, an install refused before Approve and run after (`npm ci` in `client/`, 11 to 56 s), the 430 Jest tests
+before, one test file numbered and logged, the tests after (same tests, same results, log matching the files), and
+then a change to `client/api/todo.api.ts`, which the check reported as a change to the app itself, not logged. One of
+the two runs had a before with one failing test that passed every time after: a flaky first run, which is why a run
+with failures is now repeated and flaky tests are left out of the comparison.
+
 ## Second project: TripN (2026-11-27)
 
 The adapters were written and run on `vicksidhu/TripN` (Expo + Express 5, MongoDB through Mongoose, no

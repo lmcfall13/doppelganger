@@ -117,6 +117,12 @@ describe('where it stands, and what happened', () => {
     expect(different).toContain('imp-bad');
   });
 
+  it('says which flaky tests were left out of the comparison', () => {
+    const html = page({ view: view({ plan: plan('approved'), tests: { before: counts, after: counts, comparison: { same: true, before: counts, after: counts, differences: [], ignored: [{ file: 'f', name: 'sometimes fails', before: 'failed', after: 'passed' }] } } }) });
+    expect(html).toContain('1 test that pass and fail on their own was left out of the comparison: sometimes fails');
+    expect(html).toContain('The same 43 tests, with the same results, before and after.');
+  });
+
   it('shows the log, each change with its files and why', () => {
     const html = page({ view: view({ changes: [{ id: 1, at: 't', adapter: 'tests', files: ['server/test/a.test.ts', 'server/test/b.test.ts'], reason: 'number the tests' }] }) });
     expect(html).toContain('<strong>tests</strong>: number the tests');
