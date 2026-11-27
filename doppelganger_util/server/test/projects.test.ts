@@ -2,7 +2,7 @@ import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } 
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { findScreens, repoRoot, templatesDir } from '@doppelganger/extractor';
+import { findScreens, repoRoot, templatesDir, todoFixture } from '@doppelganger/extractor';
 import { briefHandoff, linkHandoff, navigationHandoff, notesHandoff, screenHandoff, testHandoff } from '../src/handoff';
 import { fakeRoutes, sameRoute } from '../src/briefs';
 import { createProjects, ProjectError, slugify } from '../src/projects';
@@ -26,8 +26,8 @@ function tempDir(prefix: string) {
 function setup() {
   const repo = tempDir('dg-repo-');
   const projectsDir = path.join(repo, 'projects');
-  cpSync(path.join(repoRoot, 'projects', 'todo-app', 'mobile', 'package.json'), path.join(projectsDir, 'todo-app', 'mobile', 'package.json'));
-  cpSync(path.join(repoRoot, 'projects', 'todo-app', 'mobile', 'app.json'), path.join(projectsDir, 'todo-app', 'mobile', 'app.json'));
+  cpSync(path.join(repoRoot, todoFixture.root, 'mobile', 'package.json'), path.join(projectsDir, 'todo-app', 'mobile', 'package.json'));
+  cpSync(path.join(repoRoot, todoFixture.root, 'mobile', 'app.json'), path.join(projectsDir, 'todo-app', 'mobile', 'app.json'));
   const db = openDatabase(':memory:');
   const installs: string[] = [];
   const projects = createProjects({ repoRoot: repo, projectsDir, templateDir: template, db, install: async (root) => void installs.push(root) });
@@ -89,10 +89,10 @@ function templateProject() {
   return dir;
 }
 
-/** The to-do app's phone app, on its own, to write into. */
+/** The to-do app's phone app, as frozen for the tests (todoFixture), on its own, to write into. */
 function todoCopy() {
   const dir = tempDir('dg-todo-');
-  cpSync(path.join(repoRoot, 'projects', 'todo-app', 'mobile', 'src'), path.join(dir, 'mobile', 'src'), { recursive: true });
+  cpSync(path.join(repoRoot, todoFixture.root, 'mobile', 'src'), path.join(dir, 'mobile', 'src'), { recursive: true });
   return dir;
 }
 

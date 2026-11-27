@@ -9,6 +9,8 @@ interface AuthState {
   user: User | null;
   signIn(username: string, password: string): Promise<void>;
   signOut(): void;
+  /** After you change your name on User Profile, so every screen shows the new one. */
+  updateUser(user: User): void;
 }
 
 const AuthContext = createContext<AuthState | null>(null);
@@ -30,7 +32,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }
 
   return (
-    <AuthContext.Provider value={{ token, user, signIn, signOut }}>{children}</AuthContext.Provider>
+    <AuthContext.Provider value={{ token, user, signIn, signOut, updateUser: setUser }}>{children}</AuthContext.Provider>
   );
 }
 

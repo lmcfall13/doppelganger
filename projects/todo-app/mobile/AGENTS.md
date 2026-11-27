@@ -3,11 +3,13 @@
 Read the repo root `AGENTS.md` first. This file adds only the rules specific to the Expo client.
 The parts adapted from Expo's template still apply.
 
-## This app is a test fixture
+## This app is designed in Doppelgänger
 
-This is the toy app the first graph gets built from (`vault/Specs/Toy App Spec.md`). Keep it small,
-and keep every relation written out in the code. **Do not add features without a task.** The
-features held back are reserved as eval tasks.
+This is the toy app the first graph was built from (`vault/Specs/Toy App Spec.md`), now designed
+and built further on Doppelgänger's Design tab. Keep every relation written out in the code, so
+the extractor can read it. Doppelgänger's tests read a frozen copy in
+`doppelganger_util/extractor/test/fixtures/todo-app`, not this folder, so a change here never
+breaks them.
 
 ## Navigation: React Navigation, not Expo Router
 

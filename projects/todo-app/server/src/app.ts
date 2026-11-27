@@ -1,6 +1,7 @@
 import cors from 'cors';
 import express from 'express';
 import { authRoutes } from './routes/authRoutes';
+import { friendRoutes } from './routes/friendRoutes';
 import { todoRoutes } from './routes/todoRoutes';
 import type { Store } from './store/store';
 
@@ -12,6 +13,7 @@ export function createApp(store: Store) {
 
   app.use('/auth', authRoutes(store));
   app.use('/todos', todoRoutes(store));
+  app.use('/friends', friendRoutes(store));
 
   return app;
 }

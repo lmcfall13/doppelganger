@@ -40,20 +40,42 @@ export function createSqliteStore(file: string): Store {
       return row && toTodo(row);
     },
     insertTodo: (todo) => {
-      db.prepare('INSERT INTO todos (id, owner_id, title, done, created_at) VALUES (?, ?, ?, ?, ?)').run(
+      db.prepare('INSERT INTO todos (id, owner_id, title, done, created_at, completed_at) VALUES (?, ?, ?, ?, ?, ?)').run(
         todo.id,
         todo.ownerId,
         todo.title,
         todo.done ? 1 : 0,
         todo.createdAt,
+        todo.completedAt,
       );
     },
     updateTodo: (todo) => {
-      db.prepare('UPDATE todos SET title = ?, done = ? WHERE id = ?').run(todo.title, todo.done ? 1 : 0, todo.id);
+      db.prepare('UPDATE todos SET title = ?, done = ?, completed_at = ? WHERE id = ?').run(
+        todo.title,
+        todo.done ? 1 : 0,
+        todo.completedAt,
+        todo.id,
+      );
     },
     removeTodo: (id) => {
       db.prepare('DELETE FROM todos WHERE id = ?').run(id);
     },
+    listFriends: (userId) =>
+      db
+        .prepare(
+          'SELECT users.id, users.username, users.avatar_url FROM friendships JOIN users ON users.id = friendships.friend_id WHERE friendships.user_id = ? ORDER BY users.username',
+        )
+        .all(userId)
+        .map((row) => ({
+          id: String(row.id),
+          username: String(row.username),
+          avatarUrl: row.avatar_url == null ? null : String(row.avatar_url),
+        })),
+    listCompletionsByOwner: (ownerId) =>
+      db
+        .prepare('SELECT completed_at FROM todos WHERE owner_id = ? AND done = 1 AND completed_at IS NOT NULL')
+        .all(ownerId)
+        .map((row) => String(row.completed_at)),
   };
 }
 
@@ -65,6 +87,14 @@ function migrate(db: DatabaseSync): void {
   if (!columns.some((column) => column.name === 'password_hash')) {
     db.exec("ALTER TABLE users ADD COLUMN password_hash TEXT NOT NULL DEFAULT ''");
   }
+  // Made before friends' streaks: no profile pictures, and no completion times.
+  if (!columns.some((column) => column.name === 'avatar_url')) {
+    db.exec('ALTER TABLE users ADD COLUMN avatar_url TEXT');
+  }
+  const todoColumns = db.prepare('PRAGMA table_info(todos)').all();
+  if (!todoColumns.some((column) => column.name === 'completed_at')) {
+    db.exec('ALTER TABLE todos ADD COLUMN completed_at TEXT');
+  }
 }
 
 // A todos row comes back with snake_case columns and done as 0 or 1.
@@ -75,5 +105,6 @@ function toTodo(row: Record<string, SQLOutputValue>): Todo {
     title: String(row.title),
     done: row.done === 1,
     createdAt: String(row.created_at),
+    completedAt: row.completed_at == null ? null : String(row.completed_at),
   };
 }

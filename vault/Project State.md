@@ -109,6 +109,10 @@ Each one becomes a note in [[Decisions]] once it is made.
     Design tab, built by the Build agent, checked by the Test agent. The contract is worked out
     from `fake.ts` and the graph's handlers.
   - Not tried yet with a real agent run.
+- **Built (Luke, 2026-11-26):** the tests read a frozen copy of the to-do app
+  (`doppelganger_util/extractor/test/fixtures/todo-app`), so the live app can be designed in. The
+  live app has friends and profiles on the phone; its server has `GET /friends` only, and four
+  routes are still fakes, waiting for a design brief.
 - **PR #8** (Luke's Build tab) was reviewed on 2026-11-20 and merged into `Jerry` (`4c479e9`). The
   parts the review turned down were taken out, and the rest reworked on `Jerry`
   ([[0031 Projects are folders in projects, one open at a time, with the same layout]] to

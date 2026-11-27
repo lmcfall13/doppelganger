@@ -17,6 +17,7 @@ export function createTodo(store: Store, userId: string, title: string): Todo {
     title,
     done: false,
     createdAt: new Date().toISOString(),
+    completedAt: null,
   };
   store.insertTodo(todo);
   return todo;
@@ -30,7 +31,10 @@ export function setTodoDone(
 ): Todo | undefined {
   const todo = findOwnedTodo(store, userId, todoId);
   if (!todo) return undefined;
-  const updated = { ...todo, done };
+  // Friends' streaks count completions by day, so record when it was done.
+  // Ticking an already-done todo keeps its first time; unticking clears it.
+  const completedAt = done ? (todo.completedAt ?? new Date().toISOString()) : null;
+  const updated = { ...todo, done, completedAt };
   store.updateTodo(updated);
   return updated;
 }

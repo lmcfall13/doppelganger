@@ -1,13 +1,13 @@
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { repoRoot, todoApp } from '../src/config';
+import { repoRoot, todoFixture } from '../src/config';
 import { extractInteractions } from '../src/interactions';
 
 const fixtures = path.dirname(fileURLToPath(new URL('./fixtures/interactions/', import.meta.url)));
 
 describe('the real todo app', () => {
-  const interactions = extractInteractions({ repoRoot, root: todoApp.root, client: todoApp.client });
+  const interactions = extractInteractions({ repoRoot, root: todoFixture.root, client: todoFixture.client });
 
   it('has exactly the 9 interactions a person can perform', () => {
     expect(interactions.map((interaction) => interaction.key)).toEqual([
@@ -24,7 +24,7 @@ describe('the real todo app', () => {
   });
 
   it.runIf(process.platform === 'win32')('finds them however the path to the repo is capitalized', () => {
-    const lower = extractInteractions({ repoRoot: repoRoot.toLowerCase(), root: todoApp.root, client: todoApp.client });
+    const lower = extractInteractions({ repoRoot: repoRoot.toLowerCase(), root: todoFixture.root, client: todoFixture.client });
     expect(lower.map((interaction) => interaction.key)).toEqual(interactions.map((interaction) => interaction.key));
   });
 

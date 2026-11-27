@@ -1,4 +1,4 @@
-import type { CreateTodoInput, LoginResponse, Todo, UpdateTodoInput } from '@todo/shared';
+import type { AddFriendInput, CreateTodoInput, FriendProgress, LoginResponse, MyProfile, Todo, UpdateMyProfileInput, UpdateTodoInput, UserProfile } from '@todo/shared';
 import { BUILD_MODE } from '../buildMode';
 import { API_URL } from '../config';
 import { fakeRequest } from './fake';
@@ -24,6 +24,26 @@ export function updateTodo(token: string, id: string, input: UpdateTodoInput): P
 
 export function deleteTodo(token: string, id: string): Promise<void> {
   return request('DELETE', `/todos/${id}`, token);
+}
+
+export function getFriends(token: string): Promise<FriendProgress[]> {
+  return request('GET', '/friends', token);
+}
+
+export function getProfile(token: string, userId: string): Promise<UserProfile> {
+  return request('GET', `/users/${encodeURIComponent(userId)}/profile`, token);
+}
+
+export function addFriend(token: string, input: AddFriendInput): Promise<FriendProgress> {
+  return request('POST', '/friends', token, input);
+}
+
+export function getMyProfile(token: string): Promise<MyProfile> {
+  return request('GET', '/me/profile', token);
+}
+
+export function updateMyProfile(token: string, input: UpdateMyProfileInput): Promise<MyProfile> {
+  return request('PATCH', '/me/profile', token, input);
 }
 
 async function request<T>(method: string, path: string, token?: string, body?: unknown): Promise<T> {

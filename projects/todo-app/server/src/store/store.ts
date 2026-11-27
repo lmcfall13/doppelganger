@@ -15,4 +15,12 @@ export interface Store {
   insertTodo(todo: Todo): void;
   updateTodo(todo: Todo): void;
   removeTodo(id: string): void;
+  /** The people on a user's friends card, with their profile picture link. */
+  listFriends(userId: string): Friend[];
+  /** When each of a user's done todos was completed, as ISO timestamps. */
+  listCompletionsByOwner(ownerId: string): string[];
+}
+
+export interface Friend extends User {
+  avatarUrl: string | null;
 }

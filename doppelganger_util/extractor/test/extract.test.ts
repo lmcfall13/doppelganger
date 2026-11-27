@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { extract, repoRoot, todoApp, toJson, type Graph } from '../src';
+import { extract, repoRoot, todoFixture, toJson, type Graph } from '../src';
 
 // The expected graph for the toy server: vault/Specs/Graph and Feature Spec.md.
 const routes = 'server/src/routes/todoRoutes.ts#todoRoutes';
@@ -96,7 +96,7 @@ describe('the toy server', () => {
   let json: string;
 
   beforeAll(() => {
-    graph = extract({ repoRoot, root: todoApp.root, packages: todoApp.packages });
+    graph = extract({ repoRoot, root: todoFixture.root, packages: todoFixture.packages });
     json = toJson(graph);
   }, 120_000);
 
@@ -131,11 +131,11 @@ describe('the toy server', () => {
   });
 
   it('gives byte-identical output on a second run', () => {
-    expect(toJson(extract({ repoRoot, root: todoApp.root, packages: todoApp.packages }))).toBe(json);
+    expect(toJson(extract({ repoRoot, root: todoFixture.root, packages: todoFixture.packages }))).toBe(json);
   }, 120_000);
 
   it('matches the committed graph.json (run `npm run dg:graph` if this fails)', () => {
-    expect(readFileSync(todoApp.graphFile, 'utf8').replace(/\r\n/g, '\n')).toBe(json);
+    expect(readFileSync(todoFixture.graphFile, 'utf8').replace(/\r\n/g, '\n')).toBe(json);
   });
 });
 
