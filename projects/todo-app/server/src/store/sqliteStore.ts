@@ -76,6 +76,31 @@ export function createSqliteStore(file: string): Store {
         .prepare('SELECT completed_at FROM todos WHERE owner_id = ? AND done = 1 AND completed_at IS NOT NULL')
         .all(ownerId)
         .map((row) => String(row.completed_at)),
+    findProfileById: (id) => {
+      const row = db.prepare('SELECT id, username, avatar_url FROM users WHERE id = ?').get(id);
+      return row && {
+        id: String(row.id),
+        username: String(row.username),
+        avatarUrl: row.avatar_url == null ? null : String(row.avatar_url),
+      };
+    },
+    areFriends: (userId, friendId) =>
+      db.prepare('SELECT 1 FROM friendships WHERE user_id = ? AND friend_id = ?').get(userId, friendId) !== undefined,
+    insertFriendship: (userId, friendId) => {
+      db.prepare('INSERT OR IGNORE INTO friendships (user_id, friend_id) VALUES (?, ?)').run(userId, friendId);
+    },
+    listCompletedTodosByOwner: (ownerId) =>
+      db
+        .prepare(
+          'SELECT id, title, completed_at FROM todos WHERE owner_id = ? AND done = 1 AND completed_at IS NOT NULL ORDER BY completed_at DESC',
+        )
+        .all(ownerId)
+        .map((row) => ({ id: String(row.id), title: String(row.title), completedAt: String(row.completed_at) })),
+    findUserByUsernameNoCase: (username) =>
+      db.prepare('SELECT id, username FROM users WHERE username = ? COLLATE NOCASE').get(username) as User | undefined,
+    setUsername: (userId, username) => {
+      db.prepare('UPDATE users SET username = ? WHERE id = ?').run(username, userId);
+    },
   };
 }
 
