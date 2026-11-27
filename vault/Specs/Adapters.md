@@ -63,7 +63,7 @@ where adapters live is below. Contracts that exist today are links to the code; 
 - **Output (draft):** `install` (steps, each a working folder and an argv list), `start` (per part: argv,
   working folder, how to tell it is ready, and port placeholders Doppelgänger fills in), `web` (the page
   that shows the app, or null), `needs` (names of the keys and variables it cannot run without, and
-  where they come from).
+  where they come from), `checked` (dated claims) and `problems` (for example two lockfiles, and which it chose).
 - **May:** read `package.json`, scripts and docs; declare commands; set environment values. `needs`
   can come from the code's `process.env` reads, noting which have a fallback. A command only partly read
   from `package.json` is marked `derived`, and what was actually started is marked `verified`.
@@ -201,7 +201,11 @@ In the project, `projects/<slug>/.doppelganger/` (out of git for imports, see th
 
 `entry` is a file there, or `stock:<name>` with `settings`: the stock adapters are today's extractor,
 moved to `doppelganger_util/adapters/`, for projects shaped like the to-do app. The to-do app's own
-`adapters.json` uses them.
+`adapters.json` uses them. A stock adapter takes `settings`: lab1 needed `wrappers` (`asyncHandler`) and
+`exclude` (tests live inside `src`).
+
+Adapters are `.mjs` entries that may load TypeScript through `tsx` and read code with `ts-morph`, so the
+adapters package depends on both; a run takes 1 to 2 seconds.
 
 **Finding and running:** when a project opens, Doppelgänger reads `adapters.json`. With none, every tab
 is empty and says so. For each `exact` adapter it starts `node <entry>` with the project as the working

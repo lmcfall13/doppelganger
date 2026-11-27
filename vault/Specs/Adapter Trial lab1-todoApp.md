@@ -107,7 +107,7 @@ ordinary elements and 29 on the app's own components.
 
 ## How each problem is handled under adapters
 
-A plan, not tried: no adapter exists yet. "Unavailable" means the adapter says it cannot read this
+Under adapters, tried 2026-11-27 (see the next section). "Unavailable" means the adapter says it cannot read this
 exactly ([[Adapters]], no guessing). Whether lab1 defines its tables in its repo at all, or only in the
 Supabase dashboard, has not been checked.
 
@@ -125,6 +125,25 @@ Supabase dashboard, has not been checked.
 | `client/` renamed to `mobile/`, folders moved, `@/*` alias changed | Not needed. Each adapter finds its own files |
 | expo-router has no navigator file | The **Screens** adapter reads the file-based routes as written, or says unavailable |
 | Expo ~56 against the to-do app's ~57 | One environment per project, installed in the project's own folder |
+
+## The adapters, written and run on lab1 (2026-11-27)
+
+Written in a scratch clone, way A only: `git status` there shows only the new `.doppelganger/`. Each was
+checked against a hand count.
+
+| Adapter | Result |
+|---|---|
+| Graph | exact: 64 of 64 functions in `server/src`, with `asyncHandler(fn)` read as written |
+| Routes | exact: 12 of 12; `GET /api-docs` has no handler (Swagger) |
+| Interactions | exact: 47 of 49 handler props. The 2 left out are `onSuccess` callbacks. 9 actions reach the server, each matching a route |
+| Screens | exact: 13 of 13 route files; `/` is claimed by two files and flagged |
+| Table use | exact: 3 of 3 tables across 7 functions |
+| Run | exact: 12 of 12 environment names. `npm ci` works; with dummy Supabase values `/ping` answers; without them the server exits |
+| Database schema | unavailable: the project defines no tables |
+| Database rows | unavailable: written, never run, no keys |
+
+Tests and Test results: see the Jest trial above. The stock table reader credits a table named `SET` for
+`ON CONFLICT … DO UPDATE SET`, a bug in `doppelganger_util/extractor/src/tables.ts`, not yet fixed.
 
 ## Second project: TripN (2026-11-27)
 
