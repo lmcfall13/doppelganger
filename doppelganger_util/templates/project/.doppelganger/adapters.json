@@ -1,0 +1,70 @@
+{
+  "adapters": [
+    {
+      "type": "graph",
+      "entry": "stock:graph",
+      "reads": [
+        "server/src/**/*.ts",
+        "server/tsconfig.json",
+        "server/package.json"
+      ],
+      "contract": "graph@1",
+      "status": "exact"
+    },
+    {
+      "type": "routes",
+      "entry": "stock:routes",
+      "reads": [
+        "server/src/**/*.ts",
+        "server/tsconfig.json",
+        "server/package.json"
+      ],
+      "contract": "routes@1",
+      "status": "exact"
+    },
+    {
+      "type": "interactions",
+      "entry": "stock:interactions",
+      "reads": [
+        "server/src/**/*.ts",
+        "server/tsconfig.json",
+        "server/package.json",
+        "mobile/**/*.{ts,tsx}",
+        "mobile/tsconfig.json"
+      ],
+      "contract": "interactions@1",
+      "status": "exact"
+    },
+    {
+      "type": "screens",
+      "entry": "stock:screens",
+      "reads": [
+        "mobile/**/*.{ts,tsx}",
+        "mobile/tsconfig.json"
+      ],
+      "contract": "screens@1",
+      "status": "exact"
+    },
+    {
+      "type": "table-use",
+      "entry": "stock:table-use",
+      "reads": [
+        "server/src/**/*.ts",
+        "server/tsconfig.json",
+        "server/package.json"
+      ],
+      "contract": "table-use@1",
+      "status": "exact"
+    },
+    {
+      "type": "tests",
+      "entry": "stock:tests",
+      "reads": [
+        "server/**/*.{ts,tsx}",
+        "shared/**/*.{ts,tsx}"
+      ],
+      "contract": "tests@1",
+      "status": "exact"
+    }
+  ]
+}

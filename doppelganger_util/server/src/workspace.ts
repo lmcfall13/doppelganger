@@ -1,6 +1,6 @@
 import { existsSync, mkdirSync, readdirSync, statSync } from 'node:fs';
 import path from 'node:path';
-import { extractWithFingerprints, findNumberedTests, findRoutes, findTables, PROJECT_LAYOUT, projectPaths, toJson } from '@doppelganger/extractor';
+import { PROJECT_LAYOUT, projectPaths, toJson } from '@doppelganger/extractor';
 import type { DatabaseDump, Graph } from '@doppelganger/extractor/schema';
 import type { ChatService } from './agent/chat';
 import { readDatabase } from './database';
@@ -9,6 +9,7 @@ import { createGraphService, type GraphService } from './graphService';
 import { createKnowledgeService, type KnowledgeService } from './knowledge/service';
 import { createTestRunner, type TestRunner } from './miniAppTests';
 import type { ProjectInfo } from './projects';
+import { createProjectAdapters, ensureManifest, type AdapterStatus } from './projectAdapters';
 import { createScreenService, type ScreenService } from './screens';
 import type { Database } from './store/db';
 import { createSqliteFeatureStore, seedFeatures } from './store/features';
@@ -18,7 +19,8 @@ import { watchFolders } from './watch';
 // explanations, its Build screens (its rows in Doppelgänger's one database), its tests, its
 // own database and the agent panel's chat. Opening another project closes this one and
 // builds a new one, and `createSwitchable` makes the page, the API and the MCP tools follow
-// whichever is open. Every project has the same layout (PROJECT_LAYOUT).
+// whichever is open. Doppelgänger reads a project's code only through its adapters
+// (vault/Decisions/0036), listed in its .doppelganger/adapters.json.
 
 export interface Workspace {
   project: ProjectInfo;
@@ -28,6 +30,8 @@ export interface Workspace {
   knowledge: KnowledgeService;
   screens: ScreenService;
   tests: TestRunner;
+  /** Each of the project's adapters, and whether it is working. */
+  adapters: () => AdapterStatus[];
   database: () => DatabaseDump;
   chat: ChatService;
   close(): void;
@@ -41,18 +45,26 @@ export async function openWorkspace(
   db: Database,
   log: (message: string) => void = console.log,
 ): Promise<Workspace> {
-  const { root, graphFile, featuresFile } = projectPaths(project.slug);
+  const { root } = projectPaths(project.slug);
   const layout = PROJECT_LAYOUT;
   const projectDir = path.join(repoRoot, root);
+  // Doppelgänger's own files for the project, in the repo this workspace was opened on.
+  const graphFile = path.join(projectDir, '.doppelganger', 'graph.json');
+  const featuresFile = path.join(projectDir, '.doppelganger', 'features.json');
   mkdirSync(path.dirname(graphFile), { recursive: true });
 
-  // Fingerprints of each function's code, from the latest extraction. Kept in memory only.
+  ensureManifest(projectDir, log);
+  const adapters = createProjectAdapters({ projectDir, log });
+  // Every adapter runs once up front, so the services below can read their output without waiting.
+  await adapters.refresh();
+
+  // Fingerprints of each function's code, from the latest graph. Kept in memory only.
   let fingerprints: Record<string, string> = {};
   const graph = createGraphService({
-    build: () => {
-      const extraction = extractWithFingerprints({ repoRoot, root, packages: layout.packages });
-      fingerprints = extraction.fingerprints;
-      return toJson(extraction.graph);
+    build: async () => {
+      const output = await adapters.graph();
+      fingerprints = output.fingerprints ?? {};
+      return toJson(output.graph);
     },
     outFile: graphFile,
     log,
@@ -62,6 +74,8 @@ export async function openWorkspace(
   let parsed: { text: string; graph: Graph } | undefined;
   const currentGraph = (): Graph => {
     const text = graph.current();
+    // With no graph yet (its adapter is unavailable, or failed on the first run) the graph is empty.
+    if (text === '') return { root, packages: [], nodes: {}, calls: {}, next: {}, unresolved: {} };
     if (parsed?.text !== text) parsed = { text, graph: JSON.parse(text) as Graph };
     return parsed.graph;
   };
@@ -70,8 +84,8 @@ export async function openWorkspace(
   if (seeded) log(`filled ${project.name}'s features from ${path.relative(repoRoot, featuresFile)}: ${seeded}`);
 
   const features = createFeatureService({
-    interactions: () => findRoutes({ repoRoot, root, client: layout.client, graph: currentGraph() }),
-    context: () => ({ graph: currentGraph(), tables: findTables({ repoRoot, root, packages: layout.packages, graph: currentGraph() }) }),
+    interactions: () => adapters.interactions(),
+    context: () => ({ graph: currentGraph(), tables: adapters.tables() }),
     store: createSqliteFeatureStore(db, project.slug),
     log,
   });
@@ -83,31 +97,45 @@ export async function openWorkspace(
   // every extraction, not only when the graph text changes.
   const knowledge = createKnowledgeService({ db, project: project.slug, graph: currentGraph, fingerprints: () => fingerprints, features });
 
-  // Build's screens: proposed ones from the database, built ones from the navigator.
-  const screens = createScreenService({ db, project: project.slug, projectDir });
+  // Build's screens: proposed ones from the database, built ones from the screens adapter.
+  const screens = createScreenService({ db, project: project.slug, projectDir, read: () => adapters.screens() });
 
   const tests = createTestRunner({
     appRoot: projectDir,
     vitest: path.join(repoRoot, 'node_modules', 'vitest', 'vitest.mjs'),
-    list: () => findNumberedTests({ repoRoot, root, packages: layout.testPackages }),
+    list: () => adapters.tests(),
     graph: currentGraph,
   });
 
-  const packageDirs = layout.packages.map((pkg) => path.join(projectDir, pkg)).filter((dir) => existsSync(dir));
-  // Tests can also live in a package the graph isn't built from (shared/), so it is watched too.
-  const testOnlyDirs = layout.testPackages.map((pkg) => path.join(projectDir, pkg)).filter((dir) => existsSync(dir) && !packageDirs.includes(dir));
-  const clientDir = path.join(projectDir, layout.client);
-  const stopGraph = watchFolders(packageDirs, () => {
-    tests.refresh();
-    void graph.refresh().then(() => knowledge.reconcile());
-  });
-  const stopTests = watchFolders(testOnlyDirs, () => tests.refresh());
-  const stopClient = watchFolders([clientDir], () => {
-    features.refresh();
-    knowledge.reconcile();
-    screens.reconcile();
-  });
-  log(`reading ${project.name}: watching ${[...packageDirs, ...testOnlyDirs, clientDir].map((dir) => path.relative(repoRoot, dir) || '.').join(', ')}`);
+  // Watch whatever the adapters say they read. When it changes, they run again (those whose
+  // files did not change answer from memory), and everything that follows from them is read again.
+  let reloading: Promise<void> | undefined;
+  let again = false;
+  const reload = () => {
+    if (reloading) {
+      again = true;
+      return;
+    }
+    reloading = (async () => {
+      do {
+        again = false;
+        await adapters.refresh();
+        tests.refresh();
+        await graph.refresh();
+        features.refresh();
+        knowledge.reconcile();
+        screens.reconcile();
+      } while (again);
+    })()
+      .catch((error) => log(`could not read ${project.name} again: ${error instanceof Error ? error.message : error}`))
+      .finally(() => {
+        reloading = undefined;
+      });
+  };
+  const watched = adapters.watchFolders();
+  // The graph file and Doppelgänger's other files are written under .doppelganger/, so changes there are not changes to the project.
+  const stopWatching = watchFolders(watched, reload, 200, (name) => !/(^|[\\/])(\.doppelganger|\.git)([\\/]|$)|\.sqlite/.test(name));
+  log(`reading ${project.name}: watching ${watched.map((dir) => path.relative(repoRoot, dir) || '.').join(', ') || 'nothing'}`);
 
   const chat = chatFor(projectDir);
   return {
@@ -118,15 +146,14 @@ export async function openWorkspace(
     knowledge,
     screens,
     tests,
+    adapters: () => adapters.statuses(),
     database: () => {
       const file = serverDatabase(path.join(projectDir, layout.packages[0]));
       return file ? readDatabase(file) : { file: `${root}/${layout.packages[0]}/*.sqlite`, missing: true, tables: [] };
     },
     chat,
     close() {
-      stopGraph();
-      stopTests();
-      stopClient();
+      stopWatching();
       unsubscribe();
       void chat.stop().catch(() => undefined);
     },

@@ -1,0 +1,174 @@
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { afterEach, describe, expect, it } from 'vitest';
+import { entryFromManifest, manifestPath } from './manifestHelpers';
+import { repoRoot, templatesDir } from '@doppelganger/extractor';
+import type { Graph, TestList } from '@doppelganger/extractor/schema';
+import { ensureManifest } from '../src/projectAdapters';
+import { openDatabase } from '../src/store/db';
+import { openWorkspace, type Workspace } from '../src/workspace';
+
+// Doppelgänger reads a project only through its adapters: these open a whole workspace on a
+// copy of the new-project template, inside a temporary repo.
+
+const cleanup: (() => void)[] = [];
+afterEach(() => {
+  while (cleanup.length) cleanup.pop()!();
+});
+
+const chat = { send() {}, stop: async () => {}, running: () => false, sessions: async () => [], messages: async () => [] };
+
+function fill(dir: string, slug: string) {
+  for (const name of readdirSync(dir)) {
+    const file = path.join(dir, name);
+    if (statSync(file).isDirectory()) fill(file, slug);
+    else if (/\.(json|ts|tsx|md)$/.test(name)) writeFileSync(file, readFileSync(file, 'utf8').replaceAll('__SLUG__', slug).replaceAll('__NAME__', 'Demo').replaceAll('__DESCRIPTION__', ''));
+  }
+}
+
+/** A temporary repo with one project made from the template, and the real packages to resolve imports against. */
+function repoWithProject(slug = 'demo', edit?: (projectDir: string) => void) {
+  const repo = mkdtempSync(path.join(tmpdir(), 'dg-workspace-'));
+  const real = path.join(repoRoot, 'node_modules');
+  mkdirSync(path.join(repo, 'node_modules'));
+  for (const name of readdirSync(real)) symlinkSync(path.join(real, name), path.join(repo, 'node_modules', name));
+  const projectDir = path.join(repo, 'projects', slug);
+  cpSync(path.join(templatesDir, 'project'), projectDir, { recursive: true });
+  fill(projectDir, slug);
+  mkdirSync(path.join(repo, 'node_modules', `@${slug}`), { recursive: true });
+  symlinkSync(path.join(projectDir, 'shared'), path.join(repo, 'node_modules', `@${slug}`, 'shared'));
+  edit?.(projectDir);
+  cleanup.push(() => rmSync(repo, { recursive: true, force: true }));
+  return { repo, projectDir, slug };
+}
+
+async function open(repo: string, slug: string) {
+  const log: string[] = [];
+  const db = openDatabase(':memory:');
+  const workspace = await openWorkspace({ slug, name: 'Demo', description: '', root: `projects/${slug}`, opened: null }, repo, () => chat, db, (line) => log.push(line));
+  cleanup.push(() => workspace.close());
+  return { workspace, log };
+}
+
+async function eventually<T>(read: () => T, done: (value: T) => boolean, ms = 15_000): Promise<T> {
+  const until = Date.now() + ms;
+  for (;;) {
+    const value = read();
+    if (done(value)) return value;
+    if (Date.now() > until) throw new Error(`gave up waiting; last value: ${JSON.stringify(value).slice(0, 300)}`);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+  }
+}
+
+const statuses = (workspace: Workspace) => Object.fromEntries(workspace.adapters().map((item) => [item.type, item.status]));
+
+describe('opening a project laid out like the to-do app', () => {
+  it('reads its graph, tests and screens through the stock adapters', async () => {
+    const { repo, slug } = repoWithProject();
+    const { workspace } = await open(repo, slug);
+    expect(statuses(workspace)).toEqual({ graph: 'ok', routes: 'ok', interactions: 'ok', screens: 'ok', 'table-use': 'ok', tests: 'ok' });
+
+    const graph = workspace.currentGraph();
+    expect(graph.root).toBe('projects/demo');
+    expect(Object.values(graph.nodes).some((node) => node.entry === 'GET /health')).toBe(true);
+    expect(JSON.parse(workspace.graph.current()) as Graph).toEqual(graph);
+
+    expect((JSON.parse(workspace.tests.current()) as TestList).tests.map((test) => test.id)).toContain('T001');
+    expect(workspace.screens.view().screens.map((screen) => screen.name)).toContain('Home');
+  }, 60_000);
+
+  it('writes the graph file, as before', async () => {
+    const { repo, slug } = repoWithProject();
+    await open(repo, slug);
+    expect(existsSync(path.join(repo, 'projects', slug, '.doppelganger', 'graph.json'))).toBe(true);
+  }, 60_000);
+
+  it('reads a new test file once it is written, with nothing but the adapters\' reads to go on', async () => {
+    const { repo, slug, projectDir } = repoWithProject();
+    const { workspace } = await open(repo, slug);
+    writeFileSync(path.join(projectDir, 'server', 'test', 'more.test.ts'), "it('T002 Something else', () => {});\n");
+    const ids = await eventually(() => (JSON.parse(workspace.tests.current()) as TestList).tests.map((test) => test.id), (list) => list.includes('T002'));
+    expect(ids).toEqual(expect.arrayContaining(['T001', 'T002']));
+  }, 60_000);
+
+  it('reads a changed route again', async () => {
+    const { repo, slug, projectDir } = repoWithProject();
+    const { workspace } = await open(repo, slug);
+    const routes = () => Object.values(workspace.currentGraph().nodes).map((node) => node.entry).filter(Boolean);
+    expect(routes()).not.toContain('GET /ping');
+    const file = path.join(projectDir, 'server', 'src', 'routes', 'healthRoutes.ts');
+    writeFileSync(file, readFileSync(file, 'utf8').replace(/export (const|function)/, "export function pingHandler() { return 'pong'; }\nexport $1"));
+    // Adding a function shows up as a node; this checks the graph is read again, not only the tests.
+    await eventually(() => Object.keys(workspace.currentGraph().nodes), (nodes) => nodes.some((id) => id.endsWith('#pingHandler')));
+  }, 60_000);
+});
+
+describe('what an adapter says it cannot do', () => {
+  it('an unavailable adapter is not run, and its reason reaches the screens', async () => {
+    const { repo, slug } = repoWithProject('demo', (projectDir) => {
+      const file = manifestPath(projectDir);
+      const manifest = JSON.parse(readFileSync(file, 'utf8')) as { adapters: Record<string, unknown>[] };
+      manifest.adapters = manifest.adapters.map((item) => (item.type === 'screens' ? { type: 'screens', contract: 'screens@1', status: 'unavailable', reason: 'screens are registered from a variable' } : item));
+      writeFileSync(file, JSON.stringify(manifest));
+    });
+    const { workspace } = await open(repo, slug);
+    expect(statuses(workspace).screens).toBe('unavailable');
+    expect(statuses(workspace).tests).toBe('ok');
+    expect(workspace.screens.view().screens.filter((screen) => screen.status === 'built')).toEqual([]);
+    expect(workspace.adapters().find((item) => item.type === 'screens')?.reason).toBe('screens are registered from a variable');
+  }, 60_000);
+
+  it('a project with no adapters opens with nothing read, and says so', async () => {
+    const { repo, slug } = repoWithProject('demo', (projectDir) => {
+      rmSync(path.join(projectDir, '.doppelganger'), { recursive: true, force: true });
+      rmSync(path.join(projectDir, 'mobile'), { recursive: true, force: true });
+    });
+    const { workspace, log } = await open(repo, slug);
+    expect(workspace.adapters()).toEqual([]);
+    expect(Object.keys(workspace.currentGraph().nodes)).toEqual([]);
+    expect(log.join('\n')).toContain('This project has no adapters yet');
+  }, 60_000);
+
+  it('a broken adapters.json is reported, not guessed around', async () => {
+    const { repo, slug } = repoWithProject('demo', (projectDir) => writeFileSync(manifestPath(projectDir), '{ nope'));
+    const { workspace, log } = await open(repo, slug);
+    expect(Object.keys(workspace.currentGraph().nodes)).toEqual([]);
+    expect(log.join('\n')).toContain('not valid JSON');
+  }, 60_000);
+});
+
+describe('ensureManifest', () => {
+  it('gives a project made before adapters the stock ones, once', () => {
+    const { projectDir } = repoWithProject('demo', (dir) => rmSync(path.join(dir, '.doppelganger'), { recursive: true, force: true }));
+    expect(existsSync(manifestPath(projectDir))).toBe(false);
+    expect(ensureManifest(projectDir)).toBe(true);
+    expect(entryFromManifest(projectDir, 'graph')).toMatchObject({ entry: 'stock:graph', status: 'exact' });
+    expect(ensureManifest(projectDir)).toBe(false);
+  });
+
+  it('leaves an imported project alone, even if it looks like the to-do app', () => {
+    const { projectDir } = repoWithProject('demo', (dir) => {
+      rmSync(path.join(dir, '.doppelganger'), { recursive: true, force: true });
+      mkdirSync(path.join(dir, '.doppelganger'));
+      writeFileSync(path.join(dir, '.doppelganger', 'import.json'), '{}');
+    });
+    expect(ensureManifest(projectDir)).toBe(false);
+    expect(existsSync(manifestPath(projectDir))).toBe(false);
+  });
+
+  it('leaves a project that is not laid out like the to-do app alone', () => {
+    const { projectDir } = repoWithProject('demo', (dir) => {
+      rmSync(path.join(dir, '.doppelganger'), { recursive: true, force: true });
+      rmSync(path.join(dir, 'mobile'), { recursive: true, force: true });
+    });
+    expect(ensureManifest(projectDir)).toBe(false);
+  });
+
+  it('leaves an existing adapters.json alone', () => {
+    const { projectDir } = repoWithProject();
+    const before = readFileSync(manifestPath(projectDir), 'utf8');
+    expect(ensureManifest(projectDir)).toBe(false);
+    expect(readFileSync(manifestPath(projectDir), 'utf8')).toBe(before);
+  });
+});

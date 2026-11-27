@@ -66,3 +66,21 @@ export function fingerprintFiles(dir: string, globs: string[]): string | null {
   for (const line of found.sort()) hash.update(line + '\n');
   return hash.digest('hex');
 }
+
+/**
+ * The folders to watch so that a change to anything the globs match is noticed: each glob's
+ * path up to its first wildcard (a glob with none names a file, so its folder), with folders
+ * inside another listed folder left out. Relative to the project; `.` is the project itself.
+ */
+export function watchedFolders(globs: string[]): string[] {
+  const folders = new Set<string>();
+  for (const glob of globs) {
+    const parts = glob.split('/');
+    const fixed = parts.findIndex((part) => /[*?{]/.test(part));
+    const kept = fixed === -1 ? parts.slice(0, -1) : parts.slice(0, fixed);
+    folders.add(kept.join('/') || '.');
+  }
+  return [...folders]
+    .filter((folder) => ![...folders].some((other) => other !== folder && (other === '.' || folder.startsWith(other + '/'))))
+    .sort();
+}

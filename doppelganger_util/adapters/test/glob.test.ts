@@ -1,7 +1,7 @@
 import { mkdirSync, utimesSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { fingerprintFiles, globToRegExp } from '../src/glob';
+import { fingerprintFiles, globToRegExp, watchedFolders } from '../src/glob';
 import { makeProject } from './helpers';
 
 describe('globToRegExp', () => {
@@ -56,5 +56,21 @@ describe('fingerprintFiles', () => {
     mkdirSync(path.join(dir, '.doppelganger'), { recursive: true });
     writeFileSync(path.join(dir, '.doppelganger/adapter.ts'), 'x');
     expect(fingerprintFiles(dir, ['**/*.ts'])).toBe(before);
+  });
+});
+
+describe('watchedFolders', () => {
+  it('is each glob\'s path up to its first wildcard', () => {
+    expect(watchedFolders(['server/src/**/*.ts', 'mobile/**/*.{ts,tsx}'])).toEqual(['mobile', 'server/src']);
+  });
+
+  it('a glob with no wildcard names a file, so its folder is watched', () => {
+    expect(watchedFolders(['server/tsconfig.json'])).toEqual(['server']);
+    expect(watchedFolders(['server/tsconfig.json', 'package.json'])).toEqual(['.']);
+  });
+
+  it('leaves out folders inside another listed folder', () => {
+    expect(watchedFolders(['server/src/**', 'server/**', 'server/test/*.ts'])).toEqual(['server']);
+    expect(watchedFolders(['a/**', '**/*.ts'])).toEqual(['.']);
   });
 });
