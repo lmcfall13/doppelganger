@@ -50,6 +50,10 @@ export function createChatService(options: {
   mcpEntry: string;
   /** Build's MCP server's entry file, run with tsx. Left out, the agent has only the graph's tools. */
   buildMcpEntry?: string;
+  /** The skills the agent loads. Default: the doppelganger skill. An import adds `doppelganger:adapt`. */
+  skills?: string[];
+  /** Says why a file may not be changed, or null when it may. An import limits the agent to adapters and tests. */
+  mayEdit?: (file: string) => string | null;
   /** Where the MCP server reaches Doppelganger's API. */
   apiUrl: string;
   emit: (event: ChatEvent) => void;
@@ -63,8 +67,10 @@ export function createChatService(options: {
   const canUseTool: CanUseTool = async (name, input) => {
     if (EDITS.has(name)) {
       const file = typeof input.file_path === 'string' ? input.file_path : typeof input.notebook_path === 'string' ? input.notebook_path : '';
-      if (inside(options.appRoot, file)) return { behavior: 'allow', updatedInput: input };
-      return { behavior: 'deny', message: `Only files inside the app's folder (${options.appRoot}) can be changed.` };
+      if (!inside(options.appRoot, file)) return { behavior: 'deny', message: `Only files inside the app's folder (${options.appRoot}) can be changed.` };
+      const why = options.mayEdit?.(file);
+      if (why) return { behavior: 'deny', message: why };
+      return { behavior: 'allow', updatedInput: input };
     }
     if (BUILT_IN.includes(name) || name.startsWith('mcp__doppelganger__') || name.startsWith('mcp__doppelganger_build__')) return { behavior: 'allow', updatedInput: input };
     return { behavior: 'deny', message: `${name} is not available in the Workstation. There is no shell: run tests with run_tests.` };
@@ -78,7 +84,7 @@ export function createChatService(options: {
       includePartialMessages: true,
       settingSources: [],
       plugins: [{ type: 'local', path: options.pluginDir, skipMcpDiscovery: true }],
-      skills: ['doppelganger:doppelganger'],
+      skills: options.skills ?? ['doppelganger:doppelganger'],
       tools: BUILT_IN,
       allowedTools: ['Read', 'Glob', 'Grep', 'Skill', 'mcp__doppelganger', ...(options.buildMcpEntry ? ['mcp__doppelganger_build'] : [])],
       disallowedTools: ['Bash', 'WebFetch', 'WebSearch'],

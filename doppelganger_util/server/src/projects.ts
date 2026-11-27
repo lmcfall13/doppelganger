@@ -49,11 +49,11 @@ export function createProjects(options: ProjectsOptions) {
   const rowOf = (slug: string) =>
     db.prepare('SELECT name, description, opened FROM project WHERE id = ?').get(slug) as { name: string; description: string; opened: string | null } | undefined;
 
-  /** Every folder in projects/ with a phone app, by name. A folder seen for the first time gets a row. */
+  /** Every project in projects/, by name: a folder with a phone app, or with adapters, or that was imported. A folder seen for the first time gets a row. */
   function list(): ProjectInfo[] {
     if (!existsSync(projectsDir)) return [];
     return readdirSync(projectsDir, { withFileTypes: true })
-      .filter((entry) => entry.isDirectory() && existsSync(path.join(projectsDir, entry.name, PROJECT_LAYOUT.client, 'package.json')))
+      .filter((entry) => entry.isDirectory() && !entry.name.startsWith('.') && isProject(path.join(projectsDir, entry.name)))
       .map((entry) => read(entry.name))
       .sort((a, b) => a.name.localeCompare(b.name));
   }
@@ -133,6 +133,11 @@ export function createProjects(options: ProjectsOptions) {
     list,
     get,
     create,
+    /** Gives a project that was just imported its row, named after it. */
+    adopt(slug: string, name: string): ProjectInfo {
+      ensureProject(db, slug, name);
+      return read(slug);
+    },
     /** Records that the project was opened now. */
     opened(slug: string) {
       db.prepare('UPDATE project SET opened = ? WHERE id = ?').run(new Date().toISOString(), slug);
@@ -146,6 +151,11 @@ export function createProjects(options: ProjectsOptions) {
 }
 
 export type Projects = ReturnType<typeof createProjects>;
+
+/** A folder is a project if it has a phone app laid out like the to-do app's, or adapters, or was imported. */
+function isProject(dir: string): boolean {
+  return [path.join(PROJECT_LAYOUT.client, 'package.json'), path.join('.doppelganger', 'adapters.json'), path.join('.doppelganger', 'import.json')].some((file) => existsSync(path.join(dir, file)));
+}
 
 /** The app's name in its Expo config, if it has one. */
 function appName(dir: string): string | null {

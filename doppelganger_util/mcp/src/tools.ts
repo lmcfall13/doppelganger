@@ -283,6 +283,29 @@ export function createDoppelgangerServer(api: Api): McpServer {
   );
 
   server.registerTool(
+    'log_change',
+    {
+      description:
+        "Logs one change you made to an imported project, the only way to write the adaptation log: which adapter it is for, the files you touched (relative to the project) and one line of why. Log every change, including the adapters you write and each test file you number. A file you changed that is not logged, or logged without changing, is reported by adaptation_status.",
+      inputSchema: {
+        adapter: z.enum(ADAPTER_TYPES).describe('The adapter type the change is for'),
+        files: z.array(z.string()).min(1).describe('The files you touched, such as ["server/test/todo.test.ts"] or [".doppelganger/adapters/routes.mjs"]'),
+        reason: z.string().describe('One line: why'),
+      },
+    },
+    ({ adapter, files, reason }) => call(() => api('POST', '/api/adaptation/log', { adapter, files, reason })),
+  );
+
+  server.registerTool(
+    'adaptation_status',
+    {
+      description:
+        "The adaptation log of the open imported project, checked against its files as they were when imported: files changed but not logged, files logged but not changed, and changed files that are not test files (the app's own code must not change). Run it before you propose.",
+    },
+    () => call(() => api('GET', '/api/adaptation')),
+  );
+
+  server.registerTool(
     'propose',
     {
       description:

@@ -5,6 +5,9 @@ import { createApi } from './api';
 import { chatRoutes } from './api/chat';
 import { pageRoutes } from './api/page';
 import { adapterRoutes } from './api/adapters';
+import { adaptationRoutes } from './api/adaptation';
+import { createImportGuard } from './adaptation';
+import { readImportRecord } from './importProject';
 import { projectRoutes } from './api/projects';
 import { screenRoutes } from './api/screens';
 import { createAppProxy } from './appProxy';
@@ -32,6 +35,8 @@ const channel = createPageChannel();
 const chatFor = (projectRoot: string) =>
   createChatService({
     appRoot: projectRoot,
+    // An imported project: the agent also has the adapt skill, and may change only adapters and tests.
+    ...(readImportRecord(projectRoot) ? { skills: ['doppelganger:doppelganger', 'doppelganger:adapt'], mayEdit: createImportGuard(projectRoot) } : {}),
     pluginDir: path.join(repoRoot, 'doppelganger_util', 'server', 'agent-plugin'),
     mcpEntry: path.join(repoRoot, 'doppelganger_util', 'mcp', 'src', 'index.ts'),
     buildMcpEntry: path.join(repoRoot, 'doppelganger_util', 'mcp-build', 'src', 'index.ts'),
@@ -66,6 +71,7 @@ const api = createApi({
     chatRoutes(open.chat),
     projectRoutes({ projects, runner, open }),
     adapterRoutes(open.adapters),
+    adaptationRoutes({ projects, projectsDir, projectDir: () => path.join(repoRoot, open.project().root) }),
     screenRoutes({ screens: open.screens, projectDir: () => path.join(repoRoot, open.project().root), projectName: () => open.project().name, repoRoot }),
   ],
   pagePorts: [4001],

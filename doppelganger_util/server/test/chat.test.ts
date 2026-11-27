@@ -68,7 +68,7 @@ describe('reading a past conversation', () => {
 });
 
 describe('the chat service', () => {
-  function setup(script: object[] = [init, assistant({ type: 'text', text: 'Hi' }), result()]) {
+  function setup(script: object[] = [init, assistant({ type: 'text', text: 'Hi' }), result()], extra: Partial<Parameters<typeof createChatService>[0]> = {}) {
     const events: ChatEvent[] = [];
     const calls: { prompt: unknown; options: Record<string, unknown> }[] = [];
     let release: () => void = () => {};
@@ -81,6 +81,7 @@ describe('the chat service', () => {
       apiUrl: 'http://127.0.0.1:4000',
       emit: (event) => events.push(event),
       log: () => {},
+      ...extra,
       sdk: {
         query: ((params: { prompt: unknown; options: Record<string, unknown> }) => {
           calls.push(params);
@@ -159,6 +160,34 @@ describe('the chat service', () => {
     expect(await decide('mcp__doppelganger__run_tests')).toBe('allow');
     expect(await decide('mcp__doppelganger_build__create_screen')).toBe('allow');
     expect(await decide('mcp__other__anything')).toBe('deny');
+  });
+
+  it('loads only the doppelganger skill, unless told to load more', async () => {
+    const plain = setup();
+    plain.chat.send('Hello');
+    plain.release();
+    await settle();
+    expect(plain.calls[0].options.skills).toEqual(['doppelganger:doppelganger']);
+
+    const adapting = setup(undefined, { skills: ['doppelganger:doppelganger', 'doppelganger:adapt'] });
+    adapting.chat.send('Hello');
+    adapting.release();
+    await settle();
+    expect(adapting.calls[0].options.skills).toEqual(['doppelganger:doppelganger', 'doppelganger:adapt']);
+  });
+
+  it('applies a rule about which files may be changed, on top of the app folder', async () => {
+    const mayEdit = (file: string) => (file.endsWith('app.ts') ? 'app.ts is part of the app' : null);
+    const { chat, calls, release } = setup(undefined, { mayEdit });
+    chat.send('Hello');
+    release();
+    await settle();
+    const canUseTool = calls[0].options.canUseTool as (name: string, input: Record<string, unknown>, extra: object) => Promise<{ behavior: string; message?: string }>;
+    const ask = (name: string, input: Record<string, unknown>) => canUseTool(name, input, { signal: new AbortController().signal });
+    expect(await ask('Edit', { file_path: path.join(APP, 'server', 'src', 'app.ts') })).toMatchObject({ behavior: 'deny', message: 'app.ts is part of the app' });
+    expect(await ask('Write', { file_path: path.join(APP, '.doppelganger', 'adapters', 'a.mjs') })).toMatchObject({ behavior: 'allow' });
+    // The rule can't widen what the app folder allows.
+    expect(await ask('Write', { file_path: '../../outside.ts' })).toMatchObject({ behavior: 'deny' });
   });
 
   it('ends the turn with the error when the agent fails', async () => {
