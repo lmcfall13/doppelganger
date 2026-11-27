@@ -1,6 +1,19 @@
 {
   "adapters": [
     {
+      "type": "run",
+      "entry": "stock:run",
+      "reads": [
+        "server/package.json",
+        "server/src/index.ts",
+        "mobile/package.json",
+        "server/src/**/*.ts",
+        "mobile/**/*.{ts,tsx}"
+      ],
+      "contract": "run@1",
+      "status": "exact"
+    },
+    {
       "type": "graph",
       "entry": "stock:graph",
       "reads": [

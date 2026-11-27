@@ -64,10 +64,10 @@ async function eventually<T>(read: () => T, done: (value: T) => boolean, ms = 15
 const statuses = (workspace: Workspace) => Object.fromEntries(workspace.adapters().map((item) => [item.type, item.status]));
 
 describe('opening a project laid out like the to-do app', () => {
-  it('reads its graph, tests and screens through the stock adapters', async () => {
+  it('reads its graph, tests and screens (and how to run it) through the stock adapters', async () => {
     const { repo, slug } = repoWithProject();
     const { workspace } = await open(repo, slug);
-    expect(statuses(workspace)).toEqual({ graph: 'ok', routes: 'ok', interactions: 'ok', screens: 'ok', 'table-use': 'ok', tests: 'ok' });
+    expect(statuses(workspace)).toEqual({ run: 'ok', graph: 'ok', routes: 'ok', interactions: 'ok', screens: 'ok', 'table-use': 'ok', tests: 'ok' });
 
     const graph = workspace.currentGraph();
     expect(graph.root).toBe('projects/demo');

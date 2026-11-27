@@ -10,7 +10,7 @@ updated: 2026-11-25
 project.** Its database schema, its tests, what a person can press and which server call each press
 leads to. A project's adapters are its doppelgänger. **Partly built (branch `urja-adapter-runner`, 2026-11-27):** the runner, the contracts and
 six stock adapters exist, and the workspace reads a project's graph, interactions, table use, tests and
-screens only through them (see "What is built" below). Run, Database schema, Database rows and Test results exist
+screens only through them (see "What is built" below). Database schema, Database rows and Test results exist
 only as the contract, the skill and trials. The decision is
 [[0036 Each project gets its own adapters, and Doppelganger reads only their output]], and the
 evidence is [[Adapter Trial lab1-todoApp]].
@@ -233,8 +233,14 @@ On `urja-adapter-runner`, with tests (`npm run dg:test`):
   check for each output), `src/manifest.ts` (`adapters.json`, and refusing an entry that leaves
   `.doppelganger/`), `src/runner.ts` (runs file adapters as `node` processes with no shell, a trimmed
   environment, a time and size limit; runs stock adapters in process; checks every output; remembers it
-  until what it reads changes) and `src/stock/` (graph, routes, interactions, screens, table-use, tests).
+  until what it reads changes) and `src/stock/` (run, graph, routes, interactions, screens, table-use, tests).
   On the to-do app each stock adapter's output is tested equal to calling the extractor directly.
+- **Starting a project** (`appStart.ts`, `appRunner.ts`): the app runner now starts a project from its Run
+  adapter's output (each step an argument list, in its own folder inside the project, with a short environment,
+  the ports filled in), not from the fixed layout. The stock Run adapter writes down the two commands the runner
+  always used and lists the environment variables the code reads (with whether each has a fallback). A project
+  with no working Run adapter is opened but not started, and the log says why. Checked by starting the real
+  to-do server from it.
 - **The workspace** (`doppelganger_util/server/src/workspace.ts`, `projectAdapters.ts`) reads only through the
   hub and watches whatever the adapters say they read. A project laid out like the to-do app and made
   before adapters is given the stock `adapters.json` once, when opened; an imported one never is. Adapter
@@ -250,8 +256,9 @@ On `urja-adapter-runner`, with tests (`npm run dg:test`):
   refuses every write until then, and `POST /api/adaptation/install`, which after Approve runs the Run adapter's
   `install` steps in the project's own folder (argument lists, no shell, a trimmed environment, a time limit).
 
-**Not built:** the Run, Database schema, Database rows and Test results adapters (stock or otherwise), so
-the app runner, the database viewer and the test runner still read the project directly; the before and after
+**Not built:** the Database schema, Database rows and Test results adapters, so the database viewer and the
+test runner still read the project directly (Test results can't simply wrap today's runner: Replay needs each
+step's response and the functions it ran, which the draft contract doesn't carry yet); the before and after
 test step and the accuracy table; the Approve button and the Import page (the Approve is an API call); moving the extractor into the adapters package; the `replaced` list.
 
 ---

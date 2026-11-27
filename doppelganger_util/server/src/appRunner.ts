@@ -1,12 +1,14 @@
-import { existsSync } from 'node:fs';
 import path from 'node:path';
-import { PROJECT_LAYOUT } from '@doppelganger/extractor';
-import { isAnswering, PortTaken, startMiniApp, waitForFree } from './miniApp';
+import { createAdapterHub, stockAdapters } from '@doppelganger/adapters';
+import { startFromRun } from './appStart';
+import { isAnswering, PortTaken, waitForFree } from './miniApp';
+import { describeResult, ensureManifest } from './projectAdapters';
 import type { ProjectInfo } from './projects';
 
 // Runs one project at a time, on the same ports, so the page's phone (/app/) always shows
-// whichever project is open. Opening another one stops this one first. Every project
-// starts the same way: its server from server/, its phone app from mobile/.
+// whichever project is open. Opening another one stops this one first. A project starts the
+// way its Run adapter says (vault/Specs/Adapters.md), and one with no working Run adapter doesn't
+// start: the page says why.
 
 export interface AppRunnerOptions {
   repoRoot: string;
@@ -37,14 +39,21 @@ export function createAppRunner(options: AppRunnerOptions) {
     }
     await options.beforeStart?.(project);
     log(`starting ${project.name} from ${project.root}`);
-    const hasServer = existsSync(path.join(options.repoRoot, project.root, PROJECT_LAYOUT.packages[0], 'src', 'index.ts'));
-    stop = await startMiniApp({
-      repoRoot: options.repoRoot,
-      root: project.root,
+    const projectDir = path.join(options.repoRoot, project.root);
+    ensureManifest(projectDir, log);
+    const found = await createAdapterHub({ projectDir, stock: stockAdapters, log }).run('run');
+    if (found.status !== 'ok') {
+      // Nothing to start. The project is still opened, so its other adapters can be read and its Run adapter written.
+      log(`not starting ${project.name}: its Run adapter ${describeResult(found)}`);
+      active = project;
+      await options.onStart?.(project);
+      return;
+    }
+    stop = await startFromRun({
+      projectDir,
+      run: found.output,
+      ports: options.ports,
       name: project.slug,
-      client: PROJECT_LAYOUT.client,
-      server: hasServer ? { port: options.ports.server } : undefined,
-      clientPort: options.ports.client,
       // Only the very first start may pick up a project left running by a killed server.
       reuse: first,
       log,

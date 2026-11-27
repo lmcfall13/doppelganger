@@ -2,6 +2,7 @@ import { extractWithFingerprints, findNumberedTests, findRoutes, findScreens, fi
 import type { Graph } from '@doppelganger/extractor/schema';
 import type { GraphOutput, InteractionsOutput, RoutesOutput, ScreensOutput, TableUseOutput, TestsOutput } from '../contracts';
 import type { StockAdapter } from '../runner';
+import { run } from './run';
 import { where } from './where';
 
 // Today's extractor, behind the contracts, for projects shaped like the to-do app
@@ -53,7 +54,7 @@ const tests: StockAdapter = (context): TestsOutput => {
   return { tests: findNumberedTests({ repoRoot, root, packages: layout.testPackages }) };
 };
 
-export const stockAdapters: Record<string, StockAdapter> = { graph, routes, interactions, screens, 'table-use': tableUse, tests };
+export const stockAdapters: Record<string, StockAdapter> = { run, graph, routes, interactions, screens, 'table-use': tableUse, tests };
 
 /** The adapters.json entries for a project laid out like the to-do app. */
 export function todoShapedManifest(): { adapters: Record<string, unknown>[] } {
@@ -62,6 +63,7 @@ export function todoShapedManifest(): { adapters: Record<string, unknown>[] } {
   const entry = (type: string, reads: string[]) => ({ type, entry: `stock:${type}`, reads, contract: `${type}@1`, status: 'exact' });
   return {
     adapters: [
+      entry('run', ['server/package.json', 'server/src/index.ts', 'mobile/package.json', 'server/src/**/*.ts', 'mobile/**/*.{ts,tsx}']),
       entry('graph', server),
       entry('routes', server),
       entry('interactions', [...server, ...client]),
