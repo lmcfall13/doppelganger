@@ -56,7 +56,7 @@ describe('the Doppelganger MCP server', () => {
     const names = (await client.listTools()).tools.map((tool) => tool.name).sort();
     expect(names).toEqual([
       'annotate', 'cancel_proposal', 'get_feature', 'get_glossary', 'get_node', 'glossary_add', 'glossary_remove', 'glossary_update',
-      'list_features', 'list_tests', 'propose', 'run_tests', 'select', 'set_feature', 'set_scope', 'set_title', 'show_feature',
+      'list_adapters', 'list_features', 'list_tests', 'propose', 'run_adapter', 'run_tests', 'select', 'set_feature', 'set_scope', 'set_title', 'show_feature',
     ]);
   });
 
@@ -65,6 +65,9 @@ describe('the Doppelganger MCP server', () => {
     ['get_node', { id: NODE }, 'GET', `/api/nodes/${enc(NODE)}`, undefined],
     ['list_tests', {}, 'GET', '/api/tests', undefined],
     ['run_tests', { ids: ['T001'] }, 'POST', '/api/tests/run', { ids: ['T001'] }],
+    ['list_adapters', {}, 'GET', '/api/adapters', undefined],
+    ['run_adapter', { type: 'routes' }, 'POST', '/api/adapters/routes/run', {}],
+    ['run_adapter', { type: 'database-rows', args: ['--table', 'todos'], full: true }, 'POST', '/api/adapters/database-rows/run', { args: ['--table', 'todos'], full: true }],
     ['get_glossary', {}, 'GET', '/api/glossary', undefined],
     ['set_feature', { key: FEATURE, description: 'Delete a to-do' }, 'PATCH', `/api/features/${enc(FEATURE)}`, { description: 'Delete a to-do' }],
     ['glossary_add', { name: 'Ownership rule', explanation: 'Only the owner may', stages: ['t2'] }, 'POST', '/api/glossary', { name: 'Ownership rule', explanation: 'Only the owner may', stages: ['t2'] }],
@@ -145,6 +148,7 @@ describe('the Doppelganger MCP server', () => {
     });
     expect((await call('select', { name: 'No feature' })).isError).toBe(true);
     expect((await call('run_tests', { ids: [] })).isError).toBe(true);
+    expect((await call('run_adapter', { type: 'telepathy' })).isError).toBe(true);
     expect(seen).toHaveLength(1);
   });
 });

@@ -1,4 +1,5 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import { ADAPTER_TYPES } from '@doppelganger/adapters/contracts';
 import { z } from 'zod';
 import { ApiFailure, segment, type Api } from './client';
 
@@ -254,6 +255,31 @@ export function createDoppelgangerServer(api: Api): McpServer {
         const shown = await api<Record<string, unknown>>('POST', '/api/page/show-scope', { scope: scope.id });
         return { ...scope, ...shown };
       }),
+  );
+
+  // Adapters: how Doppelgänger reads this project (vault/Specs/Adapters.md)
+
+  server.registerTool(
+    'list_adapters',
+    {
+      description:
+        "The open project's adapters, each with whether it is working: ok, unavailable (it says it cannot read this exactly, and why), missing, failed, timeout or invalid (its output does not match the contract). Doppelgänger reads the project only through these.",
+    },
+    () => call(() => api('GET', '/api/adapters')),
+  );
+
+  server.registerTool(
+    'run_adapter',
+    {
+      description:
+        "Runs one of the open project's adapters now and tells you whether it worked, with counts to check against your own count of the project's code (routes, functions, actions, tables, tests). An adapter that cannot read something exactly must list it as unresolved or say it is unavailable, never approximate. If the output breaks the contract you get the problems. The project is read again through the adapter afterwards.",
+      inputSchema: {
+        type: z.enum(ADAPTER_TYPES).describe('Which adapter type to run'),
+        args: z.array(z.string()).max(20).optional().describe('Command-line arguments for the adapter, such as ["--table", "todos", "--limit", "50"] for database-rows'),
+        full: z.boolean().optional().describe('Also return the whole output. It can be large, so ask only when you need it'),
+      },
+    },
+    ({ type, args, full }) => call(() => api('POST', `/api/adapters/${segment(type)}/run`, { args, full })),
   );
 
   server.registerTool(

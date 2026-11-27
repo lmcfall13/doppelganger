@@ -9,6 +9,7 @@ import { createGraphService, type GraphService } from './graphService';
 import { createKnowledgeService, type KnowledgeService } from './knowledge/service';
 import { createTestRunner, type TestRunner } from './miniAppTests';
 import type { ProjectInfo } from './projects';
+import type { AdapterResult, AdapterType } from '@doppelganger/adapters';
 import { createProjectAdapters, ensureManifest, type AdapterStatus } from './projectAdapters';
 import { createScreenService, type ScreenService } from './screens';
 import type { Database } from './store/db';
@@ -32,6 +33,10 @@ export interface Workspace {
   tests: TestRunner;
   /** Each of the project's adapters, and whether it is working. */
   adapters: () => AdapterStatus[];
+  /** Runs one adapter now. `args` go to it as command-line arguments. */
+  runAdapter: (type: AdapterType, args: string[]) => Promise<AdapterResult>;
+  /** Reads the project again through its adapters, and everything that follows from them. */
+  reload: () => Promise<void>;
   database: () => DatabaseDump;
   chat: ChatService;
   close(): void;
@@ -111,10 +116,10 @@ export async function openWorkspace(
   // files did not change answer from memory), and everything that follows from them is read again.
   let reloading: Promise<void> | undefined;
   let again = false;
-  const reload = () => {
+  const reload = (): Promise<void> => {
     if (reloading) {
       again = true;
-      return;
+      return reloading;
     }
     reloading = (async () => {
       do {
@@ -131,10 +136,11 @@ export async function openWorkspace(
       .finally(() => {
         reloading = undefined;
       });
+    return reloading;
   };
   const watched = adapters.watchFolders();
   // The graph file and Doppelgänger's other files are written under .doppelganger/, so changes there are not changes to the project.
-  const stopWatching = watchFolders(watched, reload, 200, (name) => !/(^|[\\/])(\.doppelganger|\.git)([\\/]|$)|\.sqlite/.test(name));
+  const stopWatching = watchFolders(watched, () => void reload(), 200, (name) => !/(^|[\\/])(\.doppelganger|\.git)([\\/]|$)|\.sqlite/.test(name));
   log(`reading ${project.name}: watching ${watched.map((dir) => path.relative(repoRoot, dir) || '.').join(', ') || 'nothing'}`);
 
   const chat = chatFor(projectDir);
@@ -147,6 +153,8 @@ export async function openWorkspace(
     screens,
     tests,
     adapters: () => adapters.statuses(),
+    runAdapter: (type, args) => adapters.hub.run(type, args),
+    reload,
     database: () => {
       const file = serverDatabase(path.join(projectDir, layout.packages[0]));
       return file ? readDatabase(file) : { file: `${root}/${layout.packages[0]}/*.sqlite`, missing: true, tables: [] };
@@ -227,6 +235,11 @@ export function createSwitchable(first: Workspace) {
     tests: follow((ws) => ws.tests, 'tests'),
     chat: follow((ws) => ws.chat),
     currentGraph: () => current.currentGraph(),
+    adapters: {
+      list: () => current.adapters(),
+      run: (type: AdapterType, args: string[]) => current.runAdapter(type, args),
+      reload: () => current.reload(),
+    },
     database: () => current.database(),
     project: () => current.project,
     /** Make `next` the open workspace, close the old one, and tell every listener. */

@@ -4,6 +4,7 @@ import { createChatService } from './agent/chat';
 import { createApi } from './api';
 import { chatRoutes } from './api/chat';
 import { pageRoutes } from './api/page';
+import { adapterRoutes } from './api/adapters';
 import { projectRoutes } from './api/projects';
 import { screenRoutes } from './api/screens';
 import { createAppProxy } from './appProxy';
@@ -64,6 +65,7 @@ const api = createApi({
     pageRoutes({ channel, features: open.features, graph: open.currentGraph, repoRoot }),
     chatRoutes(open.chat),
     projectRoutes({ projects, runner, open }),
+    adapterRoutes(open.adapters),
     screenRoutes({ screens: open.screens, projectDir: () => path.join(repoRoot, open.project().root), projectName: () => open.project().name, repoRoot }),
   ],
   pagePorts: [4001],
