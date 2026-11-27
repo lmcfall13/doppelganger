@@ -8,7 +8,7 @@ decided-by:
 # 0036 Each project gets its own adapters, and Doppelganger reads only their output
 
 **A draft. The rules are Jerry's, from his review of PR #9; the adapter types, where they live and
-the Jest hook are Urja's proposals for Jerry to confirm.** Nothing is built ([[Import Spec]]).
+the Jest hook are Urja's proposals for Jerry to confirm.** The adapter runner and six stock adapters are built on `urja-adapter-runner`, and the workspace reads through them; the Import flow is not ([[Import Spec]], [[Adapters]]).
 
 ## Context
 
@@ -51,10 +51,11 @@ own code. Jerry's answer was to move the abstraction up a level: each project ge
 
 ## Consequences
 
-- The extractor moves out of the service into stock adapters, and the service, `workspace.ts`,
-  `appRunner.ts` and `miniAppTests.ts` call adapters instead of reading code. The fixed layout
-  (`PROJECT_LAYOUT`) goes. This is the largest change.
-- The root `workspaces: ["projects/*/*"]` goes; the root install covers `doppelganger_util/*` only, and the
+- The service reads code through adapters instead of calling the extractor. Done for the graph,
+  interactions, table use, tests and screens (`workspace.ts`); still to do for `appRunner.ts` (Run),
+  `miniAppTests.ts` (Test results) and the database viewer. `PROJECT_LAYOUT` still exists, for those and as
+  the stock adapters' default. The extractor stays where it is, behind wrappers, for now.
+- Not done yet: the root `workspaces: ["projects/*/*"]` goes; the root install covers `doppelganger_util/*` only, and the
   to-do app becomes its own install. This replaces 0031's "same layout" and one shared install.
 - Imports need `run_adapter`, `log_change` and `propose_adaptation` tools ([[Import Spec]]).
 - **Installing and starting run the project's own code on the person's machine.** The Approve says so.

@@ -17,7 +17,7 @@ the spec links to it.
 - [[Projects and Build Spec]]: projects as folders in `projects/`, the Build tab's proposed and
   built screens, the hand-off to the agent, and Build's tools. Built on 2026-11-20. `active`.
 - [[Adapters]]: the 10 adapter types a project needs, each with its output contract, what it may and
-  may not do, and a skill outline; and where adapter code lives. A plan, not built. `draft`.
+  may not do, and a skill outline; and where adapter code lives. Partly built on `urja-adapter-runner`. `draft`.
 - [[Adapter Trial lab1-todoApp]]: the evidence: the first adapter list tried on lab1-todoApp, its
   accuracy numbers, and how each problem is handled under adapters. `draft`.
 - [[Import Spec]]: importing an existing project from a GitHub URL by writing its adapters. A plan, not

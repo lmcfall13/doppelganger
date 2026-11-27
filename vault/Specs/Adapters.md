@@ -8,11 +8,12 @@ updated: 2026-11-25
 
 **An adapter is code, written for one project, that gives Doppelgänger one thing it needs from that
 project.** Its database schema, its tests, what a person can press and which server call each press
-leads to. A project's adapters are its doppelgänger. A plan, not built: Doppelgänger has one fixed
-layout today ([[0031 Projects are folders in projects, one open at a time, with the same layout]],
-`doppelganger_util/extractor/src/config.ts:33`). The decision is
-[[0036 Each project gets its own adapters, and Doppelganger reads only their output]], and the evidence
-is [[Adapter Trial lab1-todoApp]].
+leads to. A project's adapters are its doppelgänger. **Partly built (branch `urja-adapter-runner`, 2026-11-27):** the runner, the contracts and
+six stock adapters exist, and the workspace reads a project's graph, interactions, table use, tests and
+screens only through them (see "What is built" below). Run, Database schema, Database rows and Test results exist
+only as the contract, the skill and trials. The decision is
+[[0036 Each project gets its own adapters, and Doppelganger reads only their output]], and the
+evidence is [[Adapter Trial lab1-todoApp]].
 
 ## Rules for every adapter
 
@@ -207,9 +208,10 @@ In the project, `projects/<slug>/.doppelganger/` (out of git for imports, see th
 - **`adapters/`**, a small package with the adapter files (JavaScript modules) and its own
   dependencies, installed with the project.
 
-`entry` is a file there, or `stock:<name>` with `settings`: the stock adapters are today's extractor,
-moved to `doppelganger_util/adapters/`, for projects shaped like the to-do app. The to-do app's own
-`adapters.json` uses them. A stock adapter takes `settings`: lab1 needed `wrappers` (`asyncHandler`) and
+`entry` is a file under `.doppelganger/`, or `stock:<name>` with `settings`: the stock adapters are
+today's extractor, for projects shaped like the to-do app, run in Doppelgänger's own process behind the same
+contracts (they are wrappers in `doppelganger_util/adapters/src/stock/`; the extractor itself has not moved).
+The to-do app's own `adapters.json` uses them. A stock adapter takes `settings`: lab1 needed `wrappers` (`asyncHandler`) and
 `exclude` (tests live inside `src`).
 
 Adapters are `.mjs` entries that may load TypeScript through `tsx` and read code with `ts-morph`, so the
@@ -218,9 +220,32 @@ adapters package depends on both; a run takes 1 to 2 seconds.
 **Finding and running:** when a project opens, Doppelgänger reads `adapters.json`. With none, every tab
 is empty and says so. For each `exact` adapter it starts `node <entry>` with the project as the working
 folder, an argument list and no shell, a time limit, and only the environment the person supplied. It
-takes one JSON document from stdout and checks it against the contract. A bad document is shown as
+takes one JSON document from stdout (`{ "contract": "routes@1", … }`, or `{ "contract": …, "unavailable":
+"why" }`) and checks it against the contract. A bad document is shown as
 "does not match the contract", never repaired. Outputs are kept in memory, as routes and tables are
 today ([[0018 Routes and tables are read from the code, never stored]]).
+
+## What is built
+
+On `urja-adapter-runner`, with tests (`npm run dg:test`):
+
+- **`doppelganger_util/adapters/`** (`@doppelganger/adapters`): `src/contracts.ts` (the 10 types and a
+  check for each output), `src/manifest.ts` (`adapters.json`, and refusing an entry that leaves
+  `.doppelganger/`), `src/runner.ts` (runs file adapters as `node` processes with no shell, a trimmed
+  environment, a time and size limit; runs stock adapters in process; checks every output; remembers it
+  until what it reads changes) and `src/stock/` (graph, routes, interactions, screens, table-use, tests).
+  On the to-do app each stock adapter's output is tested equal to calling the extractor directly.
+- **The workspace** (`doppelganger_util/server/src/workspace.ts`, `projectAdapters.ts`) reads only through the
+  hub and watches whatever the adapters say they read. A project laid out like the to-do app and made
+  before adapters is given the stock `adapters.json` once, when opened; an imported one never is. Adapter
+  status is `workspace.adapters()`.
+- **For the agent:** `GET /api/adapters`, `POST /api/adapters/:type/run`, the `list_adapters` and
+  `run_adapter` tools, and the `adapt` skill (`doppelganger_util/server/agent-plugin/skills/adapt/`).
+
+**Not built:** the Run, Database schema, Database rows and Test results adapters (stock or otherwise), so
+the app runner, the database viewer and the test runner still read the project directly; the Import flow
+(`importer.ts`, `log_change`, `propose_adaptation`, the guard that limits where the agent writes, the
+check of the log) and its page; moving the extractor into the adapters package; the `replaced` list.
 
 ---
 

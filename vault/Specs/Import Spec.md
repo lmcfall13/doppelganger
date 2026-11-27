@@ -7,7 +7,7 @@ updated: 2026-11-25
 # Import Spec
 
 **Import an existing project from a GitHub URL, write its adapters, and open it in the Workstation,
-which reads it only through them.** A plan only: nothing here is built. It follows from
+which reads it only through them.** A plan: the adapter runner it rests on is built, the Import flow is not (see "Built so far"). It follows from
 [[Adapters]] (the types and contracts), the trial in [[Adapter Trial lab1-todoApp]], and
 [[Projects and Build Spec]], which says importing is "not built, and outside this work". The choices are in the
 draft decision [[0036 Each project gets its own adapters, and Doppelganger reads only their output]].
@@ -55,6 +55,15 @@ From Jerry's review of PR #9:
 7. **Accuracy.** A table like the one in [[Adapter Trial lab1-todoApp]]: what the app has, and how
    much each adapter read, with what is still missed, and each adapter's status.
 8. **Open.** The project opens in the Workstation through its adapters.
+
+## Built so far
+
+On `urja-adapter-runner`: the adapter hub, the contracts and six stock adapters
+(`doppelganger_util/adapters/`); the workspace reading through them; `list_adapters` and `run_adapter`;
+the `adapt` skill. Detail in [[Adapters]]. Still to build, in this order: the Run and Test results adapters
+(so the app runner and the before and after test check go through adapters), the importer and its
+`.gitignore`, `log_change` and `propose_adaptation`, the guard on where the agent writes and the log check,
+then the Import page.
 
 ## What changes in Doppelgänger
 
