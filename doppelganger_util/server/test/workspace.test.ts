@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { entryFromManifest, manifestPath } from './manifestHelpers';
 import { repoRoot, templatesDir } from '@doppelganger/extractor';
 import type { Graph, TestList } from '@doppelganger/extractor/schema';
+import { TestsUnavailable } from '../src/miniAppTests';
 import { ensureManifest } from '../src/projectAdapters';
 import { openDatabase } from '../src/store/db';
 import { openWorkspace, type Workspace } from '../src/workspace';
@@ -67,7 +68,7 @@ describe('opening a project laid out like the to-do app', () => {
   it('reads its graph, tests and screens (and how to run it) through the stock adapters', async () => {
     const { repo, slug } = repoWithProject();
     const { workspace } = await open(repo, slug);
-    expect(statuses(workspace)).toEqual({ run: 'ok', graph: 'ok', routes: 'ok', interactions: 'ok', screens: 'ok', 'table-use': 'ok', tests: 'ok' });
+    expect(statuses(workspace)).toEqual({ run: 'ok', 'test-results': 'on-request', graph: 'ok', routes: 'ok', interactions: 'ok', screens: 'ok', 'table-use': 'ok', tests: 'ok' });
 
     const graph = workspace.currentGraph();
     expect(graph.root).toBe('projects/demo');
@@ -77,6 +78,20 @@ describe('opening a project laid out like the to-do app', () => {
     expect((JSON.parse(workspace.tests.current()) as TestList).tests.map((test) => test.id)).toContain('T001');
     expect(workspace.screens.view().screens.map((screen) => screen.name)).toContain('Home');
   }, 60_000);
+
+  it('runs a test through its Test results adapter, and says which of the graph\'s nodes each step ran', async () => {
+    const { repo, slug } = repoWithProject();
+    const { workspace } = await open(repo, slug);
+    const [result] = await workspace.tests.run(['T001']);
+    expect(result.status).toBe('passed');
+    const steps = result.actual as { status: number; ran: Record<string, number> }[];
+    expect(steps.length).toBeGreaterThan(0);
+    const nodes = Object.keys(workspace.currentGraph().nodes);
+    for (const step of steps) {
+      expect(Object.keys(step.ran).length).toBeGreaterThan(0);
+      for (const id of Object.keys(step.ran)) expect(nodes).toContain(id);
+    }
+  }, 90_000);
 
   it('writes the graph file, as before', async () => {
     const { repo, slug } = repoWithProject();
@@ -117,6 +132,18 @@ describe('what an adapter says it cannot do', () => {
     expect(statuses(workspace).tests).toBe('ok');
     expect(workspace.screens.view().screens.filter((screen) => screen.status === 'built')).toEqual([]);
     expect(workspace.adapters().find((item) => item.type === 'screens')?.reason).toBe('screens are registered from a variable');
+  }, 60_000);
+
+  it('tests can\'t be run when the Test results adapter is unavailable, and the page is told why', async () => {
+    const { repo, slug } = repoWithProject('demo', (projectDir) => {
+      const file = manifestPath(projectDir);
+      const manifest = JSON.parse(readFileSync(file, 'utf8')) as { adapters: Record<string, unknown>[] };
+      manifest.adapters = manifest.adapters.map((item) => (item.type === 'test-results' ? { type: 'test-results', contract: 'test-results@1', status: 'unavailable', reason: 'the tests need a database that is not running' } : item));
+      writeFileSync(file, JSON.stringify(manifest));
+    });
+    const { workspace } = await open(repo, slug);
+    await expect(workspace.tests.run(['T001'])).rejects.toThrow(/the tests need a database that is not running/);
+    await expect(workspace.tests.run(['T001'])).rejects.toBeInstanceOf(TestsUnavailable);
   }, 60_000);
 
   it('a project with no adapters opens with nothing read, and says so', async () => {

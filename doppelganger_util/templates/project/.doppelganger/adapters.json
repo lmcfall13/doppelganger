@@ -78,6 +78,12 @@
       ],
       "contract": "tests@1",
       "status": "exact"
+    },
+    {
+      "type": "test-results",
+      "entry": "stock:test-results",
+      "contract": "test-results@1",
+      "status": "exact"
     }
   ]
 }

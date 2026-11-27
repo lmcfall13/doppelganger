@@ -102,6 +102,16 @@ describe('what each contract insists on', () => {
     expect(problems('test-results', doc('test-results', { results: [{ ...result, ran: [{ file: 'a.ts' }] }] })).join()).toContain('needs file, line, name and count');
   });
 
+  it('test-results: carries what each request got back, and the functions that ran during it', () => {
+    const result = { id: 'T001', name: 'x', file: 'a.ts', status: 'passed', durationMs: 3, ran: [], testsApp: false };
+    const fn = { file: 'a.ts', line: 1, name: 'f', count: 1 };
+    const steps = [{ status: 200, body: { ok: true }, ran: [fn] }, { status: 404, body: null }];
+    expect(checkOutput('test-results', doc('test-results', { results: [{ ...result, steps, value: 3 }] }))).toEqual({ ok: true });
+    expect(problems('test-results', doc('test-results', { results: [{ ...result, steps: [{ status: '200', body: 1 }] }] })).join()).toContain('steps[0].status');
+    expect(problems('test-results', doc('test-results', { results: [{ ...result, steps: [{ status: 200, body: 1, ran: [{ file: 'a.ts' }] }] }] })).join()).toContain('steps[0].ran[0]');
+    expect(problems('test-results', doc('test-results', { results: [{ ...result, steps: 'none' }] })).join()).toContain('steps');
+  });
+
   it('stops listing after twenty problems', () => {
     const many = Object.fromEntries(Array.from({ length: 50 }, (_, i) => [`n${i}`, 'x']));
     expect(problems('table-use', doc('table-use', { tables: many })).length).toBe(20);

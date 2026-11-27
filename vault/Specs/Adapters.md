@@ -10,8 +10,8 @@ updated: 2026-11-25
 project.** Its database schema, its tests, what a person can press and which server call each press
 leads to. A project's adapters are its doppelgänger. **Partly built (branch `urja-adapter-runner`, 2026-11-27):** the runner, the contracts and
 six stock adapters exist, and the workspace reads a project's graph, interactions, table use, tests and
-screens only through them (see "What is built" below). Database schema, Database rows and Test results exist
-only as the contract, the skill and trials. The decision is
+screens only through them (see "What is built" below). Database schema and Database rows exist
+only as the contract, the skill and trials; Test results exists for Vitest tests written like the to-do app's. The decision is
 [[0036 Each project gets its own adapters, and Doppelganger reads only their output]], and the
 evidence is [[Adapter Trial lab1-todoApp]].
 
@@ -169,7 +169,7 @@ where adapters live is below. Contracts that exist today are links to the code; 
 - **Way:** A.
 - **How the step recorder hooks into Jest (tried on lab1's Jest client tests: all 430 pass, and 7 checked by hand):** the adapter runs Jest in one process (`--runInBand`) with its own config that extends the
   project's and adds `setupFilesAfterEnv` pointing at a small file that loads the recorder
-  (`doppelganger_util/server/src/stepRecorder.ts`), and adds the adapter's folder to
+  (`doppelganger_util/adapters/src/stock/stepRecorder.ts`), and adds the adapter's folder to
   `transformIgnorePatterns`. The setup file resets V8's coverage counters in `beforeEach` and reads them in
   `afterEach`, filing the result under the test's name. Jest's Babel transform supplies the source maps.
   Babel's async wrappers map to a neighbouring line, so **a mapped line counts only where the original
@@ -233,8 +233,15 @@ On `urja-adapter-runner`, with tests (`npm run dg:test`):
   check for each output), `src/manifest.ts` (`adapters.json`, and refusing an entry that leaves
   `.doppelganger/`), `src/runner.ts` (runs file adapters as `node` processes with no shell, a trimmed
   environment, a time and size limit; runs stock adapters in process; checks every output; remembers it
-  until what it reads changes) and `src/stock/` (run, graph, routes, interactions, screens, table-use, tests).
+  until what it reads changes) and `src/stock/` (run, graph, routes, interactions, screens, table-use, tests, test-results).
   On the to-do app each stock adapter's output is tested equal to calling the extractor directly.
+- **Running tests** (`adapters/src/stock/testResults.ts`, `server/src/miniAppTests.ts`): the Vitest runner and the
+  step recorder moved into the adapters package as the stock Test results adapter, asked for `--tests T001,T002`
+  or `--all`. The contract now carries each request's response and the app's functions that ran during it
+  (`steps`), or the value a one-function test returned. The server's runner asks the adapter and maps the
+  functions to graph nodes, so the API and the page see what they always did; an unavailable adapter answers 409
+  with why. The recorder now leaves out test code, its own functions and `.doppelganger/`, so `ran` is only the
+  app's. Not yet: `--all` and `testsApp` are used by nothing but the adapter, and the `replaced` list is not read.
 - **Starting a project** (`appStart.ts`, `appRunner.ts`): the app runner now starts a project from its Run
   adapter's output (each step an argument list, in its own folder inside the project, with a short environment,
   the ports filled in), not from the fixed layout. The stock Run adapter writes down the two commands the runner
@@ -256,9 +263,9 @@ On `urja-adapter-runner`, with tests (`npm run dg:test`):
   refuses every write until then, and `POST /api/adaptation/install`, which after Approve runs the Run adapter's
   `install` steps in the project's own folder (argument lists, no shell, a trimmed environment, a time limit).
 
-**Not built:** the Database schema, Database rows and Test results adapters, so the database viewer and the
-test runner still read the project directly (Test results can't simply wrap today's runner: Replay needs each
-step's response and the functions it ran, which the draft contract doesn't carry yet); the before and after
+**Not built:** the Database schema and Database rows adapters, so the database viewer still reads the project
+directly; a Test results adapter for Jest and for projects that don't use the to-do app's test helper (the
+hook is tried, in scratch, on lab1, but not written as an adapter); the before and after test step; the before and after
 test step and the accuracy table; the Approve button and the Import page (the Approve is an API call); moving the extractor into the adapters package; the `replaced` list.
 
 ---

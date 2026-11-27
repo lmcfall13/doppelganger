@@ -152,6 +152,14 @@ export interface RanFunction {
   count: number;
 }
 
+/** One step of a test that sends requests: what came back, and the app's functions that ran during it. */
+export interface TestStepResult {
+  status: number;
+  body: unknown;
+  /** Absent when no recorder was loaded for the step. */
+  ran?: RanFunction[];
+}
+
 export interface TestRunResult {
   /** The test's number, or null when it has none yet. */
   id: string | null;
@@ -166,6 +174,10 @@ export interface TestRunResult {
   testsApp: boolean | null;
   /** App files the test replaces with stand-ins (`vi.mock`, `jest.mock`), read from its code. */
   replaced?: string[];
+  /** What came back from each request a test sent, in order. Replay draws these. */
+  steps?: TestStepResult[];
+  /** What a test that calls one function got back, when it recorded it. */
+  value?: unknown;
 }
 
 /** Asked for with `--all` or `--tests T001,T002`. */
@@ -365,6 +377,13 @@ const CHECKS: { [T in AdapterType]: (p: Problems, doc: Obj) => void } = {
         p.each(item.ran, `${at}.ran`, (fn, w) => p.that(isObject(fn) && isString(fn.file) && isNumber(fn.line) && isString(fn.name) && isNumber(fn.count), w, 'needs file, line, name and count'));
       }
       if (item.replaced !== undefined) p.that(isStrings(item.replaced), `${at}.replaced`, 'must be a list of files');
+      if (item.steps !== undefined) {
+        p.each(item.steps, `${at}.steps`, (step, w) => {
+          if (!p.object(step, w)) return;
+          p.that(isNumber(step.status), `${w}.status`, 'must be a number');
+          if (step.ran !== undefined) p.each(step.ran, `${w}.ran`, (fn, v) => p.that(isObject(fn) && isString(fn.file) && isNumber(fn.line) && isString(fn.name) && isNumber(fn.count), v, 'needs file, line, name and count'));
+        });
+      }
     });
   },
 };

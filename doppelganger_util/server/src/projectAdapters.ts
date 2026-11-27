@@ -10,8 +10,10 @@ import {
   watchedFolders,
   type AdapterResult,
   type AdapterType,
+  type TestRunResult,
 } from '@doppelganger/adapters';
 import type { InteractionRoutes, TestList } from '@doppelganger/extractor/schema';
+import { TestsUnavailable } from './miniAppTests';
 import type { ScreenMap } from '@doppelganger/extractor';
 
 // How the workspace reads a project: only through its adapters (vault/Decisions/0036). This
@@ -21,7 +23,8 @@ import type { ScreenMap } from '@doppelganger/extractor';
 
 export interface AdapterStatus {
   type: AdapterType;
-  status: AdapterResult['status'];
+  /** `on-request` is an adapter that is asked about one thing at a time (a table's rows, a run of tests), so it has no standing output. */
+  status: AdapterResult['status'] | 'on-request';
   /** Why, in words, when the status is not `ok`. */
   reason?: string;
 }
@@ -88,12 +91,20 @@ export function createProjectAdapters(options: { projectDir: string; log?: (mess
       return hub.output('screens')?.screens ?? { screens: [], unlisted: [], problems: [`The screens adapter has nothing: ${reason('screens')}`] };
     },
 
+    /** Runs the tests with these numbers through the Test results adapter. Throws TestsUnavailable when it can't. */
+    async testResults(ids: string[]): Promise<TestRunResult[]> {
+      const result = await hub.run('test-results', ['--tests', ids.join(',')]);
+      if (result.status !== 'ok') throw new TestsUnavailable(`The Test results adapter can't run the tests: ${describeResult(result)}`);
+      return result.output.results;
+    },
+
     /** Each listed adapter, and whether it is working. */
     statuses(): AdapterStatus[] {
       const read = readManifest(options.projectDir);
       if (!read.ok) return [];
       return read.manifest.adapters.map(({ type }) => {
         const result = hub.current(type);
+        if (!result && (type === 'database-rows' || type === 'test-results')) return { type, status: 'on-request' as const };
         return result ? { type, status: result.status, ...(result.status === 'ok' ? {} : { reason: describeResult(result) }) } : { type, status: 'missing' as const, reason: 'not run yet' };
       });
     },

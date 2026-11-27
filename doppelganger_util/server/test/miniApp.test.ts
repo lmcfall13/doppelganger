@@ -8,6 +8,7 @@ import type { TestList } from '@doppelganger/extractor/schema';
 import { findNumberedTests, repoRoot } from '@doppelganger/extractor';
 import { readDatabase } from '../src/database';
 import type { Graph } from '@doppelganger/extractor/schema';
+import { runVitestTests } from '@doppelganger/adapters';
 import { createTestRunner, ranToNodes, TestRunBusy, UnknownTests } from '../src/miniAppTests';
 import { watchFolders } from '../src/watch';
 
@@ -26,7 +27,7 @@ describe('the list of tests, as a live stream', () => {
     mkdirSync(path.join(dir, 'server', 'test'), { recursive: true });
     mkdirSync(path.join(dir, 'shared', 'test'), { recursive: true });
     writeFileSync(path.join(dir, 'server/test/health.test.ts'), "it('T001 The server answers', () => {});\n");
-    const runner = createTestRunner({ appRoot: dir, vitest, list: () => findNumberedTests({ repoRoot: dir, root: '.', packages: ['server', 'shared'] }) });
+    const runner = createTestRunner({ appRoot: dir, results: async () => [], list: () => findNumberedTests({ repoRoot: dir, root: '.', packages: ['server', 'shared'] }) });
     const ids = (json: string) => (JSON.parse(json) as TestList).tests.map((test) => test.id);
     expect(ids(runner.current())).toEqual(['T001']);
 
@@ -48,7 +49,9 @@ describe('the list of tests, as a live stream', () => {
 });
 
 describe('running tests', () => {
-  const runner = () => createTestRunner({ appRoot, vitest, list });
+  // As the Test results adapter does, for this fixture package.
+  const results = (ids: string[]) => runVitestTests({ appRoot, vitest, packages: ['pkg'], list: list(), ids });
+  const runner = () => createTestRunner({ appRoot, results, list });
 
   it('runs only the requested numbers and reports pass and fail', async () => {
     const results = await runner().run(['T101', 'T102']);
@@ -74,7 +77,7 @@ describe('running tests', () => {
       next: {},
       unresolved: {},
     };
-    const traced = createTestRunner({ appRoot, vitest, list, graph: () => graph });
+    const traced = createTestRunner({ appRoot, results, list, graph: () => graph });
     const [result] = await traced.run(['T105']);
     expect(result.status).toBe('passed');
     expect(result.actual).toEqual([{ status: 200, body: 42, ran: { 'lib#go': 1, 'lib#helper': 1 } }]);

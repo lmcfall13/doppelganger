@@ -5,6 +5,7 @@ import type { AdapterResult, AdapterType } from '@doppelganger/adapters';
 import { createApi } from '../src/api';
 import { adapterRoutes, type AdapterService } from '../src/api/adapters';
 import { summarize } from '../src/adapterSummary';
+import { TestsUnavailable } from '../src/miniAppTests';
 
 const cleanup: (() => void)[] = [];
 afterEach(() => {
@@ -129,5 +130,24 @@ describe('summarize', () => {
     expect(summarize({ status: 'unavailable', type: 'database-schema', reason: 'no tables defined' }, false)).toEqual({ status: 'unavailable', type: 'database-schema', reason: 'no tables defined' });
     expect(summarize({ status: 'failed', type: 'graph', message: 'exited with code 1' }, false)).toEqual({ status: 'failed', type: 'graph', message: 'exited with code 1' });
     expect(summarize({ status: 'timeout', type: 'graph', message: 'too slow' }, false)).toMatchObject({ status: 'timeout' });
+  });
+});
+
+describe('POST /api/tests/run when the Test results adapter can not run them', () => {
+  it('answers 409 with why, not a server error', async () => {
+    const handle = createApi({
+      features: {} as never,
+      tests: { list: () => ({ tests: [], unnumbered: [], duplicates: [], unstructured: [] }), run: async () => { throw new TestsUnavailable("The Test results adapter can't run the tests: it needs MONGO_URI"); } },
+      database: () => ({ file: 'x', missing: true, tables: [] }),
+    });
+    const server = createServer((req, res) => void (handle(req, res, new URL(req.url ?? '/', 'http://localhost').pathname) || res.writeHead(404).end()));
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+    cleanup.push(() => {
+      server.closeAllConnections();
+      server.close();
+    });
+    const res = await fetch(`http://127.0.0.1:${(server.address() as AddressInfo).port}/api/tests/run`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ids: ['T001'] }) });
+    expect(res.status).toBe(409);
+    expect(((await res.json()) as { error: string }).error).toContain('needs MONGO_URI');
   });
 });

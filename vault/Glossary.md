@@ -103,7 +103,7 @@ pins each term down. Add terms as they come up. To change a definition, record t
 | **Action picker** | The menu inspecting opens: each action on the object, with its feature. Choosing one opens that feature |
 | **Feature card** | The panel under the phone for the open feature: description, key, triggers, routes, tables, tests and notes |
 | **Replay** | Sending a dot through the subgraph along the processes one test step actually ran |
-| **Step recorder** | `doppelganger_util/server/src/stepRecorder.ts`, loaded into the test process to record which functions each step ran |
+| **Step recorder** | `doppelganger_util/adapters/src/stock/stepRecorder.ts`, loaded into the test process to record which functions each step ran |
 | **Project** | One app Doppelgänger works on: a folder in `projects/`, with a React Native app in `mobile/`, an Express server in `server/` and shared types in `shared/`. One is open at a time ([[0031 Projects are folders in projects, one open at a time, with the same layout]]) |
 | **Projects folder** | `projects/` in the repo, beside `doppelganger_util/`. Every folder in it with a `mobile/package.json` is a project; the to-do app is `projects/todo-app` |
 | **Project switcher** | The menu at the top left of the page: the open project, the others, All projects and New project |

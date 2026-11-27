@@ -134,8 +134,9 @@ Each one becomes a note in [[Decisions]] once it is made.
   agent's `list_adapters` and `run_adapter`; the workspace reads the graph, interactions, table use, tests
   and screens only through them, and the to-do app opens that way with the same graph. Also built there: the
   import core (clone, out of git, `log_change`, the log check, the agent's write guard). Also built: `propose_adaptation`, one Approve, and the install step. The app runner now
-  starts a project from its Run adapter. Not built: the Database and Test results adapters, the before and after
-  tests, and the Import page. Merge note: `Luke-build`
+  starts a project from its Run adapter. The tests now run through a stock Test results adapter (contract with per-step
+  data). Not built: the Database adapters, a Test results adapter for Jest, the before and after tests, and the
+  Import page. Merge note: `Luke-build`
   also rewrites `workspace.ts` (agent chats, screen options); the conflict is mechanical, and the screens
   service there needs `read: adapters.screens` where it reads the navigator. The types, where adapters live and the Jest hook
   are still Urja's proposals for Jerry to confirm.

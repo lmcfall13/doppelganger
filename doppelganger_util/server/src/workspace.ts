@@ -107,7 +107,7 @@ export async function openWorkspace(
 
   const tests = createTestRunner({
     appRoot: projectDir,
-    vitest: path.join(repoRoot, 'node_modules', 'vitest', 'vitest.mjs'),
+    results: (ids) => adapters.testResults(ids),
     list: () => adapters.tests(),
     graph: currentGraph,
   });

@@ -17,7 +17,7 @@ service or the database is called. Showing what actually ran was chosen on 2026-
 ## Decision
 
 - **Node loads a recorder into the test process.** When Doppelgänger runs the mini-app's tests, it
-  starts them with `--import` of `doppelganger_util/server/src/stepRecorder.ts`, so the recorder is
+  starts them with `--import` of `doppelganger_util/adapters/src/stock/stepRecorder.ts`, so the recorder is
   in place before any of the app's code. The app does not change.
 - **The recorder uses V8's own coverage counters.** The mini-app's test helper passes each step
   through `globalThis.__doppelgangerRecordStep`. The recorder resets the counters before the step,

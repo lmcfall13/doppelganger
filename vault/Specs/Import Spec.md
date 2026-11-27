@@ -60,8 +60,8 @@ From Jerry's review of PR #9:
 
 On `urja-adapter-runner`: the adapter hub, the contracts and six stock adapters
 (`doppelganger_util/adapters/`); the workspace reading through them; `list_adapters` and `run_adapter`;
-the `adapt` skill. Detail in [[Adapters]]. Still to build, in this order: the Test results adapter (the Run adapter is built, and the app runner
-starts projects from it), so the before and after test check goes through adapters; the before and after step, the
+the `adapt` skill. Detail in [[Adapters]]. Still to build, in this order: the before and after test check, which can now use the Test results adapter (built for
+Vitest; Jest is only tried), and the Run adapter (built, and the app runner starts projects from it); the before and after step, the
 accuracy table, then the Import page with its Approve button. Built since: `propose_adaptation`, the Approve
 (an API call), the guard that refuses writes until it, and the install step; and
 the importer (`https://github.com/owner/repo` only; no shell, no prompts or hooks; `.git` removed; a block

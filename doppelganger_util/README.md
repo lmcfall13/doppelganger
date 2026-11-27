@@ -129,7 +129,7 @@ its data. The header is what runs, and Doppelgänger reads it to show the test's
 - `unitTest({ id, name, call, input, expect })`: one function called with fixed input.
 - Either can add `check` for anything the header can't say as data.
 
-When Doppelgänger runs the tests, Node loads `server/src/stepRecorder.ts` into the test process. It reads V8's
+When Doppelgänger runs the tests, Node loads `adapters/src/stock/stepRecorder.ts` into the test process. It reads V8's
 coverage counters around each step, so every step's result also says which of the app's functions ran. In the
 Tests tab, **Replay** on a step sends a dot through the graph along exactly those functions, in call order, and
 shows what came back. Only what ran lights up: an empty title stops at the handler.
