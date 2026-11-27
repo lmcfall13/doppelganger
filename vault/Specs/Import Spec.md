@@ -60,8 +60,9 @@ From Jerry's review of PR #9:
 
 On `urja-adapter-runner`: the adapter hub, the contracts and six stock adapters
 (`doppelganger_util/adapters/`); the workspace reading through them; `list_adapters` and `run_adapter`;
-the `adapt` skill. Detail in [[Adapters]]. Still to build, in this order: the before and after step, the
-accuracy table, then the Import page with its Approve button. Built since: `propose_adaptation`, the Approve
+the `adapt` skill. Detail in [[Adapters]]. Still to build: the Import page with its Approve button, which shows
+the plan, the install, the before and after, the log and the accuracy table (all of which are API calls today:
+`GET /api/adaptation`, `/api/adaptation/accuracy`, `POST /api/adaptation/baseline` and `/verify`). Built since: `propose_adaptation`, the Approve
 (an API call), the guard that refuses writes until it, and the install step; and
 the importer (`https://github.com/owner/repo` only; no shell, no prompts or hooks; `.git` removed; a block
 added to the project's own `.gitignore`), `log_change`, the check of the log (a changed file must be logged, a

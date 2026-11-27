@@ -11,7 +11,7 @@ extends the project's. **May not:** edit the tests or the project's config.
 "cwd": "<the folder the tests run in, where the runner is installed>" }`. It does everything below with the project's own
 runner and config, changes nothing of the project, and reports `replaced` and `testsApp`. Write an adapter file of your
 own only for a runner it doesn't know. It is `unavailable`, with why, when the runner isn't installed (install first),
-or the Jest config is `.ts`/`.mjs`. A test that has no number yet comes back with `id: null`. Check the result by hand
+or the Jest config is `.ts`/`.mjs`. For a project whose tests are in several packages use `"cwds": ["packages/a", "packages/b"]` (one run in each; if any can't run, it is `unavailable`, naming it). A test that has no number yet comes back with `id: null`. Check the result by hand
 (below), and look at `ranNote`: a function the recorder couldn't place is counted there, and the list may be incomplete.
 
 If you do write one yourself:

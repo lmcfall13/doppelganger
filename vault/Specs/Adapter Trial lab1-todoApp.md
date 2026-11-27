@@ -159,6 +159,10 @@ Jest and Vitest and no change to the project:
 | Function list may be incomplete (`ranNote`) | 91 (Babel's async wrappers) | 0 |
 | Numbered | 0 | 0 |
 
+The accuracy counters (`importReport.ts`), run on the same clone, reproduce the hand counts: 12 routes, 49 actions, 43
+server tests and 0 tables; for the Jest client they count 276 `it(` calls where Jest ran 430 tests, because an `it.each`
+makes several (this is what the earlier "242" was).
+
 ## Second project: TripN (2026-11-27)
 
 The adapters were written and run on `vicksidhu/TripN` (Expo + Express 5, MongoDB through Mongoose, no
