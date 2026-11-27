@@ -1,4 +1,7 @@
+import type { AdapterResult } from '@doppelganger/adapters';
 import { AdaptationError, checkAdaptation, logChange, readLog } from '../adaptation';
+import { runInstall } from '../adaptationInstall';
+import { decidePlan, isApproved, PlanError, proposePlan, readPlan } from '../adaptationPlan';
 import { importProject } from '../importProject';
 import type { Projects } from '../projects';
 import { ProjectError } from '../projects';
@@ -7,11 +10,22 @@ import { ApiError, readObject, send, text, type Routes } from './common';
 // Importing a project, and what was done to it (vault/Specs/Import Spec.md).
 //
 // POST /api/import            { url }: clone a GitHub repository into projects/, out of git. It is not opened
-// GET  /api/adaptation        the open imported project's log of changes, and the check of it against its files
+// GET  /api/adaptation        the open imported project's plan, its log of changes, and the check of it against its files
 // POST /api/adaptation/log    { adapter, files, reason }: log one change (the agent's log_change)
+// GET  /api/adaptation/plan   the plan the agent proposed, or null
+// POST /api/adaptation/plan   { lines: [{ summary, details }] }: propose it (the agent's propose_adaptation)
+// POST /api/adaptation/plan/approve | /cancel   the person's one Approve; the agent has no tool for it
+// POST /api/adaptation/install   after Approve: run the Run adapter's install steps in the project's own folder
 
-export function adaptationRoutes(options: { projects: Projects; projectsDir: string; projectDir: () => string; allowLocal?: boolean }): Routes {
-  return async ({ req, res, method, pathname, checkWrite }) => {
+export function adaptationRoutes(options: {
+  projects: Projects;
+  projectsDir: string;
+  projectDir: () => string;
+  /** Runs the open project's Run adapter now. */
+  runAdapter?: () => Promise<AdapterResult>;
+  allowLocal?: boolean;
+}): Routes {
+  return async ({ req, res, method, pathname, checkWrite, checkOrigin }) => {
     try {
       if (pathname === '/api/import' && method === 'POST') {
         checkWrite();
@@ -23,7 +37,7 @@ export function adaptationRoutes(options: { projects: Projects; projectsDir: str
       }
       if (pathname === '/api/adaptation' && method === 'GET') {
         const dir = options.projectDir();
-        send(res, 200, { changes: readLog(dir), check: checkAdaptation(dir) });
+        send(res, 200, { plan: readPlan(dir), changes: readLog(dir), check: checkAdaptation(dir) });
         return true;
       }
       if (pathname === '/api/adaptation/log' && method === 'POST') {
@@ -32,8 +46,31 @@ export function adaptationRoutes(options: { projects: Projects; projectsDir: str
         send(res, 201, logChange(options.projectDir(), { adapter: body.adapter, files: body.files, reason: body.reason }));
         return true;
       }
+      if (pathname === '/api/adaptation/plan' && method === 'GET') {
+        send(res, 200, { plan: readPlan(options.projectDir()) });
+        return true;
+      }
+      if (pathname === '/api/adaptation/plan' && method === 'POST') {
+        checkWrite();
+        send(res, 201, proposePlan(options.projectDir(), (await readObject(req)).lines));
+        return true;
+      }
+      if ((pathname === '/api/adaptation/plan/approve' || pathname === '/api/adaptation/plan/cancel') && method === 'POST') {
+        checkOrigin();
+        send(res, 200, decidePlan(options.projectDir(), pathname.endsWith('approve') ? 'approved' : 'cancelled'));
+        return true;
+      }
+      if (pathname === '/api/adaptation/install' && method === 'POST') {
+        checkOrigin();
+        const dir = options.projectDir();
+        if (!isApproved(dir)) throw new ApiError(409, 'Nothing is installed until the person has approved the plan');
+        const run = await options.runAdapter?.();
+        if (!run || run.status !== 'ok') throw new ApiError(409, `The Run adapter has no install steps yet: ${run ? ('reason' in run ? run.reason : 'message' in run ? run.message : run.problems.join('; ')) : 'it is not available'}`);
+        send(res, 200, await runInstall(dir, (run.output as { install: { cwd: string; argv: string[] }[] }).install));
+        return true;
+      }
     } catch (error) {
-      if (error instanceof AdaptationError || error instanceof ProjectError) throw new ApiError(error.status, error.message);
+      if (error instanceof AdaptationError || error instanceof ProjectError || error instanceof PlanError) throw new ApiError(error.status, error.message);
       throw error;
     }
     return false;

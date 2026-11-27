@@ -1,6 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { ADAPTER_TYPES, isAdapterType, type AdapterType } from '@doppelganger/adapters';
+import { isApproved } from './adaptationPlan';
 import { hashFiles, OWN_DIR, readImportRecord } from './importProject';
 
 // What the agent did to an imported project, and whether that stayed within the rules
@@ -101,11 +102,13 @@ export function checkAdaptation(projectDir: string): AdaptationCheck {
  * Whether the agent may change a file in an imported project: it returns why not, or null. Adapters
  * and their manifest live under .doppelganger/; the log and the import record are written only by
  * Doppelgänger; the app's own files may not change, except test files. A link is followed, so a
- * file that is only a way out of the project can't be written.
+ * file that is only a way out of the project can't be written. Nothing may be written until the
+ * person has approved the plan.
  */
-export function createImportGuard(projectDir: string): (file: string) => string | null {
+export function createImportGuard(projectDir: string, approved: () => boolean = () => isApproved(projectDir)): (file: string) => string | null {
   const root = realpathSync.native(projectDir);
   return (file) => {
+    if (!approved()) return 'Propose the plan with propose_adaptation first, and wait for the person to approve it. You may read the project, but not change it, until then';
     const absolute = path.resolve(projectDir, file);
     let target = absolute;
     // The file may not exist yet: the folder it would be made in is what has to be inside the project.

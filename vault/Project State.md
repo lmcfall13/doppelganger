@@ -133,8 +133,8 @@ Each one becomes a note in [[Decisions]] once it is made.
   Branch `urja-adapter-runner` (no PR yet) builds the runner, the contracts, six stock adapters and the
   agent's `list_adapters` and `run_adapter`; the workspace reads the graph, interactions, table use, tests
   and screens only through them, and the to-do app opens that way with the same graph. Also built there: the
-  import core (clone, out of git, `log_change`, the log check, the agent's write guard). Not built: the Run,
-  Database and Test results adapters, `propose_adaptation` and the Import page. Merge note: `Luke-build`
+  import core (clone, out of git, `log_change`, the log check, the agent's write guard). Also built: `propose_adaptation`, one Approve, and the install step. Not built: the Run,
+  Database and Test results adapters, the before and after tests, and the Import page. Merge note: `Luke-build`
   also rewrites `workspace.ts` (agent chats, screen options); the conflict is mechanical, and the screens
   service there needs `read: adapters.screens` where it reads the navigator. The types, where adapters live and the Jest hook
   are still Urja's proposals for Jerry to confirm.

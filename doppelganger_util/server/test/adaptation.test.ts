@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { AdaptationError, checkAdaptation, createImportGuard, isTestFile, logChange, readLog } from '../src/adaptation';
+import { decidePlan, proposePlan } from '../src/adaptationPlan';
 import { importProject } from '../src/importProject';
 import { makeRepo } from './helpers/repo';
 
@@ -132,9 +133,21 @@ describe('checking the log against the files', () => {
 });
 
 describe('what the agent may write in an imported project', () => {
+  it('nothing at all until the plan is approved', async () => {
+    const { dir } = await imported();
+    const waiting = createImportGuard(dir, () => false);
+    expect(waiting('.doppelganger/adapters/routes.mjs')).toContain('propose_adaptation');
+    expect(waiting('server/src/__tests__/todo.test.ts')).toContain('wait for the person to approve');
+    const real = createImportGuard(dir);
+    expect(real('.doppelganger/adapters/routes.mjs')).toContain('propose_adaptation');
+    proposePlan(dir, [{ summary: 'x', details: [] }]);
+    decidePlan(dir, 'approved');
+    expect(real('.doppelganger/adapters/routes.mjs')).toBeNull();
+  });
+
   it('adapters and their manifest, and test files', async () => {
     const { dir } = await imported();
-    const guard = createImportGuard(dir);
+    const guard = createImportGuard(dir, () => true);
     expect(guard('.doppelganger/adapters/routes.mjs')).toBeNull();
     expect(guard(path.join(dir, '.doppelganger/adapters.json'))).toBeNull();
     expect(guard('.doppelganger/adapters/package.json')).toBeNull();
@@ -145,7 +158,7 @@ describe('what the agent may write in an imported project', () => {
 
   it('not the app\'s own files', async () => {
     const { dir } = await imported();
-    const guard = createImportGuard(dir);
+    const guard = createImportGuard(dir, () => true);
     expect(guard('server/src/server.ts')).toContain('is part of the app');
     expect(guard(path.join(dir, 'client/App.tsx'))).toContain('is part of the app');
     expect(guard('package.json')).toContain('is part of the app');
@@ -154,14 +167,14 @@ describe('what the agent may write in an imported project', () => {
 
   it('not the log or the import record: they are written only by Doppelgänger', async () => {
     const { dir } = await imported();
-    const guard = createImportGuard(dir);
+    const guard = createImportGuard(dir, () => true);
     expect(guard('.doppelganger/adaptation-log.json')).toContain('log_change');
     expect(guard('.doppelganger/import.json')).toContain('written only by Doppelgänger');
   });
 
   it('nothing outside the project', async () => {
     const { dir } = await imported();
-    const guard = createImportGuard(dir);
+    const guard = createImportGuard(dir, () => true);
     expect(guard('../other/test/a.test.ts')).toContain('outside the project');
     expect(guard('/etc/test/a.test.ts')).toContain('outside the project');
     expect(guard('.doppelganger/../../x/test/a.test.ts')).toContain('outside the project');
@@ -174,14 +187,14 @@ describe('what the agent may write in an imported project', () => {
     mkdirSync(path.join(outside, 'test'));
     symlinkSync(outside, path.join(dir, '.doppelganger', 'escape'));
     symlinkSync(path.join(outside, 'test'), path.join(dir, 'server', 'test'));
-    const guard = createImportGuard(dir);
+    const guard = createImportGuard(dir, () => true);
     expect(guard('.doppelganger/escape/new.mjs')).toContain('outside the project');
     expect(guard('server/test/new.test.ts')).toContain('outside the project');
   });
 
   it('a file that does not exist yet is judged by where it would be', async () => {
     const { dir } = await imported();
-    const guard = createImportGuard(dir);
+    const guard = createImportGuard(dir, () => true);
     expect(guard('server/src/__tests__/deep/er/new.test.ts')).toBeNull();
     expect(guard('server/src/deep/er/new.ts')).toContain('is part of the app');
   });

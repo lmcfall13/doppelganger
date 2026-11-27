@@ -245,11 +245,14 @@ On `urja-adapter-runner`, with tests (`npm run dg:test`):
   `adaptation.ts` (`log_change`, the check of the log against the files, and the guard that limits an imported
   project's agent to `.doppelganger/` and test files), `POST /api/import`, `/api/adaptation`, and the
   `log_change` and `adaptation_status` tools. An imported project's agent loads the `adapt` skill.
+- **Plan, Approve, install** (`adaptationPlan.ts`, `adaptationInstall.ts`): `propose_adaptation` (a few lines, at
+  most 12, details under each), the person's one Approve (an API call the agent has no tool for), a guard that
+  refuses every write until then, and `POST /api/adaptation/install`, which after Approve runs the Run adapter's
+  `install` steps in the project's own folder (argument lists, no shell, a trimmed environment, a time limit).
 
 **Not built:** the Run, Database schema, Database rows and Test results adapters (stock or otherwise), so
-the app runner, the database viewer and the test runner still read the project directly; the Import flow
-(the grouped `propose_adaptation` with its Approve, the install and before/after test step, the accuracy
-table) and its page; moving the extractor into the adapters package; the `replaced` list.
+the app runner, the database viewer and the test runner still read the project directly; the before and after
+test step and the accuracy table; the Approve button and the Import page (the Approve is an API call); moving the extractor into the adapters package; the `replaced` list.
 
 ---
 

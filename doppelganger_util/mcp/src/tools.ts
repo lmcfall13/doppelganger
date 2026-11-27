@@ -297,10 +297,25 @@ export function createDoppelgangerServer(api: Api): McpServer {
   );
 
   server.registerTool(
+    'propose_adaptation',
+    {
+      description:
+        "Proposes the plan for adapting the open imported project, for the person to approve once. Give a few plain lines (at most 12), each with a summary and its details under it: for example \"Write a database adapter for Supabase\", or \"Number the 43 server tests T001 to T043\" with the files listed as details. Do not list every change. You may read the project but not change it until the person approves, and nothing is installed before then. A new proposal replaces one that is still open.",
+      inputSchema: {
+        lines: z
+          .array(z.object({ summary: z.string().describe('One plain line'), details: z.array(z.string()).describe('What it means: the files, the counts, the commands') }))
+          .min(1)
+          .max(12),
+      },
+    },
+    ({ lines }) => call(() => api('POST', '/api/adaptation/plan', { lines })),
+  );
+
+  server.registerTool(
     'adaptation_status',
     {
       description:
-        "The adaptation log of the open imported project, checked against its files as they were when imported: files changed but not logged, files logged but not changed, and changed files that are not test files (the app's own code must not change). Run it before you propose.",
+        "The plan, and the adaptation log, of the open imported project, checked against its files as they were when imported: files changed but not logged, files logged but not changed, and changed files that are not test files (the app's own code must not change). Run it before you propose.",
     },
     () => call(() => api('GET', '/api/adaptation')),
   );

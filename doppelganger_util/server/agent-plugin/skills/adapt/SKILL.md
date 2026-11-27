@@ -68,6 +68,16 @@ code written the way the to-do app is (most of what went wrong on lab1-todoApp).
 `reads` lists, as globs, every file the adapter depends on, so it is run again when they change; an
 adapter with no `reads` runs every time. `entry` is a file under `.doppelganger/`, or `stock:<name>`.
 
+## First, plan; the person approves once
+
+Read the project first (Read, Glob, Grep: you can't change anything yet). Then call `propose_adaptation` with
+**a few plain lines** (at most 12), each a summary with its details under it. One line can be a whole group:
+"Write a database adapter for Supabase", or "Number the 43 server tests T001 to T043" with the files as details.
+Don't list every change. Say what each adapter will be (or that it will be `unavailable`, and why), what you'll
+number in the tests, and what installing runs. Then stop and wait: until the person approves, every write is
+refused, and nothing is installed. After Approve, installing runs the Run adapter's `install` steps in the
+project's own folder.
+
 ## The loop, for each type, in this order
 
 Run first, then the rest (Graph and Routes need the project installed to resolve types).

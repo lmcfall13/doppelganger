@@ -1,9 +1,10 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
+import type { AdapterResult } from '@doppelganger/adapters';
 import { createApi } from '../src/api';
 import { adaptationRoutes } from '../src/api/adaptation';
 import { createProjects } from '../src/projects';
@@ -23,11 +24,12 @@ async function start() {
   const db = openDatabase(':memory:');
   const projects = createProjects({ repoRoot: root, projectsDir, templateDir: path.join(root, 'none'), db, install: async () => undefined });
   let open = '';
+  let runResult: AdapterResult = { status: 'missing', type: 'run', reason: 'This project lists no run adapter' };
   const handle = createApi({
     features: {} as never,
     tests: { list: () => ({ tests: [], unnumbered: [], duplicates: [], unstructured: [] }), run: async () => [] },
     database: () => ({ file: 'x', missing: true, tables: [] }),
-    routes: [adaptationRoutes({ projects, projectsDir, projectDir: () => path.join(projectsDir, open), allowLocal: true })],
+    routes: [adaptationRoutes({ projects, projectsDir, projectDir: () => path.join(projectsDir, open), allowLocal: true, runAdapter: async () => runResult })],
   });
   const server = createServer((req, res) => {
     if (!handle(req, res, new URL(req.url ?? '/', 'http://localhost').pathname)) res.writeHead(404).end();
@@ -39,7 +41,7 @@ async function start() {
   });
   const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
   const post = (url: string, body: unknown, headers: Record<string, string> = {}) => fetch(`${base}${url}`, { method: 'POST', headers: { 'content-type': 'application/json', ...headers }, body: JSON.stringify(body) });
-  return { base, post, repo, projects, projectsDir, use: (slug: string) => void (open = slug) };
+  return { base, post, repo, projects, projectsDir, use: (slug: string) => void (open = slug), runWith: (result: AdapterResult) => void (runResult = result) };
 }
 
 describe('POST /api/import', () => {
@@ -96,5 +98,55 @@ describe('the adaptation log', () => {
     use('plain');
     expect((await post('/api/adaptation/log', { adapter: 'tests', files: ['a'], reason: 'x' })).status).toBe(409);
     expect((await fetch(`${base}/api/adaptation`)).status).toBe(409);
+  });
+});
+
+describe('the plan and the install', () => {
+  const lines = [{ summary: 'Write a Run adapter', details: ['install with npm ci'] }];
+
+  it('is proposed, shown with the log, approved once, and only then is anything installed', async () => {
+    const { base, post, repo, projectsDir, use, runWith } = await start();
+    await post('/api/import', { url: repo.dir });
+    use('trip-app');
+    expect(((await (await fetch(`${base}/api/adaptation/plan`)).json()) as { plan: unknown }).plan).toBeNull();
+    expect((await post('/api/adaptation/plan', { lines })).status).toBe(201);
+    expect(((await (await fetch(`${base}/api/adaptation`)).json()) as { plan: { status: string } }).plan.status).toBe('open');
+
+    runWith({ status: 'ok', type: 'run', ranAt: 0, ms: 1, output: { install: [{ cwd: '.', argv: [process.execPath, '-e', "require('fs').writeFileSync('installed','')"] }], start: [], web: null, needs: [] } as never });
+    const early = await post('/api/adaptation/install', {});
+    expect(early.status).toBe(409);
+    expect(((await early.json()) as { error: string }).error).toContain('approved');
+
+    const approved = await post('/api/adaptation/plan/approve', {});
+    expect(approved.status).toBe(200);
+    expect(await approved.json()).toMatchObject({ status: 'approved' });
+    expect((await post('/api/adaptation/plan', { lines })).status).toBe(409);
+
+    const installed = await post('/api/adaptation/install', {});
+    expect(installed.status).toBe(200);
+    expect(await installed.json()).toMatchObject({ ok: true });
+    expect(existsSync(path.join(projectsDir, 'trip-app', 'installed'))).toBe(true);
+  });
+
+  it('cannot install without a Run adapter that works', async () => {
+    const { post, repo, use } = await start();
+    await post('/api/import', { url: repo.dir });
+    use('trip-app');
+    await post('/api/adaptation/plan', { lines });
+    await post('/api/adaptation/plan/approve', {});
+    const res = await post('/api/adaptation/install', {});
+    expect(res.status).toBe(409);
+    expect(((await res.json()) as { error: string }).error).toContain('no install steps yet');
+  });
+
+  it('refuses a plan that is not a few plain lines, and an Approve from another website', async () => {
+    const { post, repo, use } = await start();
+    await post('/api/import', { url: repo.dir });
+    use('trip-app');
+    expect((await post('/api/adaptation/plan', { lines: [] })).status).toBe(400);
+    await post('/api/adaptation/plan', { lines });
+    expect((await post('/api/adaptation/plan/approve', {}, { origin: 'https://evil.example' })).status).toBe(403);
+    expect((await post('/api/adaptation/install', {}, { origin: 'https://evil.example' })).status).toBe(403);
+    expect(((await (await post('/api/adaptation/plan/cancel', {})).json()) as { status: string }).status).toBe('cancelled');
   });
 });
