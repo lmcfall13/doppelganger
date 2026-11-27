@@ -11,7 +11,8 @@ project.** Its database schema, its tests, what a person can press and which ser
 leads to. A project's adapters are its doppelgänger. **Partly built (branch `urja-adapter-runner`, 2026-11-27):** the runner, the contracts and
 six stock adapters exist, and the workspace reads a project's graph, interactions, table use, tests and
 screens only through them (see "What is built" below). Database schema and Database rows exist
-only as the contract, the skill and trials; Test results exists for Vitest tests written like the to-do app's. The decision is
+only as the contract, the skill and trials; Test results exists for Vitest tests written like the to-do app's and,
+through `stock:test-results-runner`, for any project's Jest or Vitest. The decision is
 [[0036 Each project gets its own adapters, and Doppelganger reads only their output]], and the
 evidence is [[Adapter Trial lab1-todoApp]].
 
@@ -242,6 +243,18 @@ On `urja-adapter-runner`, with tests (`npm run dg:test`):
   functions to graph nodes, so the API and the page see what they always did; an unavailable adapter answers 409
   with why. The recorder now leaves out test code, its own functions and `.doppelganger/`, so `ran` is only the
   app's. Not yet: `--all` and `testsApp` are used by nothing but the adapter, and the `replaced` list is not read.
+- **Running any project's tests** (`adapters/src/stock/runnerTests.ts`, `hooks/`): the stock adapter
+  `stock:test-results-runner`, with settings `{ "runner": "jest" | "vitest", "cwd": "client" }`, runs a project's own
+  Jest or Vitest from the folder it is installed in, with a config of Doppelgänger's own that extends the project's
+  (the `jest` key of `package.json`, `jest.config.js`, or `vitest.config.*`; a `.ts` or `.mjs` Jest config is
+  `unavailable`, with that said) and adds the recorder. Its working files go in `<cwd>/.doppelganger/hooks-*`, which
+  is removed after, and nothing of the project is changed (tested). Each result has the test's number (null until
+  numbered), status, `ran` (the app's functions, project-relative), `testsApp`, `replaced` (the app files its
+  `jest.mock` / `vi.mock` calls name) and `ranNote`. A function the recorder can't place exactly (Babel's wrappers
+  around async functions) is counted and said in `ranNote`, the list is kept, and `testsApp` is true if anything
+  was placed, false only if nothing at all ran, and null otherwise. On lab1-todoApp: the Jest client, 430 tests,
+  420 run app code and 10 don't (all `AvatarUpload`), 91 carry a note; the Vitest server, 43 tests, 35 replace app
+  files with stand-ins.
 - **Starting a project** (`appStart.ts`, `appRunner.ts`): the app runner now starts a project from its Run
   adapter's output (each step an argument list, in its own folder inside the project, with a short environment,
   the ports filled in), not from the fixed layout. The stock Run adapter writes down the two commands the runner
@@ -264,8 +277,8 @@ On `urja-adapter-runner`, with tests (`npm run dg:test`):
   `install` steps in the project's own folder (argument lists, no shell, a trimmed environment, a time limit).
 
 **Not built:** the Database schema and Database rows adapters, so the database viewer still reads the project
-directly; a Test results adapter for Jest and for projects that don't use the to-do app's test helper (the
-hook is tried, in scratch, on lab1, but not written as an adapter); the before and after test step; the before and after
+directly; the before and after test step (it can use the Test results adapter now); `replaced` and `testsApp` are shown
+to nobody yet; the before and after
 test step and the accuracy table; the Approve button and the Import page (the Approve is an API call); moving the extractor into the adapters package; the `replaced` list.
 
 ---

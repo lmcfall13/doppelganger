@@ -135,8 +135,9 @@ Each one becomes a note in [[Decisions]] once it is made.
   and screens only through them, and the to-do app opens that way with the same graph. Also built there: the
   import core (clone, out of git, `log_change`, the log check, the agent's write guard). Also built: `propose_adaptation`, one Approve, and the install step. The app runner now
   starts a project from its Run adapter. The tests now run through a stock Test results adapter (contract with per-step
-  data). Not built: the Database adapters, a Test results adapter for Jest, the before and after tests, and the
-  Import page. Merge note: `Luke-build`
+  data), and any project's Jest or Vitest through `stock:test-results-runner` (lab1: 430 Jest tests, 10 not
+  testing the app; 43 Vitest tests, 35 with stand-ins). Not built: the Database adapters, the before and after
+  check, and the Import page. Merge note: `Luke-build`
   also rewrites `workspace.ts` (agent chats, screen options); the conflict is mechanical, and the screens
   service there needs `read: adapters.screens` where it reads the navigator. The types, where adapters live and the Jest hook
   are still Urja's proposals for Jerry to confirm.

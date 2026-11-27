@@ -83,7 +83,8 @@ export function ranToNodes(ran: RanFunction[], graph: Graph, appRoot: string): R
   }
   const counts: Record<string, number> = {};
   for (const fn of ran) {
-    const file = path.relative(root, realpath(fn.file)).split(path.sep).join('/');
+    // Relative to the project, as the contract says; a full path is made relative to it.
+    const file = path.isAbsolute(fn.file) ? path.relative(root, realpath(fn.file)).split(path.sep).join('/') : fn.file;
     const node = (nodesByFile.get(file) ?? [])
       .filter((candidate) => candidate.from <= fn.line && fn.line <= candidate.to)
       .sort((a, b) => a.to - a.from - (b.to - b.from))[0];

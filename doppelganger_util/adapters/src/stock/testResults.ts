@@ -1,5 +1,5 @@
 import { spawn } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, realpathSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -122,7 +122,7 @@ function readResults(reportFile: string, appRoot: string, pkg: string, ids: stri
       const title = assertion.title ?? '';
       const id = NUMBER.exec(title)?.[0] ?? null;
       if (ids && (!id || !ids.includes(id))) continue;
-      const result = toResult(id, title, rel, assertion);
+      const result = toResult(appRoot, id, title, rel, assertion);
       if (id) found.set(id, result);
       else unnumbered.push(result);
     }
@@ -132,7 +132,7 @@ function readResults(reportFile: string, appRoot: string, pkg: string, ids: stri
   return ids.map((id) => found.get(id) ?? { id, name: id, file: pkg, status: 'skipped', durationMs: 0, ran: 'unavailable', testsApp: null });
 }
 
-function toResult(id: string | null, name: string, file: string, assertion: NonNullable<NonNullable<VitestReport['testResults']>[number]['assertionResults']>[number]): TestRunResult {
+function toResult(appRoot: string, id: string | null, name: string, file: string, assertion: NonNullable<NonNullable<VitestReport['testResults']>[number]['assertionResults']>[number]): TestRunResult {
   const result: TestRunResult = {
     id,
     name,
@@ -147,7 +147,10 @@ function toResult(id: string | null, name: string, file: string, assertion: NonN
     const actual = assertion.meta.actual;
     if (Array.isArray(actual) && actual.every((step) => typeof step === 'object' && step !== null && typeof (step as { status?: unknown }).status === 'number')) {
       const steps = actual as TestStepResult[];
-      result.steps = steps.map((step) => ({ status: step.status, body: step.body, ...(Array.isArray(step.ran) ? { ran: step.ran } : {}) }));
+      // The recorder names files by their full path; the contract names them from the project.
+      const root = realpathOf(appRoot);
+      const relative = (fn: RanFunction): RanFunction => ({ ...fn, file: path.relative(root, realpathOf(fn.file)).split(path.sep).join('/') });
+      result.steps = steps.map((step) => ({ status: step.status, body: step.body, ...(Array.isArray(step.ran) ? { ran: step.ran.map(relative) } : {}) }));
       // Only steps that had a recorder say what ran; if none did, nothing is known.
       const recorded = result.steps.filter((step) => step.ran !== undefined);
       if (recorded.length > 0) {
@@ -159,6 +162,14 @@ function toResult(id: string | null, name: string, file: string, assertion: NonN
     }
   }
   return result;
+}
+
+function realpathOf(file: string): string {
+  try {
+    return realpathSync.native(file);
+  } catch {
+    return file;
+  }
 }
 
 export function vitestPath(repoRoot: string): string {

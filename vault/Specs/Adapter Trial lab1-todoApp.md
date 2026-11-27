@@ -145,6 +145,20 @@ checked against a hand count.
 Tests and Test results: see the Jest trial above. The stock table reader credits a table named `SET` for
 `ON CONFLICT … DO UPDATE SET`, a bug in `doppelganger_util/extractor/src/tables.ts`, not yet fixed.
 
+## The Test results adapter on lab1 (2026-11-27)
+
+Run through the stock `test-results-runner` adapter (as written into the repo, not the scratch scripts), with lab1's own
+Jest and Vitest and no change to the project:
+
+| | Jest, `client/` | Vitest, `server/` |
+|---|---|---|
+| Tests | 430 in 10 files, all pass, 26 s | 43 in 6 files, all pass, 1 s |
+| Run app code (`testsApp` true) | 420 | 43 |
+| Not testing the app (`testsApp` false) | 10, all in `AvatarUpload.test.tsx` (its own stand-in component) | 0 |
+| Replace app files with stand-ins (`replaced`) | 7 (for example `providers/authProvider.tsx`) | 35: the controller tests mock the service layer |
+| Function list may be incomplete (`ranNote`) | 91 (Babel's async wrappers) | 0 |
+| Numbered | 0 | 0 |
+
 ## Second project: TripN (2026-11-27)
 
 The adapters were written and run on `vicksidhu/TripN` (Expo + Express 5, MongoDB through Mongoose, no

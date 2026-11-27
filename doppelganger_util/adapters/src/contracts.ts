@@ -146,6 +146,7 @@ export interface TestsOutput {
 }
 
 export interface RanFunction {
+  /** Relative to the project, with `/`, as the graph names files. */
   file: string;
   line: number;
   name: string;
@@ -168,9 +169,11 @@ export interface TestRunResult {
   status: 'passed' | 'failed' | 'skipped';
   durationMs: number;
   message?: string;
-  /** The app's functions it ran, or the word `unavailable` when lines could not be mapped exactly. */
+  /** The app's functions it ran that could be placed exactly, or the word `unavailable` when nothing was recorded. When `ranNote` says some could not be placed, the list may be incomplete. */
   ran: RanFunction[] | 'unavailable';
-  /** False when the test ran none of the app's functions, so it is not testing the app. Null when unknown. */
+  /** In words: why `ran` is `unavailable`, or what the recorder could not place exactly so that `ran` may be incomplete. */
+  ranNote?: string;
+  /** True when it ran any of the app's functions; false when it ran none, so it is not testing the app; null when that is not known. */
   testsApp: boolean | null;
   /** App files the test replaces with stand-ins (`vi.mock`, `jest.mock`), read from its code. */
   replaced?: string[];
@@ -376,6 +379,7 @@ const CHECKS: { [T in AdapterType]: (p: Problems, doc: Obj) => void } = {
       if (item.ran !== 'unavailable') {
         p.each(item.ran, `${at}.ran`, (fn, w) => p.that(isObject(fn) && isString(fn.file) && isNumber(fn.line) && isString(fn.name) && isNumber(fn.count), w, 'needs file, line, name and count'));
       }
+      if (item.ranNote !== undefined) p.that(isString(item.ranNote), `${at}.ranNote`, 'must be a string');
       if (item.replaced !== undefined) p.that(isStrings(item.replaced), `${at}.replaced`, 'must be a list of files');
       if (item.steps !== undefined) {
         p.each(item.steps, `${at}.steps`, (step, w) => {

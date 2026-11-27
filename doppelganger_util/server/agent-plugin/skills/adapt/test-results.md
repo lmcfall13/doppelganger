@@ -7,6 +7,15 @@ functions it ran, or `"unavailable"`), `testsApp` (false when it ran none of the
 **May:** run the project's own runner (Jest or Vitest) with no shell, a time limit and an adapter-owned config that
 extends the project's. **May not:** edit the tests or the project's config.
 
+**Use the stock adapter.** List `"entry": "stock:test-results-runner"` with `"settings": { "runner": "jest" | "vitest",
+"cwd": "<the folder the tests run in, where the runner is installed>" }`. It does everything below with the project's own
+runner and config, changes nothing of the project, and reports `replaced` and `testsApp`. Write an adapter file of your
+own only for a runner it doesn't know. It is `unavailable`, with why, when the runner isn't installed (install first),
+or the Jest config is `.ts`/`.mjs`. A test that has no number yet comes back with `id: null`. Check the result by hand
+(below), and look at `ranNote`: a function the recorder couldn't place is counted there, and the list may be incomplete.
+
+If you do write one yourself:
+
 1. Find the runner and its config. Jest runs `--runInBand`; Vitest through the project's config loaded with
    Vite's `loadConfigFromFile` (importing it directly loses `__dirname`).
 2. Hook the recorder in with a setup file (`setupFilesAfterEnv` for Jest, `setupFiles` for Vitest): reset V8 coverage
