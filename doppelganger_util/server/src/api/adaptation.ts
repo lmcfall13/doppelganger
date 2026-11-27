@@ -1,8 +1,10 @@
 import type { AdapterResult } from '@doppelganger/adapters';
 import { AdaptationError, checkAdaptation, logChange, readLog } from '../adaptation';
 import { runInstall } from '../adaptationInstall';
+import { compareRuns, readRun, saveRun, summarizeRun } from '../adaptationResults';
 import { decidePlan, isApproved, PlanError, proposePlan, readPlan } from '../adaptationPlan';
 import { importProject } from '../importProject';
+import { accuracyReport, type AdapterFacts } from '../importReport';
 import type { Projects } from '../projects';
 import { ProjectError } from '../projects';
 import { ApiError, readObject, send, text, type Routes } from './common';
@@ -16,6 +18,9 @@ import { ApiError, readObject, send, text, type Routes } from './common';
 // POST /api/adaptation/plan   { lines: [{ summary, details }] }: propose it (the agent's propose_adaptation)
 // POST /api/adaptation/plan/approve | /cancel   the person's one Approve; the agent has no tool for it
 // POST /api/adaptation/install   after Approve: run the Run adapter's install steps in the project's own folder
+// POST /api/adaptation/baseline  run the project's own tests now, as the "before": only while nothing of the project has changed
+// POST /api/adaptation/verify    run them again as the "after", and say whether the same tests give the same results
+// GET  /api/adaptation/accuracy  what the app has, counted from its code, against what each adapter found
 
 export function adaptationRoutes(options: {
   projects: Projects;
@@ -23,6 +28,10 @@ export function adaptationRoutes(options: {
   projectDir: () => string;
   /** Runs the open project's Run adapter now. */
   runAdapter?: () => Promise<AdapterResult>;
+  /** Runs all of the open project's tests through its Test results adapter. */
+  runTests?: () => Promise<AdapterResult>;
+  /** What the adapters found, for the accuracy table. */
+  facts?: () => AdapterFacts;
   allowLocal?: boolean;
 }): Routes {
   return async ({ req, res, method, pathname, checkWrite, checkOrigin }) => {
@@ -37,7 +46,9 @@ export function adaptationRoutes(options: {
       }
       if (pathname === '/api/adaptation' && method === 'GET') {
         const dir = options.projectDir();
-        send(res, 200, { plan: readPlan(dir), changes: readLog(dir), check: checkAdaptation(dir) });
+        const before = readRun(dir, 'before');
+        const after = readRun(dir, 'after');
+        send(res, 200, { plan: readPlan(dir), changes: readLog(dir), check: checkAdaptation(dir), tests: { before, after, ...(before && after ? { comparison: compareRuns(before, after) } : {}) } });
         return true;
       }
       if (pathname === '/api/adaptation/log' && method === 'POST') {
@@ -58,6 +69,25 @@ export function adaptationRoutes(options: {
       if ((pathname === '/api/adaptation/plan/approve' || pathname === '/api/adaptation/plan/cancel') && method === 'POST') {
         checkOrigin();
         send(res, 200, decidePlan(options.projectDir(), pathname.endsWith('approve') ? 'approved' : 'cancelled'));
+        return true;
+      }
+      if (pathname === '/api/adaptation/accuracy' && method === 'GET') {
+        send(res, 200, { rows: accuracyReport(options.projectDir(), options.facts?.() ?? { statuses: [] }) });
+        return true;
+      }
+      if ((pathname === '/api/adaptation/baseline' || pathname === '/api/adaptation/verify') && method === 'POST') {
+        checkOrigin();
+        const dir = options.projectDir();
+        const moment = pathname.endsWith('baseline') ? 'before' : 'after';
+        if (!isApproved(dir)) throw new ApiError(409, 'Nothing is run until the person has approved the plan');
+        if (moment === 'before' && checkAdaptation(dir).changed.length > 0) throw new ApiError(409, 'The project has already been changed, so this is no longer the "before". Run the baseline first');
+        const before = readRun(dir, 'before');
+        if (moment === 'after' && !before) throw new ApiError(409, 'There is no "before" yet: run the baseline first');
+        const run = await options.runTests?.();
+        if (!run || run.status !== 'ok') throw new ApiError(409, `The Test results adapter can't run the tests: ${run ? ('reason' in run ? run.reason : 'message' in run ? run.message : run.problems.join('; ')) : 'it is not available'}`);
+        const summary = summarizeRun((run.output as { results: Parameters<typeof summarizeRun>[0] }).results);
+        saveRun(dir, moment, summary);
+        send(res, 200, moment === 'before' ? { moment, ...summary } : { moment, ...compareRuns(before!, summary), check: checkAdaptation(dir) });
         return true;
       }
       if (pathname === '/api/adaptation/install' && method === 'POST') {

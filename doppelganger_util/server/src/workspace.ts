@@ -10,6 +10,7 @@ import { createKnowledgeService, type KnowledgeService } from './knowledge/servi
 import { createTestRunner, type TestRunner } from './miniAppTests';
 import type { ProjectInfo } from './projects';
 import type { AdapterResult, AdapterType } from '@doppelganger/adapters';
+import type { AdapterFacts } from './importReport';
 import { createProjectAdapters, ensureManifest, type AdapterStatus } from './projectAdapters';
 import { createScreenService, type ScreenService } from './screens';
 import type { Database } from './store/db';
@@ -33,6 +34,8 @@ export interface Workspace {
   tests: TestRunner;
   /** Each of the project's adapters, and whether it is working. */
   adapters: () => AdapterStatus[];
+  /** The last good output of the adapters the accuracy table compares with the code. */
+  adapterOutputs: () => AdapterFacts;
   /** Runs one adapter now. `args` go to it as command-line arguments. */
   runAdapter: (type: AdapterType, args: string[]) => Promise<AdapterResult>;
   /** Reads the project again through its adapters, and everything that follows from them. */
@@ -153,6 +156,13 @@ export async function openWorkspace(
     screens,
     tests,
     adapters: () => adapters.statuses(),
+    adapterOutputs: () => ({
+      routes: adapters.hub.output('routes')?.routes.length,
+      tests: ((tests) => (tests ? tests.tests.tests.length + tests.tests.unnumbered.length : undefined))(adapters.hub.output('tests')),
+      actions: adapters.hub.output('interactions')?.interactions.length,
+      tables: adapters.hub.output('database-schema')?.tables.length,
+      statuses: adapters.statuses(),
+    }),
     runAdapter: (type, args) => adapters.hub.run(type, args),
     reload,
     database: () => {
@@ -238,6 +248,7 @@ export function createSwitchable(first: Workspace) {
     adapters: {
       list: () => current.adapters(),
       run: (type: AdapterType, args: string[]) => current.runAdapter(type, args),
+      facts: () => current.adapterOutputs(),
       reload: () => current.reload(),
     },
     database: () => current.database(),

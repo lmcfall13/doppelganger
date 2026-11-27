@@ -20,17 +20,31 @@ const NUMBER = /^T\d{3}\b/;
 
 export interface RunnerSettings {
   runner: 'jest' | 'vitest';
-  /** The folder the tests run in, relative to the project: where the runner and its config are. */
-  cwd: string;
+  /** The folders the tests run in, relative to the project: where the runner and its config are. One run in each. */
+  cwds: string[];
   timeoutMs?: number;
 }
 
+const MAX_FOLDERS = 20;
+
+/** `cwd: 'client'`, or `cwds: ['packages/a', 'packages/b']` for a project whose tests are in several packages. */
 export function parseRunnerSettings(settings: Record<string, unknown>): RunnerSettings {
   if (settings.runner !== 'jest' && settings.runner !== 'vitest') throw new Error('settings.runner must be "jest" or "vitest"');
-  if (typeof settings.cwd !== 'string' || settings.cwd === '') throw new Error('settings.cwd must be the folder the tests run in, such as "client"');
+  let cwds: string[];
+  if (settings.cwds !== undefined) {
+    const list = settings.cwds;
+    if (!Array.isArray(list) || list.length === 0 || list.length > MAX_FOLDERS || !list.every((item) => typeof item === 'string' && item !== '')) {
+      throw new Error(`settings.cwds must be a list of 1 to ${MAX_FOLDERS} folders, such as ["packages/a", "packages/b"]`);
+    }
+    cwds = [...new Set(list as string[])];
+  } else if (typeof settings.cwd === 'string' && settings.cwd !== '') {
+    cwds = [settings.cwd];
+  } else {
+    throw new Error('settings.cwd must be the folder the tests run in, such as "client" (or settings.cwds, a list of them)');
+  }
   const timeoutMs = settings.timeoutMs;
   if (timeoutMs !== undefined && (typeof timeoutMs !== 'number' || !(timeoutMs >= 1000 && timeoutMs <= 3_600_000))) throw new Error('settings.timeoutMs must be between 1000 and 3600000');
-  return { runner: settings.runner, cwd: settings.cwd, ...(timeoutMs === undefined ? {} : { timeoutMs }) };
+  return { runner: settings.runner, cwds, ...(timeoutMs === undefined ? {} : { timeoutMs }) };
 }
 
 /** What a runner reports for one test, in the shape both Jest's and Vitest's JSON reports share. */
@@ -173,9 +187,28 @@ export const testResultsRunner: StockAdapter = async (context): Promise<TestResu
   const settings = parseRunnerSettings(context.settings);
   const ids = parseTestArgs(context.args);
   const projectDir = realpathSync.native(context.projectDir);
-  const cwd = path.resolve(projectDir, settings.cwd);
+  const results: TestRunResult[] = [];
+  // One run in each folder. If any of them can't be run, the whole answer is unavailable: results for some of a
+  // project's packages, passed off as the project's, would mislead.
+  for (const folder of settings.cwds) {
+    const one = await runFolder(projectDir, folder, settings, ids);
+    if ('unavailable' in one) return { unavailable: settings.cwds.length > 1 ? `${folder}: ${one.unavailable}` : one.unavailable };
+    results.push(...one.results);
+  }
+  let all = results;
+  if (ids !== 'all') {
+    all = results.filter((result) => result.id !== null && ids.includes(result.id));
+    // A number asked for that no report mentions was not run.
+    for (const id of ids) if (!all.some((result) => result.id === id)) all.push({ id, name: id, file: settings.cwds[0], status: 'skipped', durationMs: 0, ran: 'unavailable', testsApp: null });
+  }
+  return { results: all.sort((a, b) => (a.id ?? '~').localeCompare(b.id ?? '~') || a.file.localeCompare(b.file) || a.name.localeCompare(b.name)) };
+};
+
+/** One folder's run, with its results already named from the project. */
+async function runFolder(projectDir: string, folder: string, settings: RunnerSettings, ids: string[] | 'all'): Promise<{ results: TestRunResult[] } | { unavailable: string }> {
+  const cwd = path.resolve(projectDir, folder);
   if (!existsSync(cwd) || !statSync(cwd).isDirectory() || !(realpathSync.native(cwd) === projectDir || realpathSync.native(cwd).startsWith(projectDir + path.sep))) {
-    return { unavailable: `${settings.cwd} is not a folder inside the project` };
+    return { unavailable: `${folder} is not a folder inside the project` };
   }
   const real = realpathSync.native(cwd);
 
@@ -185,7 +218,7 @@ export const testResultsRunner: StockAdapter = async (context): Promise<TestResu
   try {
     bin = settings.runner === 'jest' ? require.resolve('jest/bin/jest') : path.join(path.dirname(require.resolve('vitest/package.json')), 'vitest.mjs');
   } catch {
-    return { unavailable: `${settings.runner} is not installed for ${settings.cwd}: install the project first` };
+    return { unavailable: `${settings.runner} is not installed for ${folder}: install the project first` };
   }
   const config = findConfig(real, settings.runner);
   if ('unavailable' in config) return { unavailable: config.unavailable };
@@ -231,7 +264,7 @@ export const testResultsRunner: StockAdapter = async (context): Promise<TestResu
 
     const reported: ReportedTest[] = [];
     for (const file of report.testResults ?? []) {
-      const rel = file.name ? path.relative(real, file.name).split(path.sep).join('/') : settings.cwd;
+      const rel = file.name ? path.relative(real, file.name).split(path.sep).join('/') : folder;
       for (const test of file.assertionResults ?? []) {
         reported.push({
           file: rel,
@@ -259,21 +292,16 @@ export const testResultsRunner: StockAdapter = async (context): Promise<TestResu
       return replaced.get(file)!;
     };
 
-    let results = joinResults(reported, recorded, replacedBy);
-    if (ids !== 'all') {
-      results = results.filter((result) => result.id !== null && ids.includes(result.id));
-      // A number asked for that the report does not mention was not run.
-      for (const id of ids) if (!results.some((result) => result.id === id)) results.push({ id, name: id, file: settings.cwd, status: 'skipped', durationMs: 0, ran: 'unavailable', testsApp: null });
-    }
     // Reported by the project's own folders, so a file is `client/api/x.test.ts`, not `api/x.test.ts`.
     const inProject = (file: string) => path.relative(projectDir, path.join(real, file)).split(path.sep).join('/');
-    results = results.map((result) => ({ ...result, file: inProject(result.file), ...(Array.isArray(result.ran) ? { ran: result.ran.map((fn) => ({ ...fn, file: inProject(fn.file) })) } : {}) }));
-    return { results: results.sort((a, b) => (a.id ?? '~').localeCompare(b.id ?? '~') || a.file.localeCompare(b.file) || a.name.localeCompare(b.name)) };
+    const joined = joinResults(reported, recorded, replacedBy).map((result) => ({ ...result, file: inProject(result.file), ...(Array.isArray(result.ran) ? { ran: result.ran.map((fn) => ({ ...fn, file: inProject(fn.file) })) } : {}) }));
+    // With numbers asked for, the runner's own filter already ran only those; this keeps the others out of the answer.
+    return { results: ids === 'all' ? joined : joined.filter((result) => result.id !== null && ids.includes(result.id)) };
   } finally {
     rmSync(work, { recursive: true, force: true });
     if (madeOwnDir) rmSync(ownDir, { recursive: true, force: true });
   }
-};
+}
 
 /** An argument list and no shell; a trimmed environment; a time limit. */
 function execute(args: string[], cwd: string, extra: Record<string, string>, timeoutMs: number): Promise<{ timedOut: boolean; stderr: string }> {

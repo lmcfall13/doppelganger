@@ -25,11 +25,12 @@ async function start() {
   const projects = createProjects({ repoRoot: root, projectsDir, templateDir: path.join(root, 'none'), db, install: async () => undefined });
   let open = '';
   let runResult: AdapterResult = { status: 'missing', type: 'run', reason: 'This project lists no run adapter' };
+  let testResult: AdapterResult = { status: 'missing', type: 'test-results', reason: 'This project lists no test-results adapter' };
   const handle = createApi({
     features: {} as never,
     tests: { list: () => ({ tests: [], unnumbered: [], duplicates: [], unstructured: [] }), run: async () => [] },
     database: () => ({ file: 'x', missing: true, tables: [] }),
-    routes: [adaptationRoutes({ projects, projectsDir, projectDir: () => path.join(projectsDir, open), allowLocal: true, runAdapter: async () => runResult })],
+    routes: [adaptationRoutes({ projects, projectsDir, projectDir: () => path.join(projectsDir, open), allowLocal: true, runAdapter: async () => runResult, runTests: async () => testResult, facts: () => ({ routes: 3, statuses: [{ type: 'routes', status: 'ok' }] }) })],
   });
   const server = createServer((req, res) => {
     if (!handle(req, res, new URL(req.url ?? '/', 'http://localhost').pathname)) res.writeHead(404).end();
@@ -41,7 +42,7 @@ async function start() {
   });
   const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
   const post = (url: string, body: unknown, headers: Record<string, string> = {}) => fetch(`${base}${url}`, { method: 'POST', headers: { 'content-type': 'application/json', ...headers }, body: JSON.stringify(body) });
-  return { base, post, repo, projects, projectsDir, use: (slug: string) => void (open = slug), runWith: (result: AdapterResult) => void (runResult = result) };
+  return { base, post, repo, projects, projectsDir, use: (slug: string) => void (open = slug), runWith: (result: AdapterResult) => void (runResult = result), testsWith: (result: AdapterResult) => void (testResult = result) };
 }
 
 describe('POST /api/import', () => {
@@ -148,5 +149,86 @@ describe('the plan and the install', () => {
     expect((await post('/api/adaptation/plan/approve', {}, { origin: 'https://evil.example' })).status).toBe(403);
     expect((await post('/api/adaptation/install', {}, { origin: 'https://evil.example' })).status).toBe(403);
     expect(((await (await post('/api/adaptation/plan/cancel', {})).json()) as { status: string }).status).toBe('cancelled');
+  });
+});
+
+describe('the before and after tests, and the accuracy table', () => {
+  const lines = [{ summary: 'Number the tests', details: [] }];
+  const tests = (...results: { name: string; status: string }[]): AdapterResult => ({ status: 'ok', type: 'test-results', ranAt: 0, ms: 1, output: { results: results.map((each) => ({ id: null, file: 'server/test/a.test.ts', durationMs: 1, ran: [], testsApp: true, ...each })) } as never });
+
+  async function approved() {
+    const ctx = await start();
+    await ctx.post('/api/import', { url: ctx.repo.dir });
+    ctx.use('trip-app');
+    await ctx.post('/api/adaptation/plan', { lines });
+    await ctx.post('/api/adaptation/plan/approve', {});
+    return ctx;
+  }
+
+  it('takes the before, changes a test, takes the after, and says whether they are the same', async () => {
+    const { base, post, projectsDir, testsWith } = await approved();
+    testsWith(tests({ name: 'a', status: 'passed' }));
+    const before = await post('/api/adaptation/baseline', {});
+    expect(before.status).toBe(200);
+    expect(await before.json()).toMatchObject({ moment: 'before', total: 1, passed: 1 });
+
+    writeFileSync(path.join(projectsDir, 'trip-app', 'server', 'test', 'a.test.ts'), 'it("T001 a", () => {});\n');
+    await post('/api/adaptation/log', { adapter: 'tests', files: ['server/test/a.test.ts'], reason: 'number it' });
+    testsWith(tests({ name: 'T001 a', status: 'passed' }));
+    const after = (await (await post('/api/adaptation/verify', {})).json()) as { same: boolean; check: { ok: boolean } };
+    expect(after).toMatchObject({ moment: 'after', same: true, differences: [], check: { ok: true } });
+
+    const status = (await (await fetch(`${base}/api/adaptation`)).json()) as { tests: { before: { total: number }; after: { total: number }; comparison: { same: boolean } } };
+    expect(status.tests).toMatchObject({ before: { total: 1 }, after: { total: 1 }, comparison: { same: true } });
+  });
+
+  it('says which test changed when the after is not the same', async () => {
+    const { post, testsWith } = await approved();
+    testsWith(tests({ name: 'a', status: 'passed' }));
+    await post('/api/adaptation/baseline', {});
+    testsWith(tests({ name: 'T001 a', status: 'failed' }));
+    const after = (await (await post('/api/adaptation/verify', {})).json()) as { same: boolean; differences: unknown[] };
+    expect(after.same).toBe(false);
+    expect(after.differences).toEqual([{ file: 'server/test/a.test.ts', name: 'a', before: 'passed', after: 'failed' }]);
+  });
+
+  it('will not run before the plan is approved, nor take the before after the project has changed', async () => {
+    const early = await start();
+    await early.post('/api/import', { url: early.repo.dir });
+    early.use('trip-app');
+    early.testsWith(tests({ name: 'a', status: 'passed' }));
+    const unapproved = await early.post('/api/adaptation/baseline', {});
+    expect(unapproved.status).toBe(409);
+    expect(((await unapproved.json()) as { error: string }).error).toContain('approved');
+
+    const { post, projectsDir, testsWith } = await approved();
+    testsWith(tests({ name: 'a', status: 'passed' }));
+    writeFileSync(path.join(projectsDir, 'trip-app', 'server', 'test', 'a.test.ts'), 'changed\n');
+    const late = await post('/api/adaptation/baseline', {});
+    expect(late.status).toBe(409);
+    expect(((await late.json()) as { error: string }).error).toContain('already been changed');
+  });
+
+  it('will not verify without a before, and says why when the tests can not be run', async () => {
+    const { post, testsWith } = await approved();
+    testsWith(tests({ name: 'a', status: 'passed' }));
+    expect((await post('/api/adaptation/verify', {})).status).toBe(409);
+    testsWith({ status: 'unavailable', type: 'test-results', reason: 'vitest is not installed for server: install the project first' });
+    const res = await post('/api/adaptation/baseline', {});
+    expect(res.status).toBe(409);
+    expect(((await res.json()) as { error: string }).error).toContain('vitest is not installed');
+  });
+
+  it('gives the accuracy table: what the app has, counted from its code, against what the adapters found', async () => {
+    const { base, projectsDir } = await approved();
+    writeFileSync(path.join(projectsDir, 'trip-app', 'server', 'app.ts'), "app.get('/a', h);\napp.get('/b', h);\napp.get('/c', h);\napp.get('/d', h);\n");
+    const { rows } = (await (await fetch(`${base}/api/adaptation/accuracy`)).json()) as { rows: { what: string; appHas: number; found: number; percent: number }[] };
+    expect(rows.find((row) => row.what === 'routes')).toMatchObject({ appHas: 4, found: 3, percent: 75 });
+  });
+
+  it('refuses an Origin that is another website', async () => {
+    const { post } = await approved();
+    expect((await post('/api/adaptation/baseline', {}, { origin: 'https://evil.example' })).status).toBe(403);
+    expect((await post('/api/adaptation/verify', {}, { origin: 'https://evil.example' })).status).toBe(403);
   });
 });

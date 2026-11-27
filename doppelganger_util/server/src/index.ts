@@ -71,7 +71,7 @@ const api = createApi({
     chatRoutes(open.chat),
     projectRoutes({ projects, runner, open }),
     adapterRoutes(open.adapters),
-    adaptationRoutes({ projects, projectsDir, projectDir: () => path.join(repoRoot, open.project().root), runAdapter: () => open.adapters.run('run', []) }),
+    adaptationRoutes({ projects, projectsDir, projectDir: () => path.join(repoRoot, open.project().root), runAdapter: () => open.adapters.run('run', []), runTests: () => open.adapters.run('test-results', ['--all']), facts: () => open.adapters.facts() }),
     screenRoutes({ screens: open.screens, projectDir: () => path.join(repoRoot, open.project().root), projectName: () => open.project().name, repoRoot }),
   ],
   pagePorts: [4001],

@@ -255,6 +255,16 @@ On `urja-adapter-runner`, with tests (`npm run dg:test`):
   was placed, false only if nothing at all ran, and null otherwise. On lab1-todoApp: the Jest client, 430 tests,
   420 run app code and 10 don't (all `AvatarUpload`), 91 carry a note; the Vitest server, 43 tests, 35 replace app
   files with stand-ins.
+- **Several packages:** `settings.cwds` is a list of folders, one run in each (Actual Budget's tests are in 11
+  packages); if any one can't be run the whole answer is `unavailable`, naming it, so results for some packages are
+  never passed off as the project's.
+- **The before and after, and the accuracy table** (`adaptationResults.ts`, `importReport.ts`,
+  `api/adaptation.ts`): `POST /api/adaptation/baseline` runs all the project's tests as the "before", and only
+  while nothing of the project has changed; `POST /api/adaptation/verify` runs them again as the "after" and says
+  whether the same tests give the same results (a test is matched by file and name without its number, so numbering
+  doesn't count as a change). `GET /api/adaptation/accuracy` counts what the app has straight from its code, with
+  counters of its own that don't use the adapters, and sets each beside what its adapter found, with how it was
+  counted. Tried on lab1-todoApp, the counters give 12 routes, 49 actions and 43 server tests, as counted by hand.
 - **Starting a project** (`appStart.ts`, `appRunner.ts`): the app runner now starts a project from its Run
   adapter's output (each step an argument list, in its own folder inside the project, with a short environment,
   the ports filled in), not from the fixed layout. The stock Run adapter writes down the two commands the runner
@@ -277,8 +287,8 @@ On `urja-adapter-runner`, with tests (`npm run dg:test`):
   `install` steps in the project's own folder (argument lists, no shell, a trimmed environment, a time limit).
 
 **Not built:** the Database schema and Database rows adapters, so the database viewer still reads the project
-directly; the before and after test step (it can use the Test results adapter now); `replaced` and `testsApp` are shown
-to nobody yet; the before and after
+directly; `replaced` and `testsApp` are shown to nobody yet, nor are the before, the after and the accuracy table (they are
+API calls); the before and after
 test step and the accuracy table; the Approve button and the Import page (the Approve is an API call); moving the extractor into the adapters package; the `replaced` list.
 
 ---
