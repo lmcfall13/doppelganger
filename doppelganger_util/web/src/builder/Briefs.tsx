@@ -15,10 +15,22 @@ export const STATUS_TEXT: Record<BriefStatus, string> = {
   done: 'Done',
 };
 
-/** The contract as it would be handed off now: each open route, with the brief's notes on it where there are some. */
-export function contractRows(openRoutes: string[], notes: ContractRoute[]): ContractRoute[] {
-  const same = (route: string) => route.trim().replace(/:[^/\s]+/g, ':').toUpperCase();
-  return openRoutes.map(route => notes.find(note => same(note.route) === same(route)) ?? { route, takes: '', returns: '', why: '' });
+const same = (route: string) => route.trim().replace(/:[^/\s]+/g, ':').toUpperCase();
+
+/**
+ * The routes a brief can take on: each open route no other handed-off brief already carries, with
+ * the brief's notes on it where there are some.
+ */
+export function contractRows(openRoutes: string[], notes: ContractRoute[], carried: string[] = []): ContractRoute[] {
+  const taken = new Set(carried.map(same));
+  return openRoutes
+    .filter(route => !taken.has(same(route)) || notes.some(note => same(note.route) === same(route)))
+    .map(route => notes.find(note => same(note.route) === same(route)) ?? { route, takes: '', returns: '', why: '' });
+}
+
+/** The rows the person or the Design agent wrote something on: the routes this brief claims. */
+export function claimed(rows: ContractRoute[]): ContractRoute[] {
+  return rows.filter(row => row.takes.trim() || row.returns.trim() || row.why.trim());
 }
 
 /** Briefs waiting on the person: drafts to hand off, ones sent back for design, and built ones to test. */
@@ -88,10 +100,12 @@ function BriefEditor({ brief, map, actions, onSaved, onClose }: { brief: DesignB
   const [summary, setSummary] = useState(brief?.summary ?? '');
   const [screens, setScreens] = useState<string[]>(brief?.screens ?? []);
   const [limits, setLimits] = useState(brief?.limits ?? '');
-  const [routes, setRoutes] = useState<ContractRoute[]>(() => contractRows(map.openRoutes, brief?.routes ?? []));
+  const carried = map.briefs.filter(other => other.id !== brief?.id && other.status !== 'draft' && other.status !== 'done').flatMap(other => other.routes.map(route => route.route));
+  const [routes, setRoutes] = useState<ContractRoute[]>(() => contractRows(map.openRoutes, brief?.routes ?? [], carried));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const body = (): BriefInput & { title: string } => ({ title: title.trim(), summary, screens, limits, routes });
+  // Only the routes with something written on them are this brief's. With none, it takes every open route left.
+  const body = (): BriefInput & { title: string } => ({ title: title.trim(), summary, screens, limits, routes: claimed(routes) });
 
   const save = async () => {
     const saved = brief ? await actions.update(brief.id, body()) : await actions.draft(body());
@@ -144,6 +158,7 @@ function BriefEditor({ brief, map, actions, onSaved, onClose }: { brief: DesignB
       </fieldset>
       <fieldset>
         <legend>The contract: what the design needs from the server</legend>
+        <p className="ws-muted">Write on the routes this brief covers. With none written on, it takes every route here.</p>
         {routes.length ? (
           <ul className="ws-bv-brief-routes">
             {routes.map((route, i) => (

@@ -568,15 +568,21 @@ describe('design briefs: the Design agent hands a design to the Build agent (004
     expect(draft).toMatchObject({ id: 'b1', status: 'draft', screens: ['Todos'], files: [] });
     const sent = screens.handOffBrief('b1');
     expect(sent.status).toBe('building');
-    expect(sent.routes).toEqual([
-      { route: 'POST /todos', takes: '{ title }', returns: 'the new Todo', why: 'the Add button' },
-      { route: 'DELETE /todos/:id', takes: '', returns: '', why: '' },
-    ]);
+    // Only the open routes its notes name: DELETE belongs to another brief, or to none yet.
+    expect(sent.routes).toEqual([{ route: 'POST /todos', takes: '{ title }', returns: 'the new Todo', why: 'the Add button' }]);
     expect(sent.files).toEqual(['mobile/src/screens/TodoListScreen.tsx']);
     expect(screens.view().briefs.map((brief) => brief.status)).toEqual(['building']);
     // Once handed off, its design is fixed until it is sent back.
     expect(() => screens.updateBrief('b1', { summary: 'More' })).toThrow(/building/);
     expect(() => screens.removeBrief('b1')).toThrow(/kept/);
+  });
+
+  it("gives a brief that names no routes the open ones no other brief carries, so two briefs don't share routes", () => {
+    const screens = service();
+    screens.draftBrief({ title: 'Adding', routes: [{ route: 'POST /todos', returns: 'the new Todo' }] });
+    screens.handOffBrief('b1');
+    screens.draftBrief({ title: 'The rest' });
+    expect(screens.handOffBrief('b2').routes).toEqual([{ route: 'DELETE /todos/:id', takes: '', returns: '', why: '' }]);
   });
 
   it('moves on from building to testing to done, and goes back to design only with a reason', () => {
@@ -610,7 +616,7 @@ describe('design briefs: the Design agent hands a design to the Build agent (004
     const build = briefHandoff('To-do app', screens.view(), brief);
     expect(build).toContain('Build design brief b1, "Adding to-dos", in To-do app.');
     expect(build).toContain('  - POST /todos: returns the new Todo');
-    expect(build).toContain("  - DELETE /todos/:id: read its fake for what it takes and returns");
+    expect(build).not.toContain('DELETE /todos/:id');
     expect(build).toContain('Files the Design agent changed: mobile/src/screens/TodoListScreen.tsx.');
     expect(build).toContain('set brief b1 to testing with set_brief_status');
     expect(build).toContain('needs_design');

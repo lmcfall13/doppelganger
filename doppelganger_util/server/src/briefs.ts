@@ -126,6 +126,23 @@ export function createBriefs(options: {
     });
   }
 
+  /**
+   * A brief's contract: the open routes its notes name, with those notes. A brief that names
+   * none takes every open route no other handed-off brief already carries, so two briefs from one
+   * design don't each carry the other's routes.
+   */
+  function contractOf(id: string, notes: ContractRoute[]): ContractRoute[] {
+    const open = openRoutes();
+    const named = open.filter((route) => notes.some((note) => sameRoute(note.route) === sameRoute(route)));
+    if (named.length) return named.map((route) => notes.find((note) => sameRoute(note.route) === sameRoute(route))!);
+    const carried = new Set(
+      list()
+        .filter((brief) => brief.id !== id && brief.status !== 'draft' && brief.status !== 'done')
+        .flatMap((brief) => brief.routes.map((route) => sameRoute(route.route))),
+    );
+    return open.filter((route) => !carried.has(sameRoute(route))).map((route) => ({ route, takes: '', returns: '', why: '' }));
+  }
+
   function editable(row: BriefRow) {
     if (row.status !== 'draft' && row.status !== 'needs_design') fail(409, `Brief ${row.id} is ${row.status.replace('_', ' ')}, so its design can't change now`);
   }
@@ -184,10 +201,7 @@ export function createBriefs(options: {
     handOff(id: string): DesignBrief {
       const row = requireBrief(id);
       editable(row);
-      const notes = JSON.parse(row.routes) as ContractRoute[];
-      const routes = openRoutes().map(
-        (route) => notes.find((note) => sameRoute(note.route) === sameRoute(route)) ?? { route, takes: '', returns: '', why: '' },
-      );
+      const routes = contractOf(id, JSON.parse(row.routes) as ContractRoute[]);
       const sent = list().filter((brief) => brief.id !== id && brief.status !== 'draft').map((brief) => brief.updated);
       const since = sent.length ? sent.sort().at(-1)! : '';
       const files = [...new Set([...(JSON.parse(row.files) as string[]), ...options.editsSince(since)])];

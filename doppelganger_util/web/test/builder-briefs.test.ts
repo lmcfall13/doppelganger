@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { contractRows, waitingOnYou } from '../src/builder/Briefs';
+import { claimed, contractRows, waitingOnYou } from '../src/builder/Briefs';
 import type { DesignBrief } from '../src/projects';
 
 // Design briefs on the Design tab (vault/Decisions/0040).
@@ -24,6 +24,14 @@ describe('the contract shown before a brief is handed off', () => {
       { route: 'POST /todos', takes: '', returns: '', why: '' },
       { route: 'delete /todos/:todoId', takes: '', returns: 'nothing', why: 'Delete' },
     ]);
+  });
+});
+
+describe('routes another brief already carries', () => {
+  it("are left out, unless this brief's notes name them, and only rows with something written are claimed", () => {
+    const rows = contractRows(['GET /me/profile', 'POST /friends'], [{ route: 'GET /me/profile', takes: '', returns: 'MyProfile', why: '' }], ['POST /friends', 'GET /me/profile']);
+    expect(rows.map(row => row.route)).toEqual(['GET /me/profile']);
+    expect(claimed([...rows, { route: 'PATCH /me/profile', takes: ' ', returns: '', why: '' }]).map(row => row.route)).toEqual(['GET /me/profile']);
   });
 });
 
