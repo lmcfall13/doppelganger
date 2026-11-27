@@ -29,6 +29,8 @@ is [[Adapter Trial lab1-todoApp]].
     test must do the same before and after.
 - **Never allowed:** refactoring the app's own code to fit a reader (unwrapping `asyncHandler`,
   rewriting `fetch` into `request()`, renaming folders).
+- **Run first.** Adapters that need type information (Graph, Routes) are `unavailable` until the Run
+  adapter's install has run, and say so. Without it, TripN's graph had 270 unresolved calls; with it, 22.
 - **Read-only** on the project, except Way B on tests and writes to a temporary folder.
 
 **The skill every outline below starts with:** find where the project defines the thing; write the
@@ -88,7 +90,10 @@ where adapters live is below. Contracts that exist today are links to the code; 
 ## Interactions
 
 - **Output:** `InteractionRoutes` (`doppelganger_util/extractor/src/schema.ts:69`) minus `routes`, with `calls` in their place: each
-  server call written as a route is, `DELETE /todos/:id`. Doppelgänger matches `calls` to Routes.
+  server call written as a route is, `DELETE /todos/:id`. Doppelgänger matches `calls` to Routes with
+  parameter names ignored (`/trips/:id` is `/trips/:`), since a template literal uses its own names.
+  **An action is where the handler is given:** if the app's own component only passes the prop on to a
+  real element, the use-site is the action. A call to a context function (`signIn`) is unresolved.
 - **May:** understand the app's own components (`<Button>`) and its call helpers (React Query
   `mutate`, `fetch`). **May not:** drop an action it cannot place; list it with an unresolved call.
 - **Way:** A.
@@ -98,7 +103,8 @@ where adapters live is below. Contracts that exist today are links to the code; 
 ## Screens
 
 - **Output:** `ScreenMap` (`doppelganger_util/extractor/src/screens.ts:38`).
-- **May:** read a navigator file or file-based routing (expo-router). **May not:** guess a screen's
+- **May:** read a navigator file or file-based routing (expo-router), where every non-layout file is a
+  screen named by its path and titles come from the layout files. **May not:** guess a screen's
   title or file. Links between screens stay records in the database ([[0033 Build designs proposed screens, and only the agent writes code]]).
 - **Way:** A.
 - **Skill:** find how screens are registered; list each with its file; list the rest as unlisted or in `problems`.
@@ -113,7 +119,9 @@ where adapters live is below. Contracts that exist today are links to the code; 
 
 ## Database schema
 
-- **Output (draft):** `tables`, each with its columns (name, type, nullable, key, references).
+- **Output (draft):** `tables` (or collections), each with its columns or fields (name, type, nullable, key,
+  references), and `enforcedBy`: `database` or `application` (MongoDB's schema lives in the app's models, and
+  the name comes from the model library, so `Trip` is `trips`). Untried on MongoDB.
 - **May:** read where the project defines its tables: migrations, models, SQL files, templates.
   **May not:** connect to a live database, or fill a gap from the table-use output.
 - **Way:** A. If the tables are not defined in the project, it is `unavailable`.
@@ -146,12 +154,16 @@ where adapters live is below. Contracts that exist today are links to the code; 
 - **May:** run the project's own runner (Jest or Vitest) with no shell, a 120 second limit and an
   adapter-owned config that extends the project's. **May not:** edit tests or the project's config.
 - **Way:** A.
-- **How the step recorder hooks into Jest (to try on lab1):** the adapter runs Jest in one process
-  (`--runInBand`) with `setupFilesAfterEnv` pointing at a small file that loads the recorder
-  (`doppelganger_util/server/src/stepRecorder.ts`). The recorder's V8 coverage counters work as with
-  Vitest. The setup file resets them in `beforeEach` and reads them in `afterEach`, filing the result
-  under the test's name. Jest's transform supplies the source maps. A `jest.mock`ed module is never
+- **How the step recorder hooks into Jest (tried on lab1's Jest client tests, 7 `api/__tests__`
+  tests):** the adapter runs Jest in one process (`--runInBand`) with its own config that extends the
+  project's and adds `setupFilesAfterEnv` pointing at a small file that loads the recorder
+  (`doppelganger_util/server/src/stepRecorder.ts`), and adds the adapter's folder to
+  `transformIgnorePatterns`. The setup file resets V8's coverage counters in `beforeEach` and reads them in
+  `afterEach`, filing the result under the test's name. Jest's Babel transform supplies the source maps.
+  Babel's async wrappers map to a neighbouring line, so **a mapped line counts only where the original
+  source starts a function**, and credit goes by line, not V8's name. A `jest.mock`ed module is never
   loaded, so its functions never show as run. If lines cannot be mapped exactly, `ran` is `unavailable`.
+  Not yet measured: the count of tests that ran nothing, service-layer mocks, and the hook on Vitest.
 - **Skill:** find the runner and config; run once; add the hook; check one test's functions by hand.
 
 ## Is anything missing?

@@ -103,7 +103,7 @@ ordinary elements and 29 on the app's own components.
 - **Every link from an action to a server route:** none of the 20 actions it finds leads to a route, since the buttons that save to the server are among the 29 it skips.
 - **All 3 tables:** the SQL is written as `sql\`…\`` templates, which the table reader does not read.
 - **All test data:** the 43 tests have no header of data, so the Tests tab and Replay have nothing to show.
-- **242 phone-app tests:** the test reader looks only in `server/` and `shared/`, and the app's 10 phone-app test files are in `mobile/`.
+- **The phone-app tests (430 pass under Jest, found 2026-11-27; the 242 first written was not a test count):** the test reader looks only in `server/` and `shared/`, and the app's 10 phone-app test files are in `mobile/`.
 
 ## How each problem is handled under adapters
 
@@ -119,8 +119,8 @@ Supabase dashboard, has not been checked.
 | 0 of 3 tables: SQL in `sql\`…\`` templates | The **Table use** adapter reads the templates. The **Database schema** adapter reads how the project defines its tables, or says unavailable if they are not defined in the project |
 | No `.sqlite` file: the data is in Supabase | The **Database rows** adapter reads Supabase with keys the person supplies, read-only. Without keys it says unavailable |
 | 43 server tests found, none with a header | The **Tests** adapter numbers them in place, T001 to T043 (format change), and writes a header only where a test is exactly data. A test that mocks the service layer gets no header. Moving tests to `server/test/` and changing imports is not needed: it finds tests where they are |
-| 242 phone-app tests never looked at | The Tests adapter finds tests wherever the project keeps them, including `mobile/`. The **Test results** adapter runs them with Jest. Not tried |
-| Tests mock the service layer, so nothing to record | The Test results adapter records which of the app's functions each test ran, through a hook into Jest. A test that ran none is flagged as not testing the app. These tests still run the routes and controllers, so they are not flagged by that rule alone; what they ran is shown. To be checked on lab1 |
+| Phone-app tests never looked at | The Tests adapter finds tests wherever the project keeps them. The **Test results** adapter runs them with Jest. **Tried 2026-11-27:** the client is Jest 29 (jest-expo): 430 tests in 10 suites pass with `--runInBand`. The server is Vitest. The earlier "242" was not the test count |
+| Tests mock the service layer, so nothing to record | The Test results adapter records which of the app's functions each test ran, through a hook into Jest. A test that ran none is flagged as not testing the app. These tests still run the routes and controllers, so they are not flagged by that rule alone; what they ran is shown. **Tried 2026-11-27 on 7 client tests** (`api/__tests__`): the hook recorded the right functions, checked against the source by hand. The count of tests that ran nothing, and service-layer mocks, are not yet measured |
 | Starts from `src/server.ts` and crashes without Supabase keys | The **Run** adapter starts `src/server.ts` as it is and lists the keys it needs. Without them the project opens, says the app is not running, and why |
 | `client/` renamed to `mobile/`, folders moved, `@/*` alias changed | Not needed. Each adapter finds its own files |
 | expo-router has no navigator file | The **Screens** adapter reads the file-based routes as written, or says unavailable |
