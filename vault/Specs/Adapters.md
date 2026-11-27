@@ -31,6 +31,8 @@ is [[Adapter Trial lab1-todoApp]].
   rewriting `fetch` into `request()`, renaming folders).
 - **Run first.** Adapters that need type information (Graph, Routes) are `unavailable` until the Run
   adapter's install has run, and say so. Without it, TripN's graph had 270 unresolved calls; with it, 22.
+- **Say what was searched.** An adapter that outputs "none" (no tests, no tables) lists what it looked
+  at, and flips to `unavailable` if it finds one.
 - **Read-only** on the project, except Way B on tests and writes to a temporary folder.
 
 **The skill every outline below starts with:** find where the project defines the thing; write the
@@ -62,7 +64,9 @@ where adapters live is below. Contracts that exist today are links to the code; 
   working folder, how to tell it is ready, and port placeholders Doppelgänger fills in), `web` (the page
   that shows the app, or null), `needs` (names of the keys and variables it cannot run without, and
   where they come from).
-- **May:** read `package.json`, scripts and docs; declare commands; set environment values.
+- **May:** read `package.json`, scripts and docs; declare commands; set environment values. `needs`
+  can come from the code's `process.env` reads, noting which have a fallback. A command only partly read
+  from `package.json` is marked `derived`, and what was actually started is marked `verified`.
 - **May not:** hold secret values, use shell strings, edit the app (the server address it reads, such
   as `EXPO_PUBLIC_API_URL`, is set as an environment value).
 - **Way:** A.
@@ -72,7 +76,8 @@ where adapters live is below. Contracts that exist today are links to the code; 
 ## Graph
 
 - **Output:** `Graph` (`doppelganger_util/extractor/src/schema.ts:25`), one per part. Its `unresolved`
-  already says what it could not follow.
+  already says what it could not follow. Each entry carries a reason class (`any` value, dynamic call, …),
+  so the real ones are not buried under `.trim()` on request bodies.
 - **May:** read the code any way it takes. **May not:** add an edge it did not see.
 - **Way:** A.
 - **Skill:** find the entry file, routers and handlers; read wrappers such as `asyncHandler(fn)` as
@@ -90,7 +95,8 @@ where adapters live is below. Contracts that exist today are links to the code; 
 ## Interactions
 
 - **Output:** `InteractionRoutes` (`doppelganger_util/extractor/src/schema.ts:69`) minus `routes`, with `calls` in their place: each
-  server call written as a route is, `DELETE /todos/:id`. Doppelgänger matches `calls` to Routes with
+  server call written as a route is, `DELETE /todos/:id`. A component is the app's own by its import path,
+  not by whether it resolves. Doppelgänger matches `calls` to Routes with
   parameter names ignored (`/trips/:id` is `/trips/:`), since a template literal uses its own names.
   **An action is where the handler is given:** if the app's own component only passes the prop on to a
   real element, the use-site is the action. A call to a context function (`signIn`) is unresolved.

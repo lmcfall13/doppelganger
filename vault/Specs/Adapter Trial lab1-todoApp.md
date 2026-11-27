@@ -126,6 +126,24 @@ Supabase dashboard, has not been checked.
 | expo-router has no navigator file | The **Screens** adapter reads the file-based routes as written, or says unavailable |
 | Expo ~56 against the to-do app's ~57 | One environment per project, installed in the project's own folder |
 
+## Second project: TripN (2026-11-27)
+
+The adapters were written and run on `vicksidhu/TripN` (Expo + Express 5, MongoDB through Mongoose, no
+tests), each against a hand count. The scripts are in a scratch folder, not the repo.
+
+| Adapter | Result |
+|---|---|
+| Graph | 22 nodes, matching the hand count (21 functions plus the module); 22 unresolved calls on `any` values |
+| Routes | 18 of 18, mounts applied |
+| Interactions | 27 of 28 handler props; the one left is a button's own forwarding `Pressable`. `signIn` and `signOut` unresolved |
+| Table use | 17 functions, 0 differences from a regex count |
+| Database schema | 5 collections, 49 fields, 0 differences against running the models through Mongoose (`default`, `enum`, `min`/`max` not compared) |
+| Screens | 8 of 8 files, 3 of 3 tab titles |
+| Tests | none, with what was searched listed |
+| Run | 7 environment names, 4 with no fallback. The server installs but never listens without a reachable MongoDB; the mobile install failed when the disk filled |
+
+Database rows and Test results are `unavailable` (needs `MONGO_URI`; no tests).
+
 ## Next projects
 
 Checked on GitHub on 2026-11-21. Neither has been cloned or run, so the fit is a guess.
