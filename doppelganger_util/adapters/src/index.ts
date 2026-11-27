@@ -2,3 +2,4 @@ export * from './contracts';
 export { readManifest, manifestPath, resolveEntry, OWN_DIR, type Manifest, type ManifestEntry, type ManifestRead } from './manifest';
 export { createAdapterHub, type AdapterHub, type AdapterHubOptions, type AdapterResult, type StockAdapter, type StockContext } from './runner';
 export { fingerprintFiles, globToRegExp } from './glob';
+export { stockAdapters, todoShapedManifest } from './stock';
