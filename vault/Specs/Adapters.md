@@ -100,9 +100,13 @@ where adapters live is below. Contracts that exist today are links to the code; 
   parameter names ignored (`/trips/:id` is `/trips/:`), since a template literal uses its own names.
   **An action is where the handler is given:** if the app's own component only passes the prop on to a
   real element, the use-site is the action. A call to a context function (`signIn`) is unresolved.
-- **May:** understand the app's own components (`<Button>`) and its call helpers (React Query
-  `mutate`, `fetch`). **May not:** drop an action it cannot place; list it with an unresolved call.
-- **Way:** A.
+- **May:** understand the app's own components and its call helpers. **A prop on an app component is an
+  action only if the component hands it to a real element's event** (`onPress={onPress}`, a direct call in the
+  handler, or a `...props` spread); a prop called after an await or passed as an argument is a callback.
+  Follow React Query `mutate`, `mutateAsync` and `refetch` into the app's hook (`mutationFn`, `queryFn`), and
+  function parameters to their call sites. In `calls`, a data segment is `:name` and matches any `:param`. **May not:** drop an action it cannot place; list it with an unresolved call.
+- **Way:** A. Exact means no wrong call, not complete: on lab1, 33 of 47 actions carry `unresolved` notes
+  (state setters, context functions). A note is kept only if the state feeds a hook or an app component's props.
 - **Skill:** list the app's components that pass a handler on; follow each handler to the calls it
   makes; check the count against a count of handler props.
 
@@ -112,7 +116,8 @@ where adapters live is below. Contracts that exist today are links to the code; 
 - **May:** read a navigator file or file-based routing (expo-router), where every non-layout file is a
   screen named by its path and titles come from the layout files. **May not:** guess a screen's
   title or file. Links between screens stay records in the database ([[0033 Build designs proposed screens, and only the agent writes code]]).
-- **Way:** A.
+- **Way:** A. In file-based routing `name` is the route path (`/todo/newTodo`), `unlisted` is empty, and a path
+  claimed by two files goes in `problems`.
 - **Skill:** find how screens are registered; list each with its file; list the rest as unlisted or in `problems`.
 
 ## Table use
@@ -130,7 +135,8 @@ where adapters live is below. Contracts that exist today are links to the code; 
   the name comes from the model library, so `Trip` is `trips`). Untried on MongoDB.
 - **May:** read where the project defines its tables: migrations, models, SQL files, templates.
   **May not:** connect to a live database, or fill a gap from the table-use output.
-- **Way:** A. If the tables are not defined in the project, it is `unavailable`.
+- **Way:** A. If the tables are not defined in the project, it is `unavailable` (lab1 defines none), and the
+  tab shows the table names from Table use, without columns.
 - **Skill:** find the definitions; read each table; compare the table names with Table use.
 
 ## Database rows
@@ -177,6 +183,8 @@ where adapters live is below. Contracts that exist today are links to the code; 
 I think the 10 cover what Doppelgänger does today. Two things I weighed and **did not** add:
 - **Sign-in:** how to act as a signed-in user. Tests carry their own tokens, and nothing but tests calls
   the server today. It becomes a type if Doppelgänger ever calls a protected route itself.
+- **Calls a screen makes when it opens** (`useTodos` giving `GET /api/todo`): on lab1 that route is reached by
+  no action. Proposed: a `calls` list on each Screens entry, not a new type. Jerry to confirm.
 - **Route shapes:** what each route takes and returns. Nothing uses them yet.
 
 One thing is not a type but a field: each adapter lists the files it **reads**, so the file watcher
