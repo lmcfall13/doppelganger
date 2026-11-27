@@ -175,8 +175,15 @@ where adapters live is below. Contracts that exist today are links to the code; 
   source starts a function**, and credit goes by line, not V8's name. A `jest.mock`ed module is never
   loaded, so its functions never show as run. If lines cannot be mapped exactly, `ran` is `unavailable`.
   Measured on all 430: 10 ran none of the app's functions (`testsApp` false), all in one file whose tests
-  render a stand-in component defined in the test itself. Not yet measured: service-layer mocks (lab1's
-  server tests are Vitest) and the hook on Vitest.
+  render a stand-in component defined in the test itself. **Vitest works the same way**
+  (tried on lab1's 43 server tests, all pass): the config loads the project's with Vite's own
+  `loadConfigFromFile` (importing it directly loses `__dirname`) and merges in `setupFiles`; the adapter's
+  files sit inside the project so `vitest` resolves, and **`.doppelganger/` is excluded from app code**, or
+  the hook's own functions make every test look like it tests the app. No tests were flagged, and
+  none had unmapped lines. The service-layer mocks show as expected: `todo.test.ts` mocks the todo service
+  and its 7 tests ran the controller and `asyncHandler` but never `todo.service.ts`. So "ran nothing" misses
+  them. Proposed: a `replaced` list per test, the app files it mocks (`vi.mock` or `jest.mock` targets),
+  read exactly from the test's code and shown beside what ran.
 - **Skill:** find the runner and config; run once; add the hook; check one test's functions by hand.
 
 ## Is anything missing?
