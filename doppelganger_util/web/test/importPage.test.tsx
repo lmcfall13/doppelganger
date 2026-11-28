@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { ImportPage, type PageProps } from '../src/ImportView';
-import type { AdaptationView } from '../src/importFlow';
+import type { Activity, AdaptationView } from '../src/importFlow';
 
 // What the Import page shows, drawn from a state, and which buttons are there to press. No browser: the page is drawn to
 // markup and read. The person has two things to do, paste an address and approve a plan; the test makes sure nothing else
@@ -20,7 +20,7 @@ const plan = (status: 'open' | 'approved' | 'cancelled') => ({
 });
 const page = (over: Partial<PageProps> = {}) =>
   renderToStaticMarkup(
-    <ImportPage url="" busy={null} error={null} view={null} rows={null} name="TripN" adding={false} onUrl={() => {}} onSubmit={() => {}} onApprove={() => {}} onCancel={() => {}} onOpen={() => {}} onAdd={() => {}} {...over} />,
+    <ImportPage url="" busy={null} error={null} view={null} rows={null} name="TripN" starting={false} activity={null} adding={false} onUrl={() => {}} onSubmit={() => {}} onApprove={() => {}} onCancel={() => {}} onOpen={() => {}} onAdd={() => {}} {...over} />,
   );
 /** Whether the button with this label is there and can be pressed. The label may be followed by the arrow. */
 function button(html: string, label: string): 'missing' | 'disabled' | 'enabled' {
@@ -79,6 +79,67 @@ describe('before anything is imported', () => {
   });
 });
 
+describe('the instant the button is pressed', () => {
+  it('answers at once: the project\'s name, and the first step under way, not the address box again', () => {
+    const html = page({ starting: true, name: 'TripN', url: '', busy: 'import' });
+    expect(html).toContain('>TripN</h1>');
+    expect(html).toContain('The project is brought in from GitHub');
+    expect(html).toContain('Downloading it. This takes a few seconds.');
+    expect(html).toContain('ws-s-spin');
+    expect(html).not.toContain('ws-prompt-box');
+  });
+
+  it('shows why when it did not come in', () => {
+    expect(page({ starting: true, error: 'Could not clone https://github.com/a/b' })).toContain('role="alert">Could not clone https://github.com/a/b');
+  });
+});
+
+describe('what the agent is doing, live', () => {
+  const working = (over: Partial<Activity> = {}): Activity => ({ working: true, tools: [], text: '', ...over });
+  const mid = (activity: Activity | null) => page({ view: view({ plan: null }), activity });
+
+  it('shows it is working the moment the agent is asked, before it has done anything', () => {
+    const html = mid(working());
+    expect(html).toContain('aria-label="What the agent is doing"');
+    expect(html).toContain('The agent is working');
+    expect(html).toContain('Starting up…');
+  });
+
+  it('shows what it is looking at, in words, with the file, as the same chips the agent panel uses', () => {
+    const html = mid(working({ tools: [{ label: 'Looking for files', on: '**/*.ts' }, { label: 'Reading', on: 'server/src/app.ts' }] }));
+    expect(html).toContain('class="ws-tool-chip"');
+    expect(html).toContain('<span>Reading</span>');
+    expect(html).toContain('<code>server/src/app.ts</code>');
+    expect(html).not.toContain('Starting up…');
+  });
+
+  it('shows the words as they arrive, with a cursor while it is still typing', () => {
+    const html = mid(working({ text: 'It is an Express server with' }));
+    expect(html).toContain('It is an Express server with');
+    expect(html).toContain('ws-imp-live ws-typing');
+  });
+
+  it('has no cursor, and says it is waiting, once it has stopped', () => {
+    const html = mid({ working: false, tools: [], text: 'I have written a plan.' });
+    expect(html).toContain('The agent has stopped and is waiting');
+    expect(html).toContain('I have written a plan.');
+    expect(html).not.toContain('ws-typing');
+  });
+
+  it('shows nothing when the agent has not been asked anything, and nothing once it is done', () => {
+    expect(mid(null)).not.toContain('What the agent is doing');
+    const done = page({ view: view({ plan: plan('approved'), finished: { at: 't', summary: 'Done.' } }), activity: working({ text: 'x' }) });
+    expect(done).not.toContain('What the agent is doing');
+  });
+
+  it('escapes what the agent wrote, so it can not put markup on the page', () => {
+    const html = mid(working({ text: '<img src=x onerror=alert(1)>', tools: [{ label: 'Reading', on: '<script>x</script>' }] }));
+    expect(html).not.toContain('<img src=x');
+    expect(html).not.toContain('<script>x');
+    expect(html).toContain('&lt;img src=x onerror=alert(1)&gt;');
+  });
+});
+
 describe('the one thing the person does: approve the plan', () => {
   it('shows each plan line with its details under it, and says the app\'s own code will run and not be changed', () => {
     const html = page({ view: view({ plan: plan('open') }) });
@@ -118,6 +179,7 @@ describe('how it is going', () => {
     const html = page({ view: view({ plan: plan('approved'), install: { ok: true, steps: [] }, adapters: [{ type: 'run', status: 'ok' }, { type: 'graph', status: 'ok' }] }) });
     expect(html).toContain('>TripN</h1>');
     expect(html).toContain('Importing');
+    expect(html.indexOf('The project is brought in from GitHub')).toBeLessThan(html.indexOf('The agent reads the project'));
     expect(html.indexOf('The agent reads the project')).toBeLessThan(html.indexOf('You approve the plan'));
     expect(html.indexOf('You approve the plan')).toBeLessThan(html.indexOf('The project is installed'));
     expect(html.indexOf('The project is installed')).toBeLessThan(html.indexOf('The agent writes the adapters'));

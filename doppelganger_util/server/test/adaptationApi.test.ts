@@ -28,6 +28,8 @@ async function start() {
   let testQueue: AdapterResult[] = [{ status: 'missing', type: 'test-results', reason: 'This project lists no test-results adapter' }];
   let testRuns = 0;
   let testCount = 0;
+  let finishedCalls = 0;
+  let onFinishedFails = false;
   const handle = createApi({
     features: {} as never,
     tests: { list: () => ({ tests: [], unnumbered: [], duplicates: [], unstructured: [] }), run: async () => [] },
@@ -36,7 +38,12 @@ async function start() {
       testRuns++;
       // Each run takes the next result; the last one is repeated.
       return testQueue.length > 1 ? testQueue.shift()! : testQueue[0];
-    }, facts: () => ({ routes: 3, tests: testCount, statuses: [{ type: 'routes', status: 'ok' }] }) })],
+    }, facts: () => ({ routes: 3, tests: testCount, statuses: [{ type: 'routes', status: 'ok' }] }),
+      onFinished: async () => {
+        finishedCalls++;
+        if (onFinishedFails) throw new Error('could not start');
+      },
+    })],
   });
   const server = createServer((req, res) => {
     if (!handle(req, res, new URL(req.url ?? '/', 'http://localhost').pathname)) res.writeHead(404).end();
@@ -48,7 +55,7 @@ async function start() {
   });
   const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
   const post = (url: string, body: unknown, headers: Record<string, string> = {}) => fetch(`${base}${url}`, { method: 'POST', headers: { 'content-type': 'application/json', ...headers }, body: JSON.stringify(body) });
-  return { base, post, repo, projects, projectsDir, use: (slug: string) => void (open = slug), runWith: (result: AdapterResult) => void (runResult = result), testsWith: (...results: AdapterResult[]) => void ((testQueue = results), (testRuns = 0)), testRuns: () => testRuns, hasTests: (n: number) => void (testCount = n) };
+  return { base, post, repo, projects, projectsDir, use: (slug: string) => void (open = slug), runWith: (result: AdapterResult) => void (runResult = result), testsWith: (...results: AdapterResult[]) => void ((testQueue = results), (testRuns = 0)), testRuns: () => testRuns, hasTests: (n: number) => void (testCount = n), finishedCalls: () => finishedCalls, failOnFinished: () => void (onFinishedFails = true) };
 }
 
 describe('POST /api/import', () => {
@@ -211,6 +218,28 @@ describe('hand-offs, and finishing', () => {
     const view = (await (await fetch(`${base}/api/adaptation`)).json()) as { finished: { summary: string } | null; adapters: unknown[] };
     expect(view.finished).toMatchObject({ summary: 'Read the routes.' });
     expect(Array.isArray(view.adapters)).toBe(true);
+  });
+
+  it('starts the app once the agent has finished (its Run adapter exists now), and not when finishing is refused', async () => {
+    const { post, repo, use, finishedCalls } = await start();
+    await post('/api/import', { url: repo.dir });
+    use('imported-trip-app');
+    expect((await post('/api/adaptation/finish', { summary: 'done' })).status).toBe(409);
+    expect(finishedCalls()).toBe(0);
+    await post('/api/adaptation/plan', { lines });
+    await post('/api/adaptation/plan/approve', {});
+    expect((await post('/api/adaptation/finish', { summary: 'done' })).status).toBe(200);
+    expect(finishedCalls()).toBe(1);
+  });
+
+  it('finishing still succeeds when the app can not be started', async () => {
+    const { post, repo, use, failOnFinished } = await start();
+    failOnFinished();
+    await post('/api/import', { url: repo.dir });
+    use('imported-trip-app');
+    await post('/api/adaptation/plan', { lines });
+    await post('/api/adaptation/plan/approve', {});
+    expect((await post('/api/adaptation/finish', { summary: 'done' })).status).toBe(200);
   });
 
   it('a project with tests cannot be finished until they have been run again', async () => {

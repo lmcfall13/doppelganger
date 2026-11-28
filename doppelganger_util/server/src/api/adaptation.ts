@@ -35,6 +35,8 @@ export function adaptationRoutes(options: {
   runTests?: () => Promise<AdapterResult>;
   /** What the adapters found, for the accuracy table. */
   facts?: () => AdapterFacts;
+  /** Called once the agent has finished, such as to start the app, which has its Run adapter now. */
+  onFinished?: () => void | Promise<void>;
   allowLocal?: boolean;
 }): Routes {
   return async ({ req, res, method, pathname, checkWrite, checkOrigin }) => {
@@ -110,7 +112,10 @@ export function adaptationRoutes(options: {
       }
       if (pathname === '/api/adaptation/finish' && method === 'POST') {
         checkWrite();
-        send(res, 200, finish(options.projectDir(), (await readObject(req)).summary, options.facts?.().tests ?? null));
+        const done = finish(options.projectDir(), (await readObject(req)).summary, options.facts?.().tests ?? null);
+        // The answer does not wait for this, and a failure to start the app does not undo the finishing.
+        void Promise.resolve(options.onFinished?.()).catch((error) => console.error('after finishing:', error));
+        send(res, 200, done);
         return true;
       }
       if (pathname === '/api/adaptation/install' && method === 'POST') {

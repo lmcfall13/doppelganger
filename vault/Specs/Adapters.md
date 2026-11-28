@@ -278,6 +278,11 @@ On `urja-adapter-runner`, with tests (`npm run dg:test`):
   shows four steps in the start screen's own look, the plan with Approve, what the agent did, and the accuracy table; a project
   with no tests skips the test checks. Logic and drawn markup are tested; it has been used once in a browser (by the person,
   who found the problems this redesign fixes).
+- **Live, from the first click:** the page answers at once (the project's name and "downloading it" while it comes in), then shows
+  the agent's work as it happens on the Import page itself: what it is looking at and doing (the same chips the agent panel
+  uses, in words: "Reading `server/src/app.ts`"), and its words as they arrive, from the chat stream the panel already shows.
+  When the agent finishes, the server starts the app, which has its Run adapter now (`appRunner.restart`); until then an
+  import is opened but not started, which is what produced a 502 in the phone preview.
 - **Imports stay out of the shared install:** an import's folder is `projects/imported-<name>`, and the root `package.json`
   excludes `projects/imported-*/**` from its workspaces. Without that, two imports with a `server` package (the same repo
   twice) made every npm command in the repo fail.

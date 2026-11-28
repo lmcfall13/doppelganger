@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
-import { accuracyText, actions, differenceLines, ignoredLine, importApi, importUrlError, problemLines, steps, type AccuracyRow, type AdaptationView } from './importFlow';
+import { accuracyText, actions, activityOf, differenceLines, ignoredLine, importApi, importUrlError, problemLines, repoName, startingSteps, steps, type AccuracyRow, type Activity, type AdaptationView } from './importFlow';
+import { useChat } from './workstation/chat/store';
 import { Icon } from './workstation/icons';
 import './workstation/workstation.css';
 import './workstation/composer/composer.css';
@@ -32,6 +33,11 @@ export function ImportView({ activeSlug, activeName, onImported, onApproved, onO
   const [rows, setRows] = useState<AccuracyRow[] | null>(null);
   // Importing another project, while one is being shown.
   const [adding, setAdding] = useState(false);
+  // The name of a project being brought in, from the moment the button is pressed until it can be asked about, so the page
+  // answers at once instead of staying as it was.
+  const [starting, setStarting] = useState<string | null>(null);
+  const chat = useChat();
+  const activity = activityOf(chat.turns, chat.live, chat.running);
 
   const refresh = useCallback(async () => {
     try {
@@ -42,6 +48,7 @@ export function ImportView({ activeSlug, activeName, onImported, onApproved, onO
         return;
       }
       setView(found);
+      setStarting(null);
       const accuracy = await importApi.accuracy();
       setRows('rows' in accuracy ? accuracy.rows : null);
     } catch {
@@ -72,12 +79,19 @@ export function ImportView({ activeSlug, activeName, onImported, onApproved, onO
     e.preventDefault();
     const problem = importUrlError(url);
     if (problem) return setError(problem);
+    setStarting(repoName(url));
+    setAdding(false);
     void run('import', async () => {
-      const imported = await importApi.import(url);
-      setUrl('');
-      setAdding(false);
-      onChanged();
-      onImported(imported.project.slug, imported.handoff);
+      try {
+        const imported = await importApi.import(url);
+        setUrl('');
+        onChanged();
+        onImported(imported.project.slug, imported.handoff);
+      } catch (e) {
+        // It did not come in: back to the address box, with why.
+        setStarting(null);
+        throw e;
+      }
     });
   };
 
@@ -88,8 +102,10 @@ export function ImportView({ activeSlug, activeName, onImported, onApproved, onO
       error={error}
       view={view}
       rows={rows}
-      name={activeName}
+      name={starting && !view ? starting : activeName}
       adding={adding}
+      starting={starting !== null && view === null}
+      activity={activity}
       onUrl={setUrl}
       onSubmit={submit}
       onApprove={() =>
@@ -114,6 +130,10 @@ export interface PageProps {
   rows: AccuracyRow[] | null;
   /** The open project's name. */
   name: string | null;
+  /** A project is being brought in and cannot be asked about yet. */
+  starting: boolean;
+  /** What the agent is doing, from the conversation; null when it has not been asked anything. */
+  activity: Activity | null;
   /** Show the address box even though a project is being shown. */
   adding: boolean;
   onUrl: (url: string) => void;
@@ -126,7 +146,7 @@ export interface PageProps {
 
 /** What the page shows, from what the server said. No state of its own, so it can be drawn from any state. */
 export function ImportPage(props: PageProps) {
-  const showForm = props.view === null || props.adding;
+  const showForm = (props.view === null && !props.starting) || props.adding;
   return <div className="ws-root ws-composer">{showForm ? <Home {...props} /> : <Progress {...props} />}</div>;
 }
 
@@ -167,8 +187,20 @@ function Home({ url, busy, error, onUrl, onSubmit, view }: PageProps) {
 }
 
 /** How an import is going: the steps, the plan to approve, and, when it is done, what the agent did. */
-function Progress({ view, rows, name, busy, error, onApprove, onCancel, onOpen, onAdd }: PageProps) {
-  if (!view) return null;
+function Progress({ view, rows, name, busy, error, activity, onApprove, onCancel, onOpen, onAdd }: PageProps) {
+  // Straight after the button is pressed there is no project to ask about yet: show the first step under way.
+  if (!view) {
+    return (
+      <div className="ws-imp-page">
+        <div className="ws-imp-col">
+          <div className="ws-eyebrow">Importing</div>
+          <h1 className="ws-home-title">{name ?? 'Your project'}</h1>
+          <StepList list={startingSteps()} />
+          {error ? <p className="ws-imp-error" role="alert">{error}</p> : null}
+        </div>
+      </div>
+    );
+  }
   const can = actions(view);
   const problems = problemLines(view.check);
   const finished = view.finished ?? null;
@@ -178,21 +210,9 @@ function Progress({ view, rows, name, busy, error, onApprove, onCancel, onOpen, 
         <div className="ws-eyebrow">{finished ? 'Imported' : 'Importing'}</div>
         <h1 className="ws-home-title">{name ?? 'Your project'}</h1>
 
-        <ol className="ws-steps">
-          {steps(view).map((step) => (
-            <li key={step.key} className={`ws-${step.state}`}>
-              <span className="ws-s-ico">{step.state === 'done' ? <Icon.check /> : step.state === 'active' ? <span className="ws-s-spin" /> : null}</span>
-              <div>
-                <div className="ws-s-title">{step.title}</div>
-                {step.detail.map((line) => (
-                  <div key={line} className="ws-s-detail">
-                    {line}
-                  </div>
-                ))}
-              </div>
-            </li>
-          ))}
-        </ol>
+        <StepList list={steps(view)} />
+
+        {activity && !finished ? <AgentFeed activity={activity} /> : null}
 
         {view.plan && view.plan.status === 'open' && !finished ? (
           <section className="ws-imp-card" aria-label="The plan">
@@ -284,5 +304,53 @@ function Progress({ view, rows, name, busy, error, onApprove, onCancel, onOpen, 
         </button>
       </div>
     </div>
+  );
+}
+
+/** The steps, as the start screen's build progress shows its own. */
+function StepList({ list }: { list: ReturnType<typeof steps> }) {
+  return (
+    <ol className="ws-steps">
+      {list.map((step) => (
+        <li key={step.key} className={`ws-${step.state}`}>
+          <span className="ws-s-ico">{step.state === 'done' ? <Icon.check /> : step.state === 'active' ? <span className="ws-s-spin" /> : null}</span>
+          <div>
+            <div className="ws-s-title">{step.title}</div>
+            {step.detail.map((line) => (
+              <div key={line} className="ws-s-detail">
+                {line}
+              </div>
+            ))}
+          </div>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+/** What the agent is doing, as it happens: the things it is looking at and doing, and the words as they arrive. */
+function AgentFeed({ activity }: { activity: Activity }) {
+  return (
+    <section className="ws-imp-card ws-imp-feed" aria-label="What the agent is doing" aria-live="polite">
+      <div className="ws-imp-feed-head">
+        {activity.working ? <span className="ws-s-spin" aria-hidden="true" /> : null}
+        <span className="ws-eyebrow">{activity.working ? 'The agent is working' : 'The agent has stopped and is waiting'}</span>
+      </div>
+      {activity.tools.length ? (
+        <ul className="ws-imp-tools">
+          {activity.tools.map((tool, i) => (
+            <li key={i} className="ws-tool-chip" title={tool.on ? `${tool.label}: ${tool.on}` : tool.label}>
+              <span>{tool.label}</span>
+              {tool.on ? <code>{tool.on}</code> : null}
+            </li>
+          ))}
+        </ul>
+      ) : activity.working && !activity.text ? (
+        <p className="ws-imp-note">Starting up…</p>
+      ) : null}
+      {activity.text ? (
+        <p className={`ws-imp-live${activity.working ? ' ws-typing' : ''}`}>{activity.text}</p>
+      ) : null}
+    </section>
   );
 }

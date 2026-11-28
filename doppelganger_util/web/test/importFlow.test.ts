@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { accuracyText, actions, adaptLines, differenceLines, ignoredLine, importUrlError, problemLines, steps, type AdaptationView, type Check } from '../src/importFlow';
+import { accuracyText, actions, activityOf, adaptLines, differenceLines, friendlyTool, ignoredLine, importUrlError, problemLines, repoName, startingSteps, steps, type AdaptationView, type Check } from '../src/importFlow';
 
 const clean: Check = { ok: true, changed: [], unlogged: [], loggedButUnchanged: [], outsideTests: [] };
 const view = (over: Partial<AdaptationView> = {}): AdaptationView => ({ plan: null, install: null, changes: [], check: clean, tests: { before: null, after: null }, ...over });
@@ -25,8 +25,9 @@ describe('where an import is, in the steps the person sees', () => {
   const words = (v: AdaptationView) => steps(v).map((step) => `${step.key}:${step.state}`).join(' ');
 
   it('begins with the agent reading, and only the approval is the person\'s', () => {
-    expect(words(view())).toBe('read:active approve:todo install:todo adapt:todo');
+    expect(words(view())).toBe('import:done read:active approve:todo install:todo adapt:todo');
     expect(steps(view()).map((step) => step.title)).toEqual([
+      'The project is brought in from GitHub',
       'The agent reads the project and writes a plan',
       'You approve the plan',
       'The project is installed in its own folder',
@@ -36,34 +37,34 @@ describe('where an import is, in the steps the person sees', () => {
 
   it('then waits for the approval, and tells the person that is all they need to do', () => {
     const found = steps(view({ plan: plan('open') }));
-    expect(found.map((step) => step.state)).toEqual(['done', 'active', 'todo', 'todo']);
-    expect(found[0].detail).toEqual(['2 lines in the plan']);
-    expect(found[1].detail[0]).toContain('the only thing you need to do');
+    expect(found.map((step) => step.state)).toEqual(['done', 'done', 'active', 'todo', 'todo']);
+    expect(found[1].detail).toEqual(['2 lines in the plan']);
+    expect(found[2].detail[0]).toContain('the only thing you need to do');
   });
 
   it('after Approve everything is the agent\'s: installing, then the adapters and tests', () => {
-    expect(words(view({ plan: plan('approved') }))).toBe('read:done approve:done install:active adapt:todo');
-    expect(words(view({ plan: plan('approved'), install: installed }))).toBe('read:done approve:done install:done adapt:active');
-    expect(words(view({ plan: plan('approved'), install: installed, finished: done }))).toBe('read:done approve:done install:done adapt:done');
+    expect(words(view({ plan: plan('approved') }))).toBe('import:done read:done approve:done install:active adapt:todo');
+    expect(words(view({ plan: plan('approved'), install: installed }))).toBe('import:done read:done approve:done install:done adapt:active');
+    expect(words(view({ plan: plan('approved'), install: installed, finished: done }))).toBe('import:done read:done approve:done install:done adapt:done');
   });
 
   it('a cancelled plan sends the agent to write another', () => {
     const found = steps(view({ plan: plan('cancelled') }));
-    expect(found[0]).toMatchObject({ state: 'active' });
-    expect(found[0].detail[0]).toContain('cancelled');
+    expect(found[1]).toMatchObject({ key: 'read', state: 'active' });
+    expect(found[1].detail[0]).toContain('cancelled');
   });
 
   it('says why an install stopped, and that the agent will deal with it', () => {
     const stopped = view({ plan: plan('approved'), install: { ok: false, steps: [], stopped: 'npm ci exited with code 1' } });
-    expect(steps(stopped)[2]).toMatchObject({ state: 'active', detail: ['Stopped: npm ci exited with code 1. The agent will try to fix it.'] });
+    expect(steps(stopped)[3]).toMatchObject({ key: 'install', state: 'active', detail: ['Stopped: npm ci exited with code 1. The agent will try to fix it.'] });
   });
 
   it('once the agent says it is done, every step is done, whatever else was not seen', () => {
-    expect(words(view({ finished: done }))).toBe('read:done approve:done install:done adapt:done');
+    expect(words(view({ finished: done }))).toBe('import:done read:done approve:done install:done adapt:done');
   });
 
   it('a step not reached has no detail', () => {
-    expect(steps(view())[3].detail).toEqual([]);
+    expect(steps(view())[4].detail).toEqual([]);
   });
 });
 
@@ -142,4 +143,72 @@ describe('flaky tests that were left out, in words', () => {
   });
   it('says one in the singular', () => expect(ignoredLine({ ...base, ignored: left(1) })).toBe('1 test that pass and fail on their own was left out of the comparison: t0'));
   it('names two and counts the rest', () => expect(ignoredLine({ ...base, ignored: left(4) })).toBe('4 tests that pass and fail on their own were left out of the comparison: t0; t1; …'));
+});
+
+describe('the instant the button is pressed', () => {
+  it('shows the first step under way and the rest waiting, before there is a project to ask about', () => {
+    const found = startingSteps();
+    expect(found.map((step) => `${step.key}:${step.state}`)).toEqual(['import:active', 'read:todo', 'approve:todo', 'install:todo', 'adapt:todo']);
+    expect(found[0].detail).toEqual(['Downloading it. This takes a few seconds.']);
+    expect(found.slice(1).every((step) => step.detail.length === 0)).toBe(true);
+  });
+
+  it.each([
+    ['https://github.com/vicksidhu/TripN', 'TripN'],
+    ['https://github.com/warteamx/lab1-todoApp.git', 'lab1-todoApp'],
+    ['  https://github.com/a/b/  ', 'b'],
+    ['', 'the project'],
+    ['not an address', 'the project'],
+  ])('names %j as %j', (address, name) => expect(repoName(address)).toBe(name));
+});
+
+describe('what the agent is doing, in words', () => {
+  it.each([
+    ['Read', 'Reading'],
+    ['Glob', 'Looking for files'],
+    ['Grep', 'Searching'],
+    ['Write', 'Writing'],
+    ['mcp__doppelganger__run_adapter', 'Running an adapter'],
+    ['mcp__doppelganger__install_project', 'Installing'],
+    ['propose_adaptation', 'Writing the plan'],
+    ['mcp__doppelganger__some_new_tool', 'some new tool'],
+  ])('%s is %s', (name, words) => expect(friendlyTool(name)).toBe(words));
+
+  type Turn = Parameters<typeof activityOf>[0][number];
+  const user = (text: string): Turn => ({ role: 'user', parts: [{ kind: 'text', text }] });
+  const agent = (...parts: Turn['parts']): Turn => ({ role: 'assistant', parts });
+  const tool = (name: string, summary: string): Turn['parts'][number] => ({ kind: 'tool', name, summary });
+
+  it('is nothing until the agent has been asked something', () => {
+    expect(activityOf([], '', false)).toBeNull();
+    expect(activityOf([agent({ kind: 'text', text: 'hello' })], '', false)).toBeNull();
+  });
+
+  it('says it is working, with nothing yet, straight after it is asked', () => {
+    expect(activityOf([user('Adapt it')], '', true)).toEqual({ working: true, tools: [], text: '' });
+  });
+
+  it('lists what it has done since the last message, oldest first, and the words as they arrive', () => {
+    const found = activityOf([user('Adapt it'), agent(tool('Glob', '**/*.ts'), tool('Read', 'server/src/app.ts'), { kind: 'text', text: 'It is an Express server.' })], 'And a phone app in', true);
+    expect(found).toEqual({ working: true, tools: [{ label: 'Looking for files', on: '**/*.ts' }, { label: 'Reading', on: 'server/src/app.ts' }], text: 'And a phone app in' });
+  });
+
+  it('uses the last thing it said once the words have stopped arriving', () => {
+    const found = activityOf([user('Adapt it'), agent({ kind: 'text', text: 'First.' }, { kind: 'text', text: 'Second.' })], '', false);
+    expect(found).toEqual({ working: false, tools: [], text: 'Second.' });
+  });
+
+  it('only counts what came after the last message the page sent, not the conversation before it', () => {
+    const found = activityOf([user('Old question'), agent(tool('Read', 'old.ts')), user('Adapt it'), agent(tool('Read', 'new.ts'))], '', true);
+    expect(found?.tools).toEqual([{ label: 'Reading', on: 'new.ts' }]);
+  });
+
+  it('keeps the last six tools, and the end of a very long text', () => {
+    const many = Array.from({ length: 9 }, (_, i) => tool('Read', `f${i}.ts`));
+    expect(activityOf([user('go'), agent(...many)], '', true)?.tools.map((each) => each.on)).toEqual(['f3.ts', 'f4.ts', 'f5.ts', 'f6.ts', 'f7.ts', 'f8.ts']);
+    const long = 'x'.repeat(2000);
+    const text = activityOf([user('go')], long, true)!.text;
+    expect(text.length).toBe(901);
+    expect(text.startsWith('…')).toBe(true);
+  });
 });

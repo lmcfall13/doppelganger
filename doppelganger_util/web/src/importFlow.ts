@@ -92,7 +92,7 @@ export interface AccuracyRow {
   adapter: { type: string; status: string; reason?: string };
 }
 
-export type StepKey = 'read' | 'approve' | 'install' | 'adapt';
+export type StepKey = 'import' | 'read' | 'approve' | 'install' | 'adapt';
 export type StepState = 'done' | 'active' | 'todo';
 export interface Step {
   key: StepKey;
@@ -124,6 +124,8 @@ export function steps(view: AdaptationView): Step[] {
   const approved = plan?.status === 'approved';
   const installed = view.install?.ok === true;
   const flags: { key: StepKey; title: string; done: boolean }[] = [
+    // There is a view, so the project is in.
+    { key: 'import', title: 'The project is brought in from GitHub', done: true },
     { key: 'read', title: 'The agent reads the project and writes a plan', done: proposed || finished },
     { key: 'approve', title: 'You approve the plan', done: approved || finished },
     { key: 'install', title: 'The project is installed in its own folder', done: installed || finished },
@@ -138,6 +140,8 @@ export function steps(view: AdaptationView): Step[] {
 
 function detailOf(key: StepKey, state: StepState, view: AdaptationView): string[] {
   switch (key) {
+    case 'import':
+      return ['Kept out of git'];
     case 'read':
       if (state === 'done') return [plural(view.plan?.lines.length ?? 0, 'line') + ' in the plan'];
       return [view.plan?.status === 'cancelled' ? 'You cancelled the last plan. The agent is writing another.' : 'This takes a minute or two. If nothing happens, ask the agent in the panel.'];
@@ -215,3 +219,76 @@ export const importApi = {
   approve: () => call<Plan & { handoff?: string }>('/api/adaptation/plan/approve', 'POST', {}),
   cancel: () => call<Plan>('/api/adaptation/plan/cancel', 'POST', {}),
 };
+
+/** Straight after the button is pressed, before the project is there to ask about: the first step under way, the rest waiting. */
+export function startingSteps(): Step[] {
+  const rest = steps({ plan: null, install: null, changes: [], check: { ok: true, changed: [], unlogged: [], loggedButUnchanged: [], outsideTests: [] }, tests: { before: null, after: null } }).slice(1);
+  return [
+    { key: 'import', title: 'The project is brought in from GitHub', state: 'active', detail: ['Downloading it. This takes a few seconds.'] },
+    ...rest.map((step): Step => ({ ...step, state: 'todo', detail: [] })),
+  ];
+}
+
+/** The repository's name, from its address, for showing before the server has named the project. */
+export function repoName(address: string): string {
+  const match = /github\.com\/[^/\s]+\/([^/\s]+?)(?:\.git)?\/?\s*$/.exec(address.trim());
+  return match ? match[1] : 'the project';
+}
+
+// What the agent is doing, as it happens. The chat store streams everything it says and every tool it uses; this reads the
+// part since the last message the page sent it, so the Import page can show it without the person opening the panel.
+
+export interface ToolStep {
+  /** What it is doing, in words: "Reading", "Installing". */
+  label: string;
+  /** What it is doing it to, such as a file. */
+  on: string;
+}
+export interface Activity {
+  /** The agent is in the middle of a turn. */
+  working: boolean;
+  /** The last few things it did, oldest first. */
+  tools: ToolStep[];
+  /** What it has said since, including the words still arriving. */
+  text: string;
+}
+
+const TOOL_WORDS: Record<string, string> = {
+  Read: 'Reading',
+  Glob: 'Looking for files',
+  Grep: 'Searching',
+  Edit: 'Writing',
+  Write: 'Writing',
+  Skill: 'Reading the skill',
+  propose_adaptation: 'Writing the plan',
+  install_project: 'Installing',
+  check_tests: 'Checking the tests',
+  run_adapter: 'Running an adapter',
+  list_adapters: 'Looking at its adapters',
+  log_change: 'Logging a change',
+  adaptation_status: 'Checking its own work',
+  finish_adaptation: 'Finishing',
+};
+
+/** "mcp__doppelganger__run_adapter" and "run_adapter" are the same tool: say it in words. */
+export function friendlyTool(name: string): string {
+  const bare = name.replace(/^mcp__[a-z_]+?__/, '');
+  return TOOL_WORDS[bare] ?? bare.replace(/_/g, ' ');
+}
+
+const SHOWN_TOOLS = 6;
+const SHOWN_TEXT = 900;
+
+/** The agent's work since the last message sent to it: null when there has been none (it has not been asked anything yet). */
+export function activityOf(turns: { role: 'user' | 'assistant'; parts: ({ kind: 'text'; text: string } | { kind: 'tool'; name: string; summary: string })[] }[], live: string, running: boolean): Activity | null {
+  let from = -1;
+  turns.forEach((turn, index) => {
+    if (turn.role === 'user') from = index;
+  });
+  if (from === -1 && !running) return null;
+  const parts = turns.slice(from + 1).flatMap((turn) => (turn.role === 'assistant' ? turn.parts : []));
+  const tools = parts.flatMap((part) => (part.kind === 'tool' ? [{ label: friendlyTool(part.name), on: part.summary }] : [])).slice(-SHOWN_TOOLS);
+  const said = [...parts].reverse().find((part) => part.kind === 'text');
+  const text = (live.trim() ? live : said?.kind === 'text' ? said.text : '').trim();
+  return { working: running, tools, text: text.length > SHOWN_TEXT ? `…${text.slice(-SHOWN_TEXT)}` : text };
+}

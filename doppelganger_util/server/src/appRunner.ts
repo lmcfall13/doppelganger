@@ -69,6 +69,31 @@ export function createAppRunner(options: AppRunnerOptions) {
       queue = next.catch(() => undefined);
       return next;
     },
+    /** Stops what is running, such as when the server shuts down. */
+    stop(): void {
+      stop?.();
+      stop = null;
+      active = null;
+    },
+    /**
+     * Starts the open project again from its Run adapter. An import is opened before its Run adapter is written, so nothing was
+     * started then; when the adapter is there (the agent has finished), this starts it.
+     */
+    restart(project: ProjectInfo): Promise<void> {
+      const next = queue.then(async () => {
+        if (active?.slug !== project.slug) return start(project, false);
+        if (stop) {
+          log(`restarting ${project.name}`);
+          stop();
+          stop = null;
+        }
+        active = null;
+        for (const port of [options.ports.server, options.ports.client]) await waitForFree(port);
+        return start(project, false);
+      });
+      queue = next.catch(() => undefined);
+      return next;
+    },
     active: () => active,
     /** True once the phone app's dev server answers, which is when the phone can load it. */
     ready: () => (active ? isAnswering(options.ports.client) : Promise.resolve(false)),

@@ -145,3 +145,64 @@
 .ws-root .ws-imp-another {
   margin-top: 28px;
 }
+
+/* The agent's work, live */
+.ws-root .ws-imp-feed-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.ws-root .ws-imp-feed .ws-s-spin {
+  width: 14px;
+  height: 14px;
+}
+.ws-root .ws-imp-tools {
+  list-style: none;
+  margin: 14px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+.ws-root .ws-imp-tools li {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  font-size: 13px;
+  color: var(--ws-ink-2);
+  animation: ws-phIn 0.35s var(--ws-ease);
+}
+.ws-root .ws-imp-tools li:last-child {
+  color: var(--ws-ink);
+}
+.ws-root .ws-imp-tools code {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 11.5px;
+  color: var(--ws-ink-3);
+}
+.ws-root .ws-imp-live {
+  margin: 14px 0 0;
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--ws-ink-2);
+  white-space: pre-wrap;
+  max-height: 18em;
+  overflow: hidden;
+}
+.ws-root .ws-imp-live.ws-typing::after {
+  content: '';
+  display: inline-block;
+  width: 7px;
+  height: 1em;
+  margin-left: 2px;
+  vertical-align: text-bottom;
+  background: var(--ws-ink-3);
+  animation: ws-blink 1s steps(2, start) infinite;
+}
+@keyframes ws-blink {
+  to {
+    visibility: hidden;
+  }
+}
