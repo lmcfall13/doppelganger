@@ -169,6 +169,28 @@ describe('serving the real app', () => {
     expect(await (await fetch(`${base}/`)).text()).toContain('<title>page</title>');
   });
 
+  it("resets the address to / in the app's page, so its router does not see a page called app", async () => {
+    const dev = createServer((req, res) => {
+      const html = req.url === '/' && String(req.headers.accept).includes('text/html');
+      res.writeHead(200, { 'content-type': html ? 'text/html' : 'application/javascript', 'content-encoding': 'identity' });
+      res.end(html ? '<html><head><title>t</title></head><body>hi</body></html>' : 'console.log(1)');
+    });
+    await new Promise<void>((resolve) => dev.listen(0, '127.0.0.1', resolve));
+    cleanup.push(() => {
+      dev.closeAllConnections();
+      dev.close();
+    });
+    const { service } = fakeService(path.join(tempDir(), 'graph.json'));
+    const app = createAppProxy({ port: (dev.address() as AddressInfo).port });
+    const base = await listen(service, tempDir(), { fallback: app.handle, upgrade: app.upgrade });
+    const page = await (await fetch(`${base}/app/`, { headers: { accept: 'text/html' } })).text();
+    expect(page).toContain('history.replaceState');
+    expect(page.indexOf('replaceState')).toBeLessThan(page.indexOf('<title>'));
+    expect(page).toContain('<body>hi</body>');
+    // Scripts and the rest are not changed.
+    expect(await (await fetch(`${base}/app/main.js`)).text()).toBe('console.log(1)');
+  });
+
   it('passes a websocket through to the app', async () => {
     const { port } = await start();
     const reply = await new Promise<string>((resolve, reject) => {
