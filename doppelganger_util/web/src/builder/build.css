@@ -7,6 +7,10 @@
 .ws-root.ws-buildview {
   --ws-screen: #8b5cf6;
   --ws-screen-soft: rgba(139, 92, 246, 0.12);
+  /* Data pins, by kind (vault/Decisions/0037): passed on, kept app-wide, loaded from the server. */
+  --ws-pin-link: var(--ws-r-middleware);
+  --ws-pin-app: var(--ws-r-handler);
+  --ws-pin-server: var(--ws-r-implements);
   display: grid;
   grid-template-columns: minmax(300px, 380px) minmax(0, 1fr) minmax(260px, 320px);
   grid-template-rows: minmax(0, 1fr);
@@ -62,37 +66,9 @@
   min-height: 0;
   min-width: 0;
 }
-.ws-root .ws-bv-toolbar {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 10px;
-  padding: 12px 16px;
-  border-bottom: 1px solid var(--ws-line);
-  background: var(--ws-surface);
-}
-.ws-root .ws-bv-toolbar input {
-  flex: 0 1 240px;
-  min-width: 140px;
-  padding: 7px 10px;
-  border: 1px solid var(--ws-line-2);
-  border-radius: 8px;
-  background: var(--ws-surface-2);
-  color: var(--ws-ink);
-  font: inherit;
-}
-.ws-root .ws-bv-toolbar input:focus {
-  outline: 2px solid var(--ws-screen);
-  outline-offset: -1px;
-}
 .ws-root .ws-bv-hint {
   color: var(--ws-ink-3);
   font-size: 12.5px;
-}
-/* The hint has a line of its own, so the toolbar keeps its height when the button's label
-   changes with the selection; otherwise the map refits under the cursor mid double-click. */
-.ws-root .ws-bv-toolbar .ws-bv-hint {
-  flex-basis: 100%;
 }
 .ws-root .ws-bv-error,
 .ws-root .ws-bv-problems {
@@ -127,7 +103,6 @@
 
 .ws-root .ws-bv-node {
   width: 220px;
-  padding: 0 0 12px;
   border-radius: 12px;
   background: var(--ws-surface);
   border: 1px solid var(--ws-line-2);
@@ -442,19 +417,114 @@
   background: transparent;
   pointer-events: none;
 }
-/* The pins sit where the map's layout puts them (mapLayout.ts: PIN_Y and RETURN_Y). */
+/*
+ * A card is drawn like a Blueprint node, and its parts sit where the map's layout expects
+ * them (mapLayout.ts): a 26px header with the flow pins at its middle (FLOW_Y), a 56px body
+ * with the title and file, a 22px row per data pin (pinY), and a 22px footer whose top edge
+ * holds the return pins (returnY). The card is as tall as the layout says (cardHeight).
+ */
 .ws-root .ws-bv-node {
   box-sizing: border-box;
-  height: 104px;
+  height: 100%;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
   overflow: visible;
+}
+.ws-root .ws-bv-node > .ws-bv-node-kind {
+  box-sizing: border-box;
+  flex: 0 0 26px;
+  height: 26px;
+  padding: 0 12px;
+}
+.ws-root .ws-bv-node-body {
+  flex: 0 0 56px;
+  height: 56px;
+  overflow: hidden;
+}
+.ws-root .ws-bv-node > .ws-bv-node-links {
+  box-sizing: border-box;
+  flex: 0 0 22px;
+  height: 22px;
+  margin-top: auto;
+  padding: 0 12px;
+  display: flex;
+  align-items: center;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.ws-root .ws-bv-node > .ws-bv-node-links .ws-btn {
+  padding: 1px 8px;
+  font-size: 11.5px;
+  line-height: 16px;
 }
 .ws-root .ws-bv-pin.ws-bv-pin-in,
 .ws-root .ws-bv-pin.ws-bv-pin-out {
-  top: 40px;
+  top: 13px;
 }
 .ws-root .ws-bv-pin-back,
 .ws-root .ws-bv-pin-return {
-  top: 82px;
+  top: calc(100% - 22px);
+}
+
+/* A data item's colour, by kind: shown on its chip in the inspector. */
+.ws-root .ws-bv-dpin-link { --ws-pin: var(--ws-pin-link); }
+.ws-root .ws-bv-dpin-app { --ws-pin: var(--ws-pin-app); }
+.ws-root .ws-bv-dpin-server { --ws-pin: var(--ws-pin-server); }
+.ws-root .ws-bv-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-weight: 600;
+}
+.ws-root .ws-bv-item i {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--ws-pin, var(--ws-ink-3));
+  border: 2px solid var(--ws-pin, var(--ws-ink-3));
+  box-sizing: border-box;
+}
+
+/* Inspector: what a node needs and provides, and the project's data items. */
+.ws-root .ws-bv-use {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  margin-bottom: 4px;
+}
+.ws-root .ws-bv-x {
+  border: 0;
+  background: transparent;
+  color: var(--ws-ink-4);
+  font-size: 15px;
+  line-height: 1;
+  cursor: pointer;
+  padding: 0 2px;
+}
+.ws-root .ws-bv-x:hover {
+  color: var(--ws-caution);
+}
+.ws-root .ws-bv-item-form {
+  display: grid;
+  gap: 6px;
+  margin: 4px 0;
+}
+.ws-root .ws-bv-data-items {
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px solid var(--ws-line);
+}
+.ws-root .ws-bv-data-item {
+  display: grid;
+  gap: 2px;
+  margin-bottom: 8px;
+}
+.ws-root .ws-bv-data-item-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
 .ws-root .ws-bv-edge-back .react-flow__edge-path {
   stroke: var(--ws-ink-4);
@@ -555,4 +625,632 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 6px;
+}
+
+/* Under the phone: why it isn't showing the selected screen. */
+.ws-root .ws-bv-phone-note {
+  margin: 8px 12px 0;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px dashed var(--ws-line-2);
+  color: var(--ws-ink-2);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+/* The inspector's data section for the selected screen. */
+.ws-root .ws-bv-in-data {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--ws-line);
+}
+
+/* Annotations: the drawing layer sits exactly over the app's frame in the phone (.ws-app-frame). */
+.ws-root .ws-bv-blank,
+.ws-root .ws-bv-annot {
+  position: absolute;
+  top: 50px;
+  left: 0;
+  width: 100%;
+  height: calc(100% - 72px);
+}
+.ws-root .ws-bv-blank {
+  background: #fff;
+  color: #1c1c1e;
+  padding: 18px 20px;
+  box-sizing: border-box;
+}
+.ws-root .ws-bv-blank-title {
+  font-size: 22px;
+  font-weight: 700;
+  margin-bottom: 6px;
+}
+.ws-root .ws-bv-blank p {
+  margin: 0;
+  color: #8e8e93;
+  font-size: 13px;
+}
+.ws-root .ws-bv-annot {
+  pointer-events: none;
+  z-index: 3;
+  --ws-annot: #e5487a;
+  --ws-annot-done: #2f80ed;
+}
+.ws-root .ws-bv-annot.ws-bv-annot-drawing {
+  pointer-events: auto;
+  cursor: crosshair;
+  touch-action: none;
+}
+.ws-root .ws-bv-annot.ws-bv-annot-pin {
+  cursor: copy;
+}
+.ws-root .ws-bv-annot-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.ws-root .ws-bv-shape {
+  fill: color-mix(in srgb, var(--ws-annot) 10%, transparent);
+  stroke: var(--ws-annot);
+  stroke-width: 2.5;
+  pointer-events: visibleStroke;
+  cursor: pointer;
+}
+.ws-root polyline.ws-bv-shape {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.ws-root .ws-bv-shape.ws-bv-shape-draft {
+  stroke-dasharray: 5 4;
+  pointer-events: none;
+}
+.ws-root .ws-bv-shape.ws-bv-annot-addressed {
+  stroke: var(--ws-annot-done);
+  fill: color-mix(in srgb, var(--ws-annot-done) 8%, transparent);
+  stroke-dasharray: 6 4;
+}
+.ws-root .ws-bv-shape.ws-bv-annot-resolved {
+  stroke: #8e8e93;
+  fill: none;
+  opacity: 0.5;
+}
+.ws-root .ws-bv-shape.ws-bv-annot-sel {
+  stroke-width: 4;
+}
+.ws-root .ws-bv-annot-num {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  border-radius: 10px;
+  border: 2px solid #fff;
+  background: var(--ws-annot);
+  color: #fff;
+  font: 700 11px/16px system-ui, sans-serif;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+  pointer-events: auto;
+  cursor: pointer;
+}
+/* A comment's pin: a speech-bubble point under its number. */
+.ws-root .ws-bv-annot-num.ws-bv-annot-num-pin {
+  transform: translate(-50%, -100%);
+  border-radius: 10px 10px 10px 2px;
+}
+.ws-root .ws-bv-annot-num.ws-bv-annot-addressed {
+  background: var(--ws-annot-done);
+}
+.ws-root .ws-bv-annot-num.ws-bv-annot-resolved {
+  background: #8e8e93;
+}
+.ws-root .ws-bv-annot-num.ws-bv-annot-sel {
+  outline: 3px solid color-mix(in srgb, var(--ws-annot) 40%, transparent);
+}
+.ws-root .ws-bv-annot-form {
+  position: absolute;
+  width: 210px;
+  margin: 6px;
+  padding: 8px;
+  border-radius: 10px;
+  background: var(--ws-surface);
+  color: var(--ws-ink);
+  border: 1px solid var(--ws-line-2);
+  box-shadow: var(--ws-shadow);
+  pointer-events: auto;
+  z-index: 4;
+}
+.ws-root .ws-bv-annot-form textarea {
+  width: 100%;
+  box-sizing: border-box;
+  font: inherit;
+  font-size: 12.5px;
+  resize: vertical;
+}
+.ws-root .ws-bv-annot-form-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+/* Under the phone: the tools, and the selected screen's annotations. */
+.ws-root .ws-bv-annot-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  padding: 8px 12px;
+  border-top: 1px solid var(--ws-line);
+  font-size: 12px;
+}
+.ws-root .ws-bv-annot-bar .ws-seg button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.ws-root .ws-bv-annot-count {
+  color: var(--ws-ink-3);
+}
+.ws-root .ws-bv-annot-resolved {
+  margin-left: auto;
+  color: var(--ws-ink-3);
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.ws-root .ws-bv-annot-list {
+  max-height: 28vh;
+  overflow: auto;
+  padding: 4px 12px 12px;
+  font-size: 12.5px;
+}
+.ws-root .ws-bv-annot-list-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 4px 0 6px;
+}
+.ws-root .ws-bv-annot-items {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 4px;
+}
+.ws-root .ws-bv-annot-item {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: 8px;
+  align-items: start;
+  padding: 6px 8px;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  cursor: pointer;
+}
+.ws-root .ws-bv-annot-item:hover,
+.ws-root .ws-bv-annot-item.ws-bv-annot-sel {
+  background: var(--ws-surface);
+  border-color: var(--ws-line-2);
+}
+.ws-root .ws-bv-annot-badge {
+  min-width: 18px;
+  height: 18px;
+  border-radius: 9px;
+  background: #e5487a;
+  color: #fff;
+  font: 700 10.5px/18px system-ui, sans-serif;
+  text-align: center;
+}
+.ws-root .ws-bv-annot-item.ws-bv-annot-addressed .ws-bv-annot-badge {
+  background: #2f80ed;
+}
+.ws-root .ws-bv-annot-item.ws-bv-annot-resolved .ws-bv-annot-badge {
+  background: #8e8e93;
+}
+.ws-root .ws-bv-annot-item.ws-bv-annot-resolved .ws-bv-annot-text {
+  color: var(--ws-ink-3);
+  text-decoration: line-through;
+}
+.ws-root .ws-bv-annot-text {
+  border: 0;
+  background: transparent;
+  padding: 0;
+  font: inherit;
+  color: var(--ws-ink);
+  text-align: left;
+  cursor: text;
+}
+.ws-root .ws-bv-annot-meta {
+  color: var(--ws-ink-3);
+  font-size: 11.5px;
+  margin-top: 2px;
+}
+.ws-root .ws-bv-annot-status-addressed {
+  color: #2f80ed;
+}
+.ws-root .ws-bv-annot-reply {
+  margin: 4px 0 0;
+  color: var(--ws-ink-2);
+  font-style: italic;
+}
+.ws-root .ws-bv-annot-actions {
+  display: inline-flex;
+  gap: 8px;
+  align-items: center;
+}
+
+/* The bar along the bottom of the map: Add screen, and the zoom controls. */
+.ws-root .ws-bv-bar {
+  position: absolute;
+  left: 50%;
+  bottom: 16px;
+  z-index: 5;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px;
+  border: 1px solid var(--ws-line);
+  border-radius: 12px;
+  background: var(--ws-surface);
+  box-shadow: var(--ws-shadow);
+}
+.ws-root .ws-bv-bar-sep {
+  width: 1px;
+  align-self: stretch;
+  margin: 2px 4px;
+  background: var(--ws-line);
+}
+.ws-root .ws-bv-bar-icon {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ws-ink-2);
+  cursor: pointer;
+}
+.ws-root .ws-bv-bar-icon:hover {
+  background: var(--ws-surface-2);
+  color: var(--ws-ink);
+}
+
+/* The Add screen pop-up, over the whole Build tab. */
+.ws-root .ws-bv-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: rgba(0, 0, 0, 0.35);
+}
+.ws-root .ws-bv-modal {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  width: min(520px, 100%);
+  /* Taller than the window, it scrolls rather than losing its title. */
+  max-height: calc(100vh - 32px);
+  overflow: auto;
+  box-sizing: border-box;
+  padding: 24px;
+  border: 1px solid var(--ws-line);
+  border-radius: 16px;
+  background: var(--ws-surface);
+  box-shadow: var(--ws-shadow);
+}
+.ws-root .ws-bv-modal h2 {
+  margin: 0;
+  font-size: 18px;
+}
+.ws-root .ws-bv-modal > p {
+  margin: -8px 0 0;
+  font-size: 13px;
+}
+.ws-root .ws-bv-modal label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ws-ink-2);
+}
+.ws-root .ws-bv-modal input,
+.ws-root .ws-bv-modal textarea,
+.ws-root .ws-bv-modal select {
+  padding: 9px 11px;
+  border: 1px solid var(--ws-line-2);
+  border-radius: 8px;
+  background: var(--ws-surface-2);
+  color: var(--ws-ink);
+  font: inherit;
+  font-weight: 400;
+}
+.ws-root .ws-bv-modal textarea {
+  resize: vertical;
+  min-height: 96px;
+}
+.ws-root .ws-bv-modal :is(input, textarea, select):focus {
+  outline: 2px solid var(--ws-screen);
+  outline-offset: -1px;
+}
+.ws-root .ws-bv-modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+/* Gates and scopes (vault/Decisions/0038): a shaded area behind the screens that need an item.
+   A gate is dashed and tinted; a scope is dotted and lighter. Translucent, so links still show. */
+.ws-root .react-flow__node-area {
+  pointer-events: none;
+}
+.ws-root .ws-bv-area {
+  --ws-area: var(--ws-pin-app);
+  box-sizing: border-box;
+  position: relative;
+  width: 100%;
+  height: 100%;
+  border: 1.5px dashed var(--ws-area);
+  border-radius: 18px;
+  background: color-mix(in srgb, var(--ws-area) 9%, transparent);
+}
+.ws-root .ws-bv-area-scope {
+  --ws-area: var(--ws-ink-3);
+  border-style: dotted;
+  background: color-mix(in srgb, var(--ws-area) 6%, transparent);
+}
+.ws-root .ws-bv-area-label {
+  position: absolute;
+  top: 8px;
+  left: 12px;
+  max-width: calc(100% - 24px);
+  overflow: hidden;
+  padding: 2px 10px;
+  border: 1px solid var(--ws-area);
+  border-radius: 12px;
+  background: var(--ws-surface);
+  color: var(--ws-ink);
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 20px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+/* Where an area couldn't be drawn honestly, its screens carry a chip instead. */
+.ws-root .ws-bv-area-chips {
+  display: flex;
+  gap: 4px;
+  min-width: 0;
+  overflow: hidden;
+}
+.ws-root .ws-bv-area-chip {
+  padding: 0 6px;
+  border-radius: 8px;
+  background: var(--ws-surface);
+  color: var(--ws-ink);
+  font-size: 10.5px;
+  line-height: 15px;
+  white-space: nowrap;
+  border: 1px dashed var(--ws-pin-app);
+}
+.ws-root .ws-bv-area-chip-scope {
+  border: 1px dotted var(--ws-ink-3);
+}
+.ws-root .ws-bv-area-edit {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 4px;
+}
+.ws-root .ws-bv-area-edit select,
+.ws-root .ws-bv-area-condition input {
+  max-width: 100%;
+  font: inherit;
+  font-size: 12px;
+}
+.ws-root .ws-bv-area-condition {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.ws-root .ws-bv-area-condition input {
+  flex: 1 1 140px;
+  padding: 4px 8px;
+  border: 1px solid var(--ws-line-2);
+  border-radius: 6px;
+  background: var(--ws-surface-2);
+  color: var(--ws-ink);
+}
+
+/* The design briefs dialog (vault/Decisions/0040): the briefs on the left, the one picked on the right. */
+.ws-root .ws-bv-bar-count {
+  display: inline-grid;
+  place-items: center;
+  min-width: 18px;
+  height: 18px;
+  margin-left: 6px;
+  padding: 0 5px;
+  border-radius: 9px;
+  background: var(--ws-signal);
+  color: var(--ws-on-accent);
+  font-size: 11px;
+  font-weight: 700;
+}
+.ws-root .ws-bv-modal.ws-bv-briefs {
+  width: min(880px, 100%);
+  max-height: calc(100vh - 48px);
+  overflow: auto;
+}
+.ws-root .ws-bv-briefs-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.ws-root .ws-bv-briefs-body {
+  display: grid;
+  grid-template-columns: 220px minmax(0, 1fr);
+  gap: 20px;
+}
+.ws-root .ws-bv-briefs-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ws-root .ws-bv-briefs-list button {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid var(--ws-line);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ws-ink);
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+.ws-root .ws-bv-briefs-list button.is-on {
+  border-color: var(--ws-signal);
+  background: var(--ws-signal-soft);
+}
+.ws-root .ws-bv-brief-status {
+  padding: 1px 7px;
+  border-radius: 8px;
+  background: var(--ws-surface-2);
+  color: var(--ws-ink-2);
+  font-size: 11px;
+  font-weight: 600;
+}
+.ws-root .ws-bv-brief-building { background: var(--ws-caution-soft); color: var(--ws-caution); }
+.ws-root .ws-bv-brief-needs_design { background: var(--ws-fault-soft); color: var(--ws-fault); }
+.ws-root .ws-bv-brief-testing { background: var(--ws-signal-soft); color: var(--ws-signal-ink); }
+.ws-root .ws-bv-brief-done { background: var(--ws-pass-soft); color: var(--ws-pass); }
+.ws-root .ws-bv-brief {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+.ws-root .ws-bv-brief h3 {
+  margin: 0;
+  font-size: 16px;
+}
+.ws-root .ws-bv-brief p {
+  margin: 0;
+}
+.ws-root .ws-bv-brief fieldset {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.ws-root .ws-bv-brief legend {
+  margin-bottom: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ws-ink-2);
+}
+.ws-root .ws-bv-brief-screens {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+}
+.ws-root .ws-bv-modal .ws-bv-brief-check {
+  flex-direction: row;
+  align-items: center;
+  gap: 6px;
+  font-weight: 400;
+}
+.ws-root .ws-bv-brief-routes,
+.ws-root .ws-bv-brief-sent-routes {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ws-root .ws-bv-brief-routes li {
+  display: grid;
+  grid-template-columns: minmax(120px, 0.9fr) repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  align-items: center;
+}
+.ws-root .ws-bv-brief-sent-routes li {
+  font-size: 13px;
+}
+.ws-root .ws-bv-brief-sent-routes code,
+.ws-root .ws-bv-brief-routes code {
+  margin-right: 6px;
+  font-size: 12px;
+}
+.ws-root .ws-bv-modal .ws-bv-brief-routes input {
+  min-width: 0;
+  padding: 6px 8px;
+  font-size: 12.5px;
+}
+.ws-root .ws-bv-modal label small {
+  font-weight: 400;
+  font-size: 12px;
+}
+
+/* Links the Design agent suggested: dashed until the person accepts them. */
+.ws-root .ws-bv-edge-suggested .react-flow__edge-path {
+  stroke-dasharray: 6 5;
+  opacity: 0.65;
+}
+.ws-root .ws-bv-link-row {
+  flex-wrap: wrap;
+}
+.ws-root .ws-bv-link-how {
+  flex-basis: 100%;
+  color: var(--ws-ink-3);
+  font-size: 12px;
+}
+.ws-root .ws-bv-add-from {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.ws-root .ws-bv-add-from legend {
+  margin-bottom: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ws-ink-2);
+}
+.ws-root .ws-bv-add-from ul {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 180px;
+  overflow: auto;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ws-root .ws-bv-add-from li {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.ws-root .ws-bv-modal .ws-bv-add-from li > input {
+  margin-left: 22px;
+  padding: 6px 9px;
+  font-size: 12.5px;
 }

@@ -1,7 +1,7 @@
 ---
 type: spec
 status: active
-updated: 2026-11-20
+updated: 2026-11-24
 ---
 
 # Agent Tools and Storage Spec
@@ -52,7 +52,9 @@ separate from the mini-app's database.
 `doppelganger_util/server/src/store/schema.ts`
 ([[0032 One database holds every project's knowledge, keyed by project]]); the Build tables are
 described in [[Projects and Build Spec]]. Schema version 3 (also 2026-11-20) takes the status off
-`screen_link`: a link is a record, never read from the code.
+`screen_link`: a link is a record, never read from the code. Schema version 4 (2026-11-24, proposed)
+adds `data_item`, `data_use` and `data_wire`: what moves between Build's screens
+([[0037 Build records the data each screen needs and provides]]).
 
 ### Five tables
 

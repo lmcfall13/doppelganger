@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { Graph } from '@doppelganger/extractor/schema';
 import { replayOrder, replayPlan } from '../../src/workstation/replay';
 
-const graph: Graph = JSON.parse(readFileSync(new URL('../../../../projects/todo-app/.doppelganger/graph.json', import.meta.url), 'utf8'));
+const graph: Graph = JSON.parse(readFileSync(new URL('../../../extractor/test/fixtures/todo-app/.doppelganger/graph.json', import.meta.url), 'utf8'));
 const id = (short: string) => {
   const found = Object.keys(graph.nodes).find((key) => key.endsWith(`#${short}`));
   if (!found) throw new Error(`no node ${short}`);

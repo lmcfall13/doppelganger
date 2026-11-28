@@ -1,7 +1,12 @@
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { ChatEvent } from '@doppelganger/extractor/schema';
+import { existsSync } from 'node:fs';
+import { repoRoot } from '@doppelganger/extractor';
+import { createAgentRecords } from '../src/agent/agentRecords';
 import { ChatBusy, createChatService, MODEL } from '../src/agent/chat';
+import { agentSetups, AGENT_ROLES, type AgentRole } from '../src/agent/roles';
+import { openDatabase } from '../src/store/db';
 import { fromSdkMessage, fromSessionMessages, toolName } from '../src/agent/messages';
 
 // The agent panel's chat, with the Agent SDK replaced by a script so no model runs.
@@ -183,5 +188,113 @@ describe('the chat service', () => {
       { id: 'new', title: 'Explain Delete', updated: 2 },
       { id: 'old', title: 'Older chat', updated: 1 },
     ]);
+  });
+});
+
+describe('the three agents (0040)', () => {
+  const setups = agentSetups('/repo/server');
+  function agent(role: AgentRole, extra: Partial<Parameters<typeof createChatService>[0]> = {}) {
+    const calls: { options: Record<string, unknown> }[] = [];
+    const chat = createChatService({
+      appRoot: APP,
+      pluginDir: '/repo/plugin',
+      setup: setups[role],
+      mcpEntry: 'm',
+      apiUrl: 'u',
+      emit: () => {},
+      log: () => {},
+      ...extra,
+      sdk: {
+        query: ((params: { options: Record<string, unknown> }) => {
+          calls.push(params);
+          return Object.assign((async function* () { yield init; yield result(); })(), { interrupt: async () => undefined });
+        }) as never,
+        listSessions: (async () => [
+          { sessionId: 'mine', summary: 'Mine', lastModified: 2 },
+          { sessionId: 'theirs', summary: 'Theirs', lastModified: 1 },
+        ]) as never,
+        getSessionMessages: (async () => []) as never,
+      },
+    });
+    return { chat, calls };
+  }
+  const settle = () => new Promise((resolve) => setTimeout(resolve, 10));
+  async function decider(role: AgentRole, extra: Partial<Parameters<typeof createChatService>[0]> = {}) {
+    const { chat, calls } = agent(role, extra);
+    chat.send('Hello');
+    await settle();
+    const canUseTool = calls[0].options.canUseTool as (name: string, input: Record<string, unknown>, extra: object) => Promise<{ behavior: string; message?: string }>;
+    return { calls, decide: (name: string, input: Record<string, unknown> = {}) => canUseTool(name, input, { signal: new AbortController().signal }) };
+  }
+
+  it("loads each agent's own plugin and skills", async () => {
+    const { calls } = await decider('design');
+    expect(calls[0].options).toMatchObject({
+      plugins: [{ type: 'local', path: path.join('/repo/server', 'design-plugin'), skipMcpDiscovery: true }],
+      skills: ['doppelganger-design:mobile-design', 'doppelganger-design:frontend-design'],
+    });
+    expect((calls[0].options.systemPrompt as { append: string }).append).toContain('Design agent');
+    expect(setups.build.skills).toEqual(['doppelganger:doppelganger']);
+    expect(setups.test.skills).toEqual(['doppelganger-test:contract-tests']);
+  });
+
+  it('has every plugin and skill it names, on disk', () => {
+    const real = agentSetups(path.join(repoRoot, 'doppelganger_util', 'server'));
+    for (const role of AGENT_ROLES) {
+      for (const dir of real[role].plugins) expect(existsSync(path.join(dir, '.claude-plugin', 'plugin.json'))).toBe(true);
+      for (const skill of real[role].skills) expect(existsSync(path.join(real[role].plugins[0], 'skills', skill.split(':')[1], 'SKILL.md'))).toBe(true);
+    }
+  });
+
+  it('lets the Design agent change only the phone app and shared types, and not propose server changes', async () => {
+    const edits: string[] = [];
+    const { decide } = await decider('design', { onEdit: (file) => edits.push(file) });
+    expect((await decide('Write', { file_path: path.join(APP, 'mobile', 'src', 'theme.ts') })).behavior).toBe('allow');
+    expect((await decide('Edit', { file_path: 'shared/src/types.ts' })).behavior).toBe('allow');
+    const server = await decide('Edit', { file_path: path.join(APP, 'server', 'src', 'app.ts') });
+    expect(server.behavior).toBe('deny');
+    expect(server.message).toContain('Build agent');
+    expect(server.message).toContain('fake.ts');
+    expect((await decide('Edit', { file_path: 'mobile/node_modules/x/index.js' })).behavior).toBe('deny');
+    expect((await decide('mcp__doppelganger__propose')).behavior).toBe('deny');
+    expect((await decide('mcp__doppelganger_build__draft_brief')).behavior).toBe('allow');
+    expect(edits).toEqual(['mobile/src/theme.ts', 'shared/src/types.ts']);
+  });
+
+  it('lets the Test agent change only tests', async () => {
+    const { decide } = await decider('test');
+    expect((await decide('Write', { file_path: 'server/test/briefs.test.ts' })).behavior).toBe('allow');
+    expect((await decide('Write', { file_path: 'mobile/src/screens/Todo.test.tsx' })).behavior).toBe('allow');
+    expect((await decide('Edit', { file_path: 'server/src/app.ts' })).behavior).toBe('deny');
+    expect((await decide('mcp__doppelganger__propose')).behavior).toBe('deny');
+    expect((await decide('mcp__doppelganger__run_tests')).behavior).toBe('allow');
+  });
+
+  it('lets the Build agent change the whole app, but not draft briefs', async () => {
+    const { decide } = await decider('build');
+    expect((await decide('Edit', { file_path: 'server/src/app.ts' })).behavior).toBe('allow');
+    expect((await decide('mcp__doppelganger__propose')).behavior).toBe('allow');
+    expect((await decide('mcp__doppelganger_build__draft_brief')).behavior).toBe('deny');
+  });
+
+  it("keeps each agent's conversations apart; one from before the split is the Build agent's", async () => {
+    const records = createAgentRecords(openDatabase(':memory:'), 'todo-app');
+    records.remember('design', 'mine');
+    const design = agent('design', { owns: (session) => records.owns('design', session), onSession: (session) => records.remember('design', session) });
+    expect((await design.chat.sessions()).map((session) => session.id)).toEqual(['mine']);
+    const build = agent('build', { owns: (session) => records.owns('build', session) });
+    expect((await build.chat.sessions()).map((session) => session.id)).toEqual(['theirs']);
+    design.chat.send('Hello');
+    await settle();
+    expect(records.roleOf(S)).toBe('design');
+  });
+
+  it('remembers the files an agent changed, each once', () => {
+    const records = createAgentRecords(openDatabase(':memory:'), 'todo-app');
+    records.edited('design', 'mobile/src/a.tsx');
+    records.edited('design', 'mobile/src/a.tsx');
+    records.edited('build', 'server/src/b.ts');
+    expect(records.editsSince('design', '')).toEqual(['mobile/src/a.tsx']);
+    expect(records.editsSince('design', '9999')).toEqual([]);
   });
 });

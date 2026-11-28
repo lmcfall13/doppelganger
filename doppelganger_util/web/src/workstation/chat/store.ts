@@ -4,9 +4,9 @@ import { onEvent } from '../../events';
 import { api, seg } from '../api';
 import { subscribe } from '../bus';
 
-// The agent panel's conversation, kept outside the panel so it survives closing it and
-// can be sent to by other parts of the page (an approved proposal tells the agent).
-// The conversation itself is Claude Code's session; this only mirrors what streams in.
+// Each agent panel's conversation, one per agent (vault/Decisions/0040), kept outside the panel so
+// it survives closing it and can be sent to by other parts of the page (an approved proposal tells
+// the Build agent). The conversation itself is Claude Code's session; this only mirrors what streams in.
 
 export interface ChatState {
   /** The session shown, or null for a new conversation. */
@@ -48,60 +48,86 @@ export function applyChatEvent(state: ChatState, event: ChatEvent): ChatState {
   }
 }
 
-let state: ChatState = EMPTY_CHAT;
-const listeners = new Set<() => void>();
-const queue: string[] = [];
+/** One of the three agents (vault/Decisions/0040): its chat events and API routes. */
+export type AgentName = 'design' | 'build' | 'test';
+const WIRING: Record<AgentName, { event: 'chat' | 'design-chat' | 'test-chat'; base: string }> = {
+  design: { event: 'design-chat', base: '/api/design-chat' },
+  build: { event: 'chat', base: '/api/chat' },
+  test: { event: 'test-chat', base: '/api/test-chat' },
+};
 
-function set(next: ChatState) {
-  if (next === state) return;
-  const finished = state.running && !next.running;
-  state = next;
-  for (const listener of listeners) listener();
-  // Messages sent while the agent was busy go out once it is done.
-  if (finished && queue.length) void chat.send(queue.shift()!);
+export interface ChatStore {
+  send(text: string): Promise<void>;
+  stop(): Promise<void>;
+  newChat(): void;
+  open(session: string): Promise<void>;
+  sessions(): Promise<ChatSession[]>;
+  getState(): ChatState;
+  subscribe(listener: () => void): () => void;
 }
 
-onEvent('chat', (data) => set(applyChatEvent(state, JSON.parse(data) as ChatEvent)));
+/** One agent's conversation, kept outside its panel so it survives closing it and other parts of the page can send to it. */
+function createChatStore(name: AgentName): ChatStore {
+  const { event, base } = WIRING[name];
+  let state: ChatState = EMPTY_CHAT;
+  const listeners = new Set<() => void>();
+  const queue: string[] = [];
 
-// Approving a proposal tells the agent to change the code to match it.
+  function set(next: ChatState) {
+    if (next === state) return;
+    const finished = state.running && !next.running;
+    state = next;
+    for (const listener of listeners) listener();
+    // Messages sent while the agent was busy go out once it is done.
+    if (finished && queue.length) void store.send(queue.shift()!);
+  }
+
+  onEvent(event, (data) => set(applyChatEvent(state, JSON.parse(data) as ChatEvent)));
+
+  const store: ChatStore = {
+    async send(text: string) {
+      if (state.running) {
+        queue.push(text);
+        return;
+      }
+      set({ ...state, mine: true, error: null });
+      const answer = await api('POST', base, { text, session: state.session ?? undefined });
+      if (!answer.ok) set({ ...state, mine: false, error: answer.error });
+    },
+    async stop() {
+      await api('POST', `${base}/stop`);
+    },
+    newChat() {
+      if (state.running) return;
+      set(EMPTY_CHAT);
+    },
+    async open(session: string) {
+      if (state.running) return;
+      const answer = await api<{ turns: ChatTurn[] }>('GET', `${base}/sessions/${seg(session)}`);
+      set(answer.ok ? { ...EMPTY_CHAT, session, turns: answer.data.turns } : { ...state, error: answer.error });
+    },
+    async sessions(): Promise<ChatSession[]> {
+      const answer = await api<{ sessions: ChatSession[] }>('GET', `${base}/sessions`);
+      return answer.ok ? answer.data.sessions : [];
+    },
+    getState: () => state,
+    subscribe(listener) {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+  };
+  return store;
+}
+
+export const chats: Record<AgentName, ChatStore> = { design: createChatStore('design'), build: createChatStore('build'), test: createChatStore('test') };
+/** The Build agent's chat, the Workstation's. */
+export const chat = chats.build;
+
+// Approving a proposal tells the Build agent to change the code to match it.
 subscribe('approved', ({ id }) => {
   void chat.send(`I approved proposal ${id}. Change the code to match it exactly, then run this feature's tests.`);
 });
 
-export const chat = {
-  async send(text: string) {
-    if (state.running) {
-      queue.push(text);
-      return;
-    }
-    set({ ...state, mine: true, error: null });
-    const answer = await api('POST', '/api/chat', { text, session: state.session ?? undefined });
-    if (!answer.ok) set({ ...state, mine: false, error: answer.error });
-  },
-  async stop() {
-    await api('POST', '/api/chat/stop');
-  },
-  newChat() {
-    if (state.running) return;
-    set(EMPTY_CHAT);
-  },
-  async open(session: string) {
-    if (state.running) return;
-    const answer = await api<{ turns: ChatTurn[] }>('GET', `/api/chat/sessions/${seg(session)}`);
-    set(answer.ok ? { ...EMPTY_CHAT, session, turns: answer.data.turns } : { ...state, error: answer.error });
-  },
-  async sessions(): Promise<ChatSession[]> {
-    const answer = await api<{ sessions: ChatSession[] }>('GET', '/api/chat/sessions');
-    return answer.ok ? answer.data.sessions : [];
-  },
-};
-
-export function useChat(): ChatState {
-  return useSyncExternalStore(
-    (listener) => {
-      listeners.add(listener);
-      return () => listeners.delete(listener);
-    },
-    () => state,
-  );
+export function useChat(store: ChatStore = chat): ChatState {
+  return useSyncExternalStore(store.subscribe, store.getState);
 }

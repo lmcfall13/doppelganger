@@ -5,7 +5,10 @@ import { COLUMN, depths, isReturn, place, ROW } from '../src/builder/flow';
 const screen = (name: string, links: string[] = []): Screen => ({ name, title: name, links });
 
 // Home opens Done and Friends; Friends opens Profile; Done and Profile both go back Home.
-const app = [screen('Home', ['Done', 'Friends']), screen('Done', ['Home']), screen('Friends', ['Profile']), screen('Profile', ['Home', 'Friends']), screen('Loose', ['Home'])];
+// Back links lead to every screen, so the flow starts at the first one. Loose links nowhere.
+// (Where the flow starts when a screen leads somewhere and nothing leads to it, such as Log in:
+// builder-map.test.ts.)
+const app = [screen('Home', ['Done', 'Friends']), screen('Done', ['Home']), screen('Friends', ['Profile']), screen('Profile', ['Home', 'Friends']), screen('Loose')];
 
 describe('the screen map', () => {
   it('counts taps from the first screen, and leaves out what nothing reaches', () => {
@@ -18,7 +21,6 @@ describe('the screen map', () => {
     expect(isReturn(depth, 'Friends', 'Profile')).toBe(false);
     expect(isReturn(depth, 'Done', 'Home')).toBe(true);
     expect(isReturn(depth, 'Profile', 'Friends')).toBe(true);
-    expect(isReturn(depth, 'Loose', 'Home')).toBe(true);
   });
 
   it('reads left to right by taps, puts a screen level with what opens it, and never stacks two', () => {

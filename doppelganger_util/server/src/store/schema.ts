@@ -15,6 +15,35 @@
 // Version 3: a Build link is a record that one screen leads to another, made by a person
 // or the agent. Links are no longer read from the code, so they have no status. The ones
 // that were read from the code (built, or gone from it) are dropped; drawn ones are kept.
+//
+// Version 4: what moves between Build's screens (vault/Decisions/0037). Data items, which
+// items each screen needs and provides, and the wires from a screen that provides an item to
+// one that needs it. All are records, with no status. A use or wire names its screen by name
+// with no foreign key, as a gone screen keeps its name: the Build service deletes them with the
+// screen. Renaming an item cascades.
+//
+// Version 5: annotations a person (or the agent) draws on a screen in Build's phone: a box, a
+// comment pinned to a spot, or a sketch, each with what should change there
+// (vault/Specs/Build Agent Spec.md). Positions are fractions of the phone's screen. Like a use,
+// an annotation names its screen with no foreign key; the Build service deletes it with the screen.
+//
+// Version 6: a data item can mark an area on Build's map (vault/Decisions/0038). A gate holds the
+// screens you can't be on unless its condition holds ("signed in"); a scope holds the screens that
+// work inside one chosen thing ("a workspace is chosen"). The screens inside are the ones that need
+// the item. Only app-wide and server items can be areas; the service checks that.
+//
+// Version 7: three agents, and the brief the Design agent hands the Build agent
+// (vault/Decisions/0040). Which agent each conversation is (one from before has no row, and is the
+// Build agent's), the files each agent changed, and design briefs. A brief's screens, routes and
+// files are JSON lists. Its routes are the contract: the fake routes in mobile/src/api/fake.ts no
+// server route answers yet, with what the Design agent said each one takes and returns.
+//
+// Version 8: a screen's design notes: how the person wants it to look and feel, for the Design
+// agent. Kept apart from its description, which says what the screen is for.
+//
+// Version 9: a link the Design agent suggests, for the person to accept or dismiss, and how each
+// link opens its screen ("a See details row on each habit"), kept in the link's label, which
+// nothing used before. A person's link is never suggested.
 
 export const MIGRATIONS: string[] = [
   `
@@ -230,5 +259,104 @@ export const MIGRATIONS: string[] = [
 
   INSERT INTO screen_link SELECT project_id, from_screen, to_screen, label, created FROM screen_link_v2 WHERE status = 'proposed';
   DROP TABLE screen_link_v2;
+  `,
+  `
+  -- A piece of information the app passes or keeps, at a high level: Session, User profile.
+  -- 'link': passed when one screen opens another. 'app': kept app-wide. 'server': loaded from it.
+  CREATE TABLE data_item (
+    project_id  TEXT NOT NULL REFERENCES project(id),
+    name        TEXT NOT NULL,
+    kind        TEXT NOT NULL CHECK (kind IN ('link', 'app', 'server')),
+    description TEXT NOT NULL DEFAULT '',
+    created     TEXT NOT NULL,
+    PRIMARY KEY (project_id, name)
+  );
+
+  -- A screen that needs an item (a pin on its left) or provides one (on its right).
+  CREATE TABLE data_use (
+    project_id TEXT NOT NULL,
+    node       TEXT NOT NULL,
+    item       TEXT NOT NULL,
+    side       TEXT NOT NULL CHECK (side IN ('needs', 'provides')),
+    created    TEXT NOT NULL,
+    PRIMARY KEY (project_id, node, item, side),
+    FOREIGN KEY (project_id, item) REFERENCES data_item(project_id, name) ON UPDATE CASCADE
+  );
+
+  -- \`from_node\` provides \`item\` to \`to_node\`, which needs it.
+  CREATE TABLE data_wire (
+    project_id TEXT NOT NULL,
+    item       TEXT NOT NULL,
+    from_node  TEXT NOT NULL,
+    to_node    TEXT NOT NULL,
+    created    TEXT NOT NULL,
+    PRIMARY KEY (project_id, item, from_node, to_node),
+    FOREIGN KEY (project_id, item) REFERENCES data_item(project_id, name) ON UPDATE CASCADE
+  );
+  `,
+  `
+  CREATE TABLE screen_annotation (
+    project_id TEXT NOT NULL,
+    id         TEXT NOT NULL,
+    screen     TEXT NOT NULL,
+    kind       TEXT NOT NULL CHECK (kind IN ('box', 'comment', 'sketch')),
+    x          REAL NOT NULL,
+    y          REAL NOT NULL,
+    w          REAL NOT NULL DEFAULT 0,
+    h          REAL NOT NULL DEFAULT 0,
+    -- A sketch's stroke: a JSON list of {x, y}. Empty for a box or a comment.
+    points     TEXT NOT NULL DEFAULT '[]',
+    text       TEXT NOT NULL DEFAULT '',
+    author     TEXT NOT NULL CHECK (author IN ('person', 'agent')),
+    status     TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open', 'addressed', 'resolved')),
+    -- The agent's answer when it marks the annotation addressed.
+    reply      TEXT NOT NULL DEFAULT '',
+    created    TEXT NOT NULL,
+    PRIMARY KEY (project_id, id)
+  );
+  `,
+  `
+  ALTER TABLE data_item ADD COLUMN area TEXT CHECK (area IN ('gate', 'scope'));
+  ALTER TABLE data_item ADD COLUMN condition TEXT NOT NULL DEFAULT '';
+  `,
+  `
+  CREATE TABLE agent_session (
+    project_id TEXT NOT NULL,
+    session_id TEXT NOT NULL,
+    role       TEXT NOT NULL CHECK (role IN ('design', 'build', 'test')),
+    created    TEXT NOT NULL,
+    PRIMARY KEY (project_id, session_id)
+  );
+
+  CREATE TABLE agent_edit (
+    project_id TEXT NOT NULL,
+    role       TEXT NOT NULL CHECK (role IN ('design', 'build', 'test')),
+    file       TEXT NOT NULL,
+    at         TEXT NOT NULL
+  );
+
+  CREATE TABLE design_brief (
+    project_id TEXT NOT NULL,
+    id         TEXT NOT NULL,
+    title      TEXT NOT NULL,
+    summary    TEXT NOT NULL DEFAULT '',
+    screens    TEXT NOT NULL DEFAULT '[]',
+    routes     TEXT NOT NULL DEFAULT '[]',
+    files      TEXT NOT NULL DEFAULT '[]',
+    -- What the Design agent couldn't do on the frontend alone.
+    limits     TEXT NOT NULL DEFAULT '',
+    status     TEXT NOT NULL DEFAULT 'draft' CHECK (status IN ('draft', 'building', 'needs_design', 'testing', 'done')),
+    -- Why it last changed status, from the agent or person who changed it.
+    note       TEXT NOT NULL DEFAULT '',
+    created    TEXT NOT NULL,
+    updated    TEXT NOT NULL,
+    PRIMARY KEY (project_id, id)
+  );
+  `,
+  `
+  ALTER TABLE screen ADD COLUMN design_notes TEXT NOT NULL DEFAULT '';
+  `,
+  `
+  ALTER TABLE screen_link ADD COLUMN suggested INTEGER NOT NULL DEFAULT 0 CHECK (suggested IN (0, 1));
   `,
 ];

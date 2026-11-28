@@ -2,15 +2,15 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { repoRoot, todoApp } from '../src/config';
+import { repoRoot, todoFixture } from '../src/config';
 import { findTables } from '../src/tables';
 import type { Graph, GraphNode } from '../src/schema';
 
-const graph: Graph = JSON.parse(readFileSync(todoApp.graphFile, 'utf8'));
+const graph: Graph = JSON.parse(readFileSync(todoFixture.graphFile, 'utf8'));
 const store = 'server/src/store/sqliteStore.ts#createSqliteStore.';
 
 describe('the real todo app', () => {
-  const tables = findTables({ repoRoot, root: todoApp.root, packages: todoApp.packages, graph });
+  const tables = findTables({ repoRoot, root: todoFixture.root, packages: todoFixture.packages, graph });
 
   it('credits each store function with the table its SQL names, and nothing else', () => {
     expect(tables).toEqual({

@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { createServer, type IncomingMessage } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
@@ -47,27 +48,81 @@ async function connect(answer: (seen: Seen) => { status?: number; body: unknown 
   return { client, call, seen };
 }
 
-describe("Build's MCP server", () => {
-  it('offers the Build tools', async () => {
-    const { client } = await connect();
-    expect((await client.listTools()).tools.map((tool) => tool.name).sort()).toEqual([
-      'add_link', 'cancel_screen', 'check_types', 'create_screen', 'describe_screen', 'list_screens', 'propose_link', 'propose_screen',
-    ]);
-  });
-
-  it.each([
+// Every tool, what it is given, and the call it should make.
+const CALLS: [string, Record<string, unknown>, string, string, unknown][] = [
     ['list_screens', {}, 'GET', '/api/screens', undefined],
-    ['propose_screen', { title: 'Habit details', description: 'One habit', from: 'Home' }, 'POST', '/api/screens', { title: 'Habit details', description: 'One habit', from: 'Home' }],
+    ['rename_screen', { name: 'Stats', title: 'Your stats' }, 'PATCH', '/api/screens/Stats', { title: 'Your stats' }],
+    ['cancel_link', { from: 'Home', to: 'Stats' }, 'DELETE', '/api/links/Home/Stats', undefined],
+    ['list_screen_file', { name: 'Friend' }, 'POST', '/api/screens/Friend/list', undefined],
+    ['propose_data_item', { name: 'Session', kind: 'app', description: 'The token' }, 'POST', '/api/data', { name: 'Session', kind: 'app', description: 'The token' }],
+    ['update_data_item', { name: 'Session', rename: 'Auth session', kind: 'app' }, 'PATCH', '/api/data/Session', { kind: 'app', name: 'Auth session' }],
+    ['cancel_data_item', { name: 'User profile' }, 'DELETE', '/api/data/User%20profile', undefined],
+    ['record_data_use', { node: 'Login', item: 'Session', side: 'provides' }, 'POST', '/api/uses', { node: 'Login', item: 'Session', side: 'provides' }],
+    ['remove_data_use', { node: 'Todos', item: 'User profile', side: 'needs' }, 'DELETE', '/api/uses/Todos/needs/User%20profile', undefined],
+    ['wire_data', { item: 'Session', from: 'Login', to: 'Todos' }, 'POST', '/api/wires', { item: 'Session', from: 'Login', to: 'Todos' }],
+    ['unwire_data', { item: 'Session', from: 'Login', to: 'Todos' }, 'DELETE', '/api/wires/Session/Login/Todos', undefined],
+    ['add_annotation', { screen: 'Todos', kind: 'comment', x: 0.5, y: 0.2, text: 'Which list?' }, 'POST', '/api/annotations', { screen: 'Todos', kind: 'comment', x: 0.5, y: 0.2, text: 'Which list?', from: 'agent' }],
+    ['mark_annotation_addressed', { id: 'a1', reply: 'Moved the button up' }, 'PATCH', '/api/annotations/a1', { status: 'addressed', reply: 'Moved the button up', from: 'agent' }],
+    ['remove_annotation', { id: 'a2' }, 'DELETE', '/api/annotations/a2?from=agent', undefined],
+    ['list_briefs', {}, 'GET', '/api/briefs', undefined],
+    [
+      'draft_brief',
+      { title: 'Adding to-dos', screens: ['Todos'], routes: [{ route: 'POST /todos', returns: 'the new Todo' }] },
+      'POST',
+      '/api/briefs',
+      { title: 'Adding to-dos', screens: ['Todos'], routes: [{ route: 'POST /todos', returns: 'the new Todo' }] },
+    ],
+    ['update_brief', { id: 'b1', summary: 'Add and tick off' }, 'PATCH', '/api/briefs/b1', { summary: 'Add and tick off' }],
+    ['cancel_brief', { id: 'b2' }, 'DELETE', '/api/briefs/b2', undefined],
+    ['set_brief_status', { id: 'b1', status: 'testing' }, 'POST', '/api/briefs/b1/status', { status: 'testing' }],
+    [
+      'propose_screen',
+      { title: 'Habit details', description: 'One habit', designNotes: 'Calm, one big Done button', from: 'Home' },
+      'POST',
+      '/api/screens',
+      { title: 'Habit details', description: 'One habit', designNotes: 'Calm, one big Done button', from: 'Home' },
+    ],
     ['propose_link', { from: 'Home', to: 'Stats' }, 'POST', '/api/links', { from: 'Home', to: 'Stats' }],
+    ['suggest_link', { from: 'Home', to: 'Stats', how: 'a Stats button in the header' }, 'POST', '/api/links', { from: 'Home', to: 'Stats', how: 'a Stats button in the header', by: 'agent' }],
+    ['describe_link', { from: 'Home', to: 'Stats', how: 'a tab at the bottom' }, 'PATCH', '/api/links/Home/Stats', { how: 'a tab at the bottom', by: 'agent' }],
     ['describe_screen', { name: 'Stats', description: 'Your totals' }, 'PATCH', '/api/screens/Stats', { description: 'Your totals', from: 'generated' }],
     ['cancel_screen', { name: 'Stats' }, 'DELETE', '/api/screens/Stats', undefined],
     ['create_screen', { name: 'Stats', beside: 'Home' }, 'POST', '/api/screens/Stats/create', { beside: 'Home' }],
     ['add_link', { from: 'Home', to: 'Stats' }, 'POST', '/api/links/write', { from: 'Home', to: 'Stats' }],
     ['check_types', {}, 'POST', '/api/typecheck', undefined],
-  ])('%s sends %s', async (tool, args, method, path, body) => {
+];
+
+describe("Build's MCP server", () => {
+  it('offers the Build tools', async () => {
+    const { client } = await connect();
+    expect((await client.listTools()).tools.map((tool) => tool.name).sort()).toEqual(CALLS.map(([tool]) => tool).sort());
+  });
+
+  it.each(CALLS)('%s sends %s', async (tool, args, method, path, body) => {
     const { call, seen } = await connect();
     expect((await call(tool, args)).isError).toBe(false);
     expect(seen).toEqual([{ method, path, body }]);
+  });
+
+  // Anything a person can draw on Build, the agent can draw too (vault/Decisions/0037). The
+  // routes are the ones listed at the top of the server's Build route files. Asking an agent
+  // to design, build or test something (/build, /test) is the page's own action, so it has no tool.
+  it('has a tool for every Build route that changes something', () => {
+    const routes = ['screens.ts', 'data.ts', 'annotations.ts', 'briefs.ts'].flatMap((file) =>
+      readFileSync(new URL(`../../server/src/api/${file}`, import.meta.url), 'utf8')
+        .split('\n')
+        .map((line) => /^\/\/ (POST|PATCH|PUT|DELETE)\s+(\/api\/\S+)/.exec(line))
+        .filter((found): found is RegExpExecArray => !!found)
+        .map(([, method, path]) => ({ method, path })),
+    );
+    expect(routes.length).toBeGreaterThan(10);
+    const untooled = routes.filter(
+      ({ method, path }) =>
+        !path.endsWith('/build') &&
+        !path.endsWith('/test') &&
+        !CALLS.some(([, , callMethod, callPath]) => callMethod === method && new RegExp(`^${path.replace(/:[a-z]+/g, '[^/]+')}$`).test(callPath)),
+    );
+    expect(untooled).toEqual([]);
   });
 
   it("returns the server's message when a rule is broken", async () => {
