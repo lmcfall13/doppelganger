@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Interaction } from '@doppelganger/extractor/schema';
-import { matchObjects, plainEvent, triggers, type ChainLink } from '../../src/workstation/inspect';
+import { matchObjects, plainEvent, triggers, withoutRoute, type ChainLink } from '../../src/workstation/inspect';
 
 // The interactions the real app's code has, and chains read from the real app in a browser.
 const at = (file: string, component: string, element: string, name: string, event: string, nameFrom: Interaction['nameFrom'], data: string[] = []): Interaction => ({
@@ -141,5 +141,19 @@ describe('finding a feature in the app (Inspect in reverse)', () => {
     expect(triggers(addButton, interactions, [add, field])).toBe(true);
     expect(triggers(titleField, interactions, [add, field])).toBe(true);
     expect(triggers(addButton, interactions, [])).toBe(false);
+  });
+});
+
+describe('screens renamed by Expo Router', () => {
+  it('drops the file Expo Router adds to a screen name, groups and all', () => {
+    expect(withoutRoute('RegisterScreen(./(auth)/register.tsx)')).toBe('RegisterScreen');
+    expect(withoutRoute('HomeScreen(./index.tsx)')).toBe('HomeScreen');
+    expect(withoutRoute('TodoItem')).toBe('TodoItem');
+  });
+
+  it('then finds the button on such a screen', () => {
+    const register = [at('mobile/src/app/(auth)/register.tsx', 'RegisterScreen', 'PrimaryButton', 'handleRegister', 'onPress', 'handler')];
+    const chain = [link('Pressable', ['onPress']), link('PrimaryButton', ['onPress']), link('View'), link(withoutRoute('RegisterScreen(./(auth)/register.tsx)'))];
+    expect(matchObjects(chain, register).map((object) => object.name)).toEqual(['handleRegister']);
   });
 });
