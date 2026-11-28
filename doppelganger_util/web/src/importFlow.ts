@@ -185,6 +185,8 @@ export function problemLines(check: Check): string[] {
 /** One row of the accuracy table, in words: what was found against what the app has, or the adapter's reason. */
 export function accuracyText(row: AccuracyRow): string {
   if (row.found === null) return row.adapter.status === 'ok' ? 'not run yet' : `${row.adapter.status}${row.adapter.reason ? `: ${row.adapter.reason}` : ''}`;
+  // The count of the code found none, so there is nothing to set the adapter's number against: say so, not "5 of 0".
+  if (row.appHas === 0 && row.found > 0) return `${row.found} (the code count can't see this kind)`;
   return `${row.found} of ${row.appHas}${row.percent === null ? '' : ` (${row.percent}%)`}`;
 }
 

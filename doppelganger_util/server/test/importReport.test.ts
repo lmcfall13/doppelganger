@@ -44,6 +44,17 @@ describe('counting what the app has, from its code', () => {
     expect(countApp(dir).actions).toBe(3);
   });
 
+  it('counts MongoDB models and Prisma models as tables too, so an app that is not SQL is not counted as having none', () => {
+    const dir = project({
+      'server/src/models/Trip.ts': "export default mongoose.model('Trip', schema);\n",
+      'server/src/models/User.ts': "export default mongoose.model<IUser>('User', schema);\nconst x = db.model('not mongoose');\n",
+      'server/src/models/Other.ts': "export default Mongoose.model('Capitalised is another thing');\n",
+      'server/__tests__/m.test.ts': "mongoose.model('InATest', s);\n",
+      'prisma/schema.prisma': 'model Post {\n  id Int @id\n}\nmodel Author {\n  id Int @id\n}\nenum Role { A }\n',
+    });
+    expect(countApp(dir).tables).toBe(4);
+  });
+
   it('counts CREATE TABLE in sql files', () => {
     const dir = project({ 'migrations/1.sql': 'CREATE TABLE a (id int);\ncreate table if not exists b (id int);\nALTER TABLE a ADD c int;', 'migrations/2.sql': 'CREATE TABLE c (id int);' });
     expect(countApp(dir).tables).toBe(3);

@@ -115,6 +115,9 @@ describe('the accuracy table, in words', () => {
   const row = (over: object) => ({ what: 'routes' as const, appHas: 12, found: 12, percent: 100, method: 'm', adapter: { type: 'routes', status: 'ok' }, ...over });
   it('what was found against what the app has', () => expect(accuracyText(row({ found: 11, percent: 92 }))).toBe('11 of 12 (92%)'));
   it('without a percent when there is none', () => expect(accuracyText(row({ appHas: 0, found: 0, percent: null }))).toBe('0 of 0'));
+  it('does not say "5 of 0" when the code count cannot see this kind of thing, but says what was found', () => {
+    expect(accuracyText(row({ what: 'tables', appHas: 0, found: 5, percent: null }))).toBe("5 (the code count can't see this kind)");
+  });
   it('the adapter\'s own word when it is not working', () => {
     expect(accuracyText(row({ found: null, percent: null, adapter: { type: 'routes', status: 'unavailable', reason: 'routes are built from a variable' } }))).toBe('unavailable: routes are built from a variable');
     expect(accuracyText(row({ found: null, percent: null, adapter: { type: 'routes', status: 'missing' } }))).toBe('missing');
