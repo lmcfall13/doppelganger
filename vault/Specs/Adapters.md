@@ -11,7 +11,7 @@ project.** Its database schema, its tests, what a person can press and which ser
 leads to. A project's adapters are its doppelgänger. A plan, not built: Doppelgänger has one fixed
 layout today ([[0031 Projects are folders in projects, one open at a time, with the same layout]],
 `doppelganger_util/extractor/src/config.ts:33`). The decision is
-[[0036 Each project gets its own adapters, and Doppelganger reads only their output]], and the evidence
+[[0041 Each project gets its own adapters, and Doppelganger reads only their output]], and the evidence
 is [[Adapter Trial lab1-todoApp]].
 
 ## Rules for every adapter

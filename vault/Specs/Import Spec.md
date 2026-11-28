@@ -10,7 +10,7 @@ updated: 2026-11-25
 which reads it only through them.** A plan only: nothing here is built. It follows from
 [[Adapters]] (the types and contracts), the trial in [[Adapter Trial lab1-todoApp]], and
 [[Projects and Build Spec]], which says importing is "not built, and outside this work". The choices are in the
-draft decision [[0036 Each project gets its own adapters, and Doppelganger reads only their output]].
+draft decision [[0041 Each project gets its own adapters, and Doppelganger reads only their output]].
 
 ## Rules
 
