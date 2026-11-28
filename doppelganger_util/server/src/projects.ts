@@ -59,7 +59,7 @@ export function createProjects(options: ProjectsOptions) {
   }
 
   function read(slug: string): ProjectInfo {
-    if (!rowOf(slug)) ensureProject(db, slug, appName(path.join(projectsDir, slug)) ?? slug);
+    if (!rowOf(slug)) ensureProject(db, slug, appName(path.join(projectsDir, slug)) ?? importedName(path.join(projectsDir, slug)) ?? slug);
     const row = rowOf(slug)!;
     return {
       slug,
@@ -155,6 +155,16 @@ export type Projects = ReturnType<typeof createProjects>;
 /** A folder is a project if it has a phone app laid out like the to-do app's, or adapters, or was imported. */
 function isProject(dir: string): boolean {
   return [path.join(PROJECT_LAYOUT.client, 'package.json'), path.join('.doppelganger', 'adapters.json'), path.join('.doppelganger', 'import.json')].some((file) => existsSync(path.join(dir, file)));
+}
+
+/** An imported project's name: the repository's, from where it was cloned. */
+function importedName(dir: string): string | null {
+  try {
+    const source = (JSON.parse(readFileSync(path.join(dir, '.doppelganger', 'import.json'), 'utf8')) as { source?: string }).source;
+    return source ? path.basename(source).replace(/\.git$/, '') : null;
+  } catch {
+    return null;
+  }
 }
 
 /** The app's name in its Expo config, if it has one. */

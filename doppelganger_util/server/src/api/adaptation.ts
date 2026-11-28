@@ -1,9 +1,11 @@
 import type { AdapterResult } from '@doppelganger/adapters';
 import { AdaptationError, checkAdaptation, logChange, readLog } from '../adaptation';
+import { FinishError, finish, readFinished } from '../adaptationFinish';
 import { readInstall, runInstall } from '../adaptationInstall';
 import { compareRuns, flakyTests, readRun, saveRun, summarizeRun, type RunSummary } from '../adaptationResults';
 import { decidePlan, isApproved, PlanError, proposePlan, readPlan } from '../adaptationPlan';
 import { importProject, readImportRecord } from '../importProject';
+import { approvedHandoff, importHandoff } from '../handoff';
 import { accuracyReport, type AdapterFacts } from '../importReport';
 import type { Projects } from '../projects';
 import { ProjectError } from '../projects';
@@ -17,6 +19,7 @@ import { ApiError, readObject, send, text, type Routes } from './common';
 // GET  /api/adaptation/plan   the plan the agent proposed, or null
 // POST /api/adaptation/plan   { lines: [{ summary, details }] }: propose it (the agent's propose_adaptation)
 // POST /api/adaptation/plan/approve | /cancel   the person's one Approve; the agent has no tool for it
+// POST /api/adaptation/finish    { summary }: the agent says it is done (only when the work holds up)
 // POST /api/adaptation/install   after Approve: run the Run adapter's install steps in the project's own folder
 // POST /api/adaptation/baseline  run the project's own tests now, as the "before": only while nothing of the project has changed
 // POST /api/adaptation/verify    run them again as the "after", and say whether the same tests give the same results
@@ -41,7 +44,7 @@ export function adaptationRoutes(options: {
         const url = text(await readObject(req), 'url', true);
         const taken = new Set(options.projects.list().map((project) => project.slug));
         const imported = await importProject({ url: url!, projectsDir: options.projectsDir, taken, allowLocal: options.allowLocal });
-        send(res, 201, { project: options.projects.adopt(imported.slug, imported.name), source: imported.record.source, commit: imported.record.commit });
+        send(res, 201, { project: options.projects.adopt(imported.slug, imported.name), source: imported.record.source, commit: imported.record.commit, handoff: importHandoff(imported.name) });
         return true;
       }
       if ((pathname === '/api/adaptation' || pathname === '/api/adaptation/accuracy') && method === 'GET' && !readImportRecord(options.projectDir())) {
@@ -53,7 +56,7 @@ export function adaptationRoutes(options: {
         const dir = options.projectDir();
         const before = readRun(dir, 'before');
         const after = readRun(dir, 'after');
-        send(res, 200, { plan: readPlan(dir), install: readInstall(dir), testCount: options.facts?.().tests ?? null, changes: readLog(dir), check: checkAdaptation(dir), tests: { before, after, ...(before && after ? { comparison: compareRuns(before, after) } : {}) } });
+        send(res, 200, { plan: readPlan(dir), install: readInstall(dir), testCount: options.facts?.().tests ?? null, adapters: options.facts?.().statuses ?? [], finished: readFinished(dir), changes: readLog(dir), check: checkAdaptation(dir), tests: { before, after, ...(before && after ? { comparison: compareRuns(before, after) } : {}) } });
         return true;
       }
       if (pathname === '/api/adaptation/log' && method === 'POST') {
@@ -73,7 +76,9 @@ export function adaptationRoutes(options: {
       }
       if ((pathname === '/api/adaptation/plan/approve' || pathname === '/api/adaptation/plan/cancel') && method === 'POST') {
         checkOrigin();
-        send(res, 200, decidePlan(options.projectDir(), pathname.endsWith('approve') ? 'approved' : 'cancelled'));
+        const approving = pathname.endsWith('approve');
+        // Approving also hands the agent its next job, so the person has nothing more to type.
+        send(res, 200, { ...decidePlan(options.projectDir(), approving ? 'approved' : 'cancelled'), ...(approving ? { handoff: approvedHandoff() } : {}) });
         return true;
       }
       if (pathname === '/api/adaptation/accuracy' && method === 'GET') {
@@ -103,6 +108,11 @@ export function adaptationRoutes(options: {
         send(res, 200, moment === 'before' ? { moment, ...summary } : { moment, ...compareRuns(before!, summary), check: checkAdaptation(dir) });
         return true;
       }
+      if (pathname === '/api/adaptation/finish' && method === 'POST') {
+        checkWrite();
+        send(res, 200, finish(options.projectDir(), (await readObject(req)).summary, options.facts?.().tests ?? null));
+        return true;
+      }
       if (pathname === '/api/adaptation/install' && method === 'POST') {
         checkOrigin();
         const dir = options.projectDir();
@@ -113,7 +123,7 @@ export function adaptationRoutes(options: {
         return true;
       }
     } catch (error) {
-      if (error instanceof AdaptationError || error instanceof ProjectError || error instanceof PlanError) throw new ApiError(error.status, error.message);
+      if (error instanceof AdaptationError || error instanceof ProjectError || error instanceof PlanError || error instanceof FinishError) throw new ApiError(error.status, error.message);
       throw error;
     }
     return false;

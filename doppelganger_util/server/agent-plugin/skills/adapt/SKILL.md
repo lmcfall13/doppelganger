@@ -73,18 +73,32 @@ component wraps). Always check each against your own count of the code, and writ
 `reads` lists, as globs, every file the adapter depends on, so it is run again when they change; an
 adapter with no `reads` runs every time. `entry` is a file under `.doppelganger/`, or `stock:<name>`.
 
-## First, plan; the person approves once
+## The whole job, in order
 
-Read the project first (Read, Glob, Grep: you can't change anything yet). Then call `propose_adaptation` with
-**a few plain lines** (at most 12), each a summary with its details under it. One line can be a whole group:
-"Write a database adapter for Supabase", or "Number the 43 server tests T001 to T043" with the files as details.
-Don't list every change. Put what installing will run first in the Run line's details ("Installs: `npm ci` in
-`server/` and `mobile/`"), because that is what the person is approving. Say what each adapter will be (or that it will be `unavailable`, and why), what you'll
-number in the tests, and what installing runs. Then stop and wait: until the person approves, every write is
-refused, and nothing is installed. After Approve, installing runs the Run adapter's `install` steps in the
-project's own folder.
+You start on your own: the page sends you a first message when a project is imported, so the person has typed nothing. After
+that the person does **one thing**, approve your plan. Everything else is yours, and you do not ask again.
 
-## The loop, for each type, in this order
+1. **Read, then plan.** Read the project (Read, Glob, Grep: you can't change anything yet). Then call `propose_adaptation`
+   with **a few plain lines** (at most 12), each a summary with its details under it. One line can be a whole group: "Write a
+   database adapter for Supabase", or "Number the 43 server tests T001 to T043" with the files as details. Don't list every
+   change. Put what installing will run first in the Run line's details ("Installs: `npm ci` in `server/` and `mobile/`"),
+   because that is what the person is approving. Say what each adapter will be (or that it will be `unavailable`, and why), what
+   you'll number in the tests, and what installing runs. Then stop and wait: until the person approves, every write is refused
+   and nothing is installed. The page will send you a message when they have.
+2. **After Approve, carry the plan out**, in this order:
+   1. Write the Run adapter and list it in `adapters.json`.
+   2. `install_project`: it installs what the Run adapter lists, in the project's own folders. If a step fails, read the end of its
+      output, fix the Run adapter, and call it again.
+   3. If the project has tests: write its Tests and Test results adapters, then `check_tests` with `"before"`. Do this before you
+      change any test (it is refused afterwards).
+   4. Write the other adapters (the loop below). Log every change.
+   5. If you number tests, do it now, and log it. Then `check_tests` with `"after"`. A test that passes and fails on its own is
+      noticed and left out; a difference that stays is a problem: find out why before you go on.
+   6. `adaptation_status`, and fix anything it reports (a file changed but not logged; anything outside adapters and tests).
+   7. `finish_adaptation` with **a few plain sentences for the person**: what each adapter reads, and what could not be read
+      exactly and why. It is refused until the rest holds up, and the reason tells you what is left.
+
+## The loop, for each adapter type
 
 Run first, then the rest (Graph and Routes need the project installed to resolve types).
 
@@ -94,5 +108,3 @@ Run first, then the rest (Graph and Routes need the project installed to resolve
 4. Count the same thing straight from the code and compare. A difference is a bug in the adapter or in your count.
 5. Repeat until it matches exactly or you can say, in one sentence, why it can't. Then mark it `unavailable`.
 6. `log_change` what you wrote.
-
-When all are done, `propose_adaptation` with a few plain lines (one per adapter or group), details under each.

@@ -2,7 +2,8 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, 
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { hashFiles, IGNORE_BEGIN, importProject, parseSource, readImportRecord } from '../src/importProject';
+import { readFileSync as readText } from 'node:fs';
+import { hashFiles, IGNORE_BEGIN, IMPORTED, importProject, parseSource, readImportRecord } from '../src/importProject';
 import { ProjectError } from '../src/projects';
 import { makeRepo } from './helpers/repo';
 
@@ -57,8 +58,8 @@ describe('importProject', () => {
   it('puts the code in projects/<slug>/ with no .git, and records where it came from', async () => {
     const { repo, projectsDir, run } = setup();
     const imported = await run();
-    expect(imported.slug).toBe('lab-one-app');
-    expect(imported.dir).toBe(path.join(projectsDir, 'lab-one-app'));
+    expect(imported.slug).toBe('imported-lab-one-app');
+    expect(imported.dir).toBe(path.join(projectsDir, 'imported-lab-one-app'));
     expect(existsSync(path.join(imported.dir, '.git'))).toBe(false);
     expect(readFileSync(path.join(imported.dir, 'client/App.tsx'), 'utf8')).toBe('export default 1;\n');
     const record = readImportRecord(imported.dir)!;
@@ -87,8 +88,8 @@ describe('importProject', () => {
 
   it('chooses a folder name that is not taken', async () => {
     const { run } = setup();
-    expect((await run(['lab-one-app'])).slug).toBe('lab-one-app-2');
-    expect((await run(['lab-one-app', 'lab-one-app-2'])).slug).toBe('lab-one-app-3');
+    expect((await run(['imported-lab-one-app'])).slug).toBe('imported-lab-one-app-2');
+    expect((await run(['imported-lab-one-app', 'imported-lab-one-app-2'])).slug).toBe('imported-lab-one-app-3');
   });
 
   it('leaves nothing behind when the clone fails', async () => {
@@ -114,5 +115,29 @@ describe('importProject', () => {
       writeFileSync(path.join(dir, file), 'x');
     }
     expect(Object.keys(hashFiles(dir))).toEqual(['src/a.ts']);
+  });
+});
+
+describe('keeping an imported project out of the shared install', () => {
+  // Every project in projects/ with packages joins the repo's one npm install, and two projects can both have a `server`
+  // (importing the same one twice made every npm command in the repo fail). So an import's folder starts with `imported-`,
+  // and the root package.json excludes that. These two must agree.
+  const root = JSON.parse(readText(path.join(__dirname, '../../../package.json'), 'utf8')) as { workspaces: string[] };
+
+  it('the root package.json excludes projects whose names start with what the importer uses', () => {
+    expect(IMPORTED).toBe('imported-');
+    expect(root.workspaces).toContain(`!projects/${IMPORTED}*/**`);
+  });
+
+  it('still includes every other project', () => {
+    expect(root.workspaces).toContain('projects/*/*');
+  });
+
+  it('an import is always given that name, however the repository is called', async () => {
+    const repo = makeRepo({ 'README.md': 'x' }, 'Server');
+    const projectsDir = path.join(temp('dg-projects-'), 'projects');
+    const imported = await importProject({ url: repo.dir, projectsDir, taken: new Set(['imported-server']), allowLocal: true });
+    expect(imported.slug).toBe('imported-server-2');
+    expect(imported.dir).toBe(path.join(projectsDir, 'imported-server-2'));
   });
 });

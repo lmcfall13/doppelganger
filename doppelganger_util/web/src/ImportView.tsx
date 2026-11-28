@@ -1,29 +1,37 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { accuracyText, actions, differenceLines, ignoredLine, importApi, importUrlError, problemLines, steps, type AccuracyRow, type AdaptationView } from './importFlow';
+import { Icon } from './workstation/icons';
+import './workstation/workstation.css';
+import './workstation/composer/composer.css';
 import './import.css';
 
-// The Import page (vault/Specs/Import Spec.md): paste a GitHub address, and the project comes in, out of git.
-// The agent, in its panel, reads it and proposes a plan; the person approves it once here; then it is installed,
-// its tests are run before and after, and what was done is shown, checked against the files. Every rule is the
-// server's; this only shows where things stand and offers the next step.
+// The Import page (vault/Specs/Import Spec.md), in the look of the rest of the app (the start screen's serif heading, prompt
+// box and step list). The person pastes an address and approves the plan: those are the only two things they do. The page
+// sends the agent each next message itself (the way Build hands work to the agent), and then just shows how it is going.
+// Every rule is the server's.
 
 interface Props {
-  /** The open project's slug, and whether it can be adapted (it was imported). */
+  /** The open project, and whether it is the one being shown. */
   activeSlug: string | null;
-  /** Called after a project is brought in: the page opens it, so the agent can work on it. */
-  onImported: (slug: string) => void;
-  /** Called when something the project list shows may have changed. */
+  activeName: string | null;
+  /** After a project is brought in: open it, show the agent, and send it the message that starts the work. */
+  onImported: (slug: string, handoff: string) => void;
+  /** After Approve: send the agent the message that sends it on. */
+  onApproved: (handoff: string) => void;
+  /** Open the project in the Workstation. */
+  onOpen: () => void;
+  /** When something the project list shows may have changed. */
   onChanged: () => void;
 }
 
-export function ImportView({ activeSlug, onImported, onChanged }: Props) {
+export function ImportView({ activeSlug, activeName, onImported, onApproved, onOpen, onChanged }: Props) {
   const [url, setUrl] = useState('');
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [view, setView] = useState<AdaptationView | null>(null);
-  // The server says 409 for a project that was not imported. That is not an error: there is just nothing to show.
-  const [notImported, setNotImported] = useState(false);
   const [rows, setRows] = useState<AccuracyRow[] | null>(null);
+  // Importing another project, while one is being shown.
+  const [adding, setAdding] = useState(false);
 
   const refresh = useCallback(async () => {
     try {
@@ -31,25 +39,23 @@ export function ImportView({ activeSlug, onImported, onChanged }: Props) {
       if ('imported' in found) {
         setView(null);
         setRows(null);
-        setNotImported(true);
         return;
       }
       setView(found);
-      setNotImported(false);
       const accuracy = await importApi.accuracy();
       setRows('rows' in accuracy ? accuracy.rows : null);
     } catch {
       // The server could not be asked: keep showing what there is.
     }
   }, []);
-  // The agent works while this is open, so what it logs and proposes arrives by looking again.
+  // The agent works while this is open, so what it proposes and logs arrives by looking again.
   useEffect(() => {
     void refresh();
     const timer = setInterval(() => void refresh(), 2500);
     return () => clearInterval(timer);
   }, [refresh, activeSlug]);
 
-  const run = async (name: string, work: () => Promise<unknown>) => {
+  const run = async (name: string, work: () => Promise<void>) => {
     setBusy(name);
     setError(null);
     try {
@@ -69,8 +75,9 @@ export function ImportView({ activeSlug, onImported, onChanged }: Props) {
     void run('import', async () => {
       const imported = await importApi.import(url);
       setUrl('');
+      setAdding(false);
       onChanged();
-      onImported(imported.project.slug);
+      onImported(imported.project.slug, imported.handoff);
     });
   };
 
@@ -81,157 +88,201 @@ export function ImportView({ activeSlug, onImported, onChanged }: Props) {
       error={error}
       view={view}
       rows={rows}
-      notImported={notImported}
+      name={activeName}
+      adding={adding}
       onUrl={setUrl}
       onSubmit={submit}
-      onApprove={() => void run('approve', importApi.approve)}
-      onCancel={() => void run('cancel', importApi.cancel)}
-      onInstall={() => void run('install', importApi.install)}
-      onBaseline={() => void run('baseline', importApi.baseline)}
-      onVerify={() => void run('verify', importApi.verify)}
+      onApprove={() =>
+        void run('approve', async () => {
+          const plan = await importApi.approve();
+          if (plan.handoff) onApproved(plan.handoff);
+        })
+      }
+      onCancel={() => void run('cancel', async () => void (await importApi.cancel()))}
+      onOpen={onOpen}
+      onAdd={() => setAdding(true)}
     />
   );
 }
 
 export interface PageProps {
   url: string;
-  /** What is being done now (`import`, `install`, …), or null. Buttons wait while it is. */
+  /** What is being done now (`import`, `approve`, `cancel`), or null. Buttons wait while it is. */
   busy: string | null;
   error: string | null;
   view: AdaptationView | null;
   rows: AccuracyRow[] | null;
-  notImported: boolean;
+  /** The open project's name. */
+  name: string | null;
+  /** Show the address box even though a project is being shown. */
+  adding: boolean;
   onUrl: (url: string) => void;
   onSubmit: (e: FormEvent) => void;
   onApprove: () => void;
   onCancel: () => void;
-  onInstall: () => void;
-  onBaseline: () => void;
-  onVerify: () => void;
+  onOpen: () => void;
+  onAdd: () => void;
 }
 
 /** What the page shows, from what the server said. No state of its own, so it can be drawn from any state. */
-export function ImportPage({ url, busy, error, view, rows, notImported, onUrl, onSubmit, onApprove, onCancel, onInstall, onBaseline, onVerify }: PageProps) {
-  const can = view ? actions(view) : null;
+export function ImportPage(props: PageProps) {
+  const showForm = props.view === null || props.adding;
+  return <div className="ws-root ws-composer">{showForm ? <Home {...props} /> : <Progress {...props} />}</div>;
+}
+
+/** The address box, in the start screen's prompt box. */
+function Home({ url, busy, error, onUrl, onSubmit, view }: PageProps) {
+  const ref = useRef<HTMLTextAreaElement>(null);
+  useEffect(() => ref.current?.focus(), []);
+  const submitOnEnter = (e: React.KeyboardEvent) => {
+    if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) onSubmit(e);
+  };
   return (
-    <div className="imp-root">
-      <h1>Import a project</h1>
-      <p className="imp-lede">
-        Bring in an app from GitHub. It is kept out of git, and Doppelgänger never reads its code itself: the agent writes small adapters for it, and Doppelgänger reads only what they say.
-        Where an adapter can't read something exactly, it says so instead of guessing.
-      </p>
+    <div className="ws-compose">
+      <div className="ws-compose-inner">
+        <h1 className="ws-hero">{view ? 'Bring in another app' : 'Bring in an app'}</h1>
+        <p className="ws-lede">
+          Paste a GitHub address. The agent reads the app and writes small adapters for it; Doppelgänger then reads the app only through them, and says where it can&apos;t read something exactly.
+        </p>
+        <form className={`ws-prompt-box${url.trim() ? ' ws-has' : ''}`} onSubmit={onSubmit} aria-label="Import from GitHub">
+          <textarea ref={ref} rows={1} value={url} placeholder="https://github.com/owner/repo" aria-label="GitHub address" disabled={busy !== null} onChange={(e) => onUrl(e.target.value)} onKeyDown={submitOnEnter} />
+          <div className="ws-prompt-foot">
+            <span className="ws-kbd-hint">
+              <kbd>Return</kbd> to import · kept out of git
+            </span>
+            <button className="ws-send" type="submit" disabled={busy !== null || url.trim() === ''} aria-label="Import">
+              <Icon.arrowUp />
+            </button>
+          </div>
+        </form>
+        {busy === 'import' ? <p className="ws-imp-note">Bringing it in…</p> : null}
+        {error ? (
+          <p className="ws-imp-error" role="alert">
+            {error}
+          </p>
+        ) : null}
+      </div>
+    </div>
+  );
+}
 
-      <form className="imp-card imp-form" onSubmit={onSubmit} aria-label="Import from GitHub">
-        <input type="url" value={url} placeholder="https://github.com/owner/repo" aria-label="GitHub address" onChange={(e) => onUrl(e.target.value)} disabled={busy !== null} />
-        <button type="submit" className="imp-btn is-primary" disabled={busy !== null || url.trim() === ''}>
-          {busy === 'import' ? 'Importing…' : 'Import'}
-        </button>
-      </form>
-      {error ? <p className="imp-error" role="alert">{error}</p> : null}
+/** How an import is going: the steps, the plan to approve, and, when it is done, what the agent did. */
+function Progress({ view, rows, name, busy, error, onApprove, onCancel, onOpen, onAdd }: PageProps) {
+  if (!view) return null;
+  const can = actions(view);
+  const problems = problemLines(view.check);
+  const finished = view.finished ?? null;
+  return (
+    <div className="ws-imp-page">
+      <div className="ws-imp-col">
+        <div className="ws-eyebrow">{finished ? 'Imported' : 'Importing'}</div>
+        <h1 className="ws-home-title">{name ?? 'Your project'}</h1>
 
-      {view ? (
-        <>
-          <h2>Where it stands</h2>
-          <div className="imp-card">
-            <ol className="imp-steps">
-              {steps(view).map((step) => (
-                <li key={step.key} className={`imp-step is-${step.state}`}>
-                  <span className="imp-mark" aria-hidden="true" />
-                  <span>
-                    {step.title}
-                    <small>{step.note}</small>
-                  </span>
+        <ol className="ws-steps">
+          {steps(view).map((step) => (
+            <li key={step.key} className={`ws-${step.state}`}>
+              <span className="ws-s-ico">{step.state === 'done' ? <Icon.check /> : step.state === 'active' ? <span className="ws-s-spin" /> : null}</span>
+              <div>
+                <div className="ws-s-title">{step.title}</div>
+                {step.detail.map((line) => (
+                  <div key={line} className="ws-s-detail">
+                    {line}
+                  </div>
+                ))}
+              </div>
+            </li>
+          ))}
+        </ol>
+
+        {view.plan && view.plan.status === 'open' && !finished ? (
+          <section className="ws-imp-card" aria-label="The plan">
+            <div className="ws-eyebrow">The plan</div>
+            <ul className="ws-imp-plan">
+              {view.plan.lines.map((line, i) => (
+                <li key={i}>
+                  <details>
+                    <summary>{line.summary}</summary>
+                    {line.details.length ? <ul>{line.details.map((detail, j) => <li key={j}>{detail}</li>)}</ul> : null}
+                  </details>
                 </li>
               ))}
-            </ol>
-          </div>
-
-          {view.plan && view.plan.status !== 'cancelled' ? (
-            <>
-              <h2>The plan</h2>
-              <div className="imp-card">
-                <ul className="imp-plan">
-                  {view.plan.lines.map((line, i) => (
-                    <li key={i}>
-                      <details>
-                        <summary>{line.summary}</summary>
-                        {line.details.length ? <ul>{line.details.map((detail, j) => <li key={j}>{detail}</li>)}</ul> : null}
-                      </details>
-                    </li>
-                  ))}
-                </ul>
-                <p className="imp-warn">Installing and starting run the project's own code on this machine. Approving covers the whole plan, once.</p>
-                <div className="imp-actions">
-                  <button type="button" className="imp-btn is-primary" disabled={!can?.approve || busy !== null} onClick={onApprove}>Approve</button>
-                  <button type="button" className="imp-btn" disabled={!can?.cancel || busy !== null} onClick={onCancel}>Cancel</button>
-                </div>
-              </div>
-            </>
-          ) : null}
-
-          <h2>Next</h2>
-          <div className="imp-card">
-            <div className="imp-actions" style={{ marginTop: 0 }}>
-              <button type="button" className="imp-btn" disabled={!can?.install || busy !== null} onClick={onInstall}>{busy === 'install' ? 'Installing…' : 'Install'}</button>
-              <button type="button" className="imp-btn" disabled={!can?.baseline || busy !== null} onClick={onBaseline}>{busy === 'baseline' ? 'Running tests…' : 'Run tests (before)'}</button>
-              <button type="button" className="imp-btn" disabled={!can?.verify || busy !== null} onClick={onVerify}>{busy === 'verify' ? 'Running tests…' : 'Run tests again (after)'}</button>
+            </ul>
+            <p className="ws-imp-warn">Installing and starting run the app&apos;s own code on this machine. Approving covers the whole plan, once, and the agent writes only adapters and test files, never the app&apos;s own code.</p>
+            <div className="ws-imp-actions">
+              <button type="button" className="ws-btn ws-primary ws-cta" disabled={!can.approve || busy !== null} onClick={onApprove}>
+                Approve
+                <span className="ws-cta-arrow">→</span>
+              </button>
+              <button type="button" className="ws-btn" disabled={!can.cancel || busy !== null} onClick={onCancel}>
+                Cancel
+              </button>
             </div>
-            {view.install && !view.install.ok ? <p className="imp-error">{view.install.stopped}{view.install.steps.at(-1)?.tail ? ` — ${view.install.steps.at(-1)!.tail.split('\n').slice(-2).join(' ')}` : ''}</p> : null}
-            {view.tests.comparison ? (
-              <p className={view.tests.comparison.same ? 'imp-note imp-ok' : 'imp-note imp-bad'}>
-                {view.tests.comparison.same
-                  ? `The same ${view.tests.comparison.after.total} tests, with the same results, before and after.`
-                  : `Not the same: ${differenceLines(view.tests.comparison).join('; ')}.`}
-              </p>
-            ) : null}
-            {view.tests.comparison && ignoredLine(view.tests.comparison) ? <p className="imp-note">{ignoredLine(view.tests.comparison)}</p> : null}
-          </div>
+          </section>
+        ) : null}
 
-          <h2>What was done</h2>
-          <div className="imp-card">
-            {view.changes.length === 0 ? (
-              <p className="imp-note" style={{ margin: 0 }}>Nothing yet. The agent logs each change here, with the files and why.</p>
-            ) : (
-              <ul className="imp-log">
-                {view.changes.map((change) => (
-                  <li key={change.id}>
-                    <strong>{change.adapter}</strong>: {change.reason}
-                    <br />
-                    <code>{change.files.join(', ')}</code>
-                  </li>
+        {error ? <p className="ws-imp-error" role="alert">{error}</p> : null}
+        {problems.map((line) => <p key={line} className="ws-imp-error" role="alert">{line}</p>)}
+        {view.tests.comparison && !view.tests.comparison.same ? (
+          <p className="ws-imp-error" role="alert">Not the same tests, or results, before and after: {differenceLines(view.tests.comparison).join('; ')}.</p>
+        ) : null}
+        {view.tests.comparison && ignoredLine(view.tests.comparison) ? <p className="ws-imp-note">{ignoredLine(view.tests.comparison)}</p> : null}
+
+        {finished ? (
+          <section className="ws-imp-card ws-imp-done" aria-label="Done">
+            <div className="ws-ready-title">{name ?? 'It'} is ready.</div>
+            <p className="ws-imp-summary">{finished.summary}</p>
+            <div className="ws-imp-actions">
+              <button type="button" className="ws-btn ws-primary ws-cta" onClick={onOpen}>
+                Open in the Workstation
+                <span className="ws-cta-arrow">→</span>
+              </button>
+            </div>
+          </section>
+        ) : null}
+
+        {rows && rows.length ? (
+          <section className="ws-imp-card" aria-label="How much it reads">
+            <div className="ws-eyebrow">How much it reads</div>
+            <table className="ws-imp-table">
+              <thead>
+                <tr>
+                  <th>What</th>
+                  <th>The app has</th>
+                  <th>Found</th>
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((row) => (
+                  <tr key={row.what} title={row.method}>
+                    <th scope="row">{row.what}</th>
+                    <td>{row.appHas}</td>
+                    <td className={row.found === null ? 'ws-imp-bad' : undefined}>{accuracyText(row)}</td>
+                  </tr>
                 ))}
-              </ul>
-            )}
-            {problemLines(view.check).map((line) => <p key={line} className="imp-error" role="alert">{line}</p>)}
-          </div>
+              </tbody>
+            </table>
+            <p className="ws-imp-note">The app&apos;s numbers are counted straight from its code, with a count of their own and not by the adapters, so they are approximate. Hover a row to see how.</p>
+          </section>
+        ) : null}
 
-          {rows && rows.length ? (
-            <>
-              <h2>How much it reads</h2>
-              <div className="imp-card">
-                <table className="imp-table">
-                  <thead>
-                    <tr><th>What</th><th>The app has</th><th>Found by its adapter</th><th>Counted by</th></tr>
-                  </thead>
-                  <tbody>
-                    {rows.map((row) => (
-                      <tr key={row.what}>
-                        <th scope="row">{row.what}</th>
-                        <td>{row.appHas}</td>
-                        <td className={row.found === null ? 'imp-bad' : undefined}>{accuracyText(row)}</td>
-                        <td className="method">{row.method}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-                <p className="imp-note">The app's numbers are counted straight from its code with a count of their own, not by the adapters, and are approximate.</p>
-              </div>
-            </>
-          ) : null}
-        </>
-      ) : notImported ? (
-        <p className="imp-note" style={{ marginTop: 24 }}>The open project was not imported. Import one above, or open an imported project from the switcher.</p>
-      ) : null}
+        {view.changes.length ? (
+          <details className="ws-imp-card ws-imp-log">
+            <summary>What the agent changed ({view.changes.length})</summary>
+            <ul>
+              {view.changes.map((change) => (
+                <li key={change.id}>
+                  <strong>{change.adapter}</strong>: {change.reason}
+                  <code>{change.files.join(', ')}</code>
+                </li>
+              ))}
+            </ul>
+          </details>
+        ) : null}
+
+        <button type="button" className="ws-btn ws-imp-another" onClick={onAdd}>
+          Import another app
+        </button>
+      </div>
     </div>
   );
 }

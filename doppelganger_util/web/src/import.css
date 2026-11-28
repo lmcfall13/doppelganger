@@ -1,34 +1,147 @@
-/* The Import page. Classes are prefixed `imp-`; colors are the app's own tokens (styles.css). */
-.imp-root { overflow: auto; height: 100%; padding: 24px 32px 48px; font-family: var(--sans); color: var(--ink); background: var(--canvas); }
-.imp-root h1 { margin: 0 0 4px; font-size: 22px; font-weight: 600; }
-.imp-root h2 { margin: 28px 0 10px; font-size: 13px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); }
-.imp-lede { margin: 0 0 20px; color: var(--muted); max-width: 62ch; }
-.imp-card { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 16px 18px; max-width: 880px; }
-.imp-form { display: flex; gap: 8px; flex-wrap: wrap; }
-.imp-form input { flex: 1 1 320px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--canvas); color: var(--ink); font: inherit; }
-.imp-form input:focus-visible, .imp-btn:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
-.imp-btn { padding: 8px 14px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); color: var(--ink); font: inherit; cursor: pointer; }
-.imp-btn.is-primary { background: var(--ink); color: var(--surface); border-color: var(--ink); }
-.imp-btn:disabled { opacity: 0.45; cursor: not-allowed; }
-.imp-error { margin: 8px 0 0; color: #b42318; }
-.imp-note { margin: 8px 0 0; color: var(--muted); font-size: 13px; }
-.imp-steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
-.imp-step { display: grid; grid-template-columns: 22px 1fr; gap: 10px; align-items: baseline; padding: 6px 0; }
-.imp-mark { width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--line); margin-top: 3px; }
-.imp-step.is-done .imp-mark { background: var(--live); border-color: var(--live); }
-.imp-step.is-next .imp-mark { border-color: var(--focus); }
-.imp-step.is-waiting { color: var(--muted); }
-.imp-step small { display: block; color: var(--muted); }
-.imp-plan { margin: 0; padding: 0; list-style: none; display: grid; gap: 10px; }
-.imp-plan summary { cursor: pointer; font-weight: 500; }
-.imp-plan ul { margin: 6px 0 0 18px; padding: 0; color: var(--muted); font-size: 13px; font-family: var(--mono); }
-.imp-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 14px; }
-.imp-warn { margin: 12px 0 0; padding: 10px 12px; border-radius: 6px; background: color-mix(in srgb, var(--middleware) 14%, var(--surface)); border: 1px solid var(--middleware); font-size: 13px; }
-.imp-table { width: 100%; border-collapse: collapse; font-size: 14px; }
-.imp-table th, .imp-table td { text-align: left; padding: 6px 10px 6px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
-.imp-table th { font-weight: 500; color: var(--muted); font-size: 12px; }
-.imp-table td.method { color: var(--muted); font-size: 12px; }
-.imp-log { margin: 0; padding: 0; list-style: none; display: grid; gap: 8px; font-size: 13px; }
-.imp-log code { font-family: var(--mono); font-size: 12px; color: var(--muted); }
-.imp-bad { color: #b42318; }
-.imp-ok { color: var(--live); }
+/* The Import page. It uses the start screen's classes (ws-hero, ws-prompt-box, ws-steps, ws-btn) and tokens; these are only
+   what that screen does not have: a scrolling column, a card, the plan, and a table. */
+.ws-root .ws-imp-page {
+  height: 100%;
+  overflow: auto;
+  padding: 56px 24px 72px;
+  display: flex;
+  justify-content: center;
+}
+.ws-root .ws-imp-col {
+  width: min(680px, 100%);
+  animation: ws-viewIn 0.7s var(--ws-ease);
+}
+.ws-root .ws-imp-col .ws-home-title {
+  margin: 6px 0 0;
+}
+.ws-root .ws-imp-card {
+  margin-top: 28px;
+  padding: 20px 22px;
+  background: var(--ws-surface);
+  border-radius: 16px;
+  box-shadow: var(--ws-shadow-sm);
+}
+.ws-root .ws-imp-plan {
+  list-style: none;
+  margin: 12px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 4px;
+}
+.ws-root .ws-imp-plan li {
+  padding: 8px 0;
+  border-top: 1px solid var(--ws-line);
+}
+.ws-root .ws-imp-plan li:first-child {
+  border-top: 0;
+}
+.ws-root .ws-imp-plan summary {
+  cursor: pointer;
+  font-size: 14.5px;
+  font-weight: 500;
+  letter-spacing: -0.012em;
+  color: var(--ws-ink);
+}
+.ws-root .ws-imp-plan ul {
+  margin: 8px 0 2px 18px;
+  padding: 0;
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: var(--ws-ink-3);
+}
+.ws-root .ws-imp-warn {
+  margin: 14px 0 0;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--ws-ink-3);
+}
+.ws-root .ws-imp-actions {
+  display: flex;
+  gap: 10px;
+  margin-top: 18px;
+}
+.ws-root .ws-imp-actions .ws-cta {
+  width: auto;
+  padding: 0 22px;
+}
+.ws-root .ws-imp-note {
+  margin: 12px 0 0;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--ws-ink-3);
+}
+.ws-root .ws-compose-inner .ws-imp-note,
+.ws-root .ws-compose-inner .ws-imp-error {
+  text-align: center;
+}
+.ws-root .ws-imp-error,
+.ws-root .ws-imp-bad {
+  color: #b42318;
+}
+.ws-root .ws-imp-error {
+  margin: 12px 0 0;
+  font-size: 13px;
+  line-height: 1.5;
+}
+@media (prefers-color-scheme: dark) {
+  .ws-root .ws-imp-error,
+  .ws-root .ws-imp-bad {
+    color: #f4857a;
+  }
+}
+.ws-root .ws-imp-done .ws-imp-summary {
+  margin: 10px 0 0;
+  font-size: 14px;
+  line-height: 1.55;
+  color: var(--ws-ink-2);
+  white-space: pre-wrap;
+}
+.ws-root .ws-imp-table {
+  width: 100%;
+  margin-top: 10px;
+  border-collapse: collapse;
+  font-size: 13.5px;
+  font-variant-numeric: tabular-nums;
+}
+.ws-root .ws-imp-table th,
+.ws-root .ws-imp-table td {
+  text-align: left;
+  padding: 7px 12px 7px 0;
+  border-top: 1px solid var(--ws-line);
+  font-weight: 400;
+  color: var(--ws-ink-2);
+}
+.ws-root .ws-imp-table thead th {
+  border-top: 0;
+  font-size: 12px;
+  color: var(--ws-ink-3);
+}
+.ws-root .ws-imp-table tbody th {
+  font-weight: 500;
+  color: var(--ws-ink);
+}
+.ws-root .ws-imp-log summary {
+  cursor: pointer;
+  font-size: 13.5px;
+  font-weight: 500;
+  color: var(--ws-ink-2);
+}
+.ws-root .ws-imp-log ul {
+  list-style: none;
+  margin: 12px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+  font-size: 13px;
+  color: var(--ws-ink-2);
+}
+.ws-root .ws-imp-log code {
+  display: block;
+  margin-top: 2px;
+  font-size: 11.5px;
+  color: var(--ws-ink-3);
+  word-break: break-all;
+}
+.ws-root .ws-imp-another {
+  margin-top: 28px;
+}

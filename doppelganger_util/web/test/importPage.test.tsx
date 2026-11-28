@@ -3,8 +3,9 @@ import { describe, expect, it } from 'vitest';
 import { ImportPage, type PageProps } from '../src/ImportView';
 import type { AdaptationView } from '../src/importFlow';
 
-// What the Import page shows, drawn from a state, and which buttons are there to press. No browser:
-// the page is drawn to markup and read.
+// What the Import page shows, drawn from a state, and which buttons are there to press. No browser: the page is drawn to
+// markup and read. The person has two things to do, paste an address and approve a plan; the test makes sure nothing else
+// is asked of them, and that the page looks like the rest of the app (it uses the start screen's own classes).
 
 const clean = { ok: true, changed: [], unlogged: [], loggedButUnchanged: [], outsideTests: [] };
 const counts = { at: 't', total: 43, passed: 43, failed: 0, skipped: 0 };
@@ -14,153 +15,187 @@ const plan = (status: 'open' | 'approved' | 'cancelled') => ({
   proposedAt: 't',
   lines: [
     { summary: 'Number the 43 server tests T001 to T043', details: ['server/src/__tests__/todo.test.ts', 'server/src/__tests__/health.test.ts'] },
-    { summary: 'Write a Run adapter', details: ['install with npm ci'] },
+    { summary: 'Write a Run adapter', details: ['Installs: npm ci in server/'] },
   ],
 });
 const page = (over: Partial<PageProps> = {}) =>
   renderToStaticMarkup(
-    <ImportPage url="" busy={null} error={null} view={null} rows={null} notImported={false} onUrl={() => {}} onSubmit={() => {}} onApprove={() => {}} onCancel={() => {}} onInstall={() => {}} onBaseline={() => {}} onVerify={() => {}} {...over} />,
+    <ImportPage url="" busy={null} error={null} view={null} rows={null} name="TripN" adding={false} onUrl={() => {}} onSubmit={() => {}} onApprove={() => {}} onCancel={() => {}} onOpen={() => {}} onAdd={() => {}} {...over} />,
   );
-/** Whether the button with this label is there and can be pressed. */
+/** Whether the button with this label is there and can be pressed. The label may be followed by the arrow. */
 function button(html: string, label: string): 'missing' | 'disabled' | 'enabled' {
-  const found = [...html.matchAll(/<button\b([^>]*)>([^<]*)<\/button>/g)].find((match) => match[2] === label);
+  const found = [...html.matchAll(/<button\b([^>]*)>(.*?)<\/button>/g)].find((match) => match[2].replace(/<[^>]*>/g, '').replace('→', '').trim() === label);
   return !found ? 'missing' : /\bdisabled\b/.test(found[1]) ? 'disabled' : 'enabled';
 }
 
-describe('the page before anything is imported', () => {
-  it('asks for a GitHub address, and nothing else', () => {
+describe('the page looks like the rest of the app', () => {
+  it('is built from the start screen\'s own pieces: its heading, prompt box, steps and buttons', () => {
+    const start = page();
+    expect(start).toContain('ws-root ws-composer');
+    expect(start).toContain('class="ws-hero"');
+    expect(start).toContain('ws-prompt-box');
+    expect(start).toContain('class="ws-send"');
+    const progress = page({ view: view({ plan: plan('open') }) });
+    expect(progress).toContain('ws-steps');
+    expect(progress).toContain('ws-s-ico');
+    expect(progress).toContain('ws-btn ws-primary ws-cta');
+    expect(progress).toContain('class="ws-home-title"');
+  });
+
+  it('brings in no colors or fonts of its own to the markup', () => {
+    expect(page({ view: view({ plan: plan('open') }) })).not.toMatch(/style="[^"]*(color|font)/);
+  });
+});
+
+describe('before anything is imported', () => {
+  it('asks for a GitHub address, in the prompt box, and nothing else', () => {
     const html = page();
-    expect(html).toContain('Import a project');
+    expect(html).toContain('Bring in an app');
     expect(html).toContain('placeholder="https://github.com/owner/repo"');
-    expect(button(html, 'Import')).toBe('disabled');
-    expect(html).not.toContain('Where it stands');
+    expect(html).toContain('kept out of git');
+    expect(html).not.toContain('The agent reads the project');
   });
 
-  it('lets the person import once there is an address, and not while it is being imported', () => {
-    expect(button(page({ url: 'https://github.com/a/b' }), 'Import')).toBe('enabled');
-    expect(button(page({ url: 'https://github.com/a/b', busy: 'import' }), 'Importing…')).toBe('disabled');
-  });
-
-  it('says plainly when the open project was not imported', () => {
-    expect(page({ notImported: true })).toContain('The open project was not imported');
+  it('the send button waits for an address, and for an import to finish', () => {
+    expect(page()).toMatch(/<button class="ws-send"[^>]*disabled/);
+    expect(page({ url: 'https://github.com/a/b' })).not.toMatch(/<button class="ws-send"[^>]*disabled/);
+    expect(page({ url: 'https://github.com/a/b', busy: 'import' })).toMatch(/<button class="ws-send"[^>]*disabled/);
+    expect(page({ busy: 'import' })).toContain('Bringing it in…');
   });
 
   it('shows an error where the person will see it', () => {
     expect(page({ error: 'Paste the address of a GitHub repository' })).toContain('role="alert">Paste the address of a GitHub repository');
   });
 
-  it('says what Doppelgänger does and does not do with the code', () => {
+  it('says what Doppelgänger does with the app, and that it is honest about what it can\'t read', () => {
     const html = page();
-    expect(html).toContain('kept out of git');
-    expect(html).toContain('never reads its code itself');
-    expect(html).toContain('instead of guessing');
+    expect(html).toContain('reads the app only through them');
+    expect(html).toContain('can&#x27;t read something exactly');
+  });
+
+  it('shows the address box again for another app, with its own heading', () => {
+    expect(page({ view: view(), adding: true })).toContain('Bring in another app');
+    expect(page({ view: view(), adding: false })).not.toContain('Bring in another app');
   });
 });
 
-describe('the plan', () => {
-  it('shows each line with its details under it, and says the project\'s own code will run', () => {
+describe('the one thing the person does: approve the plan', () => {
+  it('shows each plan line with its details under it, and says the app\'s own code will run and not be changed', () => {
     const html = page({ view: view({ plan: plan('open') }) });
     expect(html).toContain('Number the 43 server tests T001 to T043');
     expect(html).toContain('server/src/__tests__/todo.test.ts');
-    expect(html).toContain('install with npm ci');
-    expect(html).toMatch(/run the project(?:'|&#x27;)s own code on this machine/);
+    expect(html).toContain('Installs: npm ci in server/');
+    expect(html).toMatch(/run the app(?:'|&#x27;)s own code on this machine/);
+    expect(html).toMatch(/never the app(?:'|&#x27;)s own code/);
   });
 
-  it('offers Approve and Cancel while it is open, and the other steps are not yet possible', () => {
+  it('offers Approve and Cancel, and nothing about installing or running tests: the agent does those', () => {
     const html = page({ view: view({ plan: plan('open') }) });
     expect(button(html, 'Approve')).toBe('enabled');
     expect(button(html, 'Cancel')).toBe('enabled');
-    expect(button(html, 'Install')).toBe('disabled');
-    expect(button(html, 'Run tests (before)')).toBe('disabled');
-    expect(button(html, 'Run tests again (after)')).toBe('disabled');
+    for (const label of ['Install', 'Run tests (before)', 'Run tests again (after)']) expect(button(html, label), label).toBe('missing');
   });
 
-  it('after Approve there is nothing left to approve, and installing and the before are open', () => {
+  it('after Approve there is no plan card and no button to press', () => {
     const html = page({ view: view({ plan: plan('approved') }) });
-    expect(button(html, 'Approve')).toBe('disabled');
-    expect(button(html, 'Install')).toBe('enabled');
-    expect(button(html, 'Run tests (before)')).toBe('enabled');
+    expect(html).not.toContain('aria-label="The plan"');
+    expect(button(html, 'Approve')).toBe('missing');
   });
 
   it('shows no plan for a cancelled one', () => {
-    expect(page({ view: view({ plan: plan('cancelled') }) })).not.toContain('The plan');
+    expect(page({ view: view({ plan: plan('cancelled') }) })).not.toContain('aria-label="The plan"');
   });
 
-  it('nothing can be pressed while something is running', () => {
+  it('the buttons wait while something is happening', () => {
     const html = page({ view: view({ plan: plan('open') }), busy: 'approve' });
     expect(button(html, 'Approve')).toBe('disabled');
     expect(button(html, 'Cancel')).toBe('disabled');
   });
 });
 
-describe('where it stands, and what happened', () => {
-  it('lists the steps in order, marking the one that is next', () => {
-    const html = page({ view: view({ plan: plan('open') }) });
-    expect(html).toContain('imp-step is-done');
-    expect(html).toContain('imp-step is-next');
-    expect(html.indexOf('The agent proposes a plan')).toBeLessThan(html.indexOf('You approve it, once'));
-    expect(html.indexOf('You approve it, once')).toBeLessThan(html.indexOf('Run the tests again, and compare'));
+describe('how it is going', () => {
+  it('names the project, and lists the steps in order with what is happening in each', () => {
+    const html = page({ view: view({ plan: plan('approved'), install: { ok: true, steps: [] }, adapters: [{ type: 'run', status: 'ok' }, { type: 'graph', status: 'ok' }] }) });
+    expect(html).toContain('>TripN</h1>');
+    expect(html).toContain('Importing');
+    expect(html.indexOf('The agent reads the project')).toBeLessThan(html.indexOf('You approve the plan'));
+    expect(html.indexOf('You approve the plan')).toBeLessThan(html.indexOf('The project is installed'));
+    expect(html.indexOf('The project is installed')).toBeLessThan(html.indexOf('The agent writes the adapters'));
+    expect(html).toContain('2 of 2 adapters working');
+    expect(html).toContain('ws-s-spin');
   });
 
   it('says why an install stopped', () => {
-    const html = page({ view: view({ plan: plan('approved'), install: { ok: false, steps: [{ cwd: '.', argv: ['npm', 'ci'], exitCode: 1, tail: 'npm ERR! code ERESOLVE\nERESOLVE could not resolve' }], stopped: 'npm ci exited with code 1' } }) });
-    expect(html).toContain('npm ci exited with code 1');
-    expect(html).toContain('ERESOLVE could not resolve');
-    expect(button(html, 'Install')).toBe('enabled');
+    const html = page({ view: view({ plan: plan('approved'), install: { ok: false, steps: [], stopped: 'npm ci exited with code 1' } }) });
+    expect(html).toContain('Stopped: npm ci exited with code 1. The agent will try to fix it.');
   });
 
-  it('says the before and after are the same, or what differs', () => {
-    const same = page({ view: view({ plan: plan('approved'), tests: { before: counts, after: counts, comparison: { same: true, before: counts, after: counts, differences: [] } } }) });
-    expect(same).toContain('The same 43 tests, with the same results, before and after.');
-    const different = page({ view: view({ plan: plan('approved'), tests: { before: counts, after: counts, comparison: { same: false, before: counts, after: counts, differences: [{ file: 'f', name: 'adds a todo', before: 'passed', after: 'failed' }] } } }) });
-    expect(different).toContain('Not the same: adds a todo: passed before, failed after.');
-    expect(different).toContain('imp-bad');
+  it('says when a project has no tests to check', () => {
+    expect(page({ view: view({ plan: plan('approved'), install: { ok: true, steps: [] }, testCount: 0 }) })).toContain('No tests to check');
   });
 
-  it('says which flaky tests were left out of the comparison', () => {
-    const html = page({ view: view({ plan: plan('approved'), tests: { before: counts, after: counts, comparison: { same: true, before: counts, after: counts, differences: [], ignored: [{ file: 'f', name: 'sometimes fails', before: 'failed', after: 'passed' }] } } }) });
+  it('says the before and after are the same, or what differs, and which flaky tests were left out', () => {
+    const same = { same: true, before: counts, after: counts, differences: [], ignored: [{ file: 'f', name: 'sometimes fails', before: 'failed', after: 'passed' }] };
+    const html = page({ view: view({ plan: plan('approved'), install: { ok: true, steps: [] }, tests: { before: counts, after: counts, comparison: same } }) });
+    expect(html).toContain('Tests: the same 43, with the same results, before and after');
     expect(html).toContain('1 test that pass and fail on their own was left out of the comparison: sometimes fails');
-    expect(html).toContain('The same 43 tests, with the same results, before and after.');
-  });
-
-  it('for a project with no tests, says the test steps are skipped and offers no test buttons', () => {
-    const html = page({ view: view({ plan: plan('approved'), install: { ok: true, steps: [] }, testCount: 0 }) });
-    expect(html).toContain('Skipped: the project has no tests');
-    expect(button(html, 'Run tests (before)')).toBe('disabled');
-    expect(button(html, 'Run tests again (after)')).toBe('disabled');
-  });
-
-  it('shows the log, each change with its files and why', () => {
-    const html = page({ view: view({ changes: [{ id: 1, at: 't', adapter: 'tests', files: ['server/test/a.test.ts', 'server/test/b.test.ts'], reason: 'number the tests' }] }) });
-    expect(html).toContain('<strong>tests</strong>: number the tests');
-    expect(html).toContain('server/test/a.test.ts, server/test/b.test.ts');
-  });
-
-  it('says there is nothing yet, rather than showing an empty list', () => {
-    expect(page({ view: view() })).toContain('Nothing yet. The agent logs each change here');
+    const different = { same: false, before: counts, after: counts, differences: [{ file: 'f', name: 'adds a todo', before: 'passed', after: 'failed' }] };
+    const bad = page({ view: view({ plan: plan('approved'), tests: { before: counts, after: counts, comparison: different } }) });
+    expect(bad).toContain('adds a todo: passed before, failed after');
+    expect(bad).toContain('role="alert"');
   });
 
   it('shows what is wrong with the changes where the person will see it', () => {
     const html = page({ view: view({ check: { ok: false, changed: ['server/src/x.ts'], unlogged: [], loggedButUnchanged: [], outsideTests: ['server/src/x.ts'] } }) });
     expect(html).toContain('role="alert">1 file of the app itself changed, and only test files may: server/src/x.ts');
   });
+
+  it('keeps what the agent changed out of the way, until asked', () => {
+    const html = page({ view: view({ changes: [{ id: 1, at: 't', adapter: 'tests', files: ['server/test/a.test.ts'], reason: 'number the tests' }] }) });
+    expect(html).toContain('<details class="ws-imp-card ws-imp-log">');
+    expect(html).toContain('What the agent changed (1)');
+    expect(html).toContain('<strong>tests</strong>: number the tests');
+  });
+});
+
+describe('when the agent is done', () => {
+  const finished = { at: 't', summary: 'Read the routes and the schema. The buttons that call context functions could not be followed.' };
+  const done = (over: Partial<AdaptationView> = {}) => page({ view: view({ plan: plan('approved'), install: { ok: true, steps: [] }, finished, ...over }) });
+
+  it('says it is ready, in the agent\'s own words, and offers to open the project', () => {
+    const html = done();
+    expect(html).toContain('Imported');
+    expect(html).toContain('TripN is ready.');
+    expect(html).toContain('The buttons that call context functions could not be followed.');
+    expect(button(html, 'Open in the Workstation')).toBe('enabled');
+  });
+
+  it('shows nothing like that before it is done', () => {
+    const html = page({ view: view({ plan: plan('approved') }) });
+    expect(html).not.toContain('is ready.');
+    expect(button(html, 'Open in the Workstation')).toBe('missing');
+  });
+
+  it('has no Approve once it is done, even if the plan was left open', () => {
+    expect(button(page({ view: view({ plan: plan('open'), finished }) }), 'Approve')).toBe('missing');
+  });
 });
 
 describe('the accuracy table', () => {
   const row = (over: object) => ({ what: 'routes' as const, appHas: 12, found: 11, percent: 92, method: 'each router call', adapter: { type: 'routes', status: 'ok' }, ...over });
 
-  it('sets what the app has beside what was found, with how it was counted', () => {
+  it('sets what the app has beside what was found, and says how it was counted', () => {
     const html = page({ view: view(), rows: [row({})] });
     expect(html).toContain('How much it reads');
     expect(html).toContain('11 of 12 (92%)');
-    expect(html).toContain('each router call');
+    expect(html).toContain('title="each router call"');
     expect(html).toContain('approximate');
   });
 
   it('shows an adapter that is not working in its own words, in red', () => {
     const html = page({ view: view(), rows: [row({ found: null, percent: null, adapter: { type: 'routes', status: 'unavailable', reason: 'routes are built from a variable' } })] });
     expect(html).toContain('unavailable: routes are built from a variable');
-    expect(html).toContain('imp-bad');
+    expect(html).toContain('ws-imp-bad');
   });
 
   it('is left out when there is nothing to compare', () => {

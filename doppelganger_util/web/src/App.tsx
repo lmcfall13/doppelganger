@@ -153,17 +153,27 @@ export function App() {
           ) : tab === 'import' ? (
             <ImportView
               activeSlug={active?.slug ?? null}
+              activeName={active?.name ?? null}
               onChanged={() => void projects.refresh()}
-              onImported={(slug) => {
-                // The agent works on the project that is open, so the imported one is opened here, and the agent panel shown.
+              onImported={(slug, handoff) => {
+                // The agent works on the project that is open, so the imported one is opened here, the agent panel is shown,
+                // and the agent is sent its first message: the person types nothing.
                 setOpening(slug);
                 projectsApi
                   .open(slug)
                   .then(() => projects.refresh())
-                  .then(() => setChatOpen(true))
+                  .then(() => {
+                    setChatOpen(true);
+                    void chat.send(handoff);
+                  })
                   .catch((e: Error) => window.alert(e.message))
                   .finally(() => setOpening(null));
               }}
+              onApproved={(handoff) => {
+                setChatOpen(true);
+                void chat.send(handoff);
+              }}
+              onOpen={() => setTab('workstation')}
             />
           ) : tab === 'build' ? (
             active ? (

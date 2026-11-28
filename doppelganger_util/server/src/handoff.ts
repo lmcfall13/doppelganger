@@ -50,3 +50,27 @@ const STEPS = [
   '2. If it needs server functions or changes to them, propose them with propose over that feature or scope, and explain the plan. If it only touches the phone app, say what you will write instead.',
   'Then wait for me to approve. After that, write it: create_screen and add_link write a screen and a link from the template; then implement it, run check_types, and run the tests of anything you changed.',
 ];
+
+/** The first message after an import: the agent reads the project and proposes a plan, then waits. The person typed nothing. */
+export function importHandoff(name: string): string {
+  return [
+    `I just imported ${name}. Adapt it to Doppelgänger.`,
+    '',
+    'Use the adapt skill. Read the project first: you can read it now, but you cannot change anything until I approve. Then call propose_adaptation with a few plain lines, and wait for my approval.',
+  ].join('\n');
+}
+
+/** The message after the person approves: the agent carries the whole plan out, in order, without asking again. */
+export function approvedHandoff(): string {
+  return [
+    'I approved your plan. Carry it out now, in this order, without asking me again:',
+    '',
+    '1. Write the Run adapter and list it in adapters.json.',
+    '2. Call install_project (it installs what the Run adapter lists, which the plan told me about).',
+    '3. If the project has tests, write its Tests and Test results adapters, then call check_tests with "before". Do this before you change any test.',
+    '4. Write the other adapters. Run each with run_adapter and check it against your own count of the code. Log every change with log_change.',
+    '5. If you number tests, do it now, and log it. Then call check_tests with "after".',
+    '6. Call adaptation_status and fix anything it reports.',
+    '7. Call finish_adaptation with a few plain sentences on what you did and what could not be read exactly.',
+  ].join('\n');
+}

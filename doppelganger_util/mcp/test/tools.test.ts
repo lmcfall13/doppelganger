@@ -55,8 +55,9 @@ describe('the Doppelganger MCP server', () => {
     const { client } = await connect();
     const names = (await client.listTools()).tools.map((tool) => tool.name).sort();
     expect(names).toEqual([
-      'adaptation_status', 'annotate', 'cancel_proposal', 'get_feature', 'get_glossary', 'get_node', 'glossary_add', 'glossary_remove', 'glossary_update',
-      'list_adapters', 'list_features', 'list_tests', 'log_change', 'propose', 'propose_adaptation', 'run_adapter', 'run_tests', 'select', 'set_feature', 'set_scope', 'set_title', 'show_feature',
+      'adaptation_status', 'annotate', 'cancel_proposal', 'check_tests', 'finish_adaptation', 'get_feature', 'get_glossary', 'get_node', 'glossary_add', 'glossary_remove',
+      'glossary_update', 'install_project', 'list_adapters', 'list_features', 'list_tests', 'log_change', 'propose', 'propose_adaptation', 'run_adapter', 'run_tests', 'select',
+      'set_feature', 'set_scope', 'set_title', 'show_feature',
     ]);
   });
 
@@ -67,6 +68,10 @@ describe('the Doppelganger MCP server', () => {
     ['run_tests', { ids: ['T001'] }, 'POST', '/api/tests/run', { ids: ['T001'] }],
     ['list_adapters', {}, 'GET', '/api/adapters', undefined],
     ['adaptation_status', {}, 'GET', '/api/adaptation', undefined],
+    ['install_project', {}, 'POST', '/api/adaptation/install', undefined],
+    ['check_tests', { when: 'before' }, 'POST', '/api/adaptation/baseline', undefined],
+    ['check_tests', { when: 'after' }, 'POST', '/api/adaptation/verify', undefined],
+    ['finish_adaptation', { summary: 'Read the routes and the schema; the buttons that call context functions are unresolved.' }, 'POST', '/api/adaptation/finish', { summary: 'Read the routes and the schema; the buttons that call context functions are unresolved.' }],
     ['propose_adaptation', { lines: [{ summary: 'Number the 43 server tests T001 to T043', details: ['server/src/__tests__/todo.test.ts'] }] }, 'POST', '/api/adaptation/plan', { lines: [{ summary: 'Number the 43 server tests T001 to T043', details: ['server/src/__tests__/todo.test.ts'] }] }],
     ['log_change', { adapter: 'tests', files: ['server/test/a.test.ts'], reason: 'number the tests' }, 'POST', '/api/adaptation/log', { adapter: 'tests', files: ['server/test/a.test.ts'], reason: 'number the tests' }],
     ['run_adapter', { type: 'routes' }, 'POST', '/api/adapters/routes/run', {}],
@@ -154,6 +159,8 @@ describe('the Doppelganger MCP server', () => {
     expect((await call('run_adapter', { type: 'telepathy' })).isError).toBe(true);
     expect((await call('log_change', { adapter: 'tests', files: [], reason: 'x' })).isError).toBe(true);
     expect((await call('propose_adaptation', { lines: [] })).isError).toBe(true);
+    expect((await call('check_tests', { when: 'during' })).isError).toBe(true);
+    expect((await call('finish_adaptation', {})).isError).toBe(true);
     expect(seen).toHaveLength(1);
   });
 });

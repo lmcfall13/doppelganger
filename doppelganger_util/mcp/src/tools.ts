@@ -312,6 +312,35 @@ export function createDoppelgangerServer(api: Api): McpServer {
   );
 
   server.registerTool(
+    'install_project',
+    {
+      description:
+        "Installs the open imported project's packages, by the install steps its Run adapter lists (each an argument list, run in a folder of the project). Only after the person approved your plan, which told them what installing runs. It runs the project's own install scripts and can take a few minutes. Answers with each step's result; if one fails, read the end of its output, fix the Run adapter, and call this again.",
+    },
+    () => call(() => api('POST', '/api/adaptation/install')),
+  );
+
+  server.registerTool(
+    'check_tests',
+    {
+      description:
+        "Runs all of the open imported project's own tests through its Test results adapter, to make sure your changes did not change them. Call it with \"before\" once the Test results adapter works and before you change any test (it is refused after the project has changed), and with \"after\" when you are done. A test that passes and fails on its own is noticed and left out of the comparison. Not for a project with no tests.",
+      inputSchema: { when: z.enum(['before', 'after']).describe('before: the baseline, before any change to a test. after: compare with it') },
+    },
+    ({ when }) => call(() => api('POST', when === 'before' ? '/api/adaptation/baseline' : '/api/adaptation/verify')),
+  );
+
+  server.registerTool(
+    'finish_adaptation',
+    {
+      description:
+        "Says you are done, which tells the person. Give a few plain sentences: what each adapter reads, and what could not be read exactly and why. Refused until the plan is approved, every change is logged, nothing outside adapters and test files changed, and, for a project with tests, they have been run again with check_tests.",
+      inputSchema: { summary: z.string().describe('A few plain sentences for the person, not a list of files') },
+    },
+    ({ summary }) => call(() => api('POST', '/api/adaptation/finish', { summary })),
+  );
+
+  server.registerTool(
     'adaptation_status',
     {
       description:

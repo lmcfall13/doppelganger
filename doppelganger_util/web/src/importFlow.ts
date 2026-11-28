@@ -61,9 +61,22 @@ export interface Comparison {
   after: RunCounts;
   differences: Difference[];
 }
+export interface Finished {
+  at: string;
+  summary: string;
+}
+export interface AdapterStatus {
+  type: string;
+  status: string;
+  reason?: string;
+}
 export interface AdaptationView {
   plan: Plan | null;
   install: Install | null;
+  /** Set when the agent says it is done, with what it did. */
+  finished?: Finished | null;
+  /** Each adapter the project lists, and whether it works. */
+  adapters?: AdapterStatus[];
   /** How many tests its Tests adapter found: null until that adapter works, 0 for a project with none. */
   testCount?: number | null;
   changes: Change[];
@@ -79,14 +92,14 @@ export interface AccuracyRow {
   adapter: { type: string; status: string; reason?: string };
 }
 
-export type StepKey = 'plan' | 'approve' | 'install' | 'before' | 'adapt' | 'after';
-export type StepState = 'done' | 'next' | 'waiting';
+export type StepKey = 'read' | 'approve' | 'install' | 'adapt';
+export type StepState = 'done' | 'active' | 'todo';
 export interface Step {
   key: StepKey;
   title: string;
   state: StepState;
-  /** One line on where it stands. */
-  note: string;
+  /** What is happening, or what happened, in a line or two. Empty for a step not reached. */
+  detail: string[];
 }
 
 const GITHUB = /^https:\/\/github\.com\/[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+?(?:\.git)?\/?$/;
@@ -100,38 +113,60 @@ export function importUrlError(text: string): string | null {
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
-/** The steps of an import, in order, and where the person is: each is done, next, or waiting on one before it. */
+/**
+ * The steps of an import, as the person sees them: only the second is theirs. The first not-done step is the one under way.
+ * Everything after Approve is the agent's, and the page just reports it.
+ */
 export function steps(view: AdaptationView): Step[] {
-  const approved = view.plan?.status === 'approved';
-  const proposed = view.plan !== null && view.plan.status !== 'cancelled';
+  const finished = view.finished != null;
+  const plan = view.plan;
+  const proposed = plan !== null && plan.status !== 'cancelled';
+  const approved = plan?.status === 'approved';
   const installed = view.install?.ok === true;
-  // A project with no tests has nothing to run before or after: those two steps are skipped, not stuck.
-  const noTests = view.testCount === 0;
-  const before = view.tests.before !== null || noTests;
-  const after = view.tests.after !== null || noTests;
-  const raw: { key: StepKey; title: string; done: boolean; note: string }[] = [
-    { key: 'plan', title: 'The agent proposes a plan', done: proposed, note: proposed ? plural(view.plan!.lines.length, 'line') : view.plan?.status === 'cancelled' ? 'The last plan was cancelled: the agent proposes another' : 'Ask the agent to adapt the project, in the panel' },
-    { key: 'approve', title: 'You approve it, once', done: approved, note: approved ? 'Approved' : proposed ? 'Read the plan, then approve or cancel' : 'Nothing to approve yet' },
-    { key: 'install', title: 'Install the project in its own folder', done: installed, note: installed ? 'Installed' : view.install ? `Stopped: ${view.install.stopped ?? 'it failed'}` : approved ? 'Runs the project\'s own install scripts on this machine' : 'After you approve' },
-    { key: 'before', title: 'Run its tests, before any change', done: before, note: noTests ? 'Skipped: the project has no tests' : before ? `${view.tests.before!.passed} of ${view.tests.before!.total} pass` : 'Before the agent changes a test' },
-    { key: 'adapt', title: 'The agent writes the adapters', done: view.changes.length > 0 && view.check.ok && before, note: view.changes.length ? plural(view.changes.length, 'change') + ' logged' : 'The agent logs every change' },
-    { key: 'after', title: 'Run the tests again, and compare', done: after, note: noTests ? 'Skipped: the project has no tests' : after ? (view.tests.comparison?.same ? 'The same tests, the same results' : 'Different: see below') : 'To check the changes did not change the tests' },
+  const flags: { key: StepKey; title: string; done: boolean }[] = [
+    { key: 'read', title: 'The agent reads the project and writes a plan', done: proposed || finished },
+    { key: 'approve', title: 'You approve the plan', done: approved || finished },
+    { key: 'install', title: 'The project is installed in its own folder', done: installed || finished },
+    { key: 'adapt', title: 'The agent writes the adapters and checks the tests', done: finished },
   ];
-  const firstOpen = raw.findIndex((step) => !step.done);
-  return raw.map((step, index) => ({ key: step.key, title: step.title, note: step.note, state: step.done ? 'done' : index === firstOpen ? 'next' : 'waiting' }));
+  const active = flags.findIndex((step) => !step.done);
+  return flags.map((step, index): Step => {
+    const state: StepState = step.done ? 'done' : index === active ? 'active' : 'todo';
+    return { key: step.key, title: step.title, state, detail: state === 'todo' ? [] : detailOf(step.key, state, view) };
+  });
 }
 
-/** Which buttons the person can press now. The server refuses the rest, and says why. */
-export function actions(view: AdaptationView): { approve: boolean; cancel: boolean; install: boolean; baseline: boolean; verify: boolean } {
-  const approved = view.plan?.status === 'approved';
-  return {
-    approve: view.plan?.status === 'open',
-    cancel: view.plan?.status === 'open',
-    install: approved && view.install?.ok !== true,
-    // The "before" is only the before while nothing of the project has changed.
-    baseline: approved && view.testCount !== 0 && view.tests.before === null && view.check.changed.length === 0,
-    verify: approved && view.testCount !== 0 && view.tests.before !== null,
-  };
+function detailOf(key: StepKey, state: StepState, view: AdaptationView): string[] {
+  switch (key) {
+    case 'read':
+      if (state === 'done') return [plural(view.plan?.lines.length ?? 0, 'line') + ' in the plan'];
+      return [view.plan?.status === 'cancelled' ? 'You cancelled the last plan. The agent is writing another.' : 'This takes a minute or two. If nothing happens, ask the agent in the panel.'];
+    case 'approve':
+      return state === 'done' ? ['Approved'] : ['Read the plan below. Approving is the only thing you need to do.'];
+    case 'install':
+      if (state === 'done') return ['Installed'];
+      return [view.install && !view.install.ok ? `Stopped: ${view.install.stopped ?? 'it failed'}. The agent will try to fix it.` : "Runs the project's own install scripts, which takes a minute or two."];
+    case 'adapt':
+      return state === 'done' ? ['Done'] : adaptLines(view);
+  }
+}
+
+/** What the agent has done so far, in a few lines. */
+export function adaptLines(view: AdaptationView): string[] {
+  const lines: string[] = [];
+  const listed = view.adapters ?? [];
+  if (listed.length) lines.push(`${listed.filter((adapter) => adapter.status === 'ok').length} of ${plural(listed.length, 'adapter')} working`);
+  if (view.testCount === 0) lines.push('No tests to check');
+  else if (view.tests.comparison) lines.push(view.tests.comparison.same ? `Tests: the same ${view.tests.comparison.after.total}, with the same results, before and after` : 'Tests: not the same before and after (see below)');
+  else if (view.tests.before) lines.push(`Tests: ${view.tests.before.passed} of ${view.tests.before.total} pass before any change; to be run again after`);
+  if (view.changes.length) lines.push(`${plural(view.changes.length, 'change')} logged`);
+  return lines.length ? lines : ['Starting'];
+}
+
+/** Which buttons the person has. Approve is theirs; everything after it the agent does. */
+export function actions(view: AdaptationView): { approve: boolean; cancel: boolean } {
+  const open = view.plan?.status === 'open' && view.finished == null;
+  return { approve: open, cancel: open };
 }
 
 /** The check of the log against the files, as plain lines. Empty when nothing is wrong. */
@@ -171,13 +206,12 @@ async function call<T>(path: string, method = 'GET', body?: unknown): Promise<T>
 }
 
 export const importApi = {
-  import: (url: string) => call<{ project: { slug: string; name: string }; source: string; commit: string }>('/api/import', 'POST', { url: url.trim() }),
+  /** `handoff` is the message that starts the agent: the page sends it, so the person types nothing. */
+  import: (url: string) => call<{ project: { slug: string; name: string }; source: string; commit: string; handoff: string }>('/api/import', 'POST', { url: url.trim() }),
   /** `{ imported: false }` when the open project was not imported. */
   view: () => call<AdaptationView | { imported: false }>('/api/adaptation'),
   accuracy: () => call<{ rows: AccuracyRow[] } | { imported: false }>('/api/adaptation/accuracy'),
-  approve: () => call<Plan>('/api/adaptation/plan/approve', 'POST', {}),
+  /** `handoff` is the message that sends the agent on with the plan. */
+  approve: () => call<Plan & { handoff?: string }>('/api/adaptation/plan/approve', 'POST', {}),
   cancel: () => call<Plan>('/api/adaptation/plan/cancel', 'POST', {}),
-  install: () => call<Install>('/api/adaptation/install', 'POST', {}),
-  baseline: () => call<RunSummary>('/api/adaptation/baseline', 'POST', {}),
-  verify: () => call<Comparison>('/api/adaptation/verify', 'POST', {}),
 };

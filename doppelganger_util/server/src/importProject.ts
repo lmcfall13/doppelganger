@@ -20,6 +20,8 @@ export interface ImportRecord {
   files: Record<string, string>;
 }
 
+/** The start of an imported project's folder name. The root package.json excludes `projects/imported-*` from its workspaces. */
+export const IMPORTED = 'imported-';
 export const OWN_DIR = '.doppelganger';
 export const IMPORT_FILE = 'import.json';
 export const IGNORE_BEGIN = '# BEGIN doppelganger-import: imported code stays out of git until this block is removed';
@@ -52,8 +54,11 @@ export function parseSource(url: string, allowLocal = false): { url: string; nam
 
 export async function importProject(options: ImportOptions): Promise<{ slug: string; name: string; dir: string; record: ImportRecord }> {
   const source = parseSource(options.url, options.allowLocal);
-  const base = slugify(source.name);
-  if (!base) throw new ProjectError(400, `${source.name} can't be made into a folder name`);
+  const name = slugify(source.name);
+  if (!name) throw new ProjectError(400, `${source.name} can't be made into a folder name`);
+  // `imported-` is how the repo's root package.json keeps an imported project out of the shared install:
+  // it excludes `projects/imported-*`. An import has its own packages, and two projects can both have a `server`.
+  const base = `${IMPORTED}${name}`;
   let slug = base;
   for (let n = 2; options.taken.has(slug); n++) slug = `${base}-${n}`;
 

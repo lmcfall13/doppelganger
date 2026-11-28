@@ -270,10 +270,17 @@ On `urja-adapter-runner`, with tests (`npm run dg:test`):
   Actual Budget's own migrations it is `unavailable`: both migration folders mix `.sql` with `.js` and `.ts`
   migrations (16 of 71 in `loot-core` and `sync-server` together are code), which also settles that Actual
   keeps its data in SQLite, not Postgres. The to-do app's database viewer still reads its file directly.
-- **The Import page** (`web/src/ImportView.tsx`, `importFlow.ts`): an Import tab with the address box, where the import
-  stands, the plan with its details, Approve and Cancel, Install, the tests before and after compared, the log and
-  what is wrong with it, and the accuracy table. Which step is next and which buttons can be pressed is plain logic
-  with tests; the page is drawn to markup and read in tests. It has not been clicked through in a browser.
+- **The Import page and its flow** (`web/src/ImportView.tsx`, `importFlow.ts`; `server/src/handoff.ts`, `adaptationFinish.ts`): the
+  person pastes an address and approves the plan, and does nothing else. The page sends the agent its first message when the
+  import lands, and its next one when the person approves (the way Build and proposal approval already hand work to the agent),
+  so nothing is typed. After Approve the agent installs (`install_project`), runs the tests before and after (`check_tests`),
+  writes the adapters, and says it is done (`finish_adaptation`, which the server refuses until the work holds up). The page
+  shows four steps in the start screen's own look, the plan with Approve, what the agent did, and the accuracy table; a project
+  with no tests skips the test checks. Logic and drawn markup are tested; it has been used once in a browser (by the person,
+  who found the problems this redesign fixes).
+- **Imports stay out of the shared install:** an import's folder is `projects/imported-<name>`, and the root `package.json`
+  excludes `projects/imported-*/**` from its workspaces. Without that, two imports with a `server` package (the same repo
+  twice) made every npm command in the repo fail.
 - **Flaky tests in the check:** a run with failures (the before) is repeated once, and a differing after is repeated
   once; the tests that disagree with themselves are marked flaky, left out of the comparison, and listed (`ignored`) on
   the page. A difference that stays on the second run is real.

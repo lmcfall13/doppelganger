@@ -1,11 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { accuracyText, actions, differenceLines, ignoredLine, importUrlError, problemLines, steps, type AdaptationView, type Check } from '../src/importFlow';
+import { accuracyText, actions, adaptLines, differenceLines, ignoredLine, importUrlError, problemLines, steps, type AdaptationView, type Check } from '../src/importFlow';
 
 const clean: Check = { ok: true, changed: [], unlogged: [], loggedButUnchanged: [], outsideTests: [] };
 const view = (over: Partial<AdaptationView> = {}): AdaptationView => ({ plan: null, install: null, changes: [], check: clean, tests: { before: null, after: null }, ...over });
 const plan = (status: 'open' | 'approved' | 'cancelled') => ({ status, lines: [{ summary: 'Number the tests', details: [] }, { summary: 'Write a Run adapter', details: [] }], proposedAt: 't' });
-const counts = { at: 't', total: 43, passed: 43, failed: 0, skipped: 0 };
-const states = (v: AdaptationView) => steps(v).map((step) => `${step.key}:${step.state}`).join(' ');
 
 describe('the address', () => {
   it.each(['https://github.com/warteamx/lab1-todoApp', 'https://github.com/a/b.git', ' https://github.com/a/b/ '])('accepts %j', (text) => expect(importUrlError(text)).toBeNull());
@@ -21,82 +19,82 @@ describe('the address', () => {
   ])('refuses %j', (text, why) => expect(importUrlError(text)).toContain(why));
 });
 
-describe('where a person is in an import', () => {
-  it('begins with the plan, and everything after it waits', () => {
-    expect(states(view())).toBe('plan:next approve:waiting install:waiting before:waiting adapt:waiting after:waiting');
+describe('where an import is, in the steps the person sees', () => {
+  const done = { at: 't', summary: 'Read the routes and the schema.' };
+  const installed = { ok: true, steps: [] };
+  const words = (v: AdaptationView) => steps(v).map((step) => `${step.key}:${step.state}`).join(' ');
+
+  it('begins with the agent reading, and only the approval is the person\'s', () => {
+    expect(words(view())).toBe('read:active approve:todo install:todo adapt:todo');
+    expect(steps(view()).map((step) => step.title)).toEqual([
+      'The agent reads the project and writes a plan',
+      'You approve the plan',
+      'The project is installed in its own folder',
+      'The agent writes the adapters and checks the tests',
+    ]);
   });
 
-  it('then the person approves', () => {
-    expect(states(view({ plan: plan('open') }))).toBe('plan:done approve:next install:waiting before:waiting adapt:waiting after:waiting');
+  it('then waits for the approval, and tells the person that is all they need to do', () => {
+    const found = steps(view({ plan: plan('open') }));
+    expect(found.map((step) => step.state)).toEqual(['done', 'active', 'todo', 'todo']);
+    expect(found[0].detail).toEqual(['2 lines in the plan']);
+    expect(found[1].detail[0]).toContain('the only thing you need to do');
   });
 
-  it('a cancelled plan sends the person back to the agent', () => {
+  it('after Approve everything is the agent\'s: installing, then the adapters and tests', () => {
+    expect(words(view({ plan: plan('approved') }))).toBe('read:done approve:done install:active adapt:todo');
+    expect(words(view({ plan: plan('approved'), install: installed }))).toBe('read:done approve:done install:done adapt:active');
+    expect(words(view({ plan: plan('approved'), install: installed, finished: done }))).toBe('read:done approve:done install:done adapt:done');
+  });
+
+  it('a cancelled plan sends the agent to write another', () => {
     const found = steps(view({ plan: plan('cancelled') }));
-    expect(found[0]).toMatchObject({ state: 'next', note: expect.stringContaining('cancelled') });
+    expect(found[0]).toMatchObject({ state: 'active' });
+    expect(found[0].detail[0]).toContain('cancelled');
   });
 
-  it('then install, then the before, then the agent\'s work, then the after, in that order', () => {
-    expect(states(view({ plan: plan('approved') }))).toBe('plan:done approve:done install:next before:waiting adapt:waiting after:waiting');
-    const installed = view({ plan: plan('approved'), install: { ok: true, steps: [] } });
-    expect(states(installed)).toBe('plan:done approve:done install:done before:next adapt:waiting after:waiting');
-    const before = { ...installed, tests: { before: counts, after: null } };
-    expect(states(before)).toBe('plan:done approve:done install:done before:done adapt:next after:waiting');
-    const adapted = { ...before, changes: [{ id: 1, at: 't', adapter: 'tests', files: ['a'], reason: 'x' }] };
-    expect(states(adapted)).toBe('plan:done approve:done install:done before:done adapt:done after:next');
-    expect(states({ ...adapted, tests: { before: counts, after: counts } })).toBe('plan:done approve:done install:done before:done adapt:done after:done');
-  });
-
-  it('does not call the agent\'s work done while its log does not match the files', () => {
-    const bad = view({ plan: plan('approved'), install: { ok: true, steps: [] }, tests: { before: counts, after: null }, changes: [{ id: 1, at: 't', adapter: 'tests', files: ['a'], reason: 'x' }], check: { ...clean, ok: false, unlogged: ['b'] } });
-    expect(steps(bad).find((step) => step.key === 'adapt')?.state).toBe('next');
-  });
-
-  it('skips the tests before and after for a project that has none, so the steps are not stuck', () => {
-    const noTests = view({ plan: plan('approved'), install: { ok: true, steps: [] }, testCount: 0, changes: [{ id: 1, at: 't', adapter: 'run', files: ['a'], reason: 'x' }] });
-    expect(states(noTests)).toBe('plan:done approve:done install:done before:done adapt:done after:done');
-    expect(steps(noTests).find((step) => step.key === 'before')?.note).toBe('Skipped: the project has no tests');
-    expect(steps(noTests).find((step) => step.key === 'after')?.note).toBe('Skipped: the project has no tests');
-    expect(actions(noTests)).toMatchObject({ baseline: false, verify: false });
-  });
-
-  it('does not skip them while it is not yet known whether there are tests, nor when there are some', () => {
-    expect(steps(view({ plan: plan('approved'), install: { ok: true, steps: [] }, testCount: null })).find((step) => step.key === 'before')?.state).toBe('next');
-    expect(actions(view({ plan: plan('approved'), testCount: 43 })).baseline).toBe(true);
-  });
-
-  it('says why an install stopped', () => {
+  it('says why an install stopped, and that the agent will deal with it', () => {
     const stopped = view({ plan: plan('approved'), install: { ok: false, steps: [], stopped: 'npm ci exited with code 1' } });
-    expect(steps(stopped).find((step) => step.key === 'install')).toMatchObject({ state: 'next', note: 'Stopped: npm ci exited with code 1' });
+    expect(steps(stopped)[2]).toMatchObject({ state: 'active', detail: ['Stopped: npm ci exited with code 1. The agent will try to fix it.'] });
   });
 
-  it('says whether the after is the same as the before', () => {
-    const same = view({ tests: { before: counts, after: counts, comparison: { same: true, before: counts, after: counts, differences: [] } } });
-    expect(steps(same).find((step) => step.key === 'after')?.note).toBe('The same tests, the same results');
-    const different = view({ tests: { before: counts, after: counts, comparison: { same: false, before: counts, after: counts, differences: [] } } });
-    expect(steps(different).find((step) => step.key === 'after')?.note).toContain('Different');
+  it('once the agent says it is done, every step is done, whatever else was not seen', () => {
+    expect(words(view({ finished: done }))).toBe('read:done approve:done install:done adapt:done');
+  });
+
+  it('a step not reached has no detail', () => {
+    expect(steps(view())[3].detail).toEqual([]);
   });
 });
 
-describe('which buttons can be pressed', () => {
-  it('only Approve and Cancel while a plan is open', () => {
-    expect(actions(view({ plan: plan('open') }))).toEqual({ approve: true, cancel: true, install: false, baseline: false, verify: false });
+describe('what the agent has done so far, in a few lines', () => {
+  const counts = { at: 't', total: 43, passed: 43, failed: 0, skipped: 0 };
+  const ok = (type: string) => ({ type, status: 'ok' });
+  it('starts with a word, not nothing', () => expect(adaptLines(view())).toEqual(['Starting']));
+  it('counts the adapters that work out of those listed', () => {
+    expect(adaptLines(view({ adapters: [ok('run'), ok('graph'), { type: 'routes', status: 'unavailable', reason: 'x' }] }))).toEqual(['2 of 3 adapters working']);
+    expect(adaptLines(view({ adapters: [ok('run')] }))).toEqual(['1 of 1 adapter working']);
   });
-  it('nothing before there is a plan, and nothing for a cancelled one', () => {
-    expect(Object.values(actions(view())).some(Boolean)).toBe(false);
-    expect(Object.values(actions(view({ plan: plan('cancelled') }))).some(Boolean)).toBe(false);
+  it('says there are no tests to check for a project with none', () => expect(adaptLines(view({ testCount: 0 }))).toEqual(['No tests to check']));
+  it('says how the tests went before, then whether they are the same after', () => {
+    expect(adaptLines(view({ tests: { before: counts, after: null } }))).toEqual(['Tests: 43 of 43 pass before any change; to be run again after']);
+    const same = { same: true, before: counts, after: counts, differences: [] };
+    expect(adaptLines(view({ tests: { before: counts, after: counts, comparison: same } }))).toEqual(['Tests: the same 43, with the same results, before and after']);
+    expect(adaptLines(view({ tests: { before: counts, after: counts, comparison: { ...same, same: false } } }))).toEqual(['Tests: not the same before and after (see below)']);
   });
-  it('after Approve: install, and the before', () => {
-    expect(actions(view({ plan: plan('approved') }))).toEqual({ approve: false, cancel: false, install: true, baseline: true, verify: false });
+  it('counts the changes logged', () => {
+    expect(adaptLines(view({ changes: [{ id: 1, at: 't', adapter: 'tests', files: ['a'], reason: 'x' }] }))).toEqual(['1 change logged']);
   });
-  it('once installed there is no install button; once there is a before, there is a verify, and no second before', () => {
-    const found = actions(view({ plan: plan('approved'), install: { ok: true, steps: [] }, tests: { before: counts, after: null } }));
-    expect(found).toEqual({ approve: false, cancel: false, install: false, baseline: false, verify: true });
+});
+
+describe('which buttons the person has', () => {
+  it('Approve and Cancel while a plan is open, and nothing else is theirs', () => {
+    expect(actions(view({ plan: plan('open') }))).toEqual({ approve: true, cancel: true });
   });
-  it('the before is no longer the before once the project has changed', () => {
-    expect(actions(view({ plan: plan('approved'), check: { ...clean, changed: ['server/test/a.test.ts'] } })).baseline).toBe(false);
-  });
-  it('a failed install can be tried again', () => {
-    expect(actions(view({ plan: plan('approved'), install: { ok: false, steps: [] } })).install).toBe(true);
+  it('nothing before there is a plan, after it is decided, or when the agent is done', () => {
+    for (const found of [view(), view({ plan: plan('approved') }), view({ plan: plan('cancelled') }), view({ plan: plan('open'), finished: { at: 't', summary: 's' } })]) {
+      expect(actions(found)).toEqual({ approve: false, cancel: false });
+    }
   });
 });
 
