@@ -260,7 +260,7 @@ function Progress({ view, rows, name, busy, error, activity, onApprove, onCancel
           </section>
         ) : null}
 
-        {rows && rows.length ? (
+        {rows && rows.length && (finished || (view.adapters ?? []).some((adapter) => adapter.status === 'ok')) ? (
           <section className="ws-imp-card" aria-label="How much it reads">
             <div className="ws-eyebrow">How much it reads</div>
             <table className="ws-imp-table">

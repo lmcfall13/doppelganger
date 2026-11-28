@@ -244,10 +244,12 @@ describe('when the agent is done', () => {
 });
 
 describe('the accuracy table', () => {
+  // Some adapter works: there is something to compare.
+  const working = () => view({ adapters: [{ type: 'run', status: 'ok' }] });
   const row = (over: object) => ({ what: 'routes' as const, appHas: 12, found: 11, percent: 92, method: 'each router call', adapter: { type: 'routes', status: 'ok' }, ...over });
 
   it('sets what the app has beside what was found, and says how it was counted', () => {
-    const html = page({ view: view(), rows: [row({})] });
+    const html = page({ view: working(), rows: [row({})] });
     expect(html).toContain('How much it reads');
     expect(html).toContain('11 of 12 (92%)');
     expect(html).toContain('title="each router call"');
@@ -255,12 +257,21 @@ describe('the accuracy table', () => {
   });
 
   it('shows an adapter that is not working in its own words, in red', () => {
-    const html = page({ view: view(), rows: [row({ found: null, percent: null, adapter: { type: 'routes', status: 'unavailable', reason: 'routes are built from a variable' } })] });
+    const html = page({ view: working(), rows: [row({ found: null, percent: null, adapter: { type: 'routes', status: 'unavailable', reason: 'routes are built from a variable' } })] });
     expect(html).toContain('unavailable: routes are built from a variable');
     expect(html).toContain('ws-imp-bad');
   });
 
+  it('is left out until an adapter works, so the person is not shown a table of "missing" before there are any', () => {
+    expect(page({ view: view({ plan: plan('open') }), rows: [row({ found: null, percent: null, adapter: { type: 'routes', status: 'missing', reason: 'the project lists no routes adapter' } })] })).not.toContain('How much it reads');
+    expect(page({ view: view({ adapters: [{ type: 'run', status: 'unavailable', reason: 'x' }] }), rows: [row({})] })).not.toContain('How much it reads');
+  });
+
+  it('is shown once the agent is done, whatever the adapters say', () => {
+    expect(page({ view: view({ finished: { at: 't', summary: 'Done.' } }), rows: [row({})] })).toContain('How much it reads');
+  });
+
   it('is left out when there is nothing to compare', () => {
-    expect(page({ view: view(), rows: [] })).not.toContain('How much it reads');
+    expect(page({ view: working(), rows: [] })).not.toContain('How much it reads');
   });
 });
