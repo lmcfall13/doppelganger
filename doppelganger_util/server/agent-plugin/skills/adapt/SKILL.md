@@ -6,8 +6,8 @@ description: Use only when you are adapting an imported project to Doppelgänger
 # Writing a project's adapters
 
 An **adapter** is code you write for one project that gives Doppelgänger one thing it needs from it.
-Doppelgänger never reads the project's code itself: it reads only what the adapters output. The plan
-is `vault/Specs/Adapters.md` and `vault/Specs/Import Spec.md`. One file per type, in this folder, says
+Doppelgänger never reads the project's code itself: it reads only what the adapters output. Each project
+gets its own adapters. One file per type, in this folder, says
 what to do for it: `run.md`, `graph.md`, `routes.md`, `interactions.md`, `screens.md`, `table-use.md`,
 `database-schema.md`, `database-rows.md`, `tests.md`, `test-results.md`. Read the one you are on.
 
@@ -23,7 +23,9 @@ what to do for it: `run.md`, `graph.md`, `routes.md`, `interactions.md`, `screen
 3. **You write only in `.doppelganger/`** (adapters and `adapters.json`), plus test files for Tests. Log
    every change you make with `log_change`.
 4. **No shell.** You can't run the adapter yourself: call `run_adapter`, which runs it, checks its
-   output against the contract and tells you what it found. Count the same thing straight from the code
+   output against the contract and tells you what it found. (If you happen to have a shell, use `run_adapter` anyway:
+   its check is the one that counts.) `list_adapters` lists only what the project's `adapters.json` lists, and whether
+   each works; it is empty until you write the first. Count the same thing straight from the code
    with Grep and Glob, and compare. If the numbers differ, find out why before you go on.
 
 ## What an adapter is, concretely
@@ -42,13 +44,14 @@ process.stdout.write(JSON.stringify({ contract: 'routes@1', routes: [], unresolv
 ```
 
 It can load TypeScript with `tsx` and read code with `ts-morph`: list them in
-`.doppelganger/adapters/package.json`, which is installed with the project. The first line of the output is
+`.doppelganger/adapters/package.json`. That is installed only if the Run adapter lists the step:
+`{ "cwd": ".doppelganger/adapters", "argv": ["npm", "install"] }`. The first line of the output is
 always the type's `contract` (for example `routes@1`). The fields of each contract are in
-`doppelganger_util/adapters/src/contracts.ts`; if your output breaks it, `run_adapter` tells you where.
+`contracts.md`, next to this file; if your output breaks one, `run_adapter` tells you where.
 
 **Stock adapters.** For a project laid out like the to-do app (a phone app in `mobile/`, a server in
 `server/`), list `"entry": "stock:graph"` (or `routes`, `interactions`, `screens`, `table-use`, `tests`) with
-`settings` for what differs. See `todoShapedManifest()` in `doppelganger_util/adapters/src/stock/index.ts`.
+`settings` for what differs (the settings are in `contracts.md`).
 Use them first: they are today's extractor. But check them against your own count, because they only read
 code written the way the to-do app is (most of what went wrong on lab1-todoApp).
 
@@ -73,7 +76,8 @@ adapter with no `reads` runs every time. `entry` is a file under `.doppelganger/
 Read the project first (Read, Glob, Grep: you can't change anything yet). Then call `propose_adaptation` with
 **a few plain lines** (at most 12), each a summary with its details under it. One line can be a whole group:
 "Write a database adapter for Supabase", or "Number the 43 server tests T001 to T043" with the files as details.
-Don't list every change. Say what each adapter will be (or that it will be `unavailable`, and why), what you'll
+Don't list every change. Put what installing will run first in the Run line's details ("Installs: `npm ci` in
+`server/` and `mobile/`"), because that is what the person is approving. Say what each adapter will be (or that it will be `unavailable`, and why), what you'll
 number in the tests, and what installing runs. Then stop and wait: until the person approves, every write is
 refused, and nothing is installed. After Approve, installing runs the Run adapter's `install` steps in the
 project's own folder.

@@ -15,4 +15,8 @@ value anywhere, or edit the app: set the address it reads (such as `EXPO_PUBLIC_
    `fallback: true` when the code supplies a default (`X || 'default'`, `X ?? 'default'`).
 3. A server that needs a database or a key that isn't available can't start: that is a `need`, not a failure. Say
    so; don't invent a key.
-4. Anything you did not actually try is not `checked`. Write only what you saw work, with what you ran.
+4. A key the code reads with no default is a `need` with `fallback` false, even if only one feature uses it: say which
+   feature in `why`. A key the app works without (a default, or the code checks it first) is `fallback: true`.
+5. The page that shows the app: `web.url` is `http://localhost:{clientPort}`, and the start step passes `{clientPort}`
+   to the dev server (for Expo, `--web --port {clientPort}`).
+6. Anything you did not actually try is not `checked`. Write only what you saw work, with what you ran.

@@ -40,7 +40,7 @@ export const MINIMAL: Record<AdapterType, Record<string, unknown>> = {
   'table-use': { tables: {} },
   'database-schema': { tables: [] },
   'database-rows': { columns: ['id'], rows: [[1]], total: 1 },
-  tests: { tests: { tests: [], unnumbered: [], duplicates: [], unstructured: [] } },
+  tests: { tests: { tests: [], unnumbered: [], duplicates: [], unstructured: [] }, searched: ['**/*.test.ts in server: none'] },
   'test-results': { results: [] },
 };
 

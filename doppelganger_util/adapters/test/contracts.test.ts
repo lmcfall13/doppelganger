@@ -90,6 +90,14 @@ describe('what each contract insists on', () => {
     expect(problems('database-rows', doc('database-rows', { columns: ['a', 'b'], rows: [[1]], total: 1 })).join()).toContain('2 cells');
   });
 
+  it('tests: none is only an answer if it says what was searched', () => {
+    const empty = { tests: [], unnumbered: [], duplicates: [], unstructured: [] };
+    expect(problems('tests', doc('tests', { tests: empty })).join()).toContain('must say what was searched');
+    expect(problems('tests', doc('tests', { tests: empty, searched: [] })).join()).toContain('must say what was searched');
+    expect(checkOutput('tests', doc('tests', { tests: empty, searched: ['**/*.test.ts in server'] }))).toEqual({ ok: true });
+    expect(problems('tests', doc('tests', { tests: empty, searched: 'x' })).join()).toContain('searched');
+  });
+
   it('tests: numbers look like T001', () => {
     const list = { tests: [{ id: 'T1', name: 'x', package: 'server', file: 'a.ts', line: 1, kind: 'unit', spec: null, problems: [] }], unnumbered: [], duplicates: [], unstructured: [] };
     expect(problems('tests', doc('tests', { tests: list })).join()).toContain('T and three digits');

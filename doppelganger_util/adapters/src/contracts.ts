@@ -143,6 +143,8 @@ export interface DatabaseRowsOutput {
 
 export interface TestsOutput {
   tests: TestList;
+  /** What was looked at to find them, such as "every .test.ts in server and mobile; no jest or vitest in package.json". Needed to say there are none. */
+  searched?: string[];
 }
 
 export interface RanFunction {
@@ -354,6 +356,11 @@ const CHECKS: { [T in AdapterType]: (p: Problems, doc: Obj) => void } = {
   tests(p, doc) {
     const list = doc.tests;
     if (!p.object(list, 'tests')) return;
+    if (doc.searched !== undefined) p.that(isStrings(doc.searched), 'searched', 'must be a list of strings');
+    // A project with no tests says what it looked at: "none" with nothing behind it is not an answer.
+    if (Array.isArray(list.tests) && list.tests.length === 0 && Array.isArray(list.unnumbered) && list.unnumbered.length === 0) {
+      p.that(isStrings(doc.searched) && (doc.searched as string[]).length > 0, 'searched', 'a project with no tests must say what was searched');
+    }
     p.each(list.tests, 'tests.tests', (item, at) => {
       if (!p.object(item, at)) return;
       p.that(isString(item.id) && /^T\d{3}$/.test(item.id as string), `${at}.id`, 'must be T and three digits');

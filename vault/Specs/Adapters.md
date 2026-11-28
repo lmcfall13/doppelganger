@@ -212,8 +212,12 @@ In the project, `projects/<slug>/.doppelganger/` (out of git for imports, see th
 `entry` is a file under `.doppelganger/`, or `stock:<name>` with `settings`: the stock adapters are
 today's extractor, for projects shaped like the to-do app, run in Doppelgänger's own process behind the same
 contracts (they are wrappers in `doppelganger_util/adapters/src/stock/`; the extractor itself has not moved).
-The to-do app's own `adapters.json` uses them. A stock adapter takes `settings`: lab1 needed `wrappers` (`asyncHandler`) and
-`exclude` (tests live inside `src`).
+The to-do app's own `adapters.json` uses them. A stock adapter takes `settings` that say where a project keeps things:
+`packages` (the server folders, each with a `tsconfig.json`; default `["server"]`), `testPackages`, `client` (the phone
+app's folder; default `mobile`), `navigator` and `screensDir`. It reads every file a package's `tsconfig.json` includes,
+so it needs no entry file. It does **not** take `wrappers` or `exclude`: lab1-todoApp needed both (`asyncHandler`, tests
+inside `src`), and the scratch adapters that handled it did so by changing the extractor's code, which is not in the repo,
+so on lab1 the stock Graph and Routes find 3 of 12 routes and an agent has to write its own.
 
 Adapters are `.mjs` entries that may load TypeScript through `tsx` and read code with `ts-morph`, so the
 adapters package depends on both; a run takes 1 to 2 seconds.
