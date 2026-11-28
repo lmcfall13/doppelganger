@@ -79,6 +79,8 @@ export interface AccuracyRow {
 }
 
 export interface AdapterFacts {
+  /** What the Run adapter says the app needs (names only), so the page can ask the person for them. */
+  needs?: import('@doppelganger/adapters').Need[];
   routes?: number;
   tests?: number;
   actions?: number;

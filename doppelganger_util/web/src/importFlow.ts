@@ -70,6 +70,14 @@ export interface AdapterStatus {
   status: string;
   reason?: string;
 }
+/** A key the app needs: whether it has been given, never its value. */
+export interface KeyStatus {
+  name: string;
+  why: string;
+  /** The app starts and works without it. */
+  fallback: boolean;
+  set: boolean;
+}
 export interface AdaptationView {
   plan: Plan | null;
   install: Install | null;
@@ -77,6 +85,8 @@ export interface AdaptationView {
   finished?: Finished | null;
   /** Each adapter the project lists, and whether it works. */
   adapters?: AdapterStatus[];
+  /** The keys the app needs (a database address, a login secret), and which the person has given. */
+  keys?: KeyStatus[];
   /** How many tests its Tests adapter found: null until that adapter works, 0 for a project with none. */
   testCount?: number | null;
   changes: Change[];
@@ -173,6 +183,16 @@ export function actions(view: AdaptationView): { approve: boolean; cancel: boole
   return { approve: open, cancel: open };
 }
 
+/** The keys the app cannot do without, which the person has not given. The ones with a fallback are left out: it works without them. */
+export function missingKeys(view: AdaptationView): KeyStatus[] {
+  return (view.keys ?? []).filter((key) => !key.fallback && !key.set);
+}
+
+/** The keys to show: those the app cannot do without, given or not. */
+export function neededKeys(view: AdaptationView): KeyStatus[] {
+  return (view.keys ?? []).filter((key) => !key.fallback);
+}
+
 /** The check of the log against the files, as plain lines. Empty when nothing is wrong. */
 export function problemLines(check: Check): string[] {
   const lines: string[] = [];
@@ -220,6 +240,8 @@ export const importApi = {
   /** `handoff` is the message that sends the agent on with the plan. */
   approve: () => call<Plan & { handoff?: string }>('/api/adaptation/plan/approve', 'POST', {}),
   cancel: () => call<Plan>('/api/adaptation/plan/cancel', 'POST', {}),
+  /** Gives the app one key. The answer says which keys are given, and never a value. */
+  saveKey: (name: string, value: string) => call<{ keys: KeyStatus[] }>('/api/adaptation/env', 'POST', { name, value }),
 };
 
 /** Straight after the button is pressed, before the project is there to ask about: the first step under way, the rest waiting. */

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { accuracyText, actions, activityOf, adaptLines, differenceLines, friendlyTool, ignoredLine, importUrlError, problemLines, repoName, startingSteps, steps, type AdaptationView, type Check } from '../src/importFlow';
+import { accuracyText, actions, activityOf, adaptLines, differenceLines, friendlyTool, ignoredLine, importUrlError, missingKeys, neededKeys, problemLines, repoName, startingSteps, steps, type AdaptationView, type Check } from '../src/importFlow';
 
 const clean: Check = { ok: true, changed: [], unlogged: [], loggedButUnchanged: [], outsideTests: [] };
 const view = (over: Partial<AdaptationView> = {}): AdaptationView => ({ plan: null, install: null, changes: [], check: clean, tests: { before: null, after: null }, ...over });
@@ -213,5 +213,21 @@ describe('what the agent is doing, in words', () => {
     const text = activityOf([user('go')], long, true)!.text;
     expect(text.length).toBe(901);
     expect(text.startsWith('…')).toBe(true);
+  });
+});
+
+describe('the keys the app needs', () => {
+  const key = (name: string, over: object = {}) => ({ name, why: 'because', fallback: false, set: false, ...over });
+  const found = view({ keys: [key('MONGO_URI'), key('JWT_SECRET', { set: true }), key('PORT', { fallback: true })] });
+
+  it('those the app cannot do without are the needed ones, given or not', () => {
+    expect(neededKeys(found).map((each) => each.name)).toEqual(['MONGO_URI', 'JWT_SECRET']);
+  });
+  it('those not yet given are the missing ones, and a key with a fallback is never missing', () => {
+    expect(missingKeys(found).map((each) => each.name)).toEqual(['MONGO_URI']);
+  });
+  it('are none for a project that lists none', () => {
+    expect(neededKeys(view())).toEqual([]);
+    expect(missingKeys(view())).toEqual([]);
   });
 });

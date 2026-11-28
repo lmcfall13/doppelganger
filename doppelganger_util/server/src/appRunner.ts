@@ -2,6 +2,7 @@ import path from 'node:path';
 import { createAdapterHub, stockAdapters } from '@doppelganger/adapters';
 import { startFromRun } from './appStart';
 import { isAnswering, PortTaken, waitForFree } from './miniApp';
+import { neededEnv } from './projectEnv';
 import { describeResult, ensureManifest } from './projectAdapters';
 import type { ProjectInfo } from './projects';
 
@@ -52,6 +53,8 @@ export function createAppRunner(options: AppRunnerOptions) {
     stop = await startFromRun({
       projectDir,
       run: found.output,
+      // The keys the person gave for the names the Run adapter says it needs, and nothing else of ours.
+      env: neededEnv(projectDir, found.output.needs),
       ports: options.ports,
       name: project.slug,
       // Only the very first start may pick up a project left running by a killed server.

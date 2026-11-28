@@ -29,6 +29,7 @@ async function start() {
   let testRuns = 0;
   let testCount = 0;
   let finishedCalls = 0;
+  let keysChanged = 0;
   let onFinishedFails = false;
   const handle = createApi({
     features: {} as never,
@@ -38,7 +39,8 @@ async function start() {
       testRuns++;
       // Each run takes the next result; the last one is repeated.
       return testQueue.length > 1 ? testQueue.shift()! : testQueue[0];
-    }, facts: () => ({ routes: 3, tests: testCount, statuses: [{ type: 'routes', status: 'ok' }] }),
+    }, facts: () => ({ routes: 3, tests: testCount, statuses: [{ type: 'routes', status: 'ok' }], needs: [{ name: 'MONGO_URI', why: 'the server cannot start without it' }, { name: 'JWT_SECRET', why: 'logging in' }] }),
+      onKeysChanged: async () => void keysChanged++,
       onFinished: async () => {
         finishedCalls++;
         if (onFinishedFails) throw new Error('could not start');
@@ -55,7 +57,7 @@ async function start() {
   });
   const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
   const post = (url: string, body: unknown, headers: Record<string, string> = {}) => fetch(`${base}${url}`, { method: 'POST', headers: { 'content-type': 'application/json', ...headers }, body: JSON.stringify(body) });
-  return { base, post, repo, projects, projectsDir, use: (slug: string) => void (open = slug), runWith: (result: AdapterResult) => void (runResult = result), testsWith: (...results: AdapterResult[]) => void ((testQueue = results), (testRuns = 0)), testRuns: () => testRuns, hasTests: (n: number) => void (testCount = n), finishedCalls: () => finishedCalls, failOnFinished: () => void (onFinishedFails = true) };
+  return { base, post, repo, projects, projectsDir, use: (slug: string) => void (open = slug), runWith: (result: AdapterResult) => void (runResult = result), testsWith: (...results: AdapterResult[]) => void ((testQueue = results), (testRuns = 0)), testRuns: () => testRuns, hasTests: (n: number) => void (testCount = n), finishedCalls: () => finishedCalls, failOnFinished: () => void (onFinishedFails = true), keysChanged: () => keysChanged };
 }
 
 describe('POST /api/import', () => {
@@ -259,6 +261,50 @@ describe('hand-offs, and finishing', () => {
     testsWith(result('T001 a'));
     await post('/api/adaptation/verify', {});
     expect((await post('/api/adaptation/finish', { summary: 'done' })).status).toBe(200);
+  });
+});
+
+describe('the keys the app needs', () => {
+  const keys = (body: unknown) => (body as { keys: { name: string; set: boolean }[] }).keys;
+
+  it('lists the keys the app needs and whether each is given, and takes a value without ever sending it back', async () => {
+    const { base, post, repo, use, keysChanged } = await start();
+    await post('/api/import', { url: repo.dir });
+    use('imported-trip-app');
+    expect(keys(await (await fetch(`${base}/api/adaptation`)).json())).toEqual([
+      { name: 'MONGO_URI', why: 'the server cannot start without it', fallback: false, set: false },
+      { name: 'JWT_SECRET', why: 'logging in', fallback: false, set: false },
+    ]);
+    const saved = await post('/api/adaptation/env', { name: 'MONGO_URI', value: 'mongodb://very-secret-host/db' });
+    expect(saved.status).toBe(200);
+    const text = await saved.text();
+    expect(text).not.toContain('very-secret-host');
+    expect(keys(JSON.parse(text)).find((key) => key.name === 'MONGO_URI')?.set).toBe(true);
+    expect(JSON.stringify(await (await fetch(`${base}/api/adaptation`)).json())).not.toContain('very-secret-host');
+    expect(keysChanged()).toBe(1);
+  });
+
+  it('refuses a key the app did not say it needs, so this is not a way to put any variable into the app', async () => {
+    const { post, repo, use, keysChanged } = await start();
+    await post('/api/import', { url: repo.dir });
+    use('imported-trip-app');
+    for (const name of ['AWS_SECRET_ACCESS_KEY', 'PATH', 'NODE_OPTIONS', '', 5]) {
+      const res = await post('/api/adaptation/env', { name, value: 'x' });
+      expect(res.status, String(name)).toBe(400);
+    }
+    expect(keysChanged()).toBe(0);
+  });
+
+  it('refuses a value that is empty or spans lines, and a project that was not imported, and another website', async () => {
+    const { post, repo, use, projectsDir } = await start();
+    await post('/api/import', { url: repo.dir });
+    use('imported-trip-app');
+    expect((await post('/api/adaptation/env', { name: 'MONGO_URI', value: '' })).status).toBe(400);
+    expect((await post('/api/adaptation/env', { name: 'MONGO_URI', value: 'a\nb' })).status).toBe(400);
+    expect((await post('/api/adaptation/env', { name: 'MONGO_URI', value: 'x' }, { origin: 'https://evil.example' })).status).toBe(403);
+    mkdirSync(path.join(projectsDir, 'plain'), { recursive: true });
+    use('plain');
+    expect((await post('/api/adaptation/env', { name: 'MONGO_URI', value: 'x' })).status).toBe(409);
   });
 });
 

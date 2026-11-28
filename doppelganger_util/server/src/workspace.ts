@@ -165,6 +165,7 @@ export async function openWorkspace(
     tests,
     adapters: () => adapters.statuses(),
     adapterOutputs: () => ({
+      needs: adapters.hub.output('run')?.needs,
       routes: adapters.hub.output('routes')?.routes.length,
       tests: ((tests) => (tests ? tests.tests.tests.length + tests.tests.unnumbered.length : undefined))(adapters.hub.output('tests')),
       actions: adapters.hub.output('interactions')?.interactions.length,

@@ -1,10 +1,11 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { createServer } from 'node:net';
+import { connect, createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createAppRunner } from '../src/appRunner';
 import { isAnswering, waitForFree } from '../src/miniApp';
+import { setEnv } from '../src/projectEnv';
 import type { ProjectInfo } from '../src/projects';
 
 // The app runner starts a project from its Run adapter. An import is opened before the agent has written that adapter, so
@@ -45,7 +46,7 @@ async function setup() {
     );
     writeFileSync(path.join(dir, '.doppelganger', 'adapters.json'), JSON.stringify({ adapters: [{ type: 'run', entry: 'adapters/run.mjs', contract: 'run@1', status: 'exact' }] }));
   };
-  return { runner, ports, logs, project, writeRunAdapter };
+  return { runner, ports, logs, project, writeRunAdapter, repo };
 }
 
 const until = async (check: () => Promise<boolean>, ms = 10_000) => {
@@ -56,6 +57,31 @@ const until = async (check: () => Promise<boolean>, ms = 10_000) => {
   }
   return false;
 };
+
+describe('the keys the person gave', () => {
+  it('reach the app for the names its Run adapter needs, and nothing else of the person\'s or ours does', async () => {
+    const { runner, ports, project, repo } = await setup();
+    // A server that answers with the names of the environment variables it was started with.
+    writeFileSync(path.join(repo, 'projects', 'imported-demo', 'server.js'), "require('net').createServer((s) => { s.on('error', () => {}); s.end(JSON.stringify(['MONGO_URI', 'UNRELATED', 'DG_TEST_SECRET'].map((n) => [n, process.env[n] ?? null]))); }).listen(Number(process.env.PORT));\n");
+    const dir = path.join(repo, 'projects', 'imported-demo');
+    writeFileSync(path.join(dir, '.doppelganger', 'adapters', 'run.mjs'), `process.stdout.write(JSON.stringify({ contract: 'run@1', install: [], start: [{ name: 'server', cwd: '.', argv: [process.execPath, 'server.js'], env: { PORT: '{serverPort}' }, ready: { port: '{serverPort}' } }], web: null, needs: [{ name: 'MONGO_URI', why: 'the database' }] }));\n`);
+    writeFileSync(path.join(dir, '.doppelganger', 'adapters.json'), JSON.stringify({ adapters: [{ type: 'run', entry: 'adapters/run.mjs', contract: 'run@1', status: 'exact' }] }));
+    setEnv(dir, 'MONGO_URI', 'mongodb://given');
+    setEnv(dir, 'UNRELATED', 'not listed by the Run adapter');
+    process.env.DG_TEST_SECRET = 'ours';
+    cleanup.push(() => void delete process.env.DG_TEST_SECRET);
+    await runner.open(project, true);
+    expect(await until(() => isAnswering(ports.server))).toBe(true);
+    const body = await new Promise<string>((resolve) => {
+      let text = '';
+      const socket = connect(ports.server, '127.0.0.1');
+      socket.on('error', () => {});
+      socket.on('data', (chunk: Buffer) => (text += chunk));
+      socket.on('close', () => resolve(text));
+    });
+    expect(JSON.parse(body)).toEqual([['MONGO_URI', 'mongodb://given'], ['UNRELATED', null], ['DG_TEST_SECRET', null]]);
+  }, 60_000);
+});
 
 describe('opening an import before its Run adapter is written', () => {
   it('starts nothing, and says why in the log, but still opens it', async () => {

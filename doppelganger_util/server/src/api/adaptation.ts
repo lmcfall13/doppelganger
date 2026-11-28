@@ -6,6 +6,7 @@ import { compareRuns, flakyTests, readRun, saveRun, summarizeRun, type RunSummar
 import { decidePlan, isApproved, PlanError, proposePlan, readPlan } from '../adaptationPlan';
 import { importProject, readImportRecord } from '../importProject';
 import { approvedHandoff, importHandoff } from '../handoff';
+import { EnvError, keyStatus, setEnv } from '../projectEnv';
 import { accuracyReport, type AdapterFacts } from '../importReport';
 import type { Projects } from '../projects';
 import { ProjectError } from '../projects';
@@ -19,6 +20,7 @@ import { ApiError, readObject, send, text, type Routes } from './common';
 // GET  /api/adaptation/plan   the plan the agent proposed, or null
 // POST /api/adaptation/plan   { lines: [{ summary, details }] }: propose it (the agent's propose_adaptation)
 // POST /api/adaptation/plan/approve | /cancel   the person's one Approve; the agent has no tool for it
+// POST /api/adaptation/env       { name, value }: the person gives one key the app needs; the app restarts with it. A value is never sent back
 // POST /api/adaptation/finish    { summary }: the agent says it is done (only when the work holds up)
 // POST /api/adaptation/install   after Approve: run the Run adapter's install steps in the project's own folder
 // POST /api/adaptation/baseline  run the project's own tests now, as the "before": only while nothing of the project has changed
@@ -37,6 +39,8 @@ export function adaptationRoutes(options: {
   facts?: () => AdapterFacts;
   /** Called once the agent has finished, such as to start the app, which has its Run adapter now. */
   onFinished?: () => void | Promise<void>;
+  /** Called after the person gives a key, so the app can start again with it. */
+  onKeysChanged?: () => void | Promise<void>;
   allowLocal?: boolean;
 }): Routes {
   return async ({ req, res, method, pathname, checkWrite, checkOrigin }) => {
@@ -58,7 +62,7 @@ export function adaptationRoutes(options: {
         const dir = options.projectDir();
         const before = readRun(dir, 'before');
         const after = readRun(dir, 'after');
-        send(res, 200, { plan: readPlan(dir), install: readInstall(dir), testCount: options.facts?.().tests ?? null, adapters: options.facts?.().statuses ?? [], finished: readFinished(dir), changes: readLog(dir), check: checkAdaptation(dir), tests: { before, after, ...(before && after ? { comparison: compareRuns(before, after) } : {}) } });
+        send(res, 200, { plan: readPlan(dir), install: readInstall(dir), testCount: options.facts?.().tests ?? null, adapters: options.facts?.().statuses ?? [], keys: keyStatus(dir, options.facts?.().needs ?? []), finished: readFinished(dir), changes: readLog(dir), check: checkAdaptation(dir), tests: { before, after, ...(before && after ? { comparison: compareRuns(before, after) } : {}) } });
         return true;
       }
       if (pathname === '/api/adaptation/log' && method === 'POST') {
@@ -110,6 +114,20 @@ export function adaptationRoutes(options: {
         send(res, 200, moment === 'before' ? { moment, ...summary } : { moment, ...compareRuns(before!, summary), check: checkAdaptation(dir) });
         return true;
       }
+      if (pathname === '/api/adaptation/env' && method === 'POST') {
+        checkWrite();
+        const dir = options.projectDir();
+        if (!readImportRecord(dir)) throw new ApiError(409, 'This project was not imported');
+        const body = await readObject(req);
+        // Only a key the app's Run adapter says it needs: this is not a way to put any variable into the app.
+        const names = new Set((options.facts?.().needs ?? []).map((need) => need.name));
+        if (typeof body.name !== 'string' || !names.has(body.name)) throw new ApiError(400, `${String(body.name)} is not one of the keys this app needs`);
+        setEnv(dir, body.name, body.value);
+        void Promise.resolve(options.onKeysChanged?.()).catch((error) => console.error('after a key was given:', error));
+        // The answer is the list of keys and whether each is set: never a value.
+        send(res, 200, { keys: keyStatus(dir, options.facts?.().needs ?? []) });
+        return true;
+      }
       if (pathname === '/api/adaptation/finish' && method === 'POST') {
         checkWrite();
         const done = finish(options.projectDir(), (await readObject(req)).summary, options.facts?.().tests ?? null);
@@ -128,7 +146,7 @@ export function adaptationRoutes(options: {
         return true;
       }
     } catch (error) {
-      if (error instanceof AdaptationError || error instanceof ProjectError || error instanceof PlanError || error instanceof FinishError) throw new ApiError(error.status, error.message);
+      if (error instanceof AdaptationError || error instanceof ProjectError || error instanceof PlanError || error instanceof FinishError || error instanceof EnvError) throw new ApiError(error.status, error.message);
       throw error;
     }
     return false;

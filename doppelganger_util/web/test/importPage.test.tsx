@@ -20,7 +20,7 @@ const plan = (status: 'open' | 'approved' | 'cancelled') => ({
 });
 const page = (over: Partial<PageProps> = {}) =>
   renderToStaticMarkup(
-    <ImportPage url="" busy={null} error={null} view={null} rows={null} name="TripN" starting={false} activity={null} adding={false} onUrl={() => {}} onSubmit={() => {}} onApprove={() => {}} onCancel={() => {}} onOpen={() => {}} onAdd={() => {}} {...over} />,
+    <ImportPage url="" busy={null} error={null} view={null} rows={null} name="TripN" starting={false} activity={null} adding={false} onUrl={() => {}} onSubmit={() => {}} onApprove={() => {}} onCancel={() => {}} onSaveKey={async () => {}} onOpen={() => {}} onAdd={() => {}} {...over} />,
   );
 /** Whether the button with this label is there and can be pressed. The label may be followed by the arrow. */
 function button(html: string, label: string): 'missing' | 'disabled' | 'enabled' {
@@ -240,6 +240,49 @@ describe('when the agent is done', () => {
 
   it('has no Approve once it is done, even if the plan was left open', () => {
     expect(button(page({ view: view({ plan: plan('open'), finished }) }), 'Approve')).toBe('missing');
+  });
+});
+
+describe('the keys the app needs', () => {
+  const keys = [
+    { name: 'MONGO_URI', why: 'the server cannot start without it', fallback: false, set: false },
+    { name: 'JWT_SECRET', why: 'logging in and every signed-in request', fallback: false, set: true },
+    { name: 'PORT', why: 'the port it listens on', fallback: true, set: false },
+  ];
+  const approved = (over: Partial<AdaptationView> = {}) => page({ view: view({ plan: plan('approved'), keys, ...over }) });
+
+  it('asks for the keys the app cannot do without, with why, in a password box, and says they stay on this machine', () => {
+    const html = approved();
+    expect(html).toContain('aria-label="Keys the app needs"');
+    expect(html).toContain('<code>MONGO_URI</code>');
+    expect(html).toContain('the server cannot start without it');
+    expect(html).toMatch(/<input[^>]*type="password"[^>]*aria-label="MONGO_URI"/);
+    expect(html).toContain('kept only on this machine');
+    expect(html).toContain('out of git');
+  });
+
+  it('shows a key that is given as given, with no box and no value, and leaves out one the app works without', () => {
+    const html = approved();
+    expect(html).toContain('<code>JWT_SECRET</code>');
+    expect(html).toContain('Given');
+    expect(html).not.toMatch(/aria-label="JWT_SECRET"/);
+    expect(html).not.toContain('PORT');
+  });
+
+  it('says so when all are given, and offers no box', () => {
+    const html = approved({ keys: keys.map((key) => ({ ...key, set: true })) });
+    expect(html).toContain('All given.');
+    expect(html).not.toContain('type="password"');
+  });
+
+  it('is not shown before the plan is approved, nor for an app that needs nothing', () => {
+    expect(page({ view: view({ plan: plan('open'), keys }) })).not.toContain('Keys the app needs');
+    expect(approved({ keys: [] })).not.toContain('Keys the app needs');
+    expect(approved({ keys: [keys[2]] })).not.toContain('Keys the app needs');
+  });
+
+  it('the Save button waits while something is happening', () => {
+    expect(page({ view: view({ plan: plan('approved'), keys }), busy: 'key' })).toMatch(/<input[^>]*disabled/);
   });
 });
 

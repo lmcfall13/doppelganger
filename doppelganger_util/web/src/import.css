@@ -206,3 +206,47 @@
     visibility: hidden;
   }
 }
+
+/* Keys the app needs */
+.ws-root .ws-imp-keys {
+  list-style: none;
+  margin: 14px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 14px;
+}
+.ws-root .ws-imp-key-head {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+}
+.ws-root .ws-imp-key-head code {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--ws-ink);
+}
+.ws-root .ws-imp-given {
+  font-size: 12px;
+  color: var(--ws-ink-3);
+}
+.ws-root .ws-imp-key-form {
+  display: flex;
+  gap: 8px;
+  margin-top: 8px;
+}
+.ws-root .ws-imp-key-form input {
+  flex: 1;
+  min-width: 0;
+  height: 32px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--ws-track);
+  font: inherit;
+  font-size: 13px;
+  color: var(--ws-ink);
+}
+.ws-root .ws-imp-key-form input:focus-visible {
+  outline: 2px solid var(--ws-ink-3);
+  outline-offset: 1px;
+}

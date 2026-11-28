@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
-import { accuracyText, actions, activityOf, differenceLines, ignoredLine, importApi, importUrlError, problemLines, repoName, startingSteps, steps, type AccuracyRow, type Activity, type AdaptationView } from './importFlow';
+import { accuracyText, actions, activityOf, differenceLines, ignoredLine, importApi, importUrlError, missingKeys, neededKeys, problemLines, repoName, startingSteps, steps, type AccuracyRow, type Activity, type AdaptationView } from './importFlow';
 import { useChat } from './workstation/chat/store';
 import { Icon } from './workstation/icons';
 import './workstation/workstation.css';
@@ -115,6 +115,7 @@ export function ImportView({ activeSlug, activeName, onImported, onApproved, onO
         })
       }
       onCancel={() => void run('cancel', async () => void (await importApi.cancel()))}
+      onSaveKey={(name, value) => run('key', async () => void (await importApi.saveKey(name, value)))}
       onOpen={onOpen}
       onAdd={() => setAdding(true)}
     />
@@ -140,6 +141,8 @@ export interface PageProps {
   onSubmit: (e: FormEvent) => void;
   onApprove: () => void;
   onCancel: () => void;
+  /** Gives the app one key; resolves when it is saved. */
+  onSaveKey: (name: string, value: string) => Promise<void>;
   onOpen: () => void;
   onAdd: () => void;
 }
@@ -187,7 +190,7 @@ function Home({ url, busy, error, onUrl, onSubmit, view }: PageProps) {
 }
 
 /** How an import is going: the steps, the plan to approve, and, when it is done, what the agent did. */
-function Progress({ view, rows, name, busy, error, activity, onApprove, onCancel, onOpen, onAdd }: PageProps) {
+function Progress({ view, rows, name, busy, error, activity, onApprove, onCancel, onSaveKey, onOpen, onAdd }: PageProps) {
   // Straight after the button is pressed there is no project to ask about yet: show the first step under way.
   if (!view) {
     return (
@@ -259,6 +262,8 @@ function Progress({ view, rows, name, busy, error, activity, onApprove, onCancel
             </div>
           </section>
         ) : null}
+
+        {view.plan?.status === 'approved' && neededKeys(view).length ? <KeysCard keys={neededKeys(view)} missing={missingKeys(view).length} busy={busy !== null} onSave={onSaveKey} /> : null}
 
         {rows && rows.length && (finished || (view.adapters ?? []).some((adapter) => adapter.status === 'ok')) ? (
           <section className="ws-imp-card" aria-label="How much it reads">
@@ -351,6 +356,56 @@ function AgentFeed({ activity }: { activity: Activity }) {
       {activity.text ? (
         <p className={`ws-imp-live${activity.working ? ' ws-typing' : ''}`}>{activity.text}</p>
       ) : null}
+    </section>
+  );
+}
+
+/** The keys the app cannot do without (a database address, a login secret): the person gives them here, and they stay on this machine. */
+function KeysCard({ keys, missing, busy, onSave }: { keys: { name: string; why: string; set: boolean }[]; missing: number; busy: boolean; onSave: (name: string, value: string) => Promise<void> }) {
+  const [typed, setTyped] = useState<Record<string, string>>({});
+  return (
+    <section className="ws-imp-card" aria-label="Keys the app needs">
+      <div className="ws-eyebrow">Keys the app needs</div>
+      <p className="ws-imp-note">
+        {missing
+          ? 'The app will not run properly without these. Give them here: they are kept only on this machine, in the project\'s folder, out of git, and the app restarts with them.'
+          : 'All given. They are kept only on this machine.'}
+      </p>
+      <ul className="ws-imp-keys">
+        {keys.map((key) => (
+          <li key={key.name}>
+            <div className="ws-imp-key-head">
+              <code>{key.name}</code>
+              {key.set ? <span className="ws-imp-given">Given</span> : null}
+            </div>
+            <div className="ws-s-detail">{key.why}</div>
+            {key.set ? null : (
+              <form
+                className="ws-imp-key-form"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  const value = (typed[key.name] ?? '').trim();
+                  if (value) void onSave(key.name, value).then(() => setTyped((now) => ({ ...now, [key.name]: '' })));
+                }}
+              >
+                <input
+                  type="password"
+                  autoComplete="off"
+                  spellCheck={false}
+                  aria-label={key.name}
+                  placeholder="Paste its value"
+                  value={typed[key.name] ?? ''}
+                  disabled={busy}
+                  onChange={(e) => setTyped((now) => ({ ...now, [key.name]: e.target.value }))}
+                />
+                <button type="submit" className="ws-btn" disabled={busy || !(typed[key.name] ?? '').trim()}>
+                  Save
+                </button>
+              </form>
+            )}
+          </li>
+        ))}
+      </ul>
     </section>
   );
 }

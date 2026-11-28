@@ -283,6 +283,11 @@ On `urja-adapter-runner`, with tests (`npm run dg:test`):
   uses, in words: "Reading `server/src/app.ts`"), and its words as they arrive, from the chat stream the panel already shows.
   When the agent finishes, the server starts the app, which has its Run adapter now (`appRunner.restart`); until then an
   import is opened but not started, which is what produced a 502 in the phone preview.
+- **Keys the app needs** (`server/src/projectEnv.ts`, the Keys card on the Import page): an app's Run adapter says which keys it needs, by
+  name (a database address, a login secret); the person gives the values on the page, which keeps them in one file in the
+  project's own folder (`.doppelganger/env`, out of git, readable only by the person), and the app restarts with them. The app gets
+  only the keys its Run adapter names, and none of Doppelgänger's own or the person's others; a value is never sent back to the
+  page; the page can only set a key the app said it needs.
 - **Imports stay out of the shared install:** an import's folder is `projects/imported-<name>`, and the root `package.json`
   excludes `projects/imported-*/**` from its workspaces. Without that, two imports with a `server` package (the same repo
   twice) made every npm command in the repo fail.
