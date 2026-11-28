@@ -5,7 +5,7 @@ updated: 2026-11-25
 decided-by:
 ---
 
-# 0036 Each project gets its own adapters, and Doppelganger reads only their output
+# 0041 Each project gets its own adapters, and Doppelganger reads only their output
 
 **A draft. The rules are Jerry's, from his review of PR #9; the adapter types, where they live and
 the Jest hook are Urja's proposals for Jerry to confirm.** The adapter runner and six stock adapters are built on `urja-adapter-runner`, and the workspace reads through them; the Import flow is not ([[Import Spec]], [[Adapters]]).

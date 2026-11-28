@@ -13,7 +13,7 @@ six stock adapters exist, and the workspace reads a project's graph, interaction
 screens only through them (see "What is built" below). Database schema and Database rows exist
 for SQLite (and as the contract and skill for the rest); Test results exists for Vitest tests written like the to-do app's and,
 through `stock:test-results-runner`, for any project's Jest or Vitest. The decision is
-[[0036 Each project gets its own adapters, and Doppelganger reads only their output]], and the
+[[0041 Each project gets its own adapters, and Doppelganger reads only their output]], and the
 evidence is [[Adapter Trial lab1-todoApp]].
 
 ## Rules for every adapter

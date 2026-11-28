@@ -9,7 +9,7 @@ import { testResults } from './testResults';
 import { where } from './where';
 
 // Today's extractor, behind the contracts, for projects shaped like the to-do app
-// (vault/Decisions/0036). Each one returns its output's fields; the hub adds the contract
+// (vault/Decisions/0041). Each one returns its output's fields; the hub adds the contract
 // line and checks them. Run one by listing `stock:<name>` as the adapter's `entry`.
 
 function graphOf(context: Parameters<StockAdapter>[0]) {

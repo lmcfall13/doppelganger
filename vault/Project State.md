@@ -129,7 +129,7 @@ Each one becomes a note in [[Decisions]] once it is made.
   between teammates is not designed (each person's database is local).
 - **Adapters, partly built** (2026-11-27): PR #9 is the plan after Jerry's review: 10 types
   ([[Adapters]]), the lab1 and TripN evidence ([[Adapter Trial lab1-todoApp]]), the Import plan
-  ([[Import Spec]]) and the draft [[0036 Each project gets its own adapters, and Doppelganger reads only their output]].
+  ([[Import Spec]]) and the draft [[0041 Each project gets its own adapters, and Doppelganger reads only their output]].
   Branch `urja-adapter-runner` (no PR yet) builds the runner, the contracts, six stock adapters and the
   agent's `list_adapters` and `run_adapter`; the workspace reads the graph, interactions, table use, tests
   and screens only through them, and the to-do app opens that way with the same graph. Also built there: the

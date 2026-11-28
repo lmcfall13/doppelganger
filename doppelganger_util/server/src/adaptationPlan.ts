@@ -3,7 +3,7 @@ import path from 'node:path';
 import { OWN_DIR, readImportRecord } from './importProject';
 
 // The plan the agent proposes before it changes an imported project, and the person's one Approve
-// (vault/Specs/Import Spec.md, decision 0036). It is a few plain lines, with the details under each,
+// (vault/Specs/Import Spec.md, decision 0041). It is a few plain lines, with the details under each,
 // not a list of every change. Until it is approved the agent may not write, and nothing is installed.
 
 export interface PlanLine {

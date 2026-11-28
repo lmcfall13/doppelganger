@@ -22,7 +22,7 @@ import { watchFolders } from './watch';
 // own database and the agent panel's chat. Opening another project closes this one and
 // builds a new one, and `createSwitchable` makes the page, the API and the MCP tools follow
 // whichever is open. Doppelgänger reads a project's code only through its adapters
-// (vault/Decisions/0036), listed in its .doppelganger/adapters.json.
+// (vault/Decisions/0041), listed in its .doppelganger/adapters.json.
 
 export interface Workspace {
   project: ProjectInfo;

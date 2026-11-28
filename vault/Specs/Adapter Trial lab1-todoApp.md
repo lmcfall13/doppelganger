@@ -9,7 +9,7 @@ updated: 2026-11-25
 **The evidence behind [[Adapters]] and [[Import Spec]]: what happened when the first draft of the
 adapter list was tried on `warteamx/lab1-todoApp`.** The trial used the old approach, reshaping the
 app until Doppelgänger's readers could read it. Jerry's review of PR #9 ruled that approach out (see
-[[0036 Each project gets its own adapters, and Doppelganger reads only their output]]), so the changes
+[[0041 Each project gets its own adapters, and Doppelganger reads only their output]]), so the changes
 listed here are what **not** to do. The trial and the numbers stay as evidence, and the last section
 says how each problem is handled under adapters.
 

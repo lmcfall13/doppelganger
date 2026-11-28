@@ -6,7 +6,7 @@ import { fingerprintFiles } from './glob';
 import { readManifest, resolveEntry, type ManifestEntry } from './manifest';
 
 // Finds a project's adapters, runs them and checks what they output. This is the only way
-// Doppelgänger reads a project (vault/Decisions/0036). An adapter is either a file in the
+// Doppelgänger reads a project (vault/Decisions/0041). An adapter is either a file in the
 // project's .doppelganger/ folder, run as its own `node` process, or a stock adapter, a
 // function Doppelgänger ships for projects shaped like the to-do app, run in this process.
 // Both come out the same way: one JSON document, checked against the type's contract.

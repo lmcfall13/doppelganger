@@ -5,7 +5,7 @@ import type { CommandStep } from '@doppelganger/adapters';
 import { OWN_DIR } from './importProject';
 
 // Installs an imported project in its own folder, by the steps its Run adapter lists
-// (vault/Decisions/0036: one environment per project, and installing it is part of the adaptation).
+// (vault/Decisions/0041: one environment per project, and installing it is part of the adaptation).
 // This runs the project's own install scripts on this machine, which the person's Approve says.
 
 export interface StepResult {

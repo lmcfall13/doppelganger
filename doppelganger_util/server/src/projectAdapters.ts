@@ -16,7 +16,7 @@ import type { InteractionRoutes, TestList } from '@doppelganger/extractor/schema
 import { TestsUnavailable } from './miniAppTests';
 import type { ScreenMap } from '@doppelganger/extractor';
 
-// How the workspace reads a project: only through its adapters (vault/Decisions/0036). This
+// How the workspace reads a project: only through its adapters (vault/Decisions/0041). This
 // wraps the adapter hub with what the services need, which is the last good output of each
 // adapter, read without waiting. When an adapter has no good output, the read is empty and
 // `statuses()` says why, so a tab can show the reason.
