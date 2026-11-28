@@ -64,8 +64,9 @@ export function DatabaseTab({ tables }: Props) {
       {shown.map((table) => (
         <section key={table.name} className="ws-db-table">
           <h4>
-            {table.name} <span className="ws-muted">{table.rows.length} {table.rows.length === 1 ? 'row' : 'rows'}{table.truncated ? ', first 200 shown' : ''}</span>
+            {table.name} <span className="ws-muted">{table.why ? 'rows unavailable' : `${table.rows.length} ${table.rows.length === 1 ? 'row' : 'rows'}${table.truncated ? ', first 200 shown' : ''}`}</span>
           </h4>
+          {table.why && <p className="ws-test-warning">Rows not shown: {table.why}</p>}
           <div className="ws-db-scroll">
             <table>
               <thead>

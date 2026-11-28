@@ -40,7 +40,7 @@ export interface Workspace {
   runAdapter: (type: AdapterType, args: string[]) => Promise<AdapterResult>;
   /** Reads the project again through its adapters, and everything that follows from them. */
   reload: () => Promise<void>;
-  database: () => DatabaseDump;
+  database: () => DatabaseDump | Promise<DatabaseDump>;
   chat: ChatService;
   close(): void;
 }
@@ -154,6 +154,7 @@ export async function openWorkspace(
   const stopWatching = watchFolders(watched, () => void reload(), 200, (name) => !/(^|[\\/])(\.doppelganger|\.git)([\\/]|$)|\.sqlite/.test(name));
   log(`reading ${project.name}: watching ${watched.map((dir) => path.relative(repoRoot, dir) || '.').join(', ') || 'nothing'}`);
 
+  const readRows = rowsReader();
   const chat = chatFor(projectDir);
   return {
     project,
@@ -175,6 +176,9 @@ export async function openWorkspace(
     runAdapter: (type, args) => adapters.hub.run(type, args),
     reload,
     database: () => {
+      // A project whose Database schema adapter works is read through its adapters; one without (the to-do app) from its .sqlite file.
+      const schema = adapters.hub.output('database-schema');
+      if (schema) return readRows(schema.tables, (table) => adapters.hub.run('database-rows', ['--table', table, '--limit', '200', '--offset', '0']));
       const file = serverDatabase(path.join(projectDir, layout.packages[0]));
       return file ? readDatabase(file) : { file: `${root}/${layout.packages[0]}/*.sqlite`, missing: true, tables: [] };
     },
@@ -184,6 +188,37 @@ export async function openWorkspace(
       unsubscribe();
       void chat.stop().catch(() => undefined);
     },
+  };
+}
+
+type SchemaTables = { name: string; columns: { name: string }[] }[];
+
+/**
+ * Reads a project's tables through its adapters: the Schema adapter lists them and the Rows
+ * adapter gives each one's rows. A table whose rows can't be read says why. One reader per open
+ * project, so two projects with the same table names never share rows.
+ */
+export function rowsReader(): (tables: SchemaTables, rows: (table: string) => Promise<AdapterResult>) => Promise<DatabaseDump> {
+  let cache: { at: number; key: string; dump: DatabaseDump } | undefined;
+  return async (tables, rows) => {
+    const key = tables.map((table) => table.name).join(',');
+    // The page asks every 2 seconds; a live database is asked at most every 5.
+    if (cache && cache.key === key && Date.now() - cache.at < 5000) return cache.dump;
+    const read = await Promise.all(
+      tables.map(async (table) => {
+        const result = await rows(table.name);
+        if (result.status === 'ok' && result.type === 'database-rows') {
+          const out = result.output as { columns: string[]; rows: (string | number | boolean | null)[][]; total: number };
+          return { name: table.name, columns: out.columns, rows: out.rows.map((row) => row.map((value) => (typeof value === 'boolean' ? String(value) : value))), truncated: out.total > out.rows.length };
+        }
+        const why =
+          result.status === 'unavailable' || result.status === 'missing' ? result.reason : result.status === 'invalid' ? result.problems.join('; ') : 'message' in result ? result.message : 'could not be read';
+        return { name: table.name, columns: table.columns.map((column) => column.name), rows: [], truncated: false, why };
+      }),
+    );
+    const dump: DatabaseDump = { file: 'through the Database adapters', missing: false, tables: read };
+    cache = { at: Date.now(), key, dump };
+    return dump;
   };
 }
 

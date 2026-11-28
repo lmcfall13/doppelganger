@@ -317,6 +317,8 @@ export interface DatabaseTable {
   columns: string[];
   rows: (string | number | null)[][];
   truncated: boolean;
+  /** Why there are no rows to show, when the database could not be read. Absent when the rows are real. */
+  why?: string;
 }
 
 export interface DatabaseDump {

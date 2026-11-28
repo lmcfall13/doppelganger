@@ -23,7 +23,7 @@ export interface ApiOptions {
   features: FeatureService;
   /** Only listing and running: the page follows the list on the `tests` stream instead. */
   tests: Pick<TestRunner, 'list' | 'run'>;
-  database: () => DatabaseDump;
+  database: () => DatabaseDump | Promise<DatabaseDump>;
   knowledge?: KnowledgeService;
   /** More groups of routes, tried in order after these. */
   routes?: Routes[];
@@ -98,7 +98,7 @@ export function createApi(options: ApiOptions) {
     }
 
     if (pathname === '/api/database' && method === 'GET') {
-      send(res, 200, options.database());
+      send(res, 200, await options.database());
       return true;
     }
 
