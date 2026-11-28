@@ -34,7 +34,7 @@ evidence is [[Adapter Trial lab1-todoApp]].
 - **Run first.** Adapters that need type information (Graph, Routes) are `unavailable` until the Run
   adapter's install has run, and say so. Without it, TripN's graph had 270 unresolved calls; with it, 22.
 - **Say what was searched.** An adapter that outputs "none" (no tests, no tables) lists what it looked
-  at, and flips to `unavailable` if it finds one.
+  at (`searched`, which the Tests contract requires), and it reads the project each time it runs, so a test added later is listed.
 - **Read-only** on the project, except Way B on tests and writes to a temporary folder.
 
 **The skill every outline below starts with:** find where the project defines the thing; write the
@@ -282,6 +282,9 @@ On `urja-adapter-runner`, with tests (`npm run dg:test`):
   `warteamx/lab1-todoApp` with scripted steps in place of the model (the model agent itself has not been run).
   Two runs: import 1 to 2 s, install 11 to 56 s, 430 tests in 25 to 45 s; the first run's before had one failure that
   passed every time after, which is what the flaky handling is for.
+- **An agent from the skill alone:** a model that had only the `adapt` skill and the API adapted a fresh TripN import, all ten
+  types, matching hand counts; the places it had to decide are in the skill now. A failed adapter says its real error
+  (`explainStderr`). See [[Adapter Trial lab1-todoApp]].
 - **Several packages:** `settings.cwds` is a list of folders, one run in each (Actual Budget's tests are in 11
   packages); if any one can't be run the whole answer is `unavailable`, naming it, so results for some packages are
   never passed off as the project's.

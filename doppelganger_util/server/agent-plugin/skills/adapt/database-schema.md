@@ -14,10 +14,13 @@ around it, unless you can read the SQL out of the code exactly. For rows: `stock
 
 **Mongoose (MongoDB):** the schema lives in the app's models, so `enforcedBy` is `application`. Each model is a
 collection, named as Mongoose names it (`Trip` is `trips`, `Activity` is `activities`: use Mongoose's own pluralizer from
-the installed project, `require('mongoose').pluralize()`, not your own rule). Per field: `type` is the schema type as
+the installed project, not your own rule: `new mongoose.Mongoose().model(name, new mongoose.Schema({})).collection.name`
+from the project's `node_modules`. Use a fresh `Mongoose` instance; the shared one throws `OverwriteModelError` when a
+model is registered twice). Include every field a document holds: `_id` (`ObjectId`, `primary`), `createdAt` and `updatedAt`
+(`Date`) when `timestamps` is set, and `__v` (`Number`) unless `versionKey: false`. Per field: `type` is the schema type as
 written (`String`, `Number`, `Date`, `ObjectId`, `[String]`); `nullable` is `false` when `required` is set; `key` is
-`unique` when `unique: true` (and `primary` for `_id`, which every document has); `references` is the collection a field's
-`ref` names. Read the models exactly as written; `default`, `enum` and `min`/`max` are not part of the contract.
+`unique` when `unique: true`; `references` is the collection a field's `ref` names (as `collection._id`). Read the models
+exactly as written. Not part of the contract, so left out: `index`, `default`, `enum`, `min`/`max`.
 
 1. Find where tables are defined. If nothing in the project defines them (lab1 makes them in the Supabase
    dashboard), the adapter is **`unavailable`**, with that reason. Doppelgänger then shows the table names from Table use.

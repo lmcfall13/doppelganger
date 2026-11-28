@@ -172,6 +172,26 @@ then a change to `client/api/todo.api.ts`, which the check reported as a change 
 the two runs had a before with one failing test that passed every time after: a flaky first run, which is why a run
 with failures is now repeated and flaky tests are left out of the comparison.
 
+## An agent adapts TripN from the skill alone (2026-11-28)
+
+A stand-in agent (a model working only from the `adapt` skill and the API, not the in-app agent) read a fresh import of
+`vicksidhu/TripN`, proposed a six-line plan, was approved by a person, and wrote adapters for all ten types, installing
+the project's packages and the adapters' own. Checked afterwards against hand counts it never saw:
+
+| | Agent's adapter | Independent check |
+|---|---|---|
+| Routes | 18 (stock) | hand count 18; identical set to the earlier agent's |
+| Graph | 22 nodes (stock) | same as before |
+| Table use | 17 functions (its own; the stock one was wrong) | same function count; per-function tables checked by hand |
+| Screens | 8 (its own; stock found 0: expo-router) | 8 files |
+| Interactions | 27 actions, 11 with calls (its own; stock missed the buttons the app's own component wraps) | hand count 28, the known forwarding `Pressable`; two server calls the earlier run missed are real (`handleAddActivity` ends with `await loadActivities()`) |
+| Database schema | 5 collections, 44 columns | same fields as the earlier run, which also listed Mongoose's `__v` |
+| Tests | none, with what was searched | 0 test files |
+| Database rows, Test results | unavailable, with reasons | n/a |
+
+It reported what in the skill was unclear; those are fixed (see the log). The log check was clean: nothing outside
+`.doppelganger/` changed.
+
 ## Second project: TripN (2026-11-27)
 
 The adapters were written and run on `vicksidhu/TripN` (Expo + Express 5, MongoDB through Mongoose, no

@@ -2,7 +2,7 @@ import { appendFileSync, existsSync, readFileSync, symlinkSync, utimesSync, writ
 import path from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import { contractName } from '../src/contracts';
-import { createAdapterHub } from '../src/runner';
+import { createAdapterHub, explainStderr } from '../src/runner';
 import { entryFor, makeProject, MINIMAL, printing, writeManifest } from './helpers';
 
 /** A project with one routes adapter whose code is `source`. */
@@ -110,6 +110,30 @@ describe('running an adapter file', () => {
     const result = await createAdapterHub({ projectDir: dir }).run('routes');
     expect(result).toMatchObject({ status: 'failed' });
     expect(existsSync(path.join(dir, 'pwned'))).toBe(false);
+  });
+});
+
+describe('saying what went wrong', () => {
+  const stack = ['file:///p/adapters/schema.mjs:9', '    throw new Error(x);', '    ^', 'OverwriteModelError: Cannot overwrite `Trip` model once compiled.', '    at Mongoose.model (/p/node_modules/mongoose/lib/mongoose.js:600:13)', '    at run (file:///p/adapters/schema.mjs:9:9)', '    at ModuleJob.run (node:internal/modules/esm/module_job:1:1)', '', 'Node.js v22.23.3'].join('\n');
+
+  it('names the error and where it points, not the stack\'s last lines', () => {
+    expect(explainStderr(stack)).toBe('OverwriteModelError: Cannot overwrite `Trip` model once compiled. (at Mongoose.model (/p/node_modules/mongoose/lib/mongoose.js:600:13))');
+  });
+  it('knows Node\'s own error codes', () => {
+    expect(explainStderr('node:internal/modules/esm/resolve:1\n  throw new ERR_MODULE_NOT_FOUND(x)\n    ^\n\nError [ERR_MODULE_NOT_FOUND]: Cannot find package \'ts-morph\'')).toContain("Cannot find package 'ts-morph'");
+  });
+  it('falls back to the last line when nothing names an error, and is empty for nothing', () => {
+    expect(explainStderr('starting\nfound 3 routes\nbailing out')).toBe('bailing out');
+    expect(explainStderr('  \n')).toBe('');
+  });
+  it('is what a failed run says', async () => {
+    const dir = makeProject({ '.doppelganger/adapters/routes.mjs': "console.error('TypeError: x is not a function'); console.error('    at a (b:1:1)'); console.error('    at c (d:2:2)'); process.exit(1);" });
+    writeManifest(dir, [entryFor('routes', 'adapters/routes.mjs')]);
+    const result = await createAdapterHub({ projectDir: dir }).run('routes');
+    expect((result as { message: string }).message).toBe('routes exited with code 1: TypeError: x is not a function (at a (b:1:1))');
+  });
+  it('shortens a very long error line', () => {
+    expect(explainStderr(`Error: ${'x'.repeat(500)}`).length).toBeLessThanOrEqual(301);
   });
 });
 

@@ -50,6 +50,22 @@ const INHERITED_ENV = ['PATH', 'HOME', 'USER', 'LANG', 'LC_ALL', 'TMPDIR', 'TEMP
 
 const STDERR_KEPT = 4000;
 
+/**
+ * What went wrong, from what an adapter wrote to stderr: the line that names the error, and the first place it points to.
+ * A stack's last lines are only frames, so the last lines are not what to show.
+ */
+export function explainStderr(stderr: string): string {
+  const lines = stderr.split('\n').map((line) => line.trim()).filter(Boolean);
+  if (lines.length === 0) return '';
+  // A line that starts with the error's name (`TypeError: …`, `Error [ERR_X]: …`) is the error; failing that, any line that mentions one.
+  let at = lines.findIndex((line) => /^[A-Za-z]*Error(?: \[[^\]]+\])?:/.test(line));
+  if (at === -1) at = lines.findIndex((line) => !line.startsWith('at ') && !/^throw\b/.test(line) && (/\b[A-Za-z]*Error\b.*:/.test(line) || /\bERR_[A-Z_]+\b/.test(line)));
+  if (at === -1) return lines.at(-1)!.slice(0, 300);
+  const where = lines.slice(at + 1).find((line) => line.startsWith('at '));
+  const message = lines[at].length > 300 ? `${lines[at].slice(0, 300)}…` : lines[at];
+  return where ? `${message} (${where.slice(0, 160)})` : message;
+}
+
 export function createAdapterHub(options: AdapterHubOptions) {
   const { projectDir } = options;
   const timeoutMs = options.timeoutMs ?? 120_000;
@@ -165,7 +181,7 @@ export function createAdapterHub(options: AdapterHubOptions) {
       child.on('close', (code, signal) => {
         if (code === 0) return finish({ kind: 'ok', stdout: Buffer.concat(out).toString('utf8').trim() });
         const why = signal ? `was stopped by ${signal}` : `exited with code ${code}`;
-        finish({ kind: 'failed', message: `${entry.type} ${why}${stderr.trim() ? `: ${stderr.trim().split('\n').slice(-3).join(' | ')}` : ''}` });
+        finish({ kind: 'failed', message: `${entry.type} ${why}${explainStderr(stderr) ? `: ${explainStderr(stderr)}` : ''}` });
       });
     });
   }

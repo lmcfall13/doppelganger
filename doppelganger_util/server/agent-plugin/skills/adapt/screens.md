@@ -10,4 +10,7 @@ between screens are not read here: they are records Doppelgänger keeps.
    folder.
 2. For file-based routing, every non-layout file is a screen, named by its path (`/todo/newTodo`); titles come
    from the layout files' `options.title`; `unlisted` is empty. A path claimed by two files goes in `problems`.
-3. Check: count the screen files straight from the folder.
+3. `title` is always a string. Use what the framework shows: the screen's `options.title` (in the screen, or in a layout's
+   `<Tabs.Screen>` / `<Stack.Screen>`), and when there is none, its route name (what expo-router shows by default). Say so in a
+   comment in the adapter: that is not a guess, it is what the app displays.
+4. Check: count the screen files straight from the folder.

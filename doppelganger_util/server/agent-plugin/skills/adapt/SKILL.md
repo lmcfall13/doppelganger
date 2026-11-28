@@ -52,8 +52,10 @@ always the type's `contract` (for example `routes@1`). The fields of each contra
 **Stock adapters.** For a project laid out like the to-do app (a phone app in `mobile/`, a server in
 `server/`), list `"entry": "stock:graph"` (or `routes`, `interactions`, `screens`, `table-use`, `tests`) with
 `settings` for what differs (the settings are in `contracts.md`).
-Use them first: they are today's extractor. But check them against your own count, because they only read
-code written the way the to-do app is (most of what went wrong on lab1-todoApp).
+Use them first: they are today's extractor. **But `status: ok` only means the output has the right shape, not that it is
+right.** They only read code written the way the to-do app is, and on a project that isn't they can return plausible, wrong
+answers (on TripN the stock table-use named `trip` for `trips`, and the stock interactions missed every button the app's own
+component wraps). Always check each against your own count of the code, and write your own where it misses.
 
 ## `adapters.json`
 

@@ -1,6 +1,9 @@
 # The contracts: what each adapter prints
 
-Every adapter prints one JSON document: `{ "contract": "<type>@1", …fields }`, or, when it cannot be exact,
+Every adapter prints one JSON document: `{ "contract": "<type>@1", …fields }`, with the fields below at the top level
+(so `screens` is `{ "contract": "screens@1", "screens": { "screens": […], "unlisted": […], "problems": […] } }`, and `tests` is
+`{ "contract": "tests@1", "tests": { "tests": […], "unnumbered": […], "duplicates": […], "unstructured": […] }, "searched": […] }`).
+Or, when it cannot be exact,
 `{ "contract": "<type>@1", "unavailable": "why, in words" }`. `run_adapter` checks it and tells you what is wrong. In
 `adapters.json`, an adapter that can't be exact at all is `"status": "unavailable"` with a `reason`, and has no `entry`.
 
@@ -11,7 +14,8 @@ Every adapter prints one JSON document: `{ "contract": "<type>@1", …fields }`,
 ## run
 
 `install`: steps `{ cwd, argv }` (argument list, never a shell string; `cwd` is a folder in the project).
-`start`: `{ name, cwd, argv, env?, ready: { url?, port? } }`; write `{serverPort}` and `{clientPort}` where a port goes.
+`start`: `{ name, cwd, argv, env?, ready: { url?, port? } }`; `url` and `port` are strings, and you write `{serverPort}` and
+`{clientPort}` where a port goes (so `"port": "{serverPort}"`).
 `web`: `{ url }` of the page that shows the app (such as `http://localhost:{clientPort}`), or `null`.
 `needs`: `{ name, why, where?, fallback? }`, names only, never values; `fallback: true` when the code has a default.
 Optional: `checked` (things you saw work), `problems` (things worth knowing).
@@ -39,7 +43,7 @@ the expressions left out of the name; `handler` is the named function it runs, o
 
 ## screens
 
-`screens`: `{ screens, unlisted, problems }`. `screens` = `[{ name, title, file | null, component | null }]`; `unlisted` =
+`screens`: `{ screens, unlisted, problems }`. `screens` = `[{ name, title, file | null, component | null }]` (`title` is always a string: see `screens.md` for when the app gives none); `unlisted` =
 `[{ name, title, file, component }]` (a screen file nothing registers); `problems` = strings, for what could not be read.
 
 ## table-use
