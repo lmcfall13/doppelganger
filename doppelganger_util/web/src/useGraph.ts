@@ -1,6 +1,7 @@
 import type { Graph } from '@doppelganger/extractor/schema';
 import { useEffect, useState } from 'react';
 import { onConnection, onEvent } from './events';
+import { parseOrNull } from './json';
 
 export type Connection = 'connecting' | 'live' | 'reconnecting';
 
@@ -13,7 +14,8 @@ export function useGraph(): { graph: Graph | null; connection: Connection; updat
 
   useEffect(() => {
     const stopGraph = onEvent('graph', (data) => {
-      setGraph(JSON.parse(data));
+      const next = parseOrNull<Graph>(data);
+      if (next) setGraph(next);
       setConnection('live');
       setUpdatedAt(new Date());
     });

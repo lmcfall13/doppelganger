@@ -154,6 +154,9 @@ describe('what an adapter says it cannot do', () => {
     const { workspace, log } = await open(repo, slug);
     expect(workspace.adapters()).toEqual([]);
     expect(Object.keys(workspace.currentGraph().nodes)).toEqual([]);
+    // The page is never sent an empty message in place of a graph: it can't read one.
+    expect(workspace.graph.current()).not.toBe('');
+    expect(JSON.parse(workspace.graph.current())).toMatchObject({ root: 'projects/demo', nodes: {} });
     expect(log.join('\n')).toContain('This project has no adapters yet');
   }, 60_000);
 
@@ -161,6 +164,7 @@ describe('what an adapter says it cannot do', () => {
     const { repo, slug } = repoWithProject('demo', (projectDir) => writeFileSync(manifestPath(projectDir), '{ nope'));
     const { workspace, log } = await open(repo, slug);
     expect(Object.keys(workspace.currentGraph().nodes)).toEqual([]);
+    expect(JSON.parse(workspace.graph.current())).toMatchObject({ nodes: {} });
     expect(log.join('\n')).toContain('not valid JSON');
   }, 60_000);
 });

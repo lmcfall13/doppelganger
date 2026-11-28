@@ -27,13 +27,19 @@ export function ImportView({ activeSlug, onImported, onChanged }: Props) {
 
   const refresh = useCallback(async () => {
     try {
-      setView(await importApi.view());
+      const found = await importApi.view();
+      if ('imported' in found) {
+        setView(null);
+        setRows(null);
+        setNotImported(true);
+        return;
+      }
+      setView(found);
       setNotImported(false);
-      setRows((await importApi.accuracy()).rows);
+      const accuracy = await importApi.accuracy();
+      setRows('rows' in accuracy ? accuracy.rows : null);
     } catch {
-      setView(null);
-      setRows(null);
-      setNotImported(true);
+      // The server could not be asked: keep showing what there is.
     }
   }, []);
   // The agent works while this is open, so what it logs and proposes arrives by looking again.

@@ -3,7 +3,7 @@ import { AdaptationError, checkAdaptation, logChange, readLog } from '../adaptat
 import { readInstall, runInstall } from '../adaptationInstall';
 import { compareRuns, flakyTests, readRun, saveRun, summarizeRun, type RunSummary } from '../adaptationResults';
 import { decidePlan, isApproved, PlanError, proposePlan, readPlan } from '../adaptationPlan';
-import { importProject } from '../importProject';
+import { importProject, readImportRecord } from '../importProject';
 import { accuracyReport, type AdapterFacts } from '../importReport';
 import type { Projects } from '../projects';
 import { ProjectError } from '../projects';
@@ -12,7 +12,7 @@ import { ApiError, readObject, send, text, type Routes } from './common';
 // Importing a project, and what was done to it (vault/Specs/Import Spec.md).
 //
 // POST /api/import            { url }: clone a GitHub repository into projects/, out of git. It is not opened
-// GET  /api/adaptation        the open imported project's plan, its log of changes, and the check of it against its files
+// GET  /api/adaptation        { imported: false } for a project that was not imported, else its plan, its log of changes, and the check of it against its files
 // POST /api/adaptation/log    { adapter, files, reason }: log one change (the agent's log_change)
 // GET  /api/adaptation/plan   the plan the agent proposed, or null
 // POST /api/adaptation/plan   { lines: [{ summary, details }] }: propose it (the agent's propose_adaptation)
@@ -42,6 +42,11 @@ export function adaptationRoutes(options: {
         const taken = new Set(options.projects.list().map((project) => project.slug));
         const imported = await importProject({ url: url!, projectsDir: options.projectsDir, taken, allowLocal: options.allowLocal });
         send(res, 201, { project: options.projects.adopt(imported.slug, imported.name), source: imported.record.source, commit: imported.record.commit });
+        return true;
+      }
+      if ((pathname === '/api/adaptation' || pathname === '/api/adaptation/accuracy') && method === 'GET' && !readImportRecord(options.projectDir())) {
+        // The open project was not imported. That is what most projects are, so it is an answer, not an error.
+        send(res, 200, { imported: false });
         return true;
       }
       if (pathname === '/api/adaptation' && method === 'GET') {

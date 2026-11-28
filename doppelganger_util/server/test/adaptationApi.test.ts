@@ -103,7 +103,11 @@ describe('the adaptation log', () => {
     mkdirSync(path.join(projectsDir, 'plain'), { recursive: true });
     use('plain');
     expect((await post('/api/adaptation/log', { adapter: 'tests', files: ['a'], reason: 'x' })).status).toBe(409);
-    expect((await fetch(`${base}/api/adaptation`)).status).toBe(409);
+    // Asking about a project that was not imported is an answer, not an error: most projects are not.
+    const asked = await fetch(`${base}/api/adaptation`);
+    expect(asked.status).toBe(200);
+    expect(await asked.json()).toEqual({ imported: false });
+    expect(await (await fetch(`${base}/api/adaptation/accuracy`)).json()).toEqual({ imported: false });
   });
 });
 

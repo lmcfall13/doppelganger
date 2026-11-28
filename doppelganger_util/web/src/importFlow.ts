@@ -168,8 +168,9 @@ async function call<T>(path: string, method = 'GET', body?: unknown): Promise<T>
 
 export const importApi = {
   import: (url: string) => call<{ project: { slug: string; name: string }; source: string; commit: string }>('/api/import', 'POST', { url: url.trim() }),
-  view: () => call<AdaptationView>('/api/adaptation'),
-  accuracy: () => call<{ rows: AccuracyRow[] }>('/api/adaptation/accuracy'),
+  /** `{ imported: false }` when the open project was not imported. */
+  view: () => call<AdaptationView | { imported: false }>('/api/adaptation'),
+  accuracy: () => call<{ rows: AccuracyRow[] } | { imported: false }>('/api/adaptation/accuracy'),
   approve: () => call<Plan>('/api/adaptation/plan/approve', 'POST', {}),
   cancel: () => call<Plan>('/api/adaptation/plan/cancel', 'POST', {}),
   install: () => call<Install>('/api/adaptation/install', 'POST', {}),

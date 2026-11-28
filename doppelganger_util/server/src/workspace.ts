@@ -70,9 +70,17 @@ export async function openWorkspace(
   let fingerprints: Record<string, string> = {};
   const graph = createGraphService({
     build: async () => {
-      const output = await adapters.graph();
-      fingerprints = output.fingerprints ?? {};
-      return toJson(output.graph);
+      try {
+        const output = await adapters.graph();
+        fingerprints = output.fingerprints ?? {};
+        return toJson(output.graph);
+      } catch (error) {
+        // Keep the last graph if there is one. A project with none yet (its Graph adapter isn't written, or is unavailable)
+        // gets an empty one, so the page is never sent an empty message, which it can't read as a graph.
+        if (graph.current() !== '') throw error;
+        log(`${project.name} has no graph yet: ${error instanceof Error ? error.message : error}`);
+        return toJson({ root, packages: [], nodes: {}, calls: {}, next: {}, unresolved: {} });
+      }
     },
     outFile: graphFile,
     log,
