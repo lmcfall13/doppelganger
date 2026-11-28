@@ -64,6 +64,8 @@ export interface Comparison {
 export interface AdaptationView {
   plan: Plan | null;
   install: Install | null;
+  /** How many tests its Tests adapter found: null until that adapter works, 0 for a project with none. */
+  testCount?: number | null;
   changes: Change[];
   check: Check;
   tests: { before: RunSummary | null; after: RunSummary | null; comparison?: Comparison };
@@ -103,15 +105,17 @@ export function steps(view: AdaptationView): Step[] {
   const approved = view.plan?.status === 'approved';
   const proposed = view.plan !== null && view.plan.status !== 'cancelled';
   const installed = view.install?.ok === true;
-  const before = view.tests.before !== null;
-  const after = view.tests.after !== null;
+  // A project with no tests has nothing to run before or after: those two steps are skipped, not stuck.
+  const noTests = view.testCount === 0;
+  const before = view.tests.before !== null || noTests;
+  const after = view.tests.after !== null || noTests;
   const raw: { key: StepKey; title: string; done: boolean; note: string }[] = [
     { key: 'plan', title: 'The agent proposes a plan', done: proposed, note: proposed ? plural(view.plan!.lines.length, 'line') : view.plan?.status === 'cancelled' ? 'The last plan was cancelled: the agent proposes another' : 'Ask the agent to adapt the project, in the panel' },
     { key: 'approve', title: 'You approve it, once', done: approved, note: approved ? 'Approved' : proposed ? 'Read the plan, then approve or cancel' : 'Nothing to approve yet' },
     { key: 'install', title: 'Install the project in its own folder', done: installed, note: installed ? 'Installed' : view.install ? `Stopped: ${view.install.stopped ?? 'it failed'}` : approved ? 'Runs the project\'s own install scripts on this machine' : 'After you approve' },
-    { key: 'before', title: 'Run its tests, before any change', done: before, note: before ? `${view.tests.before!.passed} of ${view.tests.before!.total} pass` : 'Before the agent changes a test' },
+    { key: 'before', title: 'Run its tests, before any change', done: before, note: noTests ? 'Skipped: the project has no tests' : before ? `${view.tests.before!.passed} of ${view.tests.before!.total} pass` : 'Before the agent changes a test' },
     { key: 'adapt', title: 'The agent writes the adapters', done: view.changes.length > 0 && view.check.ok && before, note: view.changes.length ? plural(view.changes.length, 'change') + ' logged' : 'The agent logs every change' },
-    { key: 'after', title: 'Run the tests again, and compare', done: after, note: after ? (view.tests.comparison?.same ? 'The same tests, the same results' : 'Different: see below') : 'To check the changes did not change the tests' },
+    { key: 'after', title: 'Run the tests again, and compare', done: after, note: noTests ? 'Skipped: the project has no tests' : after ? (view.tests.comparison?.same ? 'The same tests, the same results' : 'Different: see below') : 'To check the changes did not change the tests' },
   ];
   const firstOpen = raw.findIndex((step) => !step.done);
   return raw.map((step, index) => ({ key: step.key, title: step.title, note: step.note, state: step.done ? 'done' : index === firstOpen ? 'next' : 'waiting' }));
@@ -125,8 +129,8 @@ export function actions(view: AdaptationView): { approve: boolean; cancel: boole
     cancel: view.plan?.status === 'open',
     install: approved && view.install?.ok !== true,
     // The "before" is only the before while nothing of the project has changed.
-    baseline: approved && view.tests.before === null && view.check.changed.length === 0,
-    verify: approved && view.tests.before !== null,
+    baseline: approved && view.testCount !== 0 && view.tests.before === null && view.check.changed.length === 0,
+    verify: approved && view.testCount !== 0 && view.tests.before !== null,
   };
 }
 

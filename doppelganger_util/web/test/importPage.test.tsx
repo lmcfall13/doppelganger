@@ -123,6 +123,13 @@ describe('where it stands, and what happened', () => {
     expect(html).toContain('The same 43 tests, with the same results, before and after.');
   });
 
+  it('for a project with no tests, says the test steps are skipped and offers no test buttons', () => {
+    const html = page({ view: view({ plan: plan('approved'), install: { ok: true, steps: [] }, testCount: 0 }) });
+    expect(html).toContain('Skipped: the project has no tests');
+    expect(button(html, 'Run tests (before)')).toBe('disabled');
+    expect(button(html, 'Run tests again (after)')).toBe('disabled');
+  });
+
   it('shows the log, each change with its files and why', () => {
     const html = page({ view: view({ changes: [{ id: 1, at: 't', adapter: 'tests', files: ['server/test/a.test.ts', 'server/test/b.test.ts'], reason: 'number the tests' }] }) });
     expect(html).toContain('<strong>tests</strong>: number the tests');

@@ -51,6 +51,19 @@ describe('where a person is in an import', () => {
     expect(steps(bad).find((step) => step.key === 'adapt')?.state).toBe('next');
   });
 
+  it('skips the tests before and after for a project that has none, so the steps are not stuck', () => {
+    const noTests = view({ plan: plan('approved'), install: { ok: true, steps: [] }, testCount: 0, changes: [{ id: 1, at: 't', adapter: 'run', files: ['a'], reason: 'x' }] });
+    expect(states(noTests)).toBe('plan:done approve:done install:done before:done adapt:done after:done');
+    expect(steps(noTests).find((step) => step.key === 'before')?.note).toBe('Skipped: the project has no tests');
+    expect(steps(noTests).find((step) => step.key === 'after')?.note).toBe('Skipped: the project has no tests');
+    expect(actions(noTests)).toMatchObject({ baseline: false, verify: false });
+  });
+
+  it('does not skip them while it is not yet known whether there are tests, nor when there are some', () => {
+    expect(steps(view({ plan: plan('approved'), install: { ok: true, steps: [] }, testCount: null })).find((step) => step.key === 'before')?.state).toBe('next');
+    expect(actions(view({ plan: plan('approved'), testCount: 43 })).baseline).toBe(true);
+  });
+
   it('says why an install stopped', () => {
     const stopped = view({ plan: plan('approved'), install: { ok: false, steps: [], stopped: 'npm ci exited with code 1' } });
     expect(steps(stopped).find((step) => step.key === 'install')).toMatchObject({ state: 'next', note: 'Stopped: npm ci exited with code 1' });

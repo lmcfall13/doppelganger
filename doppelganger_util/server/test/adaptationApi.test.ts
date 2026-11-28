@@ -35,7 +35,7 @@ async function start() {
       testRuns++;
       // Each run takes the next result; the last one is repeated.
       return testQueue.length > 1 ? testQueue.shift()! : testQueue[0];
-    }, facts: () => ({ routes: 3, statuses: [{ type: 'routes', status: 'ok' }] }) })],
+    }, facts: () => ({ routes: 3, tests: 0, statuses: [{ type: 'routes', status: 'ok' }] }) })],
   });
   const server = createServer((req, res) => {
     if (!handle(req, res, new URL(req.url ?? '/', 'http://localhost').pathname)) res.writeHead(404).end();
@@ -137,8 +137,10 @@ describe('the plan and the install', () => {
     expect(installed.status).toBe(200);
     expect(await installed.json()).toMatchObject({ ok: true });
     // The page reads what the install did from the same place as the plan and the log.
-    const status = (await (await fetch(`${base}/api/adaptation`)).json()) as { install: { ok: boolean } | null };
+    const status = (await (await fetch(`${base}/api/adaptation`)).json()) as { install: { ok: boolean } | null; testCount: number | null };
     expect(status.install).toMatchObject({ ok: true });
+    // How many tests the project's Tests adapter found, so the page can skip the test steps for a project with none.
+    expect(status.testCount).toBe(0);
     expect(existsSync(path.join(projectsDir, 'trip-app', 'installed'))).toBe(true);
   });
 

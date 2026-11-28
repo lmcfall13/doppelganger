@@ -12,7 +12,7 @@ import { ApiError, readObject, send, text, type Routes } from './common';
 // Importing a project, and what was done to it (vault/Specs/Import Spec.md).
 //
 // POST /api/import            { url }: clone a GitHub repository into projects/, out of git. It is not opened
-// GET  /api/adaptation        { imported: false } for a project that was not imported, else its plan, its log of changes, and the check of it against its files
+// GET  /api/adaptation        { imported: false } for a project that was not imported, else its plan, `testCount` (null until its Tests adapter works), its log of changes, and the check of it against its files
 // POST /api/adaptation/log    { adapter, files, reason }: log one change (the agent's log_change)
 // GET  /api/adaptation/plan   the plan the agent proposed, or null
 // POST /api/adaptation/plan   { lines: [{ summary, details }] }: propose it (the agent's propose_adaptation)
@@ -53,7 +53,7 @@ export function adaptationRoutes(options: {
         const dir = options.projectDir();
         const before = readRun(dir, 'before');
         const after = readRun(dir, 'after');
-        send(res, 200, { plan: readPlan(dir), install: readInstall(dir), changes: readLog(dir), check: checkAdaptation(dir), tests: { before, after, ...(before && after ? { comparison: compareRuns(before, after) } : {}) } });
+        send(res, 200, { plan: readPlan(dir), install: readInstall(dir), testCount: options.facts?.().tests ?? null, changes: readLog(dir), check: checkAdaptation(dir), tests: { before, after, ...(before && after ? { comparison: compareRuns(before, after) } : {}) } });
         return true;
       }
       if (pathname === '/api/adaptation/log' && method === 'POST') {
