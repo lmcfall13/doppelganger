@@ -33,7 +33,9 @@ export function ActionPicker({ x, y, objects, featureOf, onPick, onClose }: Prop
       <div className="ws-picker-backdrop" onClick={onClose} />
       <div ref={ref} className="ws-picker" role="dialog" aria-label="Actions" style={place}>
         {objects.length === 0 ? (
-          <p className="ws-picker-none">This isn't an interaction in the app's code.</p>
+          <p className="ws-picker-none">
+            Nothing here runs app code you can trace. Typing in a field, plain text and the page itself don't call the server. Try a button.
+          </p>
         ) : (
           objects.map((object) => (
             <section key={`${object.component}/${object.element}[${object.name}]`}>
