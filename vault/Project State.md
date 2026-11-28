@@ -1,7 +1,7 @@
 ---
 type: state
 status: active
-updated: 2026-11-22
+updated: 2026-11-28
 ---
 
 # Project State
@@ -94,6 +94,25 @@ Each one becomes a note in [[Decisions]] once it is made.
   [[Add end-to-end tests that press buttons]]. Sharing the database between teammates is not designed.
 
 ### Projects and Build
+
+- **Built, proposed (Luke, 2026-11-26):** three agents and design briefs
+  ([[0040 Each part of Doppelganger has its own agent, and design hands off to build with a brief]]):
+  - The Build tab is now **Design** (labels only; code names stay).
+  - Three setups of the one agent (`server/src/agent/roles.ts`), each with its own plugin of skills,
+    the files it may change (enforced in `canUseTool`) and its own conversations (schema v7):
+    Design (`design-plugin`: `frontend-design`, `mobile-design`; `mobile/` and `shared/` only),
+    Build (Jerry's `doppelganger` skill; the whole app) and Test (`test-plugin`: `contract-tests`;
+    test files only).
+  - The Design tab's panel is the Design agent; the Workstation's switches between Build and Test.
+    Drawn screens, links and annotations go to the Design agent.
+  - Design briefs: drafted by the Design agent (`draft_brief`), handed off from **Briefs** on the
+    Design tab, built by the Build agent, checked by the Test agent. The contract is worked out
+    from `fake.ts` and the graph's handlers.
+  - Not tried yet with a real agent run.
+- **Built (Luke, 2026-11-26):** the tests read a frozen copy of the to-do app
+  (`doppelganger_util/extractor/test/fixtures/todo-app`), so the live app can be designed in. The
+  live app has friends and profiles on the phone; its server has `GET /friends` only, and four
+  routes are still fakes, waiting for a design brief.
 - **PR #8** (Luke's Build tab) was reviewed on 2026-11-20 and merged into `Jerry` (`4c479e9`). The
   parts the review turned down were taken out, and the rest reworked on `Jerry`
   ([[0031 Projects are folders in projects, one open at a time, with the same layout]] to
@@ -122,6 +141,35 @@ Each one becomes a note in [[Decisions]] once it is made.
     screen and the link, and Build showed both built; the code typechecked and its 3 tests passed.
     The proposal stayed `approved`, because it drew calls from the router function instead of its
     handlers; the skill now says handlers are their own nodes.
+- **Built (Luke, 2026-11-24):** annotations on Build's phone: boxes, comments and drawings with a
+  note, under the phone, kept in schema version 5 and handed to the agent ([[Build Agent Spec]]).
+- **Proposed (Luke, 2026-11-24):** a design-only Build agent with layouts and comments as records
+  ([[Build Agent Spec]], [[0036 Build has a design-only agent, and layouts and comments are records]]),
+  on `Luke-build`, for Jerry and Zirui to review. Not built ([[Build the Build agent and screen layouts]]).
+- **Built, proposed (Luke, 2026-11-24):** data on Build, on `Luke-build`, for Jerry and Zirui to review
+  ([[0037 Build records the data each screen needs and provides]]):
+  - Data items, needs and provides, and wires between screens, as records (schema v4).
+    Storage isn't on Build; where the app keeps data is for the Workstation.
+  - Shown in each screen's inspector under **Data**, not on the map (moved off the map the same day).
+  - A Build MCP tool for every Build route, with a test that keeps it so.
+  - `npm run dg:test` passes. The to-do app's login story was drawn through the tools and shows
+    on Build. Not yet tried in a real agent run.
+- **Built, proposed (Luke, 2026-11-25):** gates and scopes on Build's map, on `Luke-build`
+  ([[0038 Build shows gates and scopes as areas]]):
+  - An `app` or `server` data item can be a gate ("signed in") or a scope ("a workspace is
+    chosen"), schema v6. It is set in the inspector's Data list, or with `update_data_item`.
+  - The screens that need it are drawn inside a shaded area labelled with the condition. Where
+    the area would take in another screen, or past two areas, they carry chips instead.
+  - The hand-off says which gate or scope a screen sits in.
+  - Not yet: a data lens in the bottom bar, or pattern presets.
+- **Built, proposed (Luke, 2026-11-25):** build mode ([[0039 Build runs the app in build mode with fake data]]):
+  - Build's phone loads the app with `?doppelganger=build`. Every screen is registered, a fake
+    user is signed in, and `request()` answers from `mobile/src/api/fake.ts`.
+  - It's in the project template, and in the to-do app with a fake user, Sam, and three to-dos.
+    The skill and the hand-off tell the agent to keep the fakes up to date.
+  - The Workstation's phone still runs against the real server.
+- **Built (Luke, 2026-11-25):** Build's map has a bottom bar with **Add screen** and zoom. Add
+  screen opens a dialog for the name, description and the screen it is opened from.
 - **Owners:** Luke owns `doppelganger_util/mcp-build`
   ([[Wrap the Build tools as an MCP server]]). [[Show the agent's scope in the Workstation]] is in
   `review`.

@@ -47,7 +47,7 @@ function repoWithProject(slug = 'demo', edit?: (projectDir: string) => void) {
 async function open(repo: string, slug: string) {
   const log: string[] = [];
   const db = openDatabase(':memory:');
-  const workspace = await openWorkspace({ slug, name: 'Demo', description: '', root: `projects/${slug}`, opened: null }, repo, () => chat, db, (line) => log.push(line));
+  const workspace = await openWorkspace({ slug, name: 'Demo', description: '', root: `projects/${slug}`, opened: null }, repo, () => ({ design: chat, build: chat, test: chat }), db, (line) => log.push(line));
   cleanup.push(() => workspace.close());
   return { workspace, log };
 }

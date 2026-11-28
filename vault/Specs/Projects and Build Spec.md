@@ -1,7 +1,7 @@
 ---
 type: spec
 status: active
-updated: 2026-11-20
+updated: 2026-11-24
 ---
 
 # Projects and Build Spec
@@ -78,8 +78,34 @@ project, which is which pages exist. So the to-do app shows Login, My todos and 
 until someone records them, and a page with none says there is no record of how it links to other
 pages. Build doesn't mark any screen as the one the app opens first.
 
+The map is a tree read left to right (`doppelganger_util/web/src/builder/mapLayout.ts`). It grows
+from the screens that lead somewhere but that nothing leads to, such as the to-do app's Log in, or
+from the first screen when Back links lead to every screen (`flow.ts`). That only places the
+cards; Build still doesn't say which screen the app opens on.
+
 A screen's description says what a person uses it for. Written by a person, it is the truth. One
 written by the agent is a guess, and the agent's is refused once a person has written one.
+
+## Data on Build (proposed)
+
+What moves between the screens, as records ([[0037 Build records the data each screen needs and provides]]):
+- **Data items:** a name, a kind (`link`, `app`, `server`) and one line.
+- **Needs and provides:** what a screen uses and what it hands on.
+- **Wires:** one screen provides an item to another that needs it.
+
+All of it is shown in the inspector for the selected screen, under **Data**, and edited there.
+The map shows only screens and links. A need nothing provides is flagged. Where the app keeps
+data (device storage, the server) isn't on Build; that belongs on the Workstation.
+
+**The phone follows the selected screen.** Each project's `mobile/App.tsx` exposes
+`window.__doppelganger.show(name)` and `routes()`, the screens its navigator registers right now.
+A screen registered only in some states (the to-do app's My todos, only once logged in) isn't
+open to the app until then: the phone says so under it, and moves there as soon as it can
+(`doppelganger_util/web/src/builder/showScreen.ts`).
+
+The agent draws the same records with Build's tools, as it builds. The login story: Log in
+provides Session to My todos and Stats, and My todos needs User profile, which no screen
+provides.
 
 ## The hand-off
 
@@ -89,6 +115,8 @@ The message holds:
 - what it is for, and whether a person wrote that
 - the links recorded to and from it
 - the screens already built
+- what it needs and provides, and where each comes from
+- a request to record the data it builds
 - the steps: choose a feature or `set_scope`, propose any server change and explain it (or say
   what it will write if only the phone app changes), wait for Approve, then write it and typecheck
 
@@ -115,6 +143,11 @@ In `doppelganger_util/server/src/api/screens.ts` and `doppelganger_util/server/s
   - `POST /api/links {from, to}`: record a link
   - `DELETE /api/links/:from/:to`: remove the record
   - `POST /api/links/:from/:to/build`: the hand-off for its button
+- **Data** (`doppelganger_util/server/src/api/data.ts`):
+  - `POST /api/data`, `PATCH /api/data/:name`, `DELETE /api/data/:name`
+  - `POST /api/uses {node, item, side}`, `DELETE /api/uses/:node/:side/:item`
+  - `POST /api/wires {item, from, to}`: gives `to` the need if it lacks it;
+    `DELETE /api/wires/:item/:from/:to`
 - **Code, for the agent:**
   - `POST /api/screens/:name/create`
   - `POST /api/screens/:name/list`
@@ -125,9 +158,13 @@ In `doppelganger_util/server/src/api/screens.ts` and `doppelganger_util/server/s
 
 `doppelganger_util/mcp-build`, one call each:
 - **Read:** `list_screens`.
-- **No code, rows only:** `propose_screen`, `propose_link` (records a link), `describe_screen` and
-  `cancel_screen`.
-- **Template writers, for after Approve:** `create_screen` and `add_link`.
+- **No code, rows only:** `propose_screen`, `propose_link` (records a link), `describe_screen`,
+  `rename_screen`, `cancel_link` and `cancel_screen`.
+- **Data, rows only:** `propose_data_item`, `update_data_item`, `cancel_data_item`,
+  `record_data_use`, `remove_data_use`, `wire_data` and `unwire_data`.
+- **Anything a person can draw, the agent can draw:** a test fails if a Build route that changes
+  something has no tool.
+- **Template writers, for after Approve:** `create_screen`, `add_link` and `list_screen_file`.
 - **No shell, so:** `check_types`.
 
 ## Open questions

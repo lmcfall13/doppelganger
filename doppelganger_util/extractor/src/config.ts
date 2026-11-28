@@ -63,5 +63,19 @@ export function projectPaths(slug: string) {
   return { root, graphFile: path.join(own, 'graph.json'), featuresFile: path.join(own, 'features.json') };
 }
 
-/** The to-do app: the project the extractor's own tests read. */
+/** The to-do app, as it is in projects/: the app people design and build in Doppelgänger. */
 export const todoApp = { slug: 'todo-app', ...projectPaths('todo-app'), ...PROJECT_LAYOUT };
+
+/**
+ * A frozen copy of the to-do app, the one the tests read. The live app in projects/ changes
+ * whenever someone designs or builds in it, so the tests' expectations are pinned to this copy
+ * instead. Refresh it on purpose, with its expectations, when the tests should cover more.
+ */
+const fixtureRoot = 'doppelganger_util/extractor/test/fixtures/todo-app';
+export const todoFixture = {
+  slug: 'todo-app',
+  root: fixtureRoot,
+  graphFile: path.join(repoRoot, fixtureRoot, '.doppelganger', 'graph.json'),
+  featuresFile: path.join(repoRoot, fixtureRoot, '.doppelganger', 'features.json'),
+  ...PROJECT_LAYOUT,
+};

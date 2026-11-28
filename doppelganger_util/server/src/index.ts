@@ -1,6 +1,7 @@
 import path from 'node:path';
 import { ports, projectsDir, repoRoot, storeFile, templatesDir } from '@doppelganger/extractor';
 import { createChatService } from './agent/chat';
+import { agentSetups, AGENT_ROLES, type AgentRole } from './agent/roles';
 import { createApi } from './api';
 import { chatRoutes } from './api/chat';
 import { pageRoutes } from './api/page';
@@ -9,6 +10,9 @@ import { adaptationRoutes } from './api/adaptation';
 import { createImportGuard } from './adaptation';
 import { readImportRecord } from './importProject';
 import { projectRoutes } from './api/projects';
+import { annotationRoutes } from './api/annotations';
+import { briefRoutes } from './api/briefs';
+import { dataRoutes } from './api/data';
 import { screenRoutes } from './api/screens';
 import { createAppProxy } from './appProxy';
 import { createAppRunner } from './appRunner';
@@ -16,7 +20,7 @@ import { createHttpServer } from './http';
 import { createPageChannel } from './pageChannel';
 import { createProjects } from './projects';
 import { openDatabase } from './store/db';
-import { createSwitchable, openWorkspace } from './workspace';
+import { createSwitchable, openWorkspace, type ChatsFor } from './workspace';
 
 const port = Number(process.env.PORT ?? 4000);
 const webDir = path.join(repoRoot, 'doppelganger_util', 'web', 'dist');
@@ -31,25 +35,38 @@ const projects = createProjects({ repoRoot, projectsDir, templateDir: path.join(
 // One-off messages and commands to the open Workstation pages.
 const channel = createPageChannel();
 
-// The agent panel: Claude Code in the open project's folder, with the skill and both MCP servers.
-const chatFor = (projectRoot: string) =>
-  createChatService({
-    appRoot: projectRoot,
-    // An imported project: the agent also has the adapt skill, and may change only adapters and tests.
-    ...(readImportRecord(projectRoot) ? { skills: ['doppelganger:doppelganger', 'doppelganger:adapt'], mayEdit: createImportGuard(projectRoot) } : {}),
-    pluginDir: path.join(repoRoot, 'doppelganger_util', 'server', 'agent-plugin'),
-    mcpEntry: path.join(repoRoot, 'doppelganger_util', 'mcp', 'src', 'index.ts'),
-    buildMcpEntry: path.join(repoRoot, 'doppelganger_util', 'mcp-build', 'src', 'index.ts'),
-    apiUrl: `http://127.0.0.1:${port}`,
-    emit: (event) => channel.send('chat', event),
-  });
+// The three agents (vault/Decisions/0040): Claude Code in the open project's folder, each with its
+// own skills and permissions (agent/roles.ts) and both MCP servers. Each streams to its own panel.
+const serverDir = path.join(repoRoot, 'doppelganger_util', 'server');
+const setups = agentSetups(serverDir);
+const CHAT_EVENT: Record<AgentRole, string> = { design: 'design-chat', build: 'chat', test: 'test-chat' };
+const chatsFor: ChatsFor = (projectRoot, records) =>
+  Object.fromEntries(
+    AGENT_ROLES.map((role) => [
+      role,
+      createChatService({
+        appRoot: projectRoot,
+        pluginDir: path.join(serverDir, 'agent-plugin'),
+        setup: setups[role],
+        // An imported project: the Build agent also has the adapt skill, and may change only adapters and tests.
+        ...(role === 'build' && readImportRecord(projectRoot) ? { skills: [...setups.build.skills, 'doppelganger:adapt'], mayEdit: createImportGuard(projectRoot) } : {}),
+        owns: (session) => records.owns(role, session),
+        onSession: (session) => records.remember(role, session),
+        onEdit: (file) => records.edited(role, file),
+        mcpEntry: path.join(repoRoot, 'doppelganger_util', 'mcp', 'src', 'index.ts'),
+        buildMcpEntry: path.join(repoRoot, 'doppelganger_util', 'mcp-build', 'src', 'index.ts'),
+        apiUrl: `http://127.0.0.1:${port}`,
+        emit: (event) => channel.send(CHAT_EVENT[role], event),
+      }),
+    ]),
+  ) as ReturnType<ChatsFor>;
 
 // The project read first: DG_PROJECT=<folder>, else the one opened last, else the to-do app.
 const all = projects.list();
 const lastOpened = [...all].filter((project) => project.opened).sort((a, b) => (b.opened ?? '').localeCompare(a.opened ?? ''))[0];
 const first = projects.get(process.env.DG_PROJECT ?? lastOpened?.slug ?? 'todo-app');
 console.log(`reading ${first.name}'s graph and interactions...`);
-const open = createSwitchable(await openWorkspace(first, repoRoot, chatFor, db));
+const open = createSwitchable(await openWorkspace(first, repoRoot, chatsFor, db));
 open.graph.subscribe(() => console.log(`${open.project().name}'s graph changed`));
 
 const runner = createAppRunner({
@@ -57,7 +74,7 @@ const runner = createAppRunner({
   ports,
   async onStart(project) {
     if (project.slug === open.project().slug) return;
-    open.switchTo(await openWorkspace(project, repoRoot, chatFor, db));
+    open.switchTo(await openWorkspace(project, repoRoot, chatsFor, db));
   },
 });
 
@@ -68,11 +85,16 @@ const api = createApi({
   database: open.database,
   routes: [
     pageRoutes({ channel, features: open.features, graph: open.currentGraph, repoRoot }),
-    chatRoutes(open.chat),
+    chatRoutes(open.chats.build),
+    chatRoutes(open.chats.design, '/api/design-chat'),
+    chatRoutes(open.chats.test, '/api/test-chat'),
     projectRoutes({ projects, runner, open }),
     adapterRoutes(open.adapters),
     adaptationRoutes({ projects, projectsDir, projectDir: () => path.join(repoRoot, open.project().root), runAdapter: () => open.adapters.run('run', []), runTests: () => open.adapters.run('test-results', ['--all']), facts: () => open.adapters.facts(), onFinished: () => runner.restart(open.project()), onKeysChanged: () => runner.restart(open.project()) }),
     screenRoutes({ screens: open.screens, projectDir: () => path.join(repoRoot, open.project().root), projectName: () => open.project().name, repoRoot }),
+    dataRoutes({ screens: open.screens }),
+    annotationRoutes({ screens: open.screens, projectName: () => open.project().name }),
+    briefRoutes({ screens: open.screens, projectName: () => open.project().name }),
   ],
   pagePorts: [4001],
 });

@@ -2,7 +2,9 @@ import { existsSync, mkdirSync, readdirSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { PROJECT_LAYOUT, projectPaths, toJson } from '@doppelganger/extractor';
 import type { DatabaseDump, Graph } from '@doppelganger/extractor/schema';
+import { createAgentRecords, type AgentRecords } from './agent/agentRecords';
 import type { ChatService } from './agent/chat';
+import type { AgentRole } from './agent/roles';
 import { readDatabase } from './database';
 import { createFeatureService, type FeatureService } from './featureView';
 import { createGraphService, type GraphService } from './graphService';
@@ -41,14 +43,20 @@ export interface Workspace {
   /** Reads the project again through its adapters, and everything that follows from them. */
   reload: () => Promise<void>;
   database: () => DatabaseDump | Promise<DatabaseDump>;
+  /** The Build agent's chat, the Workstation's. */
   chat: ChatService;
+  /** Each agent's chat (vault/Decisions/0040). */
+  chats: Record<AgentRole, ChatService>;
   close(): void;
 }
+
+/** Makes the three agents' chats for a project's folder, remembering which conversations are whose. */
+export type ChatsFor = (projectRoot: string, records: AgentRecords) => Record<AgentRole, ChatService>;
 
 export async function openWorkspace(
   project: ProjectInfo,
   repoRoot: string,
-  chatFor: (projectRoot: string) => ChatService,
+  chatsFor: ChatsFor,
   /** Doppelgänger's one database, shared by every project and left open across switches. */
   db: Database,
   log: (message: string) => void = console.log,
@@ -113,8 +121,20 @@ export async function openWorkspace(
   // every extraction, not only when the graph text changes.
   const knowledge = createKnowledgeService({ db, project: project.slug, graph: currentGraph, fingerprints: () => fingerprints, features });
 
-  // Build's screens: proposed ones from the database, built ones from the screens adapter.
-  const screens = createScreenService({ db, project: project.slug, projectDir, read: () => adapters.screens() });
+  const records = createAgentRecords(db, project.slug);
+
+  // Build's screens: proposed ones from the database, built ones from the screens adapter. A design
+  // brief's contract compares the app's fake routes with the graph's handlers.
+  const screens = createScreenService({
+    db,
+    project: project.slug,
+    projectDir,
+    read: () => adapters.screens(),
+    handlers: () => Object.values(currentGraph().nodes).flatMap((node) => (node.entry ? [node.entry] : [])),
+    designEdits: (since) => records.editsSince('design', since),
+  });
+  // A new server route can close an open route in a brief's contract.
+  const unsubscribeRoutes = graph.subscribe(() => screens.refresh());
 
   const tests = createTestRunner({
     appRoot: projectDir,
@@ -155,7 +175,8 @@ export async function openWorkspace(
   log(`reading ${project.name}: watching ${watched.map((dir) => path.relative(repoRoot, dir) || '.').join(', ') || 'nothing'}`);
 
   const readRows = rowsReader();
-  const chat = chatFor(projectDir);
+  const chats = chatsFor(projectDir, records);
+  const chat = chats.build;
   return {
     project,
     graph,
@@ -183,10 +204,12 @@ export async function openWorkspace(
       return file ? readDatabase(file) : { file: `${root}/${layout.packages[0]}/*.sqlite`, missing: true, tables: [] };
     },
     chat,
+    chats,
     close() {
       stopWatching();
       unsubscribe();
-      void chat.stop().catch(() => undefined);
+      unsubscribeRoutes();
+      for (const each of Object.values(chats)) void each.stop().catch(() => undefined);
     },
   };
 }
@@ -288,6 +311,11 @@ export function createSwitchable(first: Workspace) {
     screens: follow((ws) => ws.screens, 'screens'),
     tests: follow((ws) => ws.tests, 'tests'),
     chat: follow((ws) => ws.chat),
+    chats: {
+      design: follow((ws) => ws.chats.design),
+      build: follow((ws) => ws.chats.build),
+      test: follow((ws) => ws.chats.test),
+    },
     currentGraph: () => current.currentGraph(),
     adapters: {
       list: () => current.adapters(),

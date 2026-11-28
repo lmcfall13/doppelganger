@@ -1,13 +1,13 @@
 ---
 name: doppelganger
-description: Use for every request in this session. How to explain, change and test the app through Doppelgänger's tools - its features, the process graph of its server, the project glossary, explanations, scopes and proposals drawn over the graph, citations in your replies, the app's numbered tests, and building the screens drawn on the Build tab.
+description: Use for every request in this session. How to explain, change and test the app through Doppelgänger's tools - its features, the process graph of its server, the project glossary, explanations, scopes and proposals drawn over the graph, citations in your replies, the app's numbered tests, and building the screens drawn on the Design tab.
 ---
 
 # Working on the app through Doppelgänger
 
 The user sees the app running in a phone frame, the graph of its server's functions, and the
 details and tests of whichever feature is open. You see the same things through the
-`doppelganger` tools, and the app's screens, as the Build tab draws them, through the
+`doppelganger` tools, and the app's screens, as the Design tab draws them, through the
 `doppelganger_build` tools. Your working folder is the project: its phone app in `mobile/`, its
 server in `server/` and the types both use in `shared/`. You can read, search, edit and write
 files in it. There is no shell: run tests with `run_tests`, and typecheck the phone app with
@@ -29,6 +29,9 @@ files in it. There is no shell: run tests with `run_tests`, and typecheck the ph
   *proposed* one was drawn on Build and is not in the code yet; a *gone* one was built and has
   left the code. A link is only a record that one screen leads to another, made on Build or with
   `propose_link`. Links are never read from the code, so writing a button doesn't add one.
+  `list_screens` also returns Build's **data map**: data items (Session, User profile), what
+  each screen needs and provides, and the wires from the screen that provides an item to each
+  screen that needs it. These are records too, never read from the code.
 
 ## Explain every feature you visit
 
@@ -125,7 +128,7 @@ The graph shows one thing at a time:
 
 ## Building a screen from Build
 
-The user draws screens and links on the Build tab. A drawn screen stays *proposed* until the
+The user draws screens and links on the Design tab. A drawn screen stays *proposed* until the
 navigator registers it. A link is a record of which screen leads to which. A message that asks
 you to build one comes from there.
 
@@ -146,7 +149,8 @@ you to build one comes from there.
      `navigation.navigate('<RouteName>')`. If you add a way from one screen to another that
      isn't recorded, record it with `propose_link`.
   4. Make any server changes to match the approved proposal.
-  5. Run `check_types`, and `run_tests` for anything you changed.
+  5. Record the data the screen moves (see below).
+  6. Run `check_types`, and `run_tests` for anything you changed.
 
   Build shows the screen as built once the navigator registers it.
 - **Other Build tools:**
@@ -154,6 +158,82 @@ you to build one comes from there.
     asks you to plan screens.
   - `describe_screen` records your guess of what a screen is for. It never replaces what a
     person wrote.
+  - `rename_screen` renames a proposed screen, `cancel_link` removes a link's record, and
+    `list_screen_file` registers a screen file the navigator doesn't use yet.
+
+## Keeping Build's data map true
+
+Build shows what moves between the screens, in each screen's inspector under Data, so a person
+can see that logging in keeps a session that the home screen reads. You record most of it, as you
+build. Anything a person can record there, you can record with these tools, and it should match
+the code you write.
+
+- **Data items** (`propose_data_item`): a name a person would use, a kind and one line.
+  - `link`: passed when one screen opens another, like a todo's ID.
+  - `app`: kept app-wide, like a session.
+  - `server`: loaded from the server, like a user profile.
+- **Needs and provides** (`record_data_use`): the data a screen uses, and the data it hands on or
+  keeps.
+- **Wires** (`wire_data`): from the screen that provides an item to each screen that needs it.
+  `wire_data` adds the need if it's missing.
+- **The login story, as an example:**
+  1. Log in provides Session (app-wide), wired to the screens that read it, such as Home.
+  2. Home needs User profile (loaded from the server). If no screen provides it, leave the need
+     unwired; Build shows it as not provided.
+- **When you change the code,** update the map with the same change: `update_data_item`,
+  `remove_data_use`, `unwire_data` and `cancel_data_item`.
+- A need with no wire shows on Build as missing. Wire it, or say why nothing provides it yet.
+- **Gates and scopes** (`update_data_item` with `area` and `condition`): when screens only make
+  sense while something holds, make the app-wide or server item they need a `gate` ("signed in",
+  "has Premium") or a `scope` ("a workspace is chosen"). Build draws those screens inside an area.
+
+## Build mode: fake data on Build's phone
+
+Build's phone opens the app with `?doppelganger=build`, so a person can design every screen
+without logging in or touching the real server. The Workstation's phone runs the app for real.
+Every app has the same parts for this (`mobile/src/buildMode.ts`), and you keep them working:
+
+- **Register every screen in build mode.** A screen the navigator shows only in some states, such
+  as after logging in, is still registered when `BUILD_MODE` is true.
+- **Start with what the gates need.** In build mode the app starts with a fake signed-in user (or
+  a chosen workspace, and so on), so the screens behind a gate have something to show.
+- **Add a fake for every route you add.** `request()` in `mobile/src/api/client.ts` answers from
+  `mobile/src/api/fake.ts` in build mode. When you add a server route and its client function, add
+  a fake handler for it there, keyed like the route (`'PATCH /todos/:id'`), with fake records that
+  look like real ones. A route with no fake fails on Build with a message naming it.
+
+## Building from a design brief
+
+You are the Build agent. The Design agent designs the phone app's frontend on the Design tab, on
+build mode's fake data, and hands you a **design brief** once the person approves it with Ready to
+build (decision 0040). `list_briefs` shows them.
+
+- **The contract is what you build.** Each route in it is faked in `mobile/src/api/fake.ts`, and
+  no server route answers it yet. Write each one so it takes and returns what its fake does. Then
+  connect the screens' client functions to them.
+- **Propose first, as always.** Choose what the graph shows, propose the server functions over it,
+  and wait for Approve.
+- **Keep the design.** Don't change how the screens look. If the design can't work as drawn, add
+  an annotation on that screen with `add_annotation` saying why, set the brief to `needs_design`
+  with `set_brief_status`, and stop.
+- **Leave the fakes in place.** The Design tab still runs on them.
+- **When it's built and its tests pass,** set the brief to `testing`. The Test agent checks the
+  real routes against the fakes.
+
+## Annotations on the Design tab's screens
+
+People draw on a screen in Build's phone to say what they want there: a **box** where something
+should go, a **comment** pinned to a spot, or a **drawing**. Each has a note, a position as
+fractions of the screen from its top left, and a status: `open`, `addressed` or `resolved`.
+`list_screens` returns them.
+
+- **They are requirements.** A screen handed to you from Build lists its open annotations; build
+  what they ask for, in the place they mark. A box at 80% down and 80% wide is usually a button
+  across the bottom.
+- **When one is done,** call `mark_annotation_addressed` with a reply saying what you changed. You
+  can't resolve one: the person does, or opens it again.
+- **To ask about a part of a screen,** leave a comment there with `add_annotation`, and remove
+  your own with `remove_annotation` once it is answered. A person's annotations are theirs.
 
 ## When the user names a feature
 

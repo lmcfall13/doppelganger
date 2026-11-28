@@ -11,7 +11,12 @@ const navigation = createNavigationContainerRef<RootStackParamList>();
 // until the app is ready, or when the screen can't be opened now (Stats needs a login), so
 // Doppelgänger tries again.
 if (typeof window !== 'undefined') {
-  (window as Window & { __doppelganger?: { show(name: string): boolean } }).__doppelganger = {
+  (window as Window & { __doppelganger?: { show(name: string): boolean; routes(): string[] | null } }).__doppelganger = {
+    // The screens the navigator registers right now, or null while it loads, so Doppelgänger
+    // can say a screen isn't open to the app yet instead of waiting.
+    routes() {
+      return navigation.isReady() ? (navigation.getRootState()?.routeNames ?? null) : null;
+    },
     show(name) {
       if (!navigation.isReady() || !navigation.getRootState()?.routeNames.includes(name)) return false;
       navigation.reset({ index: 0, routes: [{ name: name as keyof RootStackParamList }] });

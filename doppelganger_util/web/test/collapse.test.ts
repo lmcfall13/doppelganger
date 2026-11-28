@@ -3,7 +3,7 @@ import type { Graph } from '@doppelganger/extractor/schema';
 import { describe, expect, it } from 'vitest';
 import { buildView, expandedAt } from '../src/collapse';
 
-const graph: Graph = JSON.parse(readFileSync(new URL('../../../projects/todo-app/.doppelganger/graph.json', import.meta.url), 'utf8'));
+const graph: Graph = JSON.parse(readFileSync(new URL('../../extractor/test/fixtures/todo-app/.doppelganger/graph.json', import.meta.url), 'utf8'));
 
 const short = (id: string) => id.replace('dir:server/src/', '');
 

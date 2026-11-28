@@ -1,10 +1,10 @@
 import { readFileSync } from 'node:fs';
-import { todoApp } from '../src/config';
+import { todoFixture } from '../src/config';
 import { describe, expect, it } from 'vitest';
 import { featureNodes, featureSubgraph, findEntryNode } from '../src/queries';
 import type { Graph } from '../src/schema';
 
-const graph: Graph = JSON.parse(readFileSync(todoApp.graphFile, 'utf8'));
+const graph: Graph = JSON.parse(readFileSync(todoFixture.graphFile, 'utf8'));
 
 const entry = (route: string) => {
   const id = Object.keys(graph.nodes).find((node) => graph.nodes[node].entry === route);

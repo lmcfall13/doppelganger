@@ -1,7 +1,7 @@
 ---
 type: map
 status: active
-updated: 2026-11-21
+updated: 2026-11-28
 ---
 
 # Specs
@@ -16,12 +16,15 @@ the spec links to it.
   Doppelgänger's database. Built on 2026-11-14. `active`.
 - [[Projects and Build Spec]]: projects as folders in `projects/`, the Build tab's proposed and
   built screens, the hand-off to the agent, and Build's tools. Built on 2026-11-20. `active`.
+- [[Build Agent Spec]]: a design-only agent on Build, with skills for phone screens' input layouts,
+  layouts kept as records, and boxes and comments drawn on the phone. Proposed by Luke on
+  2026-11-24, not built. `draft`.
 - [[Adapters]]: the 10 adapter types a project needs, each with its output contract, what it may and
   may not do, and a skill outline; and where adapter code lives. Partly built on `urja-adapter-runner`. `draft`.
 - [[Adapter Trial lab1-todoApp]]: the evidence: the first adapter list tried on lab1-todoApp, its
   accuracy numbers, and how each problem is handled under adapters. `draft`.
-- [[Import Spec]]: importing an existing project from a GitHub URL by writing its adapters. A plan, not
-  built. `draft`.
+- [[Import Spec]]: importing an existing project from a GitHub URL by writing its adapters. Partly built on
+  `urja-adapter-runner`. `draft`.
 - [[Toy App Spec]]: the app the first graph is built from, which Doppelgänger runs as the mini-app.
   Built 2026-10-11 in `projects/todo-app/`, with its tests and its known security holes.
 

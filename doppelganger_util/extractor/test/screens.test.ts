@@ -2,7 +2,7 @@ import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { repoRoot, todoApp } from '../src/config';
+import { repoRoot, todoFixture } from '../src/config';
 import { findScreens } from '../src/screens';
 
 // Screens as React Navigation has them: the navigator registers each screen. Links are not
@@ -10,7 +10,7 @@ import { findScreens } from '../src/screens';
 // navigation.navigate.
 
 describe('the real todo app', () => {
-  const map = findScreens(path.join(repoRoot, todoApp.root));
+  const map = findScreens(path.join(repoRoot, todoFixture.root));
 
   it('finds each screen the navigator registers, with its title, file and component', () => {
     expect(map.problems).toEqual([]);

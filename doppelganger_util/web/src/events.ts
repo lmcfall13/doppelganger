@@ -5,7 +5,8 @@
 // EventSource reconnects by itself.
 
 const STATE = ['graph', 'features', 'explanations', 'screens', 'tests'] as const;
-const MESSAGES = ['chat', 'command'] as const;
+// chat is the Build agent's; design-chat and test-chat are the Design and Test agents' (vault/Decisions/0040).
+const MESSAGES = ['chat', 'design-chat', 'test-chat', 'command'] as const;
 export type StateEvent = (typeof STATE)[number];
 export type MessageEvent = (typeof MESSAGES)[number];
 

@@ -1,0 +1,5 @@
+{
+  "name": "doppelganger-test",
+  "version": "0.0.0",
+  "description": "The Test agent's skills (vault/Decisions/0040): checking that the server routes a design needs do what its fakes promise, and running the app's numbered tests."
+}

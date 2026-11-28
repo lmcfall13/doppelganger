@@ -6,13 +6,13 @@ import { StackOverview } from './StackOverview';
 import { useGraph, type Connection } from './useGraph';
 import { subscribe } from './workstation/bus';
 import { ChatPanel } from './workstation/chat/ChatPanel';
-import { chat } from './workstation/chat/store';
+import { chats, type AgentName } from './workstation/chat/store';
 import { Composer } from './workstation/composer/Composer';
 import { Icon } from './workstation/icons';
 import { clamp, Splitter, useStoredSize } from './workstation/Splitter';
 import { Workstation, type WorkstationLayout } from './workstation/Workstation';
 
-type Tab = 'start' | 'build' | 'stack' | 'workstation' | 'import';
+type Tab = 'start' | 'design' | 'stack' | 'workstation' | 'import';
 
 export function App() {
   const { graph, connection, updatedAt } = useGraph();
@@ -28,7 +28,7 @@ export function App() {
   }, [tab]);
   // Every tab reads whichever project is open.
   const active = projects.state?.projects.find(project => project.slug === projects.state?.active) ?? null;
-  /** Opens a project that exists, on the Workstation. A new one opens on Build instead (Composer's onBuilt). */
+  /** Opens a project that exists, on the Workstation. A new one opens on Design instead (Composer's onBuilt). */
   const open = (project: ProjectInfo) => {
     if (project.slug === active?.slug) {
       setTab('workstation');
@@ -46,11 +46,28 @@ export function App() {
     setStartView(current => ({ view, n: current.n + 1 }));
     setTab('start');
   };
-  /** Building on Build hands the work to the Workstation's agent: its message goes into the agent panel. */
+  // Each tab has its own agent (vault/Decisions/0040): Design on the Design tab, and the Build or
+  // Test agent elsewhere, switched in the panel.
+  const [workAgent, setWorkAgent] = useState<Exclude<AgentName, 'design'>>('build');
+  const panelAgent: AgentName = tab === 'design' ? 'design' : workAgent;
+  /** Work on a screen, a link or annotations goes to the Design agent, on the Design tab. */
+  const design = (message: string) => {
+    setChatOpen(true);
+    void chats.design.send(message);
+  };
+  /** A design brief goes to the Build agent, in the Workstation. */
   const build = (message: string) => {
     setTab('workstation');
+    setWorkAgent('build');
     setChatOpen(true);
-    void chat.send(message);
+    void chats.build.send(message);
+  };
+  /** A built brief goes to the Test agent, in the Workstation. */
+  const test = (message: string) => {
+    setTab('workstation');
+    setWorkAgent('test');
+    setChatOpen(true);
+    void chats.test.send(message);
   };
   // The agent panel starts open, at the width it was last dragged to.
   const [chatOpen, setChatOpen] = useState(true);
@@ -80,8 +97,15 @@ export function App() {
     return () => window.removeEventListener('keydown', onKey);
   }, [tab]);
 
-  // Approving a proposal sends the agent a message: show the panel, so its work is seen.
-  useEffect(() => subscribe('approved', () => setChatOpen(true)), []);
+  // Approving a proposal sends the Build agent a message: show its panel, so its work is seen.
+  useEffect(
+    () =>
+      subscribe('approved', () => {
+        setWorkAgent('build');
+        setChatOpen(true);
+      }),
+    [],
+  );
 
   return (
     <div className="app">
@@ -102,8 +126,8 @@ export function App() {
           <TabButton current={tab === 'import'} onClick={() => setTab('import')}>
             Import
           </TabButton>
-          <TabButton current={tab === 'build'} onClick={() => setTab('build')}>
-            Build
+          <TabButton current={tab === 'design'} onClick={() => setTab('design')}>
+            Design
           </TabButton>
           <TabButton current={tab === 'workstation'} onClick={() => setTab('workstation')}>
             Workstation
@@ -148,7 +172,7 @@ export function App() {
               initialView={startView.view}
               projects={projects.state}
               onOpen={open}
-              onBuilt={() => void projects.refresh().then(() => setTab('build'))}
+              onBuilt={() => void projects.refresh().then(() => setTab('design'))}
             />
           ) : tab === 'import' ? (
             <ImportView
@@ -163,21 +187,23 @@ export function App() {
                   .open(slug)
                   .then(() => projects.refresh())
                   .then(() => {
+                    setWorkAgent('build');
                     setChatOpen(true);
-                    void chat.send(handoff);
+                    void chats.build.send(handoff);
                   })
                   .catch((e: Error) => window.alert(e.message))
                   .finally(() => setOpening(null));
               }}
               onApproved={(handoff) => {
+                setWorkAgent('build');
                 setChatOpen(true);
-                void chat.send(handoff);
+                void chats.build.send(handoff);
               }}
               onOpen={() => setTab('workstation')}
             />
-          ) : tab === 'build' ? (
+          ) : tab === 'design' ? (
             active ? (
-              <BuildView project={active} ready={projects.state?.ready ?? false} onOpenScreen={() => setTab('workstation')} onBuild={build} />
+              <BuildView project={active} ready={projects.state?.ready ?? false} onOpenScreen={() => setTab('workstation')} onDesign={design} onBuild={build} onTest={test} />
             ) : (
               <Waiting connection={connection} />
             )
@@ -205,7 +231,15 @@ export function App() {
               label="Drag to resize the agent panel"
               onResize={(deltaX) => setChatWidth((width) => clamp(width - deltaX, CHAT_MIN, window.innerWidth - MAIN_MIN))}
             />
-            <ChatPanel onClose={() => setChatOpen(false)} graph={graph} width={clamp(chatWidth, CHAT_MIN, window.innerWidth - MAIN_MIN)} />
+            <ChatPanel
+              key={panelAgent}
+              agent={panelAgent}
+              agents={tab === 'design' ? undefined : ['build', 'test']}
+              onAgent={agent => agent !== 'design' && setWorkAgent(agent)}
+              onClose={() => setChatOpen(false)}
+              graph={graph}
+              width={clamp(chatWidth, CHAT_MIN, window.innerWidth - MAIN_MIN)}
+            />
           </>
         ) : null}
       </div>

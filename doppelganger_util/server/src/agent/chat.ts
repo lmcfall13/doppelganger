@@ -2,15 +2,18 @@ import path from 'node:path';
 import { getSessionMessages, listSessions, query, type CanUseTool, type Options } from '@anthropic-ai/claude-agent-sdk';
 import type { ChatEvent, ChatSession, ChatTurn } from '@doppelganger/extractor/schema';
 import { fromSdkMessage, fromSessionMessages } from './messages';
+import type { AgentSetup } from './roles';
 
-// The agent panel's chat: Claude Code, run through the Claude Agent SDK in the open
-// project's folder, with Doppelganger's skill and its two MCP servers attached: the graph's
+// An agent panel's chat: Claude Code, run through the Claude Agent SDK in the open
+// project's folder, with one agent's skills (roles.ts: Design, Build or Test,
+// vault/Decisions/0040) and Doppelganger's two MCP servers attached: the graph's
 // (doppelganger) and Build's (doppelganger_build)
 // (vault/Specs/Agent Tools and Storage Spec.md). The conversation is Claude Code's own
 // session: past ones are listed and read through the SDK, never parsed from files.
 //
 // What the agent may do without asking (there is no one to ask in the panel): read and
-// search, edit and write files inside the app's folder, and use Doppelganger's tools.
+// search, edit and write the files its setup allows inside the app's folder, and use
+// Doppelganger's tools, less the ones its setup denies.
 // There is no shell; tests run through run_tests. The repo's own CLAUDE.md and
 // AGENTS.md are rules for building Doppelganger, not this app, so no settings files load.
 
@@ -22,7 +25,7 @@ const EDITS = new Set(['Edit', 'Write', 'NotebookEdit']);
 const APPEND = [
   "You are working in Doppelgänger's Workstation, on the app in your working folder. The user sees the app running, the graph of its server's functions, and the open feature's details and tests.",
   'Use the doppelganger skill for every request: it explains the tools, how to explain a feature, how to cite parts of the graph in your replies, and how to propose a change before writing code.',
-  "The doppelganger_build tools work on the project's screens, as the Build tab shows them: proposed ones are drawn there and not in the code yet.",
+  "The doppelganger_build tools work on the project's screens, as the Design tab shows them: proposed ones are drawn there and not in the code yet.",
 ].join('\n');
 
 export class ChatBusy extends Error {}
@@ -44,8 +47,16 @@ interface Sdk {
 
 export function createChatService(options: {
   appRoot: string;
-  /** The local plugin that holds the doppelganger skill. */
+  /** The local plugin that holds the doppelganger skill, for the default setup. */
   pluginDir: string;
+  /** Which agent this is (roles.ts). Left out, it is the Build agent with the doppelganger skill. */
+  setup?: AgentSetup;
+  /** Whether a past conversation is this agent's, so each agent lists only its own. */
+  owns?: (session: string) => boolean;
+  /** Told each conversation this agent starts, to remember it as this agent's. */
+  onSession?: (session: string) => void;
+  /** Told each file this agent is allowed to change, relative to the app's folder. */
+  onEdit?: (file: string) => void;
   /** The MCP server's entry file, run with tsx. */
   mcpEntry: string;
   /** Build's MCP server's entry file, run with tsx. Left out, the agent has only the graph's tools. */
@@ -63,15 +74,29 @@ export function createChatService(options: {
   const sdk = options.sdk ?? { query, listSessions, getSessionMessages };
   const log = options.log ?? console.log;
   let current: ReturnType<typeof query> | null = null;
+  const setup: AgentSetup = options.setup ?? {
+    role: 'build',
+    plugins: [options.pluginDir],
+    skills: ['doppelganger:doppelganger'],
+    append: APPEND,
+    canEdit: () => true,
+    editRefusal: '',
+    denied: [],
+  };
 
   const canUseTool: CanUseTool = async (name, input) => {
     if (EDITS.has(name)) {
       const file = typeof input.file_path === 'string' ? input.file_path : typeof input.notebook_path === 'string' ? input.notebook_path : '';
-      if (!inside(options.appRoot, file)) return { behavior: 'deny', message: `Only files inside the app's folder (${options.appRoot}) can be changed.` };
+      const relative = within(options.appRoot, file);
+      if (relative === null) return { behavior: 'deny', message: `Only files inside the app's folder (${options.appRoot}) can be changed.` };
+      if (!setup.canEdit(relative)) return { behavior: 'deny', message: `${relative}: ${setup.editRefusal}` };
+      // An import limits the agent further, to adapters and tests.
       const why = options.mayEdit?.(file);
       if (why) return { behavior: 'deny', message: why };
+      options.onEdit?.(relative);
       return { behavior: 'allow', updatedInput: input };
     }
+    if (setup.denied.includes(name)) return { behavior: 'deny', message: `${name} is not this agent's to use. ${setup.editRefusal}`.trim() };
     if (BUILT_IN.includes(name) || name.startsWith('mcp__doppelganger__') || name.startsWith('mcp__doppelganger_build__')) return { behavior: 'allow', updatedInput: input };
     return { behavior: 'deny', message: `${name} is not available in the Workstation. There is no shell: run tests with run_tests.` };
   };
@@ -83,8 +108,8 @@ export function createChatService(options: {
       resume,
       includePartialMessages: true,
       settingSources: [],
-      plugins: [{ type: 'local', path: options.pluginDir, skipMcpDiscovery: true }],
-      skills: options.skills ?? ['doppelganger:doppelganger'],
+      plugins: setup.plugins.map((dir) => ({ type: 'local' as const, path: dir, skipMcpDiscovery: true })),
+      skills: options.skills ?? setup.skills,
       tools: BUILT_IN,
       allowedTools: ['Read', 'Glob', 'Grep', 'Skill', 'mcp__doppelganger', ...(options.buildMcpEntry ? ['mcp__doppelganger_build'] : [])],
       disallowedTools: ['Bash', 'WebFetch', 'WebSearch'],
@@ -107,7 +132,7 @@ export function createChatService(options: {
             }
           : {}),
       },
-      systemPrompt: { type: 'preset', preset: 'claude_code', append: APPEND },
+      systemPrompt: { type: 'preset', preset: 'claude_code', append: setup.append },
     };
   }
 
@@ -118,7 +143,10 @@ export function createChatService(options: {
       current = sdk.query({ prompt: text, options: sessionOptions(resume) });
       for await (const message of current) {
         for (const event of fromSdkMessage(message, options.appRoot)) {
-          if (event.type === 'session') session = event.session;
+          if (event.type === 'session') {
+            session = event.session;
+            options.onSession?.(event.session);
+          }
           if (event.type === 'done') finished = true;
           options.emit(event);
         }
@@ -147,6 +175,7 @@ export function createChatService(options: {
     async sessions() {
       const found = await sdk.listSessions({ dir: options.appRoot, limit: 50 });
       return found
+        .filter((info) => !options.owns || options.owns(info.sessionId))
         .map((info) => ({ id: info.sessionId, title: info.customTitle || info.summary || info.firstPrompt || 'Untitled', updated: info.lastModified }))
         .sort((a, b) => b.updated - a.updated);
     },
@@ -156,10 +185,12 @@ export function createChatService(options: {
   };
 }
 
-function inside(root: string, file: string): boolean {
-  if (!file) return false;
+/** The file relative to the app's folder, with forward slashes, or null when it is outside it. */
+function within(root: string, file: string): string | null {
+  if (!file) return null;
   const relative = path.relative(root, path.resolve(root, file));
-  return relative !== '' && !relative.startsWith('..') && !path.isAbsolute(relative);
+  if (relative === '' || relative.startsWith('..') || path.isAbsolute(relative)) return null;
+  return relative.split(path.sep).join('/');
 }
 
 /** tsx's loader, as a URL Node's --import takes, so the MCP server runs from its TypeScript source. */

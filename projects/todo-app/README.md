@@ -1,7 +1,11 @@
 # Toy app: multi-user todo list
 
-The test fixture the first Doppelgänger graph is built from. It is **not** the Doppelgänger
-interface. What it has to contain, and why, is in `vault/Specs/Toy App Spec.md`.
+The app the first Doppelgänger graph was built from, now designed and built further in
+Doppelgänger itself (friends and profiles, 2026-11-26). It is **not** the Doppelgänger interface.
+What it first had to contain, and why, is in `vault/Specs/Toy App Spec.md`.
+
+Doppelgänger's tests don't read this folder: they read a frozen copy in
+`doppelganger_util/extractor/test/fixtures/todo-app`, so changing this app never breaks them.
 
 | Folder | What it is |
 |---|---|
