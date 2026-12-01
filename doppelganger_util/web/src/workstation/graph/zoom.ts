@@ -9,8 +9,8 @@ import type { CanvasEdge, CanvasNode } from './model';
 
 export type Zoom = 'story' | 'parts' | 'code';
 
-export const BOX_W = 232;
-export const BOX_H = 66;
+export const BOX_W = 248;
+export const BOX_H = 82;
 
 export interface ZoomBox {
   id: string;

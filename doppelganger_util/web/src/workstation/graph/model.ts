@@ -6,8 +6,9 @@ import type { EdgeKind } from '../../collapse';
 
 export const edgeId = (kind: EdgeKind, source: string, target: string) => `${kind}:${source}>${target}`;
 
-export const NODE_W = 202;
-export const NODE_H = 52;
+// Room for a name on two lines: a route such as `POST /rounds/items/:itemId/void` is not cut.
+export const NODE_W = 236;
+export const NODE_H = 66;
 
 export interface CanvasNode {
   id: string;

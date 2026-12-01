@@ -85,7 +85,9 @@ export const CodeNodeView = memo(function CodeNodeView({ data }: NodeProps<CodeF
       <span className="ws-n-rail" />
       <RoleGlyph family={family} />
       <div className="ws-n-body">
-        <div className="ws-n-name">{name}</div>
+        <div className="ws-n-name" title={name}>
+          {name}
+        </div>
         <div className="ws-n-meta" title={explain ? nodeMeta(node, label) : undefined}>
           {explain ? explain.line : nodeMeta(node, label)}
         </div>

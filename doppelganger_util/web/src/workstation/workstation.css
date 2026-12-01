@@ -692,9 +692,13 @@ to {
 .ws-root .ws-n-name {
   font: 500 12px/1.25 var(--ws-mono);
   letter-spacing: -0.01em;
-  white-space: nowrap;
+  /* Up to two lines, broken anywhere: a long route or function name shows whole. */
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
   overflow: hidden;
-  text-overflow: ellipsis;
+  overflow-wrap: anywhere;
   color: var(--ws-ink);
 }
 .ws-root .ws-n-meta {
@@ -2487,10 +2491,15 @@ body.ws-resizing iframe {
 .ws-root .ws-box-label {
   font-size: 13px;
   font-weight: 600;
+  line-height: 1.25;
   color: var(--ws-ink);
-  white-space: nowrap;
+  /* Up to two lines: a stage's or part's title shows whole. */
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
   overflow: hidden;
-  text-overflow: ellipsis;
+  overflow-wrap: anywhere;
 }
 .ws-root .ws-box-sub,
 .ws-root .ws-box-meta {
