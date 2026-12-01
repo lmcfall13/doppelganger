@@ -132,7 +132,7 @@ The MCP server wraps the HTTP API, so the page and the agent change the same rec
 |---|---|---|
 | `show_feature(key)` | Opens the feature in the graph, feature details and tests, and outlines its button in the app when it is on screen | No |
 | `select(feature, name, text, nodes, edges)` | Saves a named group, such as the outcome "Not found". Also update and delete | `selection` |
-| `set_scope(title, nodes, screen?)` | When no feature covers the work: the nodes to show (none to start from scratch), opened in place of a feature ([[0034 The agent chooses what the graph shows with a scope]]) | `scope` |
+| `set_scope(title, nodes, screen?, feature?)` | The nodes to show (none to start from scratch). When no feature covers the work, it is opened in place of a feature. With `feature`, it belongs to that feature, which stays open with the scope's nodes as its graph: details, tests, Story and Parts still show, and the scope's nodes can be annotated under the feature ([[0034 The agent chooses what the graph shows with a scope]]) | `scope` |
 | `propose(feature or scope, nodes, edges)` | Nodes and edges to add or remove, drawn over the real graph. Over a scope, only its own nodes can be removed | `proposal` |
 | `cancel_proposal(id)` | The agent withdraws a proposal | `proposal.status` |
 

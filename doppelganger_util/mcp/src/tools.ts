@@ -312,11 +312,17 @@ export function createDoppelgangerServer(api: Api): McpServer {
         title: z.string().describe('What the work is, such as "Build the Stats screen"'),
         nodes: z.array(z.string()).optional().describe('Node IDs from the graph, such as server/src/services/todoService.ts#listTodos'),
         screen: z.string().optional().describe("The Build screen's route name, when the work is for one"),
+        feature: z
+          .string()
+          .optional()
+          .describe(
+            "The key of the feature the work is about, when there is one. The feature stays open with these nodes as its graph: its details, tests, Story and Parts still show, and you can annotate the scope's nodes under that feature.",
+          ),
       },
     },
-    ({ title, nodes, screen }) =>
+    ({ title, nodes, screen, feature }) =>
       call(async () => {
-        const scope = await api<{ id: string }>('POST', '/api/scopes', { title, nodes: nodes ?? [], ...(screen ? { screen } : {}) });
+        const scope = await api<{ id: string }>('POST', '/api/scopes', { title, nodes: nodes ?? [], ...(screen ? { screen } : {}), ...(feature ? { feature } : {}) });
         const shown = await api<Record<string, unknown>>('POST', '/api/page/show-scope', { scope: scope.id });
         return { ...scope, ...shown };
       }),

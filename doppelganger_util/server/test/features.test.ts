@@ -244,8 +244,25 @@ describe('the database', () => {
     old.close();
 
     const db = openDatabase(file);
-    expect(schemaVersion(db)).toBe(9);
+    expect(schemaVersion(db)).toBe(MIGRATIONS.length);
     expect(db.prepare('SELECT from_screen, to_screen, label, suggested FROM screen_link').all()).toEqual([{ from_screen: 'Login', to_screen: 'Todos', label: '', suggested: 0 }]);
+    db.close();
+  });
+
+  it('keeps every scope, belonging to no feature, when a version 9 database moves to version 10', () => {
+    const file = path.join(mkdtempSync(path.join(tmpdir(), 'dg-db-')), 'v9.sqlite');
+    const old = new DatabaseSync(file, { enableForeignKeyConstraints: false });
+    for (const migration of MIGRATIONS.slice(0, 9)) old.exec(migration);
+    old.exec('PRAGMA user_version = 9');
+    old.exec(`
+      INSERT INTO project (id, name, created) VALUES ('todo-app', 'To-do app', '2026-11-26');
+      INSERT INTO scope (project_id, id, title, nodes, created) VALUES ('todo-app', 'sc1', 'Build Stats', '["svc"]', '2026-11-26');
+    `);
+    old.close();
+
+    const db = openDatabase(file);
+    expect(schemaVersion(db)).toBe(10);
+    expect(createKnowledgeStore(db, 'todo-app').scopes()).toEqual([{ id: 'sc1', title: 'Build Stats', nodes: ['svc'], screen: null, feature: null, created: '2026-11-26' }]);
     db.close();
   });
 

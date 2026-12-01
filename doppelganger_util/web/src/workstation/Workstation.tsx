@@ -129,6 +129,7 @@ function WorkstationView({ graph, layout }: WorkstationProps) {
       if (selectedNode) setSelectedNode(null);
       else if (spot) setSpot(null);
       else if (replay) setReplay(null);
+      else if (featureKey && scopeId) setScopeId(null);
       else if (featureKey || scopeId) closeFeature();
     };
     addEventListener('keydown', onKey);
@@ -149,10 +150,17 @@ function WorkstationView({ graph, layout }: WorkstationProps) {
   const feature = features.find((item) => item.key === featureKey);
   const featureSet = feature ? subgraphs.get(feature.key) : undefined;
   const explanation = featureKey ? explanations.features[featureKey] : undefined;
-  const scope = scopeId && !feature ? explanations.scopes[scopeId] : undefined;
+  // A scope the agent set. It is shown by itself, or over the feature it belongs to, which then stays open.
+  const openedScope = scopeId ? explanations.scopes[scopeId] : undefined;
+  const scope = openedScope && (!feature || openedScope.feature === feature.key) ? openedScope : undefined;
   const scopeSet = useMemo(() => (scope ? new Set(scope.nodes) : undefined), [scope]);
-  // What the graph shows: the open feature's subgraph, worked out from the code, or the agent's scope.
-  const openSet = featureSet ?? scopeSet;
+  // What the graph shows: the agent's scope when one is open, or the open feature's subgraph, worked out from the code.
+  const openSet = scopeSet ?? featureSet;
+  // A scope that belongs to a feature brings the feature with it: its details, tests, Story and Parts.
+  useEffect(() => {
+    const linked = openedScope?.feature;
+    if (linked && featureKey === null && features.some((item) => item.key === linked)) setFeatureKey(linked);
+  }, [openedScope, featureKey, features]);
   const liveProposals = useMemo(
     () => ((scope ? scope.proposals : explanation?.proposals) ?? []).filter((p) => p.status === 'open' || p.status === 'approved'),
     [explanation, scope],
@@ -300,15 +308,19 @@ function WorkstationView({ graph, layout }: WorkstationProps) {
     [],
   );
 
-  /** Opens a scope the agent set, in place of a feature. */
-  const openScope = useCallback((id: string) => {
-    setSelectedNode(null);
-    setShowAll(false);
-    setSpot(null);
-    setFeatureKey(null);
-    setReplay(null);
-    setScopeId(id);
-  }, []);
+  /** Opens a scope the agent set: in place of a feature, or over the feature it belongs to. */
+  const openScope = useCallback(
+    (id: string) => {
+      const linked = explanations.scopes[id]?.feature;
+      setSelectedNode(null);
+      setShowAll(false);
+      setSpot(null);
+      setFeatureKey(linked && features.some((item) => item.key === linked) ? linked : null);
+      setReplay(null);
+      setScopeId(id);
+    },
+    [explanations.scopes, features],
+  );
 
   // A citation in the agent's message: open its feature and light up what it points at.
   useEffect(
@@ -575,7 +587,9 @@ function WorkstationView({ graph, layout }: WorkstationProps) {
               </div>
             </div>
           )}
-          {scope && !replay ? <ScopeBanner title={scope.title} screen={scope.screen} functions={scope.nodes.length} onClose={closeFeature} /> : null}
+          {scope && !replay ? (
+            <ScopeBanner title={scope.title} screen={scope.screen} functions={scope.nodes.length} ofFeature={!!feature} onClose={feature ? () => setScopeId(null) : closeFeature} />
+          ) : null}
           {!feature && !scope && !replay && Object.keys(explanations.scopes).length > 0 ? (
             <ScopePicker scopes={Object.values(explanations.scopes)} onOpen={openScope} />
           ) : null}
@@ -642,18 +656,18 @@ function WorkstationView({ graph, layout }: WorkstationProps) {
 }
 
 /** Above the graph while a scope is open: what the agent chose to show, and why it isn't a feature. */
-function ScopeBanner({ title, screen, functions, onClose }: { title: string; screen: string | null; functions: number; onClose: () => void }) {
+function ScopeBanner({ title, screen, functions, ofFeature, onClose }: { title: string; screen: string | null; functions: number; ofFeature: boolean; onClose: () => void }) {
   return (
     <div className="ws-scope-banner ws-glass" role="status">
       <div>
         <b>{title}</b>
         <span className="ws-muted">
           {' '}
-          · chosen by the agent{screen ? ` for the ${screen} screen` : ''} · {functions ? `${functions} function${functions === 1 ? '' : 's'}` : 'starting from scratch'}
+          · chosen by the agent{screen ? ` for the ${screen} screen` : ofFeature ? ' for this feature' : ''} · {functions ? `${functions} node${functions === 1 ? '' : 's'}` : 'starting from scratch'}
         </span>
       </div>
       <button type="button" className="ws-btn ws-sm" onClick={onClose} aria-label="Close the scope">
-        Close
+        {ofFeature ? "Back to the feature's own graph" : 'Close'}
       </button>
     </div>
   );

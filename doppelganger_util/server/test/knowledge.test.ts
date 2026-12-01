@@ -257,6 +257,22 @@ describe('scopes: the part of the graph the agent chose to show', () => {
     rejects(() => knowledge.setScope({ title: '  ' }), 400);
   });
 
+  it('can belong to a feature, whose explanation then covers their nodes too', () => {
+    const { knowledge, doIt, rule } = setup();
+    // `other` is outside the feature's own subgraph: it can't be explained under it.
+    rejects(() => knowledge.annotate(FEATURE, 'other', { stage: doIt.id, part: rule.id }), 400);
+    const scope = knowledge.setScope({ title: 'What else changes the same rows', nodes: ['h', 'other'], feature: FEATURE });
+    expect(scope).toMatchObject({ id: 'sc1', nodes: ['h', 'other'], feature: FEATURE, screen: null });
+    expect(knowledge.explanations().scopes.sc1.feature).toBe(FEATURE);
+    // Now it can, and a check of the graph leaves it as it is.
+    expect(knowledge.annotate(FEATURE, 'other', { stage: doIt.id, part: rule.id })).toMatchObject({ node: 'other', status: 'ok' });
+    knowledge.reconcile();
+    expect(knowledge.explanations().features[FEATURE].annotations.find((a) => a.node === 'other')?.status).toBe('ok');
+    // A scope with no feature stands alone, and a feature that doesn't exist is refused.
+    expect(knowledge.setScope({ title: 'Alone', nodes: ['other'] }).feature).toBeNull();
+    rejects(() => knowledge.setScope({ title: 'Bad', nodes: ['other'], feature: 'no/such#feature' }), 404);
+  });
+
   it('take proposals over them: added ghosts, and removals only of their own nodes', () => {
     const { knowledge, state } = setup();
     const scope = knowledge.setScope({ title: 'Stats', nodes: ['svc', 'store'] });

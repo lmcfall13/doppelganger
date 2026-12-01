@@ -168,6 +168,12 @@ The graph shows one thing at a time:
     functions a new screen's data comes from.
   - Give no nodes to start from scratch.
   - Give `screen` (the Build screen's route name) when the work is for one.
+- **A scope that belongs to a feature:** when the question is about a feature but its own subgraph
+  doesn't show the answer, such as other routes that read or change the same data, give `set_scope`
+  that feature's key as `feature`. The feature stays open: its details, its tests and Story, Parts
+  and Code still show, with the scope's nodes as the graph. You can `annotate` the scope's nodes under
+  that feature, with stages and parts like any of its own functions, so Story and Parts explain the
+  whole picture. Without `feature`, a scope stands alone and shows Code only.
 
   The scope is opened for the user, who sees that you chose it. Then `propose` with its `scope`.
   A proposal over a scope may only remove the scope's own nodes. Cite inside it with

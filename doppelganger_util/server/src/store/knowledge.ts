@@ -69,8 +69,8 @@ export function createKnowledgeStore(db: Database, project: string) {
     edges: JSON.parse(row.edges),
   });
 
-  type ScopeRecord = { id: string; title: string; nodes: string; screen: string | null; created: string };
-  const toScope = (row: ScopeRecord): Scope => ({ id: row.id, title: row.title, nodes: JSON.parse(row.nodes), screen: row.screen, created: row.created });
+  type ScopeRecord = { id: string; title: string; nodes: string; screen: string | null; feature_key: string | null; created: string };
+  const toScope = (row: ScopeRecord): Scope => ({ id: row.id, title: row.title, nodes: JSON.parse(row.nodes), screen: row.screen, feature: row.feature_key, created: row.created });
 
   return {
     // The glossary, in the order terms were added.
@@ -192,7 +192,7 @@ export function createKnowledgeStore(db: Database, project: string) {
     },
     addScope(scope: Omit<Scope, 'id' | 'created'>): Scope {
       const id = nextId(db, project, 'sc');
-      run('INSERT INTO scope (project_id, id, title, nodes, screen, created) VALUES (?, ?, ?, ?, ?, ?)', project, id, scope.title, JSON.stringify(scope.nodes), scope.screen, new Date().toISOString());
+      run('INSERT INTO scope (project_id, id, title, nodes, screen, feature_key, created) VALUES (?, ?, ?, ?, ?, ?, ?)', project, id, scope.title, JSON.stringify(scope.nodes), scope.screen, scope.feature, new Date().toISOString());
       return this.scope(id)!;
     },
     putProposal(proposal: Proposal) {

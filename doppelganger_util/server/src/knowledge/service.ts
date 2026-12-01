@@ -60,7 +60,7 @@ export interface KnowledgeService {
   removeSelection(id: string): void;
   propose(key: FeatureKey, input: { nodes?: ProposalNodeInput[]; edges?: ProposedEdge[] }): Proposal;
   /** Saves the part of the graph the agent chose to show (decision 0034). Every node must be in the graph. */
-  setScope(input: { title: string; nodes?: string[]; screen?: string | null }): Scope;
+  setScope(input: { title: string; nodes?: string[]; screen?: string | null; feature?: FeatureKey | null }): Scope;
   scope(id: string): ScopeView;
   /** A proposal drawn over a scope instead of a feature. A node it removes must be in the scope. */
   proposeOnScope(scope: string, input: { nodes?: ProposalNodeInput[]; edges?: ProposedEdge[] }): Proposal;
@@ -105,9 +105,26 @@ export function createKnowledgeService(options: {
     return store.proposals(key).filter((proposal) => proposal.status === 'open' || proposal.status === 'approved');
   }
 
-  /** Nodes a feature's explanation may point at: its subgraph, plus the ghosts its proposals add. */
+  /**
+   * What each feature's explanation covers: its subgraph, and the nodes of the scopes that belong to it. A scope
+   * shows a feature through other nodes (another route that uses the same data, say), and those can be explained
+   * under the feature too.
+   */
+  function explainable(): Map<FeatureKey, Set<string>> {
+    const out = subgraphs();
+    const graph = options.graph();
+    for (const scope of store.scopes()) {
+      if (!scope.feature || !out.has(scope.feature)) continue;
+      const nodes = new Set(out.get(scope.feature));
+      for (const node of scope.nodes) if (node in graph.nodes) nodes.add(node);
+      out.set(scope.feature, nodes);
+    }
+    return out;
+  }
+
+  /** Nodes a feature's explanation may point at: its subgraph and its scopes' nodes, plus the ghosts its proposals add. */
   function pointable(key: FeatureKey): Set<string> {
-    const nodes = new Set(subgraphs().get(key) ?? []);
+    const nodes = new Set(explainable().get(key) ?? []);
     for (const ghost of ghostsByFeature(liveProposals(key)).get(key) ?? []) nodes.add(ghost);
     return nodes;
   }
@@ -179,7 +196,7 @@ export function createKnowledgeService(options: {
 
   function checkNodes(key: FeatureKey, nodes: string[]) {
     const allowed = pointable(key);
-    for (const node of nodes) if (!allowed.has(node)) fail(400, `${node} is not in this feature's subgraph`);
+    for (const node of nodes) if (!allowed.has(node)) fail(400, `${node} is not in this feature's subgraph, or in a scope that belongs to it`);
   }
 
   function checkEdges(key: FeatureKey, edges: EdgeRef[]) {
@@ -408,7 +425,9 @@ export function createKnowledgeService(options: {
       const nodes = [...new Set(input.nodes ?? [])];
       const missing = nodes.filter((node) => !(node in graph.nodes));
       if (missing.length) fail(400, `Not in the graph: ${missing.join(', ')}. Use node IDs from get_node or a feature.`);
-      return write(() => store.addScope({ title, nodes, screen: input.screen?.trim() || null }));
+      const feature = input.feature?.trim() || null;
+      if (feature) requireFeature(feature);
+      return write(() => store.addScope({ title, nodes, screen: input.screen?.trim() || null, feature }));
     },
 
     scope(id) {
@@ -457,7 +476,7 @@ export function createKnowledgeService(options: {
         proposals: store.proposals(),
         graph: options.graph(),
         fingerprints: options.fingerprints(),
-        subgraphs: subgraphs(),
+        subgraphs: explainable(),
       });
       if (result.annotations.length || result.selections.length || result.proposals.length) {
         transaction(db, () => {

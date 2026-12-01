@@ -17,7 +17,7 @@ import { ApiError, flag, isObject, match, optionalList, readObject, send, string
 // PATCH  /api/selections/:id
 // DELETE /api/selections/:id
 // POST   /api/features/:key/proposals              {nodes, edges}
-// POST   /api/scopes                               save the part of the graph to show, {title, nodes, screen?}
+// POST   /api/scopes                               save the part of the graph to show, {title, nodes, screen?, feature?}
 // GET    /api/scopes/:id                           a scope and its proposals
 // POST   /api/scopes/:id/proposals                 a proposal over a scope, {nodes, edges}
 // PATCH  /api/proposals/:id                         the user's edits to an open proposal
@@ -122,7 +122,7 @@ export function knowledgeRoutes(knowledge: KnowledgeService): Routes {
       checkWrite();
       const body = await readObject(req);
       const nodes = body.nodes === undefined ? [] : stringList(body.nodes, 'nodes');
-      send(res, 201, knowledge.setScope({ title: text(body, 'title', true), nodes, screen: text(body, 'screen') ?? null }));
+      send(res, 201, knowledge.setScope({ title: text(body, 'title', true), nodes, screen: text(body, 'screen') ?? null, feature: text(body, 'feature') ?? null }));
       return true;
     }
 

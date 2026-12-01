@@ -155,6 +155,12 @@ describe('the Doppelganger MCP server', () => {
     expect(result).toEqual({ id: 'sc2', title: 'Build Stats', nodes: [NODE], screen: 'Stats', opened: true });
   });
 
+  it('set_scope passes on the feature the scope belongs to', async () => {
+    const { call, seen } = await connect(({ path }) => (path === '/api/scopes' ? { body: { id: 'sc3' } } : { body: { opened: true } }));
+    await call('set_scope', { title: 'Same rows', nodes: [NODE], feature: 'm/Row.tsx#Row/Pressable[Delete]/onPress' });
+    expect(seen[0]).toEqual({ method: 'POST', path: '/api/scopes', body: { title: 'Same rows', nodes: [NODE], feature: 'm/Row.tsx#Row/Pressable[Delete]/onPress' } });
+  });
+
   it('get_feature joins the feature and its explanation', async () => {
     const { call } = await connect(({ path }) =>
       path === '/api/features' ? { body: [{ key: FEATURE, description: 'Delete a to-do' }] } : { body: { annotations: [], unexplained: [NODE] } },

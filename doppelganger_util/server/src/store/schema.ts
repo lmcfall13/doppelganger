@@ -359,4 +359,8 @@ export const MIGRATIONS: string[] = [
   `
   ALTER TABLE screen_link ADD COLUMN suggested INTEGER NOT NULL DEFAULT 0 CHECK (suggested IN (0, 1));
   `,
+  // A scope can belong to a feature: the question is still about that feature, seen through other nodes.
+  `
+  ALTER TABLE scope ADD COLUMN feature_key TEXT;
+  `,
 ];

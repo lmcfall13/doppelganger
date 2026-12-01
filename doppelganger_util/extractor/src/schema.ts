@@ -205,6 +205,11 @@ export interface Scope {
   nodes: string[];
   /** The Build screen it is for, when there is one. */
   screen: string | null;
+  /**
+   * The feature it belongs to, when the work is about one. The feature stays open with the scope's nodes as its
+   * graph: its details, tests and explanation still apply, and the scope's nodes can be explained under it.
+   */
+  feature: FeatureKey | null;
   created: string;
 }
 
