@@ -62,6 +62,8 @@ export interface KnowledgeService {
   /** Saves the part of the graph the agent chose to show (decision 0034). Every node must be in the graph. */
   setScope(input: { title: string; nodes?: string[]; screen?: string | null; feature?: FeatureKey | null }): Scope;
   scope(id: string): ScopeView;
+  /** Makes a scope belong to a feature (or to none): the feature then stays open with the scope's nodes as its graph. */
+  linkScope(id: string, feature: FeatureKey | null): ScopeView;
   /** A proposal drawn over a scope instead of a feature. A node it removes must be in the scope. */
   proposeOnScope(scope: string, input: { nodes?: ProposalNodeInput[]; edges?: ProposedEdge[] }): Proposal;
   /** The user's edits to an open proposal: the whole new list of nodes and edges. */
@@ -158,7 +160,7 @@ export function createKnowledgeService(options: {
     const features: Explanations['features'] = {};
     for (const key of [...keys].sort()) features[key] = explanationOf(key);
     const scopes: Explanations['scopes'] = {};
-    for (const scope of store.scopes()) scopes[scope.id] = { ...scope, proposals: store.scopeProposals(scope.id) };
+    for (const scope of store.scopes()) scopes[scope.id] = scopeView(scope);
     return { glossary: store.glossary(), features, scopes };
   }
 
@@ -276,6 +278,15 @@ export function createKnowledgeService(options: {
     for (const node of proposal.nodes) {
       if (node.change === 'add' && !(node.id in graph.nodes) && !stillGhost.has(node.id)) store.removeAnnotation(feature, node.id);
     }
+  }
+
+  /** A scope with its proposals and, when it belongs to a feature, its nodes that feature has not explained yet. */
+  function scopeView(scope: Scope): ScopeView {
+    const view: ScopeView = { ...scope, proposals: store.scopeProposals(scope.id) };
+    if (!scope.feature || !options.features.has(scope.feature)) return view;
+    const graph = options.graph();
+    const explained = new Set(store.annotations(scope.feature).filter((annotation) => annotation.status !== 'stale').map((annotation) => annotation.node));
+    return { ...view, unexplained: scope.nodes.filter((node) => node in graph.nodes && !explained.has(node)) };
   }
 
   const service: KnowledgeService = {
@@ -431,8 +442,15 @@ export function createKnowledgeService(options: {
     },
 
     scope(id) {
-      const scope = requireScope(id);
-      return { ...scope, proposals: store.scopeProposals(id) };
+      return scopeView(requireScope(id));
+    },
+
+    linkScope(id, feature) {
+      requireScope(id);
+      const key = feature?.trim() || null;
+      if (key) requireFeature(key);
+      write(() => store.setScopeFeature(id, key));
+      return scopeView(requireScope(id));
     },
 
     proposeOnScope(scope, input) {

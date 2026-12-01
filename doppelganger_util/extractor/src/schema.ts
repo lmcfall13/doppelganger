@@ -216,6 +216,8 @@ export interface Scope {
 /** A scope and the proposals drawn over it. */
 export interface ScopeView extends Scope {
   proposals: Proposal[];
+  /** For a scope that belongs to a feature: its nodes that have no stage and part under that feature yet. */
+  unexplained?: string[];
 }
 
 export interface Explanations {

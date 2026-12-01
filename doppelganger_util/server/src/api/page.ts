@@ -13,7 +13,8 @@ import { ApiError, isObject, match, readJson, readObject, send, text, type Route
 //                               button in the app if it is on screen. Answers
 //                               {opened, onScreen} once the page replies, or
 //                               {opened: false, reason} when no page answers.
-// POST /api/page/show-scope     {scope}: opens a scope the agent set on the page
+// POST /api/page/show-scope     {scope, stay?}: opens a scope the agent set on the page. With `stay`, a feature
+//                               that is open stays open, and the answer names it: {opened, feature}
 // POST /api/page/replies/:id    a page answering a command
 // GET  /api/nodes/:id           a node, its source lines, callers, callees and the features that use it
 // GET  /api/tables/use          every table the server's functions use, with how many change it and how many read it
@@ -47,9 +48,11 @@ export function pageRoutes(options: { channel: PageChannel; features: FeatureSer
 
     if (pathname === '/api/page/show-scope' && method === 'POST') {
       checkWrite();
-      const scope = text(await readObject(req), 'scope', true);
-      const reply = await options.channel.request({ type: 'show-scope', scope });
-      send(res, 200, reply === null ? { opened: false, reason: 'No Workstation page is open, or none answered in time' } : { opened: true });
+      const body = await readObject(req);
+      const scope = text(body, 'scope', true);
+      const reply = await options.channel.request({ type: 'show-scope', scope, ...(body.stay === true ? { stay: true } : {}) });
+      const feature = isObject(reply) && typeof reply.feature === 'string' && options.features.has(reply.feature) ? reply.feature : null;
+      send(res, 200, reply === null ? { opened: false, reason: 'No Workstation page is open, or none answered in time' } : { opened: true, ...(feature ? { feature } : {}) });
       return true;
     }
 

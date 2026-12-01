@@ -18,7 +18,8 @@ import { ApiError, flag, isObject, match, optionalList, readObject, send, string
 // DELETE /api/selections/:id
 // POST   /api/features/:key/proposals              {nodes, edges}
 // POST   /api/scopes                               save the part of the graph to show, {title, nodes, screen?, feature?}
-// GET    /api/scopes/:id                           a scope and its proposals
+// GET    /api/scopes/:id                           a scope, its proposals, and what its feature has not explained of it
+// POST   /api/scopes/:id/feature                   make a scope belong to a feature, {feature} (null for none)
 // POST   /api/scopes/:id/proposals                 a proposal over a scope, {nodes, edges}
 // PATCH  /api/proposals/:id                         the user's edits to an open proposal
 // POST   /api/proposals/:id/approve
@@ -128,6 +129,12 @@ export function knowledgeRoutes(knowledge: KnowledgeService): Routes {
 
     if ((p = match('/api/scopes/:id', pathname)) && method === 'GET') {
       send(res, 200, knowledge.scope(p.id));
+      return true;
+    }
+
+    if ((p = match('/api/scopes/:id/feature', pathname)) && method === 'POST') {
+      checkWrite();
+      send(res, 200, knowledge.linkScope(p.id, text(await readObject(req), 'feature') ?? null));
       return true;
     }
 

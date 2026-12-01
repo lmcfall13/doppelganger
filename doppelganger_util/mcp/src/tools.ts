@@ -53,6 +53,24 @@ export function explainReminder(explanation: ExplanationSummary): string | null 
   return `This feature is not fully explained: ${what.join(' and ')}. Explain it before you answer: ${steps.join(', then ')}.`;
 }
 
+/** A scope as /api/scopes gives it, as far as set_scope needs. */
+interface ScopeSummary {
+  id: string;
+  feature?: string | null;
+  unexplained?: string[];
+  [field: string]: unknown;
+}
+
+/**
+ * What to do after setting a scope that belongs to a feature: explain the nodes of it that the feature has not
+ * explained yet. Null when the scope stands alone or everything in it is explained.
+ */
+export function scopeReminder(scope: ScopeSummary): string | null {
+  const missing = scope.unexplained ?? [];
+  if (!scope.feature || missing.length === 0) return null;
+  return `This scope belongs to the feature ${scope.feature}, which stays open on the user's page. ${missing.length} of its nodes have no stage and part under that feature yet, so Story and Parts show them as not explained: ${missing.join(', ')}. Now annotate each of them with annotate(feature: that key, node, stage, part), using get_glossary and adding a term only when nothing fits, then set_title for each stage used. Do it under this feature, not under the other features those nodes are in.`;
+}
+
 /** A feature as /api/features gives it, as far as the short list needs. */
 interface FeatureListed {
   key: string;
@@ -316,15 +334,20 @@ export function createDoppelgangerServer(api: Api): McpServer {
           .string()
           .optional()
           .describe(
-            "The key of the feature the work is about, when there is one. The feature stays open with these nodes as its graph: its details, tests, Story and Parts still show, and you can annotate the scope's nodes under that feature.",
+            "The key of the feature the work is about. Leave it out and the scope belongs to the feature open on the user's page, if one is. The feature stays open with these nodes as its graph: its details, tests, Story and Parts still show, and you annotate the scope's nodes under that feature.",
           ),
+        alone: z.boolean().optional().describe('True for a scope that belongs to no feature, even when one is open: work no feature covers.'),
       },
     },
-    ({ title, nodes, screen, feature }) =>
+    ({ title, nodes, screen, feature, alone }) =>
       call(async () => {
-        const scope = await api<{ id: string }>('POST', '/api/scopes', { title, nodes: nodes ?? [], ...(screen ? { screen } : {}), ...(feature ? { feature } : {}) });
-        const shown = await api<Record<string, unknown>>('POST', '/api/page/show-scope', { scope: scope.id });
-        return { ...scope, ...shown };
+        let scope = await api<ScopeSummary>('POST', '/api/scopes', { title, nodes: nodes ?? [], ...(screen ? { screen } : {}), ...(feature ? { feature } : {}) });
+        // A scope for a question about what is on screen stays in the feature that is open there.
+        const stay = !feature && !screen && !alone;
+        const { feature: open, ...shown } = await api<{ feature?: string } & Record<string, unknown>>('POST', '/api/page/show-scope', { scope: scope.id, ...(stay ? { stay: true } : {}) });
+        if (stay && open) scope = await api<ScopeSummary>('POST', `/api/scopes/${segment(scope.id)}/feature`, { feature: open });
+        const reminder = scopeReminder(scope);
+        return reminder ? { explainNext: reminder, ...scope, ...shown } : { ...scope, ...shown };
       }),
   );
 

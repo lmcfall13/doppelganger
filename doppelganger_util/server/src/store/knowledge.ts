@@ -190,6 +190,9 @@ export function createKnowledgeStore(db: Database, project: string) {
       const row = one<ScopeRecord>('SELECT * FROM scope WHERE project_id = ? AND id = ?', project, id);
       return row && toScope(row);
     },
+    setScopeFeature(id: string, feature: FeatureKey | null) {
+      run('UPDATE scope SET feature_key = ? WHERE project_id = ? AND id = ?', feature, project, id);
+    },
     addScope(scope: Omit<Scope, 'id' | 'created'>): Scope {
       const id = nextId(db, project, 'sc');
       run('INSERT INTO scope (project_id, id, title, nodes, screen, feature_key, created) VALUES (?, ?, ?, ?, ?, ?, ?)', project, id, scope.title, JSON.stringify(scope.nodes), scope.screen, scope.feature, new Date().toISOString());

@@ -168,12 +168,17 @@ The graph shows one thing at a time:
     functions a new screen's data comes from.
   - Give no nodes to start from scratch.
   - Give `screen` (the Build screen's route name) when the work is for one.
-- **A scope that belongs to a feature:** when the question is about a feature but its own subgraph
-  doesn't show the answer, such as other routes that read or change the same data, give `set_scope`
-  that feature's key as `feature`. The feature stays open: its details, its tests and Story, Parts
-  and Code still show, with the scope's nodes as the graph. You can `annotate` the scope's nodes under
-  that feature, with stages and parts like any of its own functions, so Story and Parts explain the
-  whole picture. Without `feature`, a scope stands alone and shows Code only.
+- **A scope inside a feature:** when the question is about a feature but its own subgraph doesn't
+  show the answer, such as other routes that read or change the same data, set a scope with those
+  nodes. It belongs to the feature that is open on the user's page (or the one you name with
+  `feature`), and that feature stays open: its details, its tests and Story, Parts and Code still
+  show, with the scope's nodes as the graph. The order is:
+  1. `show_feature` for the feature the question is about, if it isn't open.
+  2. `set_scope` with the nodes. Its answer lists the nodes that feature has not explained yet.
+  3. `annotate` each of those under **that feature's key**, with a stage and a part, then `set_title`.
+     Not under the other features the nodes are in: the user is looking at this one.
+
+  Give `alone: true` only for work no feature covers; such a scope shows Code only.
 
   The scope is opened for the user, who sees that you chose it. Then `propose` with its `scope`.
   A proposal over a scope may only remove the scope's own nodes. Cite inside it with

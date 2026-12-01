@@ -161,6 +161,37 @@ describe('the Doppelganger MCP server', () => {
     expect(seen[0]).toEqual({ method: 'POST', path: '/api/scopes', body: { title: 'Same rows', nodes: [NODE], feature: 'm/Row.tsx#Row/Pressable[Delete]/onPress' } });
   });
 
+  it('set_scope stays in the feature open on the page, and says what is left to explain there', async () => {
+    const OPEN = 'm/Row.tsx#Row/Pressable[Delete]/onPress';
+    const { call, seen } = await connect(({ path }) => {
+      if (path === '/api/scopes') return { body: { id: 'sc4', title: 'Same rows', nodes: [NODE, 'database#todos.delete'], feature: null } };
+      if (path === '/api/page/show-scope') return { body: { opened: true, feature: OPEN } };
+      return { body: { id: 'sc4', title: 'Same rows', nodes: [NODE, 'database#todos.delete'], feature: OPEN, unexplained: ['database#todos.delete'] } };
+    });
+    const result = JSON.parse((await call('set_scope', { title: 'Same rows', nodes: [NODE, 'database#todos.delete'] })).text);
+    expect(seen).toEqual([
+      { method: 'POST', path: '/api/scopes', body: { title: 'Same rows', nodes: [NODE, 'database#todos.delete'] } },
+      { method: 'POST', path: '/api/page/show-scope', body: { scope: 'sc4', stay: true } },
+      { method: 'POST', path: '/api/scopes/sc4/feature', body: { feature: OPEN } },
+    ]);
+    expect(result).toMatchObject({ id: 'sc4', feature: OPEN, opened: true });
+    expect(result.explainNext).toContain('database#todos.delete');
+    expect(result.explainNext).toContain('annotate');
+  });
+
+  it('set_scope leaves a scope alone when asked, when it is for a screen, or when no feature is open', async () => {
+    const answer = ({ path }: { path: string }) => (path === '/api/scopes' ? { body: { id: 'sc5', feature: null } } : { body: { opened: true, feature: 'some#feature' } });
+    const alone = await connect(answer);
+    await alone.call('set_scope', { title: 'New work', nodes: [NODE], alone: true });
+    expect(alone.seen.map((request) => request.path)).toEqual(['/api/scopes', '/api/page/show-scope']);
+    expect(alone.seen[1].body).toEqual({ scope: 'sc5' });
+
+    const none = await connect(({ path }) => (path === '/api/scopes' ? { body: { id: 'sc6', feature: null } } : { body: { opened: true } }));
+    const result = JSON.parse((await none.call('set_scope', { title: 'Nothing open', nodes: [NODE] })).text);
+    expect(none.seen.map((request) => request.path)).toEqual(['/api/scopes', '/api/page/show-scope']);
+    expect(result.explainNext).toBeUndefined();
+  });
+
   it('get_feature joins the feature and its explanation', async () => {
     const { call } = await connect(({ path }) =>
       path === '/api/features' ? { body: [{ key: FEATURE, description: 'Delete a to-do' }] } : { body: { annotations: [], unexplained: [NODE] } },

@@ -12,7 +12,7 @@ export interface BusMessages {
   /** The user approved a proposal: the agent is told, so it can change the code. */
   approved: { id: string; feature: FeatureKey | null };
   /** The server asks the page to open a scope the agent set (set_scope). */
-  'show-scope': { id: string; scope: string };
+  'show-scope': { id: string; scope: string; stay?: boolean };
 }
 
 type Listener<K extends keyof BusMessages> = (message: BusMessages[K]) => void;

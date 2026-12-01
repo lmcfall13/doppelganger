@@ -343,9 +343,9 @@ function WorkstationView({ graph, layout }: WorkstationProps) {
   useEffect(
     () =>
       onEvent('command', (data) => {
-        const command = JSON.parse(data) as { id: string; type: string; key?: string; scope?: string };
+        const command = JSON.parse(data) as { id: string; type: string; key?: string; scope?: string; stay?: boolean };
         if (command.type === 'show-feature' && command.key) publish('show-feature', { id: command.id, key: command.key });
-        if (command.type === 'show-scope' && command.scope) publish('show-scope', { id: command.id, scope: command.scope });
+        if (command.type === 'show-scope' && command.scope) publish('show-scope', { id: command.id, scope: command.scope, stay: command.stay });
       }),
     [],
   );
@@ -367,11 +367,22 @@ function WorkstationView({ graph, layout }: WorkstationProps) {
 
   useEffect(
     () =>
-      subscribe('show-scope', ({ id, scope: target }) => {
-        openScope(target);
-        void api('POST', `/api/page/replies/${seg(id)}`, {});
+      subscribe('show-scope', ({ id, scope: target, stay }) => {
+        // A scope that may stay is shown over the feature that is open: the feature is kept, and the server is
+        // told which it is, so the scope is saved as belonging to it. The graph changes when that arrives.
+        const keep = stay && featureKey && !explanations.scopes[target]?.feature ? featureKey : null;
+        if (keep) {
+          setSelectedNode(null);
+          setShowAll(false);
+          setSpot(null);
+          setReplay(null);
+          setScopeId(target);
+        } else {
+          openScope(target);
+        }
+        void api('POST', `/api/page/replies/${seg(id)}`, keep ? { feature: keep } : {});
       }),
-    [openScope],
+    [openScope, featureKey, explanations.scopes],
   );
 
   // A citation fades; a selection stays until clicked again.

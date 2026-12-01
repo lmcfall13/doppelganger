@@ -273,6 +273,22 @@ describe('scopes: the part of the graph the agent chose to show', () => {
     rejects(() => knowledge.setScope({ title: 'Bad', nodes: ['other'], feature: 'no/such#feature' }), 404);
   });
 
+  it('say which of their nodes their feature has not explained, and can be given a feature afterwards', () => {
+    const { knowledge, doIt, rule } = setup();
+    const alone = knowledge.setScope({ title: 'Same rows', nodes: ['h', 'svc', 'other'] });
+    expect(knowledge.scope(alone.id).unexplained).toBeUndefined();
+    // Given the feature that was open, it lists what that feature has not explained of it.
+    expect(knowledge.linkScope(alone.id, FEATURE)).toMatchObject({ id: alone.id, feature: FEATURE, unexplained: ['h', 'svc', 'other'] });
+    knowledge.annotate(FEATURE, 'other', { stage: doIt.id, part: rule.id });
+    knowledge.annotate(FEATURE, 'h', { stage: doIt.id, part: rule.id });
+    expect(knowledge.scope(alone.id).unexplained).toEqual(['svc']);
+    expect(knowledge.explanations().scopes[alone.id].unexplained).toEqual(['svc']);
+    // And it can be taken out of the feature again.
+    expect(knowledge.linkScope(alone.id, null).feature).toBeNull();
+    rejects(() => knowledge.linkScope(alone.id, 'no/such#feature'), 404);
+    rejects(() => knowledge.linkScope('sc99', FEATURE), 404);
+  });
+
   it('take proposals over them: added ghosts, and removals only of their own nodes', () => {
     const { knowledge, state } = setup();
     const scope = knowledge.setScope({ title: 'Stats', nodes: ['svc', 'store'] });
