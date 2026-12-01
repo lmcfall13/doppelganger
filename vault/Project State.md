@@ -1,7 +1,7 @@
 ---
 type: state
 status: active
-updated: 2026-11-28
+updated: 2026-12-01
 ---
 
 # Project State
@@ -175,22 +175,21 @@ Each one becomes a note in [[Decisions]] once it is made.
   `review`.
 - **Next:** Jerry decides when `Jerry` goes to `main`. Sharing Build screens and descriptions
   between teammates is not designed (each person's database is local).
-- **Adapters, partly built** (2026-11-27): PR #9 is the plan after Jerry's review: 10 types
-  ([[Adapters]]), the lab1 and TripN evidence ([[Adapter Trial lab1-todoApp]]), the Import plan
+- **Adapters, built** (2026-12-01, branch `urja-adapter-runner`, PR #11 draft): PR #9 was the plan after Jerry's review:
+  10 types ([[Adapters]]), the lab1 and TripN evidence ([[Adapter Trial lab1-todoApp]]), the Import plan
   ([[Import Spec]]) and the draft [[0041 Each project gets its own adapters, and Doppelganger reads only their output]].
-  Branch `urja-adapter-runner` (no PR yet) builds the runner, the contracts, six stock adapters and the
-  agent's `list_adapters` and `run_adapter`; the workspace reads the graph, interactions, table use, tests
-  and screens only through them, and the to-do app opens that way with the same graph. Also built there: the
-  import core (clone, out of git, `log_change`, the log check, the agent's write guard). Also built: `propose_adaptation`, one Approve, and the install step. The app runner now
-  starts a project from its Run adapter. The tests now run through a stock Test results adapter (contract with per-step
-  data), and any project's Jest or Vitest through `stock:test-results-runner` (lab1: 430 Jest tests, 10 not
-  testing the app; 43 Vitest tests, 35 with stand-ins). Also built: the before and after test check and the accuracy table
-  (API calls). The SQLite Database adapters (schema from `.sql` migrations, rows from a file) exist. The Import page (a tab) shows all this.
-  Not built or not tried: the database viewer going through the adapters; the page in a browser; the model agent
-  on a real import (the whole chain has been run on lab1-todoApp with scripted steps in its place). Merge note: `Luke-build`
-  also rewrites `workspace.ts` (agent chats, screen options); the conflict is mechanical, and the screens
-  service there needs `read: adapters.screens` where it reads the navigator. The types, where adapters live and the Jest hook
-  are still Urja's proposals for Jerry to confirm.
+  Every project, the to-do app included, is read only through its own adapters: no stock adapters (the to-do app and the
+  template ship ten scripts each; the Jest/Vitest runner and the SQLite readers are shared helpers), routes come from the
+  Routes adapter alone, the Database tab goes through the Database adapters, and each project has its own install (root
+  workspaces are `doppelganger_util/*`). The import core, Approve, install, Run adapter, test runs, before/after check,
+  accuracy table and the Import page are built. During an import the agent writes only `.doppelganger/adapters/`,
+  `adapters.json` and test files, and the limits lift when the import finishes. Imports done: lab1-todoApp (scripted),
+  TripN (all ten adapters), QueueLess (no tests, needs `MONGO_URI`).
+  **Jerry's review of the branch:** items 1, 2, 3, 4 and 6 are done. **Open design questions:** (5) how an adapter reaches a
+  live database (address and keys; adapters get none today) and where secrets are kept and who gets them; (7) what Design
+  does on an imported app (it writes `RootNavigator.tsx` and reads `fake.ts`), to discuss with Luke. **Pending:** (8) point
+  the PR at `main` and close #9. The types, where adapters live and the Jest hook are still Urja's proposals for Jerry to confirm.
+  **Case study for the report:** [[Case Study UltimateHealth Backend]] (a real backend with failing tests, not yet imported).
 - **Not in this lane:** importing an existing app. It is onboarding, needs adapters, and is not
   built ([[Projects and Build Spec]]). Imported apps would go in `projects/<slug>/`, beside the
   to-do app.

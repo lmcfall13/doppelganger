@@ -16,6 +16,7 @@ surprises down while they are fresh.
 
 ## By week
 
+- **2026-W49:** [[2026-W49 Urja]]
 - **2026-W48:** [[2026-W48 Luke]] · [[2026-W48 Urja]]
 - **2026-W47:** [[2026-W47 Jerry]] · [[2026-W47 Luke]] · [[2026-W47 Urja]]
 - **2026-W46:** [[2026-W46 Jerry]] · [[2026-W46 Luke]]

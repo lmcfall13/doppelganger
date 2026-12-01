@@ -1,7 +1,7 @@
 ---
 type: spec
 status: draft
-updated: 2026-11-25
+updated: 2026-12-01
 ---
 
 # Import Spec
@@ -58,22 +58,26 @@ From Jerry's review of PR #9:
 
 ## Built so far
 
-On `urja-adapter-runner`: the adapter hub, the contracts and six stock adapters
-(`doppelganger_util/adapters/`); the workspace reading through them; `list_adapters` and `run_adapter`;
+On `urja-adapter-runner`: the adapter hub and the contracts
+(`doppelganger_util/adapters/`); every project, the to-do app included, read only through its own adapters (no stock
+adapters; shared helpers instead); one environment per project; `list_adapters` and `run_adapter`;
 the `adapt` skill. Detail in [[Adapters]]. The Import page, with its Approve button, which shows
 the plan, the install, the before and after, the log and the accuracy table (built, with tests of the logic and of
-what is drawn; not yet used in a browser). Built since: `propose_adaptation`, the Approve
+what is drawn; used in a browser since 2026-11-28). Built since: `propose_adaptation`, the Approve
 (an API call), the guard that refuses writes until it, and the install step; and
 the importer (`https://github.com/owner/repo` only; no shell, no prompts or hooks; `.git` removed; a block
 added to the project's own `.gitignore`), `log_change`, the check of the log (a changed file must be logged, a
-logged file must have changed, and a changed file must be a test file), the guard that limits the agent to
-`.doppelganger/` and test files, and `POST /api/import`.
+logged file must have changed, and a changed file must be a test file), the guard, and `POST /api/import`. **The guard:** nothing is written before Approve; then the agent may write
+`.doppelganger/adapters/`, `.doppelganger/adapters.json` and test files, and nothing else. Every other file in `.doppelganger/`
+(log, import record, plan and its approval, install, test runs, finish) is Doppelgänger's. The limits apply to every agent
+while the import runs, and lift when `finished.json` is written, so the imported app can be worked on afterwards
+([[0041 Each project gets its own adapters, and Doppelganger reads only their output]]).
 
 ## What changes in Doppelgänger
 
 | Where | Change |
 |---|---|
-| `doppelganger_util/adapters/` (new) | The extractor and readers (`doppelganger_util/extractor/`), moved: the stock adapters for todo-shaped projects, behind the contracts |
+| `doppelganger_util/adapters/` (new) | The extractor and readers (`doppelganger_util/extractor/`), moved: the extractor stays where it is; the to-do app's own adapters call it through the kit |
 | `doppelganger_util/server/src/adapters.ts` (new) | Reads `adapters.json`, runs each adapter, checks its output against the contract ([[Adapters]]) |
 | `workspace.ts`, `appRunner.ts`, `miniAppTests.ts`, the graph and screens services | Read adapter outputs instead of code. `PROJECT_LAYOUT` goes |
 | `doppelganger_util/server/src/importer.ts` (new) | Clones with no shell, picks the folder name, writes `.gitignore`, runs the Run adapter's install steps |

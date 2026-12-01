@@ -1,7 +1,7 @@
 ---
 type: spec
 status: active
-updated: 2026-11-20
+updated: 2026-12-01
 ---
 
 # Graph and Feature Spec
@@ -71,7 +71,8 @@ because whether it runs is not knowable. Nothing is ever guessed.
 | `owner` | The nearest enclosing class or function process. Empty for module-level functions | `todoRoutes` |
 | `role` | From the role table below. Shown as the node's **color** | `handler` |
 | `phase` | `request` if it is a handler or middleware, or reachable from one. Otherwise `setup` if reachable from module-level code. Otherwise `unreached` | `request` |
-| `entry` | Handlers only: method plus the full path | `PATCH /todos/:id` |
+
+A node has no route attribute: routes (method, full path and the handler's node) come from the project's Routes adapter, the one place they are read from ([[Adapters]]).
 
 `unreached` means nothing reaches the process: dead code, code only tests call, or code behind an
 `unresolved` call. A view shows it faded, so missing edges stay visible.

@@ -1,7 +1,7 @@
 ---
 type: note
 status: active
-updated: 2026-11-24
+updated: 2026-12-01
 ---
 
 # Glossary
@@ -26,7 +26,7 @@ pins each term down. Add terms as they come up. To change a definition, record t
 | **File** | An attribute of a process: where it is written (`file` and `lines`). Not a collapse level |
 | **Role** | An attribute of a process, detected from a fixed table of framework patterns: `handler`, `middleware`, `implements <Interface>`, or `plain`. Shown as color |
 | **Phase** | `request` if a process is a handler or middleware, or reachable from one. Otherwise `setup` if module-level code reaches it. Otherwise `unreached` |
-| **Entry** | A handler's HTTP method and full path, for example `PATCH /todos/:id`. A route's identity in the graph |
+| **Route** | A handler's HTTP method and full path, for example `PATCH /todos/:id`. Read from the project's Routes adapter, which gives method, full path and the handler's node; the graph carries none |
 | **Unresolved** | What the extractor or the route finder reports for code outside its supported patterns, instead of guessing |
 | **Unreached** | A process nothing reaches: dead code, code only tests call, or code behind an unresolved call. Shown faded |
 | **Encode** | Code → graph. The extractor reads source and emits the process graph |
@@ -45,7 +45,7 @@ pins each term down. Add terms as they come up. To change a definition, record t
 | **Current / new / stale** | A feature's status. Current: in the code and saved. New: in the code, not saved yet. Stale: saved, but its triggers are gone from the code |
 | **Description** | One plain-words sentence per feature, stored in Doppelgänger's database. Edited from the feature card, or written by the agent |
 | **Route finder** | `doppelganger_util/extractor/src/routes.ts`. Reads which routes a client function can call, following calls, props, contexts and state into effects ([[0018 Routes and tables are read from the code, never stored]]) |
-| **Feature routes** | The entries a feature's triggers can call, found by the route finder. Computed, never stored |
+| **Feature routes** | The routes a feature's triggers can call, found by the route finder. Computed, never stored |
 | **Subgraph** | A feature's graph mapping: for each of its routes, the handler, the middleware that hands off into it, and every process reachable from there. The union of every outcome for any input. Computed, never stored. Also called its reachable set |
 | **Path** | What one test step actually ran: the processes recorded during the step, in the order the graph's edges give. Not an HTTP route ([[0021 Test steps record which functions ran, and Replay shows only those]]) |
 | **Constraint** | A rule a feature must keep, mapped to the tests that check it. Not built yet. The access rule (users only see and change their own todos) is the expected first one |

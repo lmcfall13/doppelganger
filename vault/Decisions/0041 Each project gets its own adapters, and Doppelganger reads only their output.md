@@ -1,14 +1,14 @@
 ---
 type: decision
 status: proposed
-updated: 2026-11-25
+updated: 2026-12-01
 decided-by:
 ---
 
 # 0041 Each project gets its own adapters, and Doppelganger reads only their output
 
 **A draft. The rules are Jerry's, from his review of PR #9; the adapter types, where they live and
-the Jest hook are Urja's proposals for Jerry to confirm.** The adapter runner and six stock adapters are built on `urja-adapter-runner`, and the workspace reads through them; the Import flow is not ([[Import Spec]], [[Adapters]]).
+the Jest hook are Urja's proposals for Jerry to confirm.** The adapter runner, the Import flow and per-project adapters for every project, the to-do app included, are built on `urja-adapter-runner` ([[Import Spec]], [[Adapters]]).
 
 ## Context
 
@@ -51,12 +51,24 @@ own code. Jerry's answer was to move the abstraction up a level: each project ge
 
 ## Consequences
 
-- The service reads code through adapters instead of calling the extractor. Done for the graph,
-  interactions, table use, tests and screens (`workspace.ts`); still to do for `appRunner.ts` (Run),
-  `miniAppTests.ts` (Test results) and the database viewer. `PROJECT_LAYOUT` still exists, for those and as
-  the stock adapters' default. The extractor stays where it is, behind wrappers, for now.
-- Not done yet: the root `workspaces: ["projects/*/*"]` goes; the root install covers `doppelganger_util/*` only, and the
-  to-do app becomes its own install. This replaces 0031's "same layout" and one shared install.
+- **Done (2026-12-01, `urja-adapter-runner`):** the service reads every project, the to-do app included, only
+  through its own adapters: graph, routes, interactions, screens, table use, tests, test results, Run (`appRunner.ts`)
+  and the Database tab (`workspace.ts`). The stock adapters and `stock:` entries are gone ([[Adapters]]). The
+  to-do app and `templates/project` each carry ten adapter scripts in `.doppelganger/adapters/`, which call the
+  extractor through `@doppelganger/adapters/kit`; the template ships them, so a new project has them. The Jest and
+  Vitest runner and the SQLite schema and rows readers are shared helpers an adapter may call, not manifest entries.
+- **Routes live in one place:** the Routes adapter's output (method, full path, handler node). Doppelgänger reads
+  routes only from it, and the Graph format has no `entry` on a handler.
+- **One environment per project.** The root `workspaces` is `doppelganger_util/*` only. A project's own
+  `package.json` makes `shared`, `server` and `mobile` its workspaces (a choice someone could undo: the
+  alternative was an install per package), and its Run adapter's `install` steps install it. This replaces 0031's
+  "same layout" and one shared install.
+- **The import's write limits hold only while the import runs.** The agent's own files under `.doppelganger/` are
+  `adapters/` and `adapters.json`; every other file there (log, import record, plan and its approval, install,
+  test runs, finish) is Doppelgänger's. The limits lift when `finished.json` is written, for whichever agent works
+  on the project, so an imported app can be changed afterwards ([[Import Spec]]).
+- **Open:** how an adapter reaches a live database (address and keys) and where secrets are kept and who gets
+  them, and what Design does on an imported app (Luke). See [[Project State]].
 - Imports need `run_adapter`, `log_change` and `propose_adaptation` tools ([[Import Spec]]).
 - **Installing and starting run the project's own code on the person's machine.** The Approve says so.
 - Revisit if most adapters end `unavailable`, or if the Jest hook cannot map lines exactly.
