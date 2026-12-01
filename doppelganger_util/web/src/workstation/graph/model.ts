@@ -26,12 +26,71 @@ export interface CanvasEdge {
 export interface Frame {
   id: string;
   label: string;
-  kind: 'folder' | 'package' | 'stage';
+  kind: 'folder' | 'package' | 'stage' | 'database';
   outer: boolean;
   x: number;
   y: number;
   w: number;
   h: number;
+}
+
+/** What each function does to the database, as GET /api/tables/functions gives it. */
+export type TableUseByFunction = Record<string, { changes: string[]; reads: string[] }>;
+
+/** Table names match in any case, as they do in SQL. */
+export const tableId = (name: string) => `table:${name.toLowerCase()}`;
+
+/** A database table drawn beside the functions that use it. */
+export interface TableNode {
+  id: string;
+  name: string;
+  /** In the whole server, not only what is drawn: how many functions change it, and how many only read it. */
+  changedBy: number;
+  readBy: number;
+}
+
+/** A line from a function to a table it changes, or one it only reads. */
+export interface TableEdge {
+  id: string;
+  source: string;
+  target: string;
+  kind: 'changes' | 'reads';
+}
+
+/** The tables the drawn functions use, and a line from each function to each of its tables. */
+export function tableLayer(shown: readonly string[], use: TableUseByFunction): { tables: TableNode[]; edges: TableEdge[] } {
+  const tables = new Map<string, TableNode>();
+  const edges: TableEdge[] = [];
+  for (const source of shown) {
+    const mine = use[source];
+    if (!mine) continue;
+    for (const kind of ['changes', 'reads'] as const) {
+      for (const name of mine[kind]) {
+        const id = tableId(name);
+        if (!tables.has(id)) tables.set(id, { id, name, changedBy: 0, readBy: 0 });
+        edges.push({ id: `${kind}:${source}>${id}`, source, target: id, kind });
+      }
+    }
+  }
+  for (const mine of Object.values(use)) {
+    for (const name of mine.changes) {
+      const table = tables.get(tableId(name));
+      if (table) table.changedBy += 1;
+    }
+    for (const name of mine.reads) {
+      const table = tables.get(tableId(name));
+      if (table) table.readBy += 1;
+    }
+  }
+  return { tables: [...tables.values()].sort((x, y) => (x.id < y.id ? -1 : x.id > y.id ? 1 : 0)), edges };
+}
+
+/** Every function that uses one table, whatever it does to it. */
+export function tableFunctions(table: string, use: TableUseByFunction): string[] {
+  return Object.entries(use)
+    .filter(([, mine]) => [...mine.changes, ...mine.reads].some((name) => tableId(name) === table))
+    .map(([id]) => id)
+    .sort();
 }
 
 /** The Workstation shows the code a request runs through; setup and unreached code stay out. */

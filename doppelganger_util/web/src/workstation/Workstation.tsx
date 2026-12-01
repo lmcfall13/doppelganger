@@ -18,7 +18,8 @@ import { ReplayDot } from './graph/ReplayDot';
 import { replayOrder, replayPlan, type ReplayPlan } from './replay';
 import { nodeLabel } from './labels';
 import { FIT_PAD, FIT_PAD_FOCUS, FlowDefs } from './graph/FlowDefs';
-import { canvasEdges, canvasNodes, visibleGraph } from './graph/model';
+import { canvasEdges, canvasNodes, tableFunctions, tableLayer, visibleGraph } from './graph/model';
+import { useTableUse } from './useTableUse';
 import { Inspector } from './Inspector';
 import { clamp, Splitter, useStoredSize } from './Splitter';
 import { DatabaseTab } from './dock/DatabaseTab';
@@ -64,6 +65,8 @@ function WorkstationView({ graph, layout }: WorkstationProps) {
   const [showAll, setShowAll] = useState(false);
   const [dockTab, setDockTab] = useState<DockTab>('tests');
   const [selectedNode, setSelectedNode] = useState<string | null>(null);
+  // A table clicked in the graph: every function in the server that uses it is shown and lit.
+  const [tableFocus, setTableFocus] = useState<string | null>(null);
   // Story, Parts or Code. Story and Parts need the feature to be explained.
   const [zoom, setZoom] = useState<Zoom>('code');
   // Nodes and edges lit up over the feature: a selection until clicked again, or a
@@ -120,6 +123,7 @@ function WorkstationView({ graph, layout }: WorkstationProps) {
     setShowAll(false);
     setSpot(null);
     setOutline(null);
+    setTableFocus(null);
   }, []);
 
   // Escape closes the node details first, then a replay, then the feature.
@@ -127,19 +131,21 @@ function WorkstationView({ graph, layout }: WorkstationProps) {
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== 'Escape') return;
       if (selectedNode) setSelectedNode(null);
+      else if (tableFocus) setTableFocus(null);
       else if (spot) setSpot(null);
       else if (replay) setReplay(null);
       else if (featureKey || scopeId) closeFeature();
     };
     addEventListener('keydown', onKey);
     return () => removeEventListener('keydown', onKey);
-  }, [selectedNode, spot, replay, featureKey, scopeId, closeFeature]);
+  }, [selectedNode, tableFocus, spot, replay, featureKey, scopeId, closeFeature]);
 
   // The numbered tests come on the live `tests` stream, sent again whenever a test file changes.
   useEffect(() => onEvent('tests', (data) => setTestList(JSON.parse(data) as TestList)), []);
 
   const allNodes = useMemo(() => canvasNodes(graph), [graph]);
   const allEdges = useMemo(() => canvasEdges(graph, new Set(allNodes.map((node) => node.id))), [graph, allNodes]);
+  const tableUse = useTableUse(graph);
 
   const subgraphs = useMemo(
     () => new Map(features.map((feature) => [feature.key, featureSubgraph(graph, feature.routes)])),
@@ -173,18 +179,40 @@ function WorkstationView({ graph, layout }: WorkstationProps) {
     return set;
   }, [replay, graph]);
 
-  const visible = useMemo(
-    () => (replaySet ? visibleGraph(allNodes, allEdges, replaySet, false) : visibleGraph(allNodes, allEdges, openSet, showAll)),
-    [allNodes, allEdges, replaySet, openSet, showAll],
+  // The functions that use the clicked table, wherever they are in the server.
+  const focusSet = useMemo(
+    () => (tableFocus && openSet && !replay ? new Set(tableFunctions(tableFocus, tableUse).filter((id) => graph.nodes[id]?.phase === 'request')) : undefined),
+    [tableFocus, openSet, replay, tableUse, graph],
   );
+  // A different feature, or a table that is no longer used, ends it.
+  useEffect(() => setTableFocus(null), [featureKey, scopeId]);
+  useEffect(() => {
+    if (focusSet && focusSet.size === 0) setTableFocus(null);
+  }, [focusSet]);
+
+  const visible = useMemo(() => {
+    if (replaySet) return visibleGraph(allNodes, allEdges, replaySet, false);
+    // With a table clicked, the graph is that table's functions, wherever they are in the server.
+    if (focusSet) return visibleGraph(allNodes, allEdges, focusSet, false);
+    return visibleGraph(allNodes, allEdges, openSet, showAll);
+  }, [allNodes, allEdges, replaySet, openSet, focusSet, showAll]);
 
   // Live proposals are drawn over the open feature: ghosts, new edges, and marked removals.
   const shown = useMemo(
-    () => ((feature || scope) && !replay ? withProposals(visible.nodes, visible.edges, liveProposals) : { ...visible, nodeMarks: new Map(), edgeMarks: new Map() }),
-    [feature, scope, replay, visible, liveProposals],
+    () => ((feature || scope) && !replay && !focusSet ? withProposals(visible.nodes, visible.edges, liveProposals) : { ...visible, nodeMarks: new Map(), edgeMarks: new Map() }),
+    [feature, scope, replay, focusSet, visible, liveProposals],
   );
 
-  const currentZoom: Zoom = feature && !replay && !showAll && explained ? zoom : 'code';
+  const currentZoom: Zoom = feature && !replay && !showAll && !focusSet && explained ? zoom : 'code';
+  // The tables the drawn functions use. Story and Parts draw boxes, so tables are left to the Code zoom.
+  const tables = useMemo(() => {
+    if (currentZoom !== 'code') return undefined;
+    const layer = tableLayer(shown.nodes.map((node) => node.id), tableUse);
+    // With a table clicked, only that table is drawn.
+    if (!focusSet || !tableFocus) return layer;
+    return { tables: layer.tables.filter((table) => table.id === tableFocus), edges: layer.edges.filter((edge) => edge.target === tableFocus) };
+  }, [currentZoom, shown, tableUse, focusSet, tableFocus]);
+  const focusTable = tableFocus && focusSet ? tables?.tables.find((table) => table.id === tableFocus) : undefined;
   const zoomed = useMemo(
     () => (currentZoom === 'code' ? null : zoomView(shown.nodes, shown.edges, explanation, explanations.glossary, currentZoom)),
     [currentZoom, shown, explanation, explanations.glossary],
@@ -205,6 +233,7 @@ function WorkstationView({ graph, layout }: WorkstationProps) {
   const fullHighlight = useMemo(() => {
     if (replay) return { nodes: reached.nodes, edges: reached.edges };
     if (!openSet) return null;
+    if (focusSet) return { nodes: focusSet, edges: new Set<string>() };
     if (spot) {
       const byEnds = new Map(shown.edges.map((edge) => [`${edge.source}>${edge.target}`, edge.id]));
       const edges = new Set(spot.edges.map((edge) => byEnds.get(`${edge.from}>${edge.to}`)).filter((id): id is string => !!id));
@@ -213,7 +242,7 @@ function WorkstationView({ graph, layout }: WorkstationProps) {
     const nodes = new Set([...openSet, ...shown.nodeMarks.keys()]);
     const edges = new Set(shown.edges.filter((edge) => nodes.has(edge.source) && nodes.has(edge.target)).map((edge) => edge.id));
     return { nodes, edges };
-  }, [replay, reached, openSet, spot, shown]);
+  }, [replay, reached, openSet, focusSet, spot, shown]);
   // At the Story and Parts zooms, what is lit is boxes and the edges between them.
   const highlight = useMemo(() => (zoomed && fullHighlight ? zoomHighlight(zoomed, shown.edges, fullHighlight) : fullHighlight), [zoomed, fullHighlight, shown]);
 
@@ -494,6 +523,13 @@ function WorkstationView({ graph, layout }: WorkstationProps) {
         <GraphCanvas
           nodes={shown.nodes}
           edges={shown.edges}
+          tables={tables}
+          tableFocus={focusSet ? tableFocus : null}
+          onTableClick={(id) => {
+            setSelectedNode(null);
+            setSpot(null);
+            setTableFocus((current) => (current === id ? null : id));
+          }}
           zoom={zoomed}
           highlight={highlight}
           explain={currentZoom === 'code' ? explain : undefined}
@@ -503,7 +539,7 @@ function WorkstationView({ graph, layout }: WorkstationProps) {
           message={message}
           dim={!!replay || !!spot}
           toolbar={
-            feature && !replay && !showAll && shown.nodes.length > 0 ? (
+            feature && !replay && !showAll && !focusSet && shown.nodes.length > 0 ? (
               <div className="ws-seg ws-zoom ws-glass" role="tablist" aria-label="Zoom">
                 {ZOOMS.map(({ id, label, hint }) => (
                   <button
@@ -537,6 +573,16 @@ function WorkstationView({ graph, layout }: WorkstationProps) {
           onNodeClick={setSelectedNode}
           onPaneClick={() => setSelectedNode(null)}
         >
+          {focusTable && focusSet && (
+            <div className="ws-table-banner" role="status">
+              <span>
+                Every function that uses <code>{focusTable.name}</code>: {focusTable.changedBy} change it, {focusTable.readBy} only read it.
+              </span>
+              <button type="button" onClick={() => setTableFocus(null)}>
+                Back to the feature
+              </button>
+            </div>
+          )}
           {replay && (
             <div className="ws-replay-banner" role="status">
               <div>

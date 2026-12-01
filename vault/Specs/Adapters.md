@@ -134,6 +134,10 @@ where adapters live is below. Contracts that exist today are links to the code; 
 
 - **Output:** node ID to tables, and `writes`: node ID to the tables it changes (`doppelganger_util/extractor/src/tables.ts`).
   The agent's `table_use` and `list_routes` tools are answered from these two maps and the graph.
+- **In the Workstation's graph:** at the Code zoom, each table the drawn functions use is a node, with a solid line
+  from a function that changes it and a dotted line from one that only reads it. A click on a table shows every
+  function in the server that uses it, wherever it is. It needs nothing more from the adapter
+  (`GET /api/tables/functions`), so it works for any project whose Table use adapter is exact.
 - **May:** read SQL in strings, `sql\`…\`` templates, query builders and ORM calls. **May not:** name a
   table it only inferred.
 - **Way:** A.

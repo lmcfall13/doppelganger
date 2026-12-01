@@ -3,7 +3,7 @@ import { Handle, Position, type Node, type NodeProps } from '@xyflow/react';
 import type { AnnotationStatus, GraphNode } from '@doppelganger/extractor/schema';
 import { roleFamily, type RoleFamily } from '../../collapse';
 import { Icon } from '../icons';
-import type { Frame } from './model';
+import type { Frame, TableNode } from './model';
 import type { ZoomBox } from './zoom';
 
 /** How a function is explained in the open feature, shown on its node at the Code zoom. */
@@ -38,6 +38,15 @@ export interface BoxNodeData extends Record<string, unknown> {
 export type CodeFlowNode = Node<CodeNodeData, 'code'>;
 export type FrameFlowNode = Node<FrameData, 'frame'>;
 export type BoxFlowNode = Node<BoxNodeData, 'box'>;
+
+export interface TableNodeData extends Record<string, unknown> {
+  table: TableNode;
+  on: boolean;
+  /** Its functions are being shown: every function in the server that uses it. */
+  focus: boolean;
+}
+
+export type TableFlowNode = Node<TableNodeData, 'table'>;
 
 const GLYPH: Record<RoleFamily, ComponentType> = {
   handler: Icon.route,
@@ -124,6 +133,34 @@ export const BoxNodeView = memo(function BoxNodeView({ data }: NodeProps<BoxFlow
         {box.keys ? ` · ${box.keys} ★` : ''}
       </div>
       <Handle type="source" position={Position.Right} isConnectable={false} className="ws-handle" />
+    </div>
+  );
+});
+const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
+
+/** A database table. It only receives lines: from each function that changes it or reads it. */
+export const TableNodeView = memo(function TableNodeView({ data }: NodeProps<TableFlowNode>) {
+  const { table, on, focus } = data;
+  const used = `Changed by ${plural(table.changedBy, 'function')}, only read by ${plural(table.readBy, 'function')}, in the whole server.`;
+  return (
+    <div
+      className={`ws-node ws-table${on ? ' ws-on' : ''}${focus ? ' ws-sel' : ''}`}
+      role="button"
+      aria-label={`Table ${table.name}`}
+      aria-pressed={focus}
+      title={`${used} ${focus ? 'Click to go back.' : 'Click to show every function that uses it.'}`}
+    >
+      <Handle type="target" position={Position.Left} isConnectable={false} className="ws-handle" />
+      <span className="ws-n-rail" />
+      <span className="ws-n-glyph" aria-hidden="true">
+        <Icon.db />
+      </span>
+      <div className="ws-n-body">
+        <div className="ws-n-name">{table.name}</div>
+        <div className="ws-n-meta">
+          table · {table.changedBy} change · {table.readBy} read
+        </div>
+      </div>
     </div>
   );
 });

@@ -147,6 +147,10 @@ describe('the page and node routes', () => {
       changesKnown: true,
       routes: [{ route: 'DELETE /todos/:id', function: 'h', file: 'server/a.ts', lines: [2, 4], changes: ['todos'], reads: ['users'] }],
     });
+    expect(await (await fetch(`${base}/api/tables/functions`)).json()).toEqual({
+      changesKnown: true,
+      functions: { h: { changes: [], reads: ['todos', 'users'] }, svc: { changes: ['todos'], reads: [] } },
+    });
     const missing = await fetch(`${base}/api/tables/nope/use`);
     expect(missing.status).toBe(404);
     expect((await missing.json()).error).toContain('Tables in use: todos, users');

@@ -12,6 +12,9 @@ export function FlowDefs() {
         <marker id="ws-arrow-add" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
           <path d="M1,1.5 L9,5 L1,8.5 Q2.6,5 1,1.5 z" className="ws-arrow ws-add" />
         </marker>
+        <marker id="ws-arrow-table" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+          <path d="M1,1.5 L9,5 L1,8.5 Q2.6,5 1,1.5 z" className="ws-arrow ws-table-change" />
+        </marker>
         <marker id="ws-arrow-remove" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
           <path d="M1,1.5 L9,5 L1,8.5 Q2.6,5 1,1.5 z" className="ws-arrow ws-remove" />
         </marker>
