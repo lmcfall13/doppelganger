@@ -118,19 +118,14 @@ describe('importProject', () => {
   });
 });
 
-describe('keeping an imported project out of the shared install', () => {
-  // Every project in projects/ with packages joins the repo's one npm install, and two projects can both have a `server`
-  // (importing the same one twice made every npm command in the repo fail). So an import's folder starts with `imported-`,
-  // and the root package.json excludes that. These two must agree.
+describe('every project has its own environment', () => {
+  // A project is installed in its own folder, never in the repo's install, so two projects can both have a `server`
+  // (importing the same one twice once made every npm command in the repo fail) and nothing one needs reaches another.
   const root = JSON.parse(readText(path.join(__dirname, '../../../package.json'), 'utf8')) as { workspaces: string[] };
 
-  it('the root package.json excludes projects whose names start with what the importer uses', () => {
+  it("the root package.json has only Doppelgänger's own packages, no project's", () => {
     expect(IMPORTED).toBe('imported-');
-    expect(root.workspaces).toContain(`!projects/${IMPORTED}*/**`);
-  });
-
-  it('still includes every other project', () => {
-    expect(root.workspaces).toContain('projects/*/*');
+    expect(root.workspaces).toEqual(['doppelganger_util/*']);
   });
 
   it('an import is always given that name, however the repository is called', async () => {

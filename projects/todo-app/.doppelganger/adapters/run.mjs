@@ -22,7 +22,8 @@ if (!expo) problems.push('expo is not installed yet, so the phone app cannot be 
 process.stdout.write(
   JSON.stringify({
     contract: 'run@1',
-    install: [],
+    // One install, here: the project's package.json lists server/, mobile/ and shared/ as its workspaces, and nothing is shared with any other project.
+    install: [{ cwd: '.', argv: ['npm', 'install'] }],
     start: [
       { name: 'server', cwd: 'server', argv: [process.execPath, tsx ?? 'tsx', 'watch', 'src/index.ts'], env: { PORT: '{serverPort}' }, ready: { port: '{serverPort}' } },
       // The phone app reaches the server through EXPO_PUBLIC_API_URL.

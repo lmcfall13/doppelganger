@@ -41,8 +41,8 @@ describe('projects', () => {
     expect(db.prepare('SELECT id, name FROM project').all()).toEqual([{ id: 'todo-app', name: 'Todo' }]);
   });
 
-  it('makes a project from the template, filled in, and links its packages', async () => {
-    const { projects, projectsDir, repo, installs } = setup();
+  it('makes a project from the template, filled in, and installs it in its own folder', async () => {
+    const { projects, projectsDir, installs } = setup();
     const made = await projects.create({ name: 'Habit tracker', description: 'Keep a streak "going"' });
     expect(made).toMatchObject({ slug: 'habit-tracker', name: 'Habit tracker', description: 'Keep a streak "going"', root: 'projects/habit-tracker' });
     const dir = path.join(projectsDir, 'habit-tracker');
@@ -52,7 +52,7 @@ describe('projects', () => {
     expect(JSON.parse(readFileSync(path.join(dir, 'mobile', 'app.json'), 'utf8')).expo).toMatchObject({ name: 'Habit tracker', slug: 'habit-tracker' });
     expect(readFileSync(path.join(dir, 'server', 'src', 'routes', 'healthRoutes.ts'), 'utf8')).toContain("from '@habit-tracker/shared'");
     expect(readFileSync(path.join(dir, 'README.md'), 'utf8')).toContain('Keep a streak \\"going\\"');
-    expect(installs).toEqual([repo]);
+    expect(installs).toEqual([dir]);
     expect(findScreens(dir).screens).toMatchObject([{ name: 'Home', title: 'Home', file: 'mobile/src/screens/HomeScreen.tsx' }]);
     expect(projects.list().map((project) => project.slug)).toEqual(['habit-tracker', 'todo-app']);
   });
