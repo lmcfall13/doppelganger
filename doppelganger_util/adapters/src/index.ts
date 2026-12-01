@@ -2,7 +2,7 @@ export * from './contracts';
 export { readManifest, manifestPath, resolveEntry, OWN_DIR, type Manifest, type ManifestEntry, type ManifestRead } from './manifest';
 export { explainStderr, KIT_URL } from './runner';
 export { createAdapterHub, type AdapterHub, type AdapterHubOptions, type AdapterResult } from './runner';
-export { assembleGraph, matchCall, matchInteractions, routeText, type Assembled } from './assemble';
+export { assembleGraph, DATABASE, databaseNode, databaseNodeParts, matchCall, matchInteractions, routeText, type Assembled } from './assemble';
 export { fingerprintFiles, globToRegExp, watchedFolders } from './glob';
 export type { Helper, KitContext } from './kit/context';
 export { databaseRowsSqlite, databaseSchemaSqlite, parseRowsArgs } from './kit/sqlite';

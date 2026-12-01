@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { assembleGraph, matchCall, matchInteractions, routeText } from '../src/assemble';
+import { assembleGraph, databaseNode, databaseNodeParts, matchCall, matchInteractions, routeText } from '../src/assemble';
 import type { GraphFunction, GraphOutput, InteractionEntry, RoutesOutput } from '../src/contracts';
 
 const fn = (role?: string): GraphFunction => ({ package: 'server', file: 'server/src/app.ts', lines: [1, 2], owner: null, ...(role ? { role } : {}) });
@@ -187,6 +187,33 @@ describe('assembleGraph', () => {
       'a#add': ['a#list', 'a#store.all'],
     });
     expect(graph.unresolved).toEqual(functions().unresolved);
+  });
+
+  describe("the database's nodes, from the Table use adapter's operations", () => {
+    const operations = { 'a#list': { todos: ['select' as const] }, 'a#add': { todos: ['insert' as const, 'select' as const], log: ['insert' as const] }, 'a#gone': { todos: ['delete' as const] } };
+
+    it('adds one node per table and operation, called by every function that does it', () => {
+      const { graph } = assembleGraph(functions(), routes(), operations);
+      expect(graph.nodes[databaseNode('todos', 'select')]).toEqual({ package: 'database', file: 'database/tables/todos', lines: [1, 1], owner: null, role: 'implements database', phase: 'request' });
+      // `list` and `add` both read todos: they meet at one node.
+      expect(graph.calls['a#list']).toEqual(['a#store.all', 'database#todos.select']);
+      expect(graph.calls['a#add']).toEqual(['a#list', 'a#store.all', 'database#log.insert', 'database#todos.insert', 'database#todos.select']);
+      expect(Object.keys(graph.nodes).filter((id) => id.startsWith('database#')).sort()).toEqual(['database#log.insert', 'database#todos.insert', 'database#todos.select']);
+    });
+
+    it('passes over a function the graph does not have, and adds nothing without operations', () => {
+      const { graph } = assembleGraph(functions(), routes(), operations);
+      expect(graph.nodes['database#todos.delete']).toBeUndefined();
+      const plain = assembleGraph(functions(), routes()).graph;
+      expect(Object.keys(plain.nodes).some((id) => id.startsWith('database#'))).toBe(false);
+      expect(assembleGraph(functions(), routes(), {}).graph).toEqual(plain);
+    });
+
+    it('reads a database node back into its table and operation', () => {
+      expect(databaseNodeParts('database#round_items.update')).toEqual({ table: 'round_items', operation: 'update' });
+      expect(databaseNodeParts('server/src/app.ts#update')).toBeNull();
+      expect(databaseNodeParts('database#round_items.drop')).toBeNull();
+    });
   });
 
   it('leaves what the adapters said as it was', () => {

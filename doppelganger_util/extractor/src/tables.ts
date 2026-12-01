@@ -28,9 +28,17 @@ export interface TableUse {
   tables: Record<string, string[]>;
   /** Node ID to the tables its SQL changes (INSERT, UPDATE, DELETE, or the table's shape), sorted. A subset of `tables`. */
   writes: Record<string, string[]>;
+  /**
+   * Node ID to what its SQL does to each table: `select`, `insert`, `update` or `delete`, sorted. A change to a
+   * table's shape (CREATE, ALTER, DROP) is none of these, so such a table is in `writes` and not here.
+   */
+  operations: Record<string, Record<string, TableOperation[]>>;
   /** SQL with a part built at run time, so its tables may not all be listed. */
   unresolved: RouteProblem[];
 }
+
+/** What a statement does to a table's rows. */
+export type TableOperation = 'select' | 'insert' | 'update' | 'delete';
 
 const STATEMENT = /^\s*(SELECT|INSERT|UPDATE|DELETE|REPLACE|WITH|ALTER\s+TABLE|CREATE\s+(TEMP\w*\s+)?TABLE|DROP\s+TABLE)\b/i;
 /** Stands for a part of the SQL that is only known at run time. */
@@ -70,6 +78,7 @@ export function findTableUse(options: TableOptions): TableUse {
 
   const found = new Map<string, Set<string>>();
   const changed = new Map<string, Set<string>>();
+  const done = new Map<string, Map<string, Set<TableOperation>>>();
   const unresolved: RouteProblem[] = [];
   const credit = (site: Node, sql: string, unknown: Node[]) => {
     if (!STATEMENT.test(sql)) return;
@@ -86,6 +95,13 @@ export function findTableUse(options: TableOptions): TableUse {
       const set = changed.get(owner) ?? new Set<string>();
       for (const table of written) set.add(table);
       changed.set(owner, set);
+    }
+    for (const [table, kinds] of Object.entries(operationsIn(sql))) {
+      const mine = done.get(owner) ?? new Map<string, Set<TableOperation>>();
+      const set = mine.get(table) ?? new Set<TableOperation>();
+      for (const kind of kinds) set.add(kind);
+      mine.set(table, set);
+      done.set(owner, mine);
     }
     for (const part of unknown) {
       const code = part.getText().replace(/\s+/g, ' ');
@@ -119,7 +135,12 @@ export function findTableUse(options: TableOptions): TableUse {
   for (const id of [...found.keys()].sort()) tables[id] = [...found.get(id)!].sort();
   const writes: Record<string, string[]> = {};
   for (const id of [...changed.keys()].sort()) writes[id] = [...changed.get(id)!].sort();
-  return { tables, writes, unresolved };
+  const operations: Record<string, Record<string, TableOperation[]>> = {};
+  for (const id of [...done.keys()].sort()) {
+    operations[id] = {};
+    for (const table of [...done.get(id)!.keys()].sort()) operations[id][table] = [...done.get(id)!.get(table)!].sort();
+  }
+  return { tables, writes, operations, unresolved };
 }
 
 type TextNode = Node;
@@ -202,7 +223,16 @@ export function tablesChangedIn(sql: string): string[] {
   return readTables(sql).changed;
 }
 
-function readTables(sql: string): { all: string[]; changed: string[] } {
+/** What one statement does to each table it names: `select`, `insert`, `update` or `delete`, sorted. */
+export function operationsIn(sql: string): Record<string, TableOperation[]> {
+  const out: Record<string, TableOperation[]> = {};
+  for (const [table, kinds] of readTables(sql).operations) out[table] = [...kinds].sort();
+  return out;
+}
+
+type How = TableOperation | 'define';
+
+function readTables(sql: string): { all: string[]; changed: string[]; operations: Map<string, Set<TableOperation>> } {
   // Quoted text and comments can hold any words; they are blanked so they are never read as SQL.
   const text = sql
     .replace(/--[^\n]*/g, ' ')
@@ -222,8 +252,9 @@ function readTables(sql: string): { all: string[]; changed: string[] } {
 
   const found: string[] = [];
   const changed: string[] = [];
+  const operations = new Map<string, Set<TableOperation>>();
   /** Reads a table name at `index` (with an optional schema before it); returns the index after it. */
-  const readTable = (index: number, columnsFollow = false, isChanged = false): number => {
+  const readTable = (index: number, columnsFollow = false, how: How = 'select'): number => {
     let at = index;
     if (!isName(word(at))) return at;
     // schema.<a table only known at run time>: nothing to name. It is already in `unresolved`.
@@ -235,7 +266,8 @@ function readTables(sql: string): { all: string[]; changed: string[] } {
     const name = bare(word(at));
     if (!defined.has(name.toLowerCase())) {
       found.push(name);
-      if (isChanged) changed.push(name);
+      if (how !== 'select') changed.push(name);
+      if (how !== 'define') operations.set(name, (operations.get(name) ?? new Set<TableOperation>()).add(how));
     }
     return at + 1;
   };
@@ -246,15 +278,15 @@ function readTables(sql: string): { all: string[]; changed: string[] } {
       // ALTER TABLE x, CREATE TABLE [IF NOT EXISTS] x, DROP TABLE [IF EXISTS] x
       let at = i + 1;
       if (upper(at) === 'IF') at += upper(at + 1) === 'NOT' ? 3 : 2;
-      readTable(at, true, true);
+      readTable(at, true, 'define');
     } else if (token === 'UPDATE') {
       // DO UPDATE SET …: an upsert's second half names no table.
       if (upper(i - 1) === 'DO') continue;
       let at = i + 1;
       if (upper(at) === 'OR') at += 2;
-      readTable(at, false, true);
+      readTable(at, false, 'update');
     } else if (token === 'INTO') {
-      readTable(i + 1, true, true);
+      readTable(i + 1, true, 'insert');
     } else if (token === 'JOIN') {
       readTable(i + 1);
     } else if (token === 'FROM') {
@@ -263,7 +295,7 @@ function readTables(sql: string): { all: string[]; changed: string[] } {
       const deleting = upper(i - 1) === 'DELETE';
       for (;;) {
         const before = at;
-        at = readTable(at, false, deleting);
+        at = readTable(at, false, deleting ? 'delete' : 'select');
         if (at === before) break;
         if (upper(at) === 'AS') at++;
         if (isName(word(at)) && word(at + 1) !== '(' && word(at) !== ',') at++;
@@ -272,7 +304,7 @@ function readTables(sql: string): { all: string[]; changed: string[] } {
       }
     }
   }
-  return { all: [...new Set(found)], changed: [...new Set(changed)] };
+  return { all: [...new Set(found)], changed: [...new Set(changed)], operations };
 }
 
 function posix(file: string): string {

@@ -23,6 +23,13 @@ files in it. There is no shell: run tests with `run_tests`, and typecheck the ph
 - **The process graph** (`get_node`): the server's functions (nodes) and two kinds of edge.
   `calls`: A's code calls B, and B returns. `next`: Express hands the request from A to B.
   A node ID is `file#qualifiedName`, such as `server/src/services/todoService.ts#deleteTodo`.
+- **The database's nodes.** In a project whose routes run their SQL themselves, the graph has a node for each
+  table and operation: `database#round_items.update`, `database#round_items.select`, and so on for `insert` and
+  `delete`. They are not functions in the code. Each stands for that operation on that table, and its callers
+  (`get_node`) are the functions whose SQL does it. They are in feature subgraphs like any node, and you can put
+  them in a scope (`set_scope`) or cite them. Two features that share one are connected through that table: to
+  show how separate routes meet in the data, make a scope of those routes' functions and the database nodes
+  they share. A project with its own store or repository functions has those instead.
 - **Table use** (`table_use`): for a database table, the functions that change it and the ones
   that only read it, each with the routes whose requests reach it. It comes from the SQL in the
   code, so it lists a function whether or not its code mentions the thing you are looking for.

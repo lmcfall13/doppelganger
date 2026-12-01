@@ -1,10 +1,14 @@
 import type { Graph, GraphNode, Phase, Role } from '@doppelganger/extractor/schema';
-import type { GraphOutput, InteractionEntry, RoutesOutput } from './contracts';
+import type { GraphOutput, InteractionEntry, RoutesOutput, TableOperation, TableUseOutput } from './contracts';
 
 // Puts the Graph adapter's functions and the Routes adapter's routes together into the graph
 // Doppelgänger shows. Routes come only from the Routes adapter: which function answers which
 // route, what runs before it, and so which functions run for a request at all. The Graph adapter
 // says only which functions there are and who calls whom.
+//
+// When the Table use adapter gives `operations`, the database gets nodes too: one per table and
+// operation, such as `database#round_items.update`, called by every function that does it. They
+// stand where a project with a store or a repository has its own functions.
 
 export interface Assembled {
   graph: Graph;
@@ -15,7 +19,19 @@ export interface Assembled {
 /** `METHOD /path`, as a route is written everywhere in Doppelgänger. */
 export const routeText = (route: { method: string; path: string }): string => `${route.method.toUpperCase()} ${route.path}`;
 
-export function assembleGraph(found: GraphOutput['graph'], routes: RoutesOutput | undefined): Assembled {
+/** The package the database's nodes are in, and the start of their IDs. */
+export const DATABASE = 'database';
+
+/** The node for one operation on one table: `database#round_items.update`. */
+export const databaseNode = (table: string, operation: TableOperation): string => `${DATABASE}#${table}.${operation}`;
+
+/** A database node's table and operation, or null for any other node. */
+export function databaseNodeParts(id: string): { table: string; operation: TableOperation } | null {
+  const found = /^database#(.+)\.(select|insert|update|delete)$/.exec(id);
+  return found ? { table: found[1], operation: found[2] as TableOperation } : null;
+}
+
+export function assembleGraph(found: GraphOutput['graph'], routes: RoutesOutput | undefined, operations?: TableUseOutput['operations']): Assembled {
   const problems: string[] = [];
   const nodes: Record<string, GraphNode> = {};
   for (const [id, node] of Object.entries(found.nodes)) {
@@ -57,11 +73,25 @@ export function assembleGraph(found: GraphOutput['graph'], routes: RoutesOutput 
     if (unique.length > 1) nodes[id].entries = unique;
   }
 
+  // The database's nodes, and a call to each from every function that does that to the table.
+  const calls = new Map<string, Set<string>>(Object.entries(found.calls).map(([id, targets]) => [id, new Set(targets)]));
+  for (const [id, tables] of Object.entries(operations ?? {})) {
+    if (!nodes[id]) continue;
+    for (const [table, kinds] of Object.entries(tables)) {
+      for (const kind of kinds) {
+        const target = databaseNode(table, kind);
+        nodes[target] ??= { package: DATABASE, file: `${DATABASE}/tables/${table}`, lines: [1, 1], owner: null, role: `implements ${DATABASE}`, phase: 'unreached' };
+        if (!calls.has(id)) calls.set(id, new Set());
+        calls.get(id)!.add(target);
+      }
+    }
+  }
+
   const graph: Graph = {
     root: found.root,
     packages: [...found.packages],
     nodes,
-    calls: Object.fromEntries(Object.entries(found.calls).map(([id, targets]) => [id, [...targets].sort()])),
+    calls: Object.fromEntries([...calls].map(([id, targets]) => [id, [...targets].sort()])),
     next: Object.fromEntries([...next].map(([id, targets]) => [id, [...targets].sort()])),
     unresolved: found.unresolved,
   };

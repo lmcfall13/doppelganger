@@ -57,6 +57,14 @@ export function RoleGlyph({ family }: { family: RoleFamily }) {
 
 const basename = (f: string) => f.split('/').pop() ?? f;
 
+const DATABASE_DOES: Record<string, string> = { select: 'reads rows', insert: 'adds rows', update: 'changes rows', delete: 'removes rows' };
+
+/** Under a node's name: its role and file, or for a database node (`round_items.update`), what it does to the table. */
+export function nodeMeta(node: GraphNode, label: string): string {
+  if (node.package === 'database') return `database · ${DATABASE_DOES[label.slice(label.lastIndexOf('.') + 1)] ?? 'uses rows'}`;
+  return `${node.role} · ${basename(node.file)}`;
+}
+
 export const CodeNodeView = memo(function CodeNodeView({ data }: NodeProps<CodeFlowNode>) {
   const { node, label, on, selected, explain, proposal } = data;
   const family = roleFamily(node.role);
@@ -78,8 +86,8 @@ export const CodeNodeView = memo(function CodeNodeView({ data }: NodeProps<CodeF
       <RoleGlyph family={family} />
       <div className="ws-n-body">
         <div className="ws-n-name">{name}</div>
-        <div className="ws-n-meta" title={explain ? `${node.role} · ${basename(node.file)}` : undefined}>
-          {explain ? explain.line : `${node.role} · ${basename(node.file)}`}
+        <div className="ws-n-meta" title={explain ? nodeMeta(node, label) : undefined}>
+          {explain ? explain.line : nodeMeta(node, label)}
         </div>
       </div>
       {(explain?.status === 'check' || proposal) && (

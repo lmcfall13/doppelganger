@@ -4,6 +4,7 @@ import { featureSubgraph, routeTables, tablesUsed, tableUsers, type TableUser } 
 import type { Graph } from '@doppelganger/extractor/schema';
 import type { FeatureService } from '../featureView';
 import type { PageChannel } from '../pageChannel';
+import { databaseNodeParts } from '@doppelganger/adapters';
 import { ApiError, isObject, match, readJson, readObject, send, text, type Routes } from './common';
 
 // Routes that reach the open Workstation page, and node details for the agent.
@@ -119,8 +120,12 @@ export function pageRoutes(options: { channel: PageChannel; features: FeatureSer
 function nodeDetails(id: string, graph: Graph, features: FeatureService, repoRoot: string) {
   const node = graph.nodes[id];
   if (!node) throw new ApiError(404, `No node ${id}`);
+  // A database node stands for one operation on one table: there is no code of its own to show.
+  const database = databaseNodeParts(id);
   const file = path.join(repoRoot, graph.root, node.file);
-  const source = existsSync(file)
+  const source = database
+    ? ''
+    : existsSync(file)
     ? readFileSync(file, 'utf8').split(/\r?\n/).slice(node.lines[0] - 1, node.lines[1]).join('\n')
     : '';
   const edges = (kind: 'calls' | 'next') => ({
@@ -133,6 +138,12 @@ function nodeDetails(id: string, graph: Graph, features: FeatureService, repoRoo
     id,
     ...node,
     source,
+    ...(database
+      ? {
+          database,
+          note: `Not a function in the code. It stands for every ${database.operation.toUpperCase()} on the table ${database.table}: its callers are the functions whose SQL does that. Read a caller to see the statement.`,
+        }
+      : {}),
     callers: [...calls.in, ...next.in],
     callees: [...calls.out, ...next.out],
     features: features.view().filter((feature) => featureSubgraph(graph, feature.routes).has(id)).map((feature) => feature.key),

@@ -64,6 +64,11 @@ name. For one of the project's own buttons used as `<AppButton onPress={pay} />`
 `tables`: node ID to a sorted list of the tables or collections its code touches. Leave out nodes that touch none.
 `writes` (optional): node ID to the tables it changes (adds, updates or removes rows, or changes the table itself),
 sorted. Each must be in `tables` for the same node. Leave `writes` out only if you can't tell reading from changing.
+`operations` (optional): node ID to `{ table: [...] }`, what the function does to each table's rows: `select`, `insert`,
+`update` or `delete`. Each table must be in `tables` for the same node. Give it only for a project whose functions run
+their queries themselves, with no functions of its own for the database (no store, no repository, no model methods):
+Doppelgänger then draws one node per table and operation, `database#round_items.update`, called by every function that
+does it. A project that has such functions leaves it out: they are the nodes already.
 `unresolved`: `[{ file, line, code, why }]`, for database code with a part only known at run time, where a table could be missing.
 
 ## database-schema
@@ -104,6 +109,8 @@ object saying where the project keeps things. Every part is optional and has the
 `client` (the phone app, default `"mobile"`), `navigator` (default `"mobile/src/navigation/RootNavigator.tsx"`),
 `screensDir` (default `"mobile/src/screens"`), and `wrappers`, the project's functions that wrap a handler and hand
 it back (`["asyncHandler"]`), so a handler written inside one is read as the handler.
+
+`kit.extractor.tableUse` also takes `operations: true`, to print `operations` (see table-use above).
 
 `kit.extractor.interactions` also takes: `sources` (globs of the client's files, relative to the client folder),
 `naming` (more attributes that name an element, such as `["label"]`), `components: "usage"` (one of the project's

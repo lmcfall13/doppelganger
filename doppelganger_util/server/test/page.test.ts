@@ -60,8 +60,9 @@ describe('the page and node routes', () => {
       nodes: {
         h: { package: 'server', file: 'server/a.ts', lines: [2, 4], owner: null, role: 'handler', phase: 'request', entry: 'DELETE /todos/:id' },
         svc: { package: 'server', file: 'server/a.ts', lines: [5, 5], owner: null, role: 'plain', phase: 'request' },
+        'database#todos.delete': { package: 'database', file: 'database/tables/todos', lines: [1, 1], owner: null, role: 'implements database', phase: 'request' },
       },
-      calls: { h: ['svc'] },
+      calls: { h: ['svc'], svc: ['database#todos.delete'] },
       next: {},
       unresolved: {},
     };
@@ -128,6 +129,23 @@ describe('the page and node routes', () => {
     });
     expect((await (await fetch(`${base}/api/nodes/svc`)).json()).callers).toEqual([{ id: 'h', kind: 'calls' }]);
     expect((await fetch(`${base}/api/nodes/nope`)).status).toBe(404);
+  });
+
+  it('describes a database node: its table and operation, and the functions that do it as its callers', async () => {
+    const base = await start();
+    const details = await (await fetch(`${base}/api/nodes/${encodeURIComponent('database#todos.delete')}`)).json();
+    expect(details).toMatchObject({
+      id: 'database#todos.delete',
+      package: 'database',
+      source: '',
+      database: { table: 'todos', operation: 'delete' },
+      callers: [{ id: 'svc', kind: 'calls' }],
+      callees: [],
+      features: [KEY],
+    });
+    expect(details.note).toContain('DELETE on the table todos');
+    // A function has no such note.
+    expect((await (await fetch(`${base}/api/nodes/svc`)).json()).database).toBeUndefined();
   });
 
   it('says which functions change a table and which only read it, with the routes that run them', async () => {

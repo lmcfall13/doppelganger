@@ -134,6 +134,14 @@ where adapters live is below. Contracts that exist today are links to the code; 
 
 - **Output:** node ID to tables, and `writes`: node ID to the tables it changes (`doppelganger_util/extractor/src/tables.ts`).
   The agent's `table_use` and `list_routes` tools are answered from these two maps and the graph.
+- **`operations` (optional):** node ID to what it does to each table's rows: `select`, `insert`, `update` or `delete`.
+  For a project whose functions run their queries themselves, with no store or repository of its own (Mirador:
+  `db.prepare('UPDATE …').run()` inside each route). Doppelgänger then adds one node per table and operation to
+  the graph, `database#round_items.update`, called by every function that does it, so the graph shows where the
+  database is read and changed, and two routes that update one table meet at one node. The nodes are ordinary
+  graph nodes: they are in feature subgraphs, the agent reads them with `get_node`, and a scope can hold them.
+  A project that has functions for its database (the to-do app's store) leaves `operations` out: those functions
+  are the nodes already. The project's adapter decides, by passing `operations: true` to the kit's reader.
 - **May:** read SQL in strings, `sql\`…\`` templates, query builders and ORM calls. **May not:** name a
   table it only inferred.
 - **Way:** A.

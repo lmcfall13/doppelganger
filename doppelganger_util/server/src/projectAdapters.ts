@@ -78,9 +78,10 @@ export function createProjectAdapters(options: { projectDir: string; log?: (mess
      * put on them. Routes come only from the Routes adapter. Throws why not when there is no graph.
      */
     async graph(): Promise<{ graph: Graph; fingerprints: Record<string, string>; problems: string[] }> {
-      const [found, routes] = await Promise.all([hub.run('graph'), hub.run('routes')]);
+      const [found, routes, tableUse] = await Promise.all([hub.run('graph'), hub.run('routes'), hub.run('table-use')]);
       if (found.status !== 'ok') throw new Error(`the graph adapter: ${describeResult(found)}`);
-      const assembled = assembleGraph(found.output.graph, routes.status === 'ok' ? routes.output : undefined);
+      // With `operations` from the Table use adapter, the database gets a node per table and operation.
+      const assembled = assembleGraph(found.output.graph, routes.status === 'ok' ? routes.output : undefined, tableUse.status === 'ok' ? tableUse.output.operations : undefined);
       const problems = routes.status === 'ok' ? assembled.problems : [`No routes: the Routes adapter ${describeResult(routes)}`];
       for (const problem of problems.slice(0, 5)) log(`routes: ${problem}`);
       return { graph: assembled.graph, fingerprints: found.output.fingerprints ?? {}, problems };

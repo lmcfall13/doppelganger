@@ -3,7 +3,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { repoRoot, todoFixture } from '../src/config';
-import { findTables, findTableUse, tablesChangedIn } from '../src/tables';
+import { findTables, findTableUse, operationsIn, tablesChangedIn } from '../src/tables';
 import type { Graph, GraphNode } from '../src/schema';
 
 const graph: Graph = JSON.parse(readFileSync(todoFixture.graphFile, 'utf8'));
@@ -67,6 +67,30 @@ describe('the tables a statement changes', () => {
     ['CREATE TABLE IF NOT EXISTS audit(id INTEGER PRIMARY KEY)', ['audit']],
   ])('%s', (sql, changed) => {
     expect(tablesChangedIn(sql)).toEqual(changed);
+  });
+
+  it.each([
+    ['SELECT * FROM todos t JOIN users u ON u.id = t.owner_id', { todos: ['select'], users: ['select'] }],
+    ['INSERT INTO round_items(round_id, qty) VALUES(?, ?)', { round_items: ['insert'] }],
+    ['INSERT OR IGNORE INTO todos(title) SELECT title FROM drafts WHERE owner = ?', { todos: ['insert'], drafts: ['select'] }],
+    ['UPDATE accounts SET status = ? WHERE id IN (SELECT account_id FROM rounds)', { accounts: ['update'], rounds: ['select'] }],
+    ['DELETE FROM sessions WHERE user_id = (SELECT id FROM users WHERE name = ?)', { sessions: ['delete'], users: ['select'] }],
+    ['REPLACE INTO settings(key, value) VALUES(?, ?)', { settings: ['insert'] }],
+    ['INSERT INTO settings(key, value) VALUES(?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value', { settings: ['insert'] }],
+    ['UPDATE todos SET done = 1 WHERE id IN (SELECT id FROM todos WHERE owner_id = ?)', { todos: ['select', 'update'] }],
+    // A change to a table's shape is not an operation on its rows.
+    ['CREATE TABLE IF NOT EXISTS audit(id INTEGER PRIMARY KEY)', {}],
+    ['ALTER TABLE users ADD COLUMN pin TEXT', {}],
+  ])('says what %s does to each table', (sql, operations) => {
+    expect(operationsIn(sql)).toEqual(operations);
+  });
+
+  it("says what each of the to-do app's store functions does to its tables", () => {
+    const { operations, tables } = findTableUse({ repoRoot, root: todoFixture.root, packages: todoFixture.packages, graph });
+    // Every table an operation names is one the function is credited with.
+    for (const [id, mine] of Object.entries(operations)) expect(Object.keys(mine).every((table) => tables[id].includes(table))).toBe(true);
+    const all = Object.values(operations).flatMap((mine) => Object.values(mine).flat());
+    expect(new Set(all)).toEqual(new Set(['select', 'insert', 'update', 'delete']));
   });
 
   it("credits the to-do app's store functions with what they change, and no reader", () => {

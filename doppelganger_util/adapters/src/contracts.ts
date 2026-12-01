@@ -150,6 +150,9 @@ export interface ScreensOutput {
   screens: ScreenMap;
 }
 
+/** What a function does to a table's rows. */
+export type TableOperation = 'select' | 'insert' | 'update' | 'delete';
+
 export interface TableUseOutput {
   /** Node ID to the tables or collections it touches, sorted. */
   tables: Record<string, string[]>;
@@ -158,6 +161,13 @@ export interface TableUseOutput {
    * sorted: a subset of what `tables` has for that node. Left out when the adapter can't tell reading from changing.
    */
   writes?: Record<string, string[]>;
+  /**
+   * Node ID to what it does to each table's rows: `select`, `insert`, `update` or `delete`. Give it for a project
+   * whose functions run their queries themselves, with no functions of its own for the database: Doppelgänger then
+   * draws one node per table and operation (`round_items.update`), shared by every function that does it. Leave it
+   * out for a project that has such functions (a store, a repository): they are the nodes already.
+   */
+  operations?: Record<string, Record<string, TableOperation[]>>;
   /** Database code that could not be read exactly (a table name built at run time, say), so a table may be missing. */
   unresolved?: RouteProblem[];
 }
@@ -392,6 +402,17 @@ const CHECKS: { [T in AdapterType]: (p: Problems, doc: Obj) => void } = {
 
   'table-use'(p, doc) {
     p.record(doc.tables, 'tables', (value, at) => p.that(isStrings(value), at, 'must be a list of table names'));
+    if (doc.operations !== undefined) {
+      const kinds = ['select', 'insert', 'update', 'delete'];
+      p.record(doc.operations, 'operations', (value, at) => {
+        if (!p.object(value, at)) return;
+        const touched = isObject(doc.tables) ? doc.tables[at.slice('operations.'.length)] : undefined;
+        for (const [table, done] of Object.entries(value)) {
+          p.that(Array.isArray(done) && done.length > 0 && done.every((kind) => kinds.includes(kind as string)), `${at}.${table}`, 'must be a list of select, insert, update or delete');
+          p.that(Array.isArray(touched) && (touched as unknown[]).includes(table), `${at}.${table}`, 'must be a table that `tables` lists for the same function');
+        }
+      });
+    }
     if (doc.writes !== undefined) {
       p.record(doc.writes, 'writes', (value, at) => p.that(isStrings(value), at, 'must be a list of table names'));
       if (isObject(doc.writes) && isObject(doc.tables)) {

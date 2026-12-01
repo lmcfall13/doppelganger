@@ -189,6 +189,14 @@ describe('what each contract insists on', () => {
     expect(problems('test-results', doc('test-results', { results: [{ ...result, steps: 'none' }] })).join()).toContain('steps');
   });
 
+  it('takes operations on tables a function is credited with, and refuses any other', () => {
+    const tables = { 'a#save': ['items', 'log'] };
+    expect(checkOutput('table-use', doc('table-use', { tables, operations: { 'a#save': { items: ['select', 'update'], log: ['insert'] } } }))).toEqual({ ok: true });
+    expect(problems('table-use', doc('table-use', { tables, operations: { 'a#save': { items: ['drop'] } } })).join()).toContain('select, insert, update or delete');
+    expect(problems('table-use', doc('table-use', { tables, operations: { 'a#save': { users: ['select'] } } })).join()).toContain('must be a table that `tables` lists');
+    expect(problems('table-use', doc('table-use', { tables, operations: { 'a#save': ['items'] } })).length).toBeGreaterThan(0);
+  });
+
   it('stops listing after twenty problems', () => {
     const many = Object.fromEntries(Array.from({ length: 50 }, (_, i) => [`n${i}`, 'x']));
     expect(problems('table-use', doc('table-use', { tables: many })).length).toBe(20);

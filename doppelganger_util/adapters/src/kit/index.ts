@@ -157,11 +157,20 @@ export const extractor = {
     return { screens: findScreens(projectDir, where(context(layout)).layout) };
   },
 
-  /** For each function, the database tables its SQL touches. */
-  tableUse(layout: Layout = {}): TableUseOutput {
+  /**
+   * For each function, the database tables its SQL touches. With `operations: true` it also says what the function
+   * does to each (select, insert, update, delete): for a project whose functions run their queries themselves,
+   * so Doppelgänger can draw a node per table and operation.
+   */
+  tableUse(layout: Layout & { operations?: boolean } = {}): TableUseOutput {
     const { graph, repoRoot, root, layout: full } = extraction(layout);
     const found = findTableUse({ repoRoot, root, packages: full.packages, graph });
-    return { tables: found.tables, writes: found.writes, ...(found.unresolved.length ? { unresolved: found.unresolved } : {}) };
+    return {
+      tables: found.tables,
+      writes: found.writes,
+      ...(layout.operations ? { operations: found.operations } : {}),
+      ...(found.unresolved.length ? { unresolved: found.unresolved } : {}),
+    };
   },
 
   /** The numbered tests (`T001 …`) and their headers. */
