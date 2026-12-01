@@ -1,17 +1,41 @@
-import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import type { Need } from '@doppelganger/adapters';
 import { OWN_DIR } from './importProject';
 
-// The keys an imported app needs (a database address, a login secret), given by the person. An adapter says which it needs, by
-// name, in its Run adapter; the person gives the values; they are kept in one file on this machine, inside the project's own
-// folder (which is out of git), readable only by the person, and passed to the app when it starts, and to nothing else.
-// A value is never sent back to the page.
+// The keys a project needs (a database address, a login secret), given by the person.
+//
+// Where they are kept: one file per project in the person's own home folder
+// (~/.doppelganger/keys/, or DG_KEYS_DIR), never inside the project or the repository. So they
+// can't be committed, they aren't copied with the project, and they aren't in a folder that a
+// file-syncing service or an agent working on the project reads.
+//
+// Who gets them, always by name and only the names asked for:
+// - the app, when it starts: the names its Run adapter lists under `needs`;
+// - an adapter that has to reach something to do its reading (a Database rows adapter and its
+//   database address): the names its adapters.json entry lists under `needs`.
+// A value is never sent back to the page, and the agents' file tools are refused in this folder.
 
 const NAME = /^[A-Za-z_][A-Za-z0-9_]{0,99}$/;
 const MAX_VALUE = 4000;
 
-export const envFile = (projectDir: string) => path.join(projectDir, OWN_DIR, 'env');
+/** The folder every project's keys are kept in, outside any project. */
+export const keysDir = (): string => path.resolve(process.env.DG_KEYS_DIR ?? path.join(os.homedir(), '.doppelganger', 'keys'));
+
+/** One project's keys: named after its folder, with a short hash of where it is, so two folders of the same name never share keys. */
+export function envFile(projectDir: string): string {
+  const where = path.resolve(projectDir);
+  const file = path.join(keysDir(), `${path.basename(where)}-${createHash('sha256').update(where.toLowerCase()).digest('hex').slice(0, 8)}.env`);
+  // Keys given before they moved out of the project are moved with them, once.
+  const old = path.join(projectDir, OWN_DIR, 'env');
+  if (!existsSync(file) && existsSync(old)) {
+    mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 });
+    renameSync(old, file);
+  }
+  return file;
+}
 
 export class EnvError extends Error {
   constructor(
@@ -46,8 +70,8 @@ export function setEnv(projectDir: string, name: unknown, value: unknown): void 
   if (typeof value !== 'string' || value === '' || value.length > MAX_VALUE) throw new EnvError(400, `Give the value, up to ${MAX_VALUE} characters`);
   if (/[\r\n\0]/.test(value)) throw new EnvError(400, 'A value is one line');
   const env = { ...readEnv(projectDir), [name]: value };
-  mkdirSync(path.dirname(envFile(projectDir)), { recursive: true });
-  writeFileSync(envFile(projectDir), `# Keys for this app, given on this machine. Kept out of git with the rest of the project.\n${Object.entries(env).map(([key, text]) => `${key}=${text}`).join('\n')}\n`, { mode: 0o600 });
+  mkdirSync(path.dirname(envFile(projectDir)), { recursive: true, mode: 0o700 });
+  writeFileSync(envFile(projectDir), `# Keys for ${path.resolve(projectDir)}, given on this machine. Kept outside the project and the repository.\n${Object.entries(env).map(([key, text]) => `${key}=${text}`).join('\n')}\n`, { mode: 0o600 });
   chmodSync(envFile(projectDir), 0o600);
 }
 
@@ -67,7 +91,14 @@ export function keyStatus(projectDir: string, needs: Need[]): KeyStatus[] {
 
 /** What to pass to the app: the values the person gave, for the names its Run adapter says it needs, and no others. */
 export function neededEnv(projectDir: string, needs: Need[]): Record<string, string> {
-  const have = readEnv(projectDir);
-  const wanted = new Set(needs.map((need) => need.name));
-  return Object.fromEntries(Object.entries(have).filter(([name, value]) => wanted.has(name) && value !== ''));
+  return keysFor(projectDir)(needs.map((need) => need.name));
+}
+
+/** The values the person gave for these names, and no others. This is how an adapter that lists `needs` gets them. */
+export function keysFor(projectDir: string): (names: string[]) => Record<string, string> {
+  return (names) => {
+    const have = readEnv(projectDir);
+    const wanted = new Set(names);
+    return Object.fromEntries(Object.entries(have).filter(([name, value]) => wanted.has(name) && value !== ''));
+  };
 }

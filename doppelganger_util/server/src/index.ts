@@ -8,7 +8,9 @@ import { pageRoutes } from './api/page';
 import { adapterRoutes } from './api/adapters';
 import { adaptationRoutes } from './api/adaptation';
 import { createImportGuard } from './adaptation';
+import { importRunning } from './adaptationFinish';
 import { readImportRecord } from './importProject';
+import { keysDir } from './projectEnv';
 import { projectRoutes } from './api/projects';
 import { annotationRoutes } from './api/annotations';
 import { briefRoutes } from './api/briefs';
@@ -40,16 +42,23 @@ const channel = createPageChannel();
 const serverDir = path.join(repoRoot, 'doppelganger_util', 'server');
 const setups = agentSetups(serverDir);
 const CHAT_EVENT: Record<AgentRole, string> = { design: 'design-chat', build: 'chat', test: 'test-chat' };
-const chatsFor: ChatsFor = (projectRoot, records) =>
-  Object.fromEntries(
+const chatsFor: ChatsFor = (projectRoot, records) => {
+  // While a project is being imported, every agent may change only adapters and tests. Once the
+  // import is finished the limits lift, and the project is worked on like any other.
+  const importGuard = createImportGuard(projectRoot);
+  const mayEdit = (file: string) => (importRunning(projectRoot) ? importGuard(file) : null);
+  return Object.fromEntries(
     AGENT_ROLES.map((role) => [
       role,
       createChatService({
         appRoot: projectRoot,
         pluginDir: path.join(serverDir, 'agent-plugin'),
         setup: setups[role],
-        // An imported project: the Build agent also has the adapt skill, and may change only adapters and tests.
-        ...(role === 'build' && readImportRecord(projectRoot) ? { skills: [...setups.build.skills, 'doppelganger:adapt'], mayEdit: createImportGuard(projectRoot) } : {}),
+        mayEdit,
+        // The agents' file tools stay out of the folder the person's keys are kept in.
+        keptFrom: [keysDir()],
+        // An imported project's adapters were written for it, so the Build agent keeps the skill for writing and fixing them.
+        ...(role === 'build' && readImportRecord(projectRoot) ? { skills: [...setups.build.skills, 'doppelganger:adapt'] } : {}),
         owns: (session) => records.owns(role, session),
         onSession: (session) => records.remember(role, session),
         onEdit: (file) => records.edited(role, file),
@@ -60,6 +69,7 @@ const chatsFor: ChatsFor = (projectRoot, records) =>
       }),
     ]),
   ) as ReturnType<ChatsFor>;
+};
 
 // The project read first: DG_PROJECT=<folder>, else the one opened last, else the to-do app.
 const all = projects.list();

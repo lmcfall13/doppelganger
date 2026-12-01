@@ -21,6 +21,7 @@ export const MODEL = 'claude-opus-5-5';
 
 const BUILT_IN = ['Read', 'Glob', 'Grep', 'Edit', 'Write', 'Skill'];
 const EDITS = new Set(['Edit', 'Write', 'NotebookEdit']);
+const READS = new Set(['Read', 'Glob', 'Grep']);
 
 const APPEND = [
   "You are working in Doppelgänger's Workstation, on the app in your working folder. The user sees the app running, the graph of its server's functions, and the open feature's details and tests.",
@@ -65,6 +66,13 @@ export function createChatService(options: {
   skills?: string[];
   /** Says why a file may not be changed, or null when it may. An import limits the agent to adapters and tests. */
   mayEdit?: (file: string) => string | null;
+  /** Folders the agent's file tools are refused in, such as where the person's keys are kept. */
+  keptFrom?: string[];
+  /**
+   * When given, the agent reads only inside its app's folder, its own skills, and these folders.
+   * Left out, it may read anywhere but `keptFrom`. DG_AGENT_CONFINE=1 turns it on with no extra folders.
+   */
+  readOnlyIn?: string[];
   /** Where the MCP server reaches Doppelganger's API. */
   apiUrl: string;
   emit: (event: ChatEvent) => void;
@@ -84,7 +92,25 @@ export function createChatService(options: {
     denied: [],
   };
 
+  const readOnlyIn = options.readOnlyIn ?? (process.env.DG_AGENT_CONFINE ? [] : undefined);
+  const readable = readOnlyIn ? [options.appRoot, ...setup.plugins, ...readOnlyIn] : undefined;
+
+  /** Why the place a read-only tool looks at is off limits, or null. */
+  function whyNotRead(input: Record<string, unknown>): string | null {
+    const base = typeof input.path === 'string' ? path.resolve(options.appRoot, input.path) : options.appRoot;
+    // A file to read, or the folder a search starts in; a search pattern may itself reach elsewhere, up to its first wildcard.
+    const pattern = typeof input.pattern === 'string' && typeof input.file_path !== 'string' && !('output_mode' in input) ? input.pattern.split(/[*?[{]/)[0] : '';
+    const target = typeof input.file_path === 'string' ? path.resolve(options.appRoot, input.file_path) : path.resolve(base, pattern);
+    if ((options.keptFrom ?? []).some((dir) => isInside(dir, target))) return "That folder holds the person's keys, which the agent never reads. The app and its adapters are given the keys they name.";
+    if (readable && !readable.some((dir) => isInside(dir, target))) return `Only files inside the app's folder (${options.appRoot}) can be read.`;
+    return null;
+  }
+
   const canUseTool: CanUseTool = async (name, input) => {
+    if (READS.has(name)) {
+      const why = whyNotRead(input);
+      return why ? { behavior: 'deny', message: why } : { behavior: 'allow', updatedInput: input };
+    }
     if (EDITS.has(name)) {
       const file = typeof input.file_path === 'string' ? input.file_path : typeof input.notebook_path === 'string' ? input.notebook_path : '';
       const relative = within(options.appRoot, file);
@@ -111,7 +137,8 @@ export function createChatService(options: {
       plugins: setup.plugins.map((dir) => ({ type: 'local' as const, path: dir, skipMcpDiscovery: true })),
       skills: options.skills ?? setup.skills,
       tools: BUILT_IN,
-      allowedTools: ['Read', 'Glob', 'Grep', 'Skill', 'mcp__doppelganger', ...(options.buildMcpEntry ? ['mcp__doppelganger_build'] : [])],
+      // Read, Glob and Grep are not listed here, so that a read outside the app's folder is asked about (canUseTool).
+      allowedTools: ['Skill', 'mcp__doppelganger', ...(options.buildMcpEntry ? ['mcp__doppelganger_build'] : [])],
       disallowedTools: ['Bash', 'WebFetch', 'WebSearch'],
       canUseTool,
       mcpServers: {
@@ -183,6 +210,12 @@ export function createChatService(options: {
       return fromSessionMessages(await sdk.getSessionMessages(session, { dir: options.appRoot }), options.appRoot);
     },
   };
+}
+
+/** True when `file` is `dir` or inside it. */
+function isInside(dir: string, file: string): boolean {
+  const relative = path.relative(path.resolve(dir), file);
+  return relative === '' || (!relative.startsWith('..') && !path.isAbsolute(relative));
 }
 
 /** The file relative to the app's folder, with forward slashes, or null when it is outside it. */

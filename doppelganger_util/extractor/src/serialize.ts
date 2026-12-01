@@ -31,6 +31,6 @@ function section<T>(name: string, record: Record<string, T>, render: (value: T) 
 }
 
 function ordered(node: GraphNode): GraphNode {
-  const { package: pkg, file, lines, owner, role, phase, entry } = node;
-  return { package: pkg, file, lines, owner, role, phase, ...(entry === undefined ? {} : { entry }) };
+  const { package: pkg, file, lines, owner, role, phase, entry, entries } = node;
+  return { package: pkg, file, lines, owner, role, phase, ...(entry === undefined ? {} : { entry }), ...(entries === undefined ? {} : { entries }) };
 }

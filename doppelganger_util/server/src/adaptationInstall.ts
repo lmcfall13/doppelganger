@@ -1,7 +1,7 @@
 import { spawn } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, realpathSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import type { CommandStep } from '@doppelganger/adapters';
+import { resolveCommand, type CommandStep } from '@doppelganger/adapters';
 import { OWN_DIR } from './importProject';
 
 // Installs an imported project in its own folder, by the steps its Run adapter lists
@@ -71,7 +71,9 @@ function runStep(cwd: string, step: CommandStep, timeoutMs: number, extra: Recor
     const started = Date.now();
     let tail = '';
     let timedOut = false;
-    const child = spawn(step.argv[0], step.argv.slice(1), { cwd, env, shell: false, stdio: ['ignore', 'pipe', 'pipe'] });
+    // `node`, `npm` and `npx` are started as this Node and its npm, which also works on Windows with no shell.
+    const [command, ...rest] = resolveCommand(step.argv);
+    const child = spawn(command, rest, { cwd, env, shell: false, stdio: ['ignore', 'pipe', 'pipe'] });
     const keep = (chunk: Buffer) => void (tail = (tail + chunk.toString()).slice(-TAIL));
     child.stdout.on('data', keep);
     child.stderr.on('data', keep);

@@ -2,15 +2,14 @@
   "name": "doppelganger",
   "private": true,
   "workspaces": [
-    "projects/*/*",
-    "!projects/imported-*/**",
     "doppelganger_util/*"
   ],
   "scripts": {
-    "todo:server": "npm run dev -w @todo/server",
-    "todo:web": "npm run web -w @todo/mobile",
-    "todo:test": "npm test -w @todo/shared -w @todo/server",
-    "todo:typecheck": "npm run typecheck -w @todo/shared -w @todo/server -w @todo/mobile",
+    "todo:install": "npm install --prefix projects/todo-app",
+    "todo:server": "npm run server --prefix projects/todo-app",
+    "todo:web": "npm run web --prefix projects/todo-app",
+    "todo:test": "npm test --prefix projects/todo-app",
+    "todo:typecheck": "npm run typecheck --prefix projects/todo-app",
     "dg": "npm run dg:build && npm run dg:server",
     "dg:graph": "npm run graph -w @doppelganger/extractor",
     "dg:server": "npm start -w @doppelganger/server",

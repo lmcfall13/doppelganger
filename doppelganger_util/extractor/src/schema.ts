@@ -14,6 +14,8 @@ export interface GraphNode {
   phase: Phase;
   /** Handlers only: the HTTP method plus the full path. */
   entry?: string;
+  /** Handlers that answer more than one route: all of them, `entry` first. */
+  entries?: string[];
 }
 
 export interface Unresolved {

@@ -1,20 +1,21 @@
-import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync } from 'node:fs';
 import path from 'node:path';
 import {
+  assembleGraph,
   createAdapterHub,
   manifestPath,
+  matchInteractions,
   OWN_DIR,
   readManifest,
-  stockAdapters,
-  todoShapedManifest,
   watchedFolders,
   type AdapterResult,
   type AdapterType,
   type TestRunResult,
 } from '@doppelganger/adapters';
-import type { InteractionRoutes, TestList } from '@doppelganger/extractor/schema';
+import type { Graph, InteractionRoutes, TestList } from '@doppelganger/extractor/schema';
 import { TestsUnavailable } from './miniAppTests';
-import type { ScreenMap } from '@doppelganger/extractor';
+import { templatesDir, type ScreenMap } from '@doppelganger/extractor';
+import { keysFor } from './projectEnv';
 
 // How the workspace reads a project: only through its adapters (vault/Decisions/0041). This
 // wraps the adapter hub with what the services need, which is the last good output of each
@@ -44,24 +45,26 @@ export function describeResult(result: AdapterResult): string {
 }
 
 /**
- * A project made before adapters, laid out like the to-do app (a phone app in mobile/ and a
- * server in server/), is given the stock adapters, written down in its adapters.json so
- * that it is plain what reads it. A project that was imported, or has any adapters.json at
- * all, is left alone: nothing guesses that its code is shaped like the to-do app's.
+ * A project made from the template before adapters existed has none of its own. It is given a
+ * copy of the template's adapter scripts, in its own .doppelganger/ folder, so that it is plain
+ * what reads it and the scripts can be changed with the project. A project that was imported, or
+ * has any adapters.json at all, is left alone: nothing guesses that its code is the template's.
  */
-export function ensureManifest(projectDir: string, log: (message: string) => void = () => undefined): boolean {
+export function ensureManifest(projectDir: string, log: (message: string) => void = () => undefined, template: string = path.join(templatesDir, 'project')): boolean {
   if (existsSync(manifestPath(projectDir))) return false;
   if (existsSync(path.join(projectDir, OWN_DIR, 'import.json'))) return false;
   if (!existsSync(path.join(projectDir, 'server', 'tsconfig.json')) || !existsSync(path.join(projectDir, 'mobile', 'package.json'))) return false;
-  mkdirSync(path.dirname(manifestPath(projectDir)), { recursive: true });
-  writeFileSync(manifestPath(projectDir), JSON.stringify(todoShapedManifest(), null, 2) + '\n');
-  log(`gave ${path.basename(projectDir)} the stock adapters: it is laid out like the to-do app`);
+  const from = path.join(template, OWN_DIR);
+  if (!existsSync(path.join(from, 'adapters.json'))) return false;
+  cpSync(path.join(from, 'adapters'), path.join(projectDir, OWN_DIR, 'adapters'), { recursive: true });
+  cpSync(path.join(from, 'adapters.json'), manifestPath(projectDir));
+  log(`gave ${path.basename(projectDir)} the template's adapter scripts: it was made from the template before projects had their own`);
   return true;
 }
 
 export function createProjectAdapters(options: { projectDir: string; log?: (message: string) => void }) {
   const log = options.log ?? (() => undefined);
-  const hub = createAdapterHub({ projectDir: options.projectDir, stock: stockAdapters, log });
+  const hub = createAdapterHub({ projectDir: options.projectDir, keys: keysFor(options.projectDir), log });
 
   const reason = (type: AdapterType): string => {
     const result = hub.current(type);
@@ -70,18 +73,25 @@ export function createProjectAdapters(options: { projectDir: string; log?: (mess
 
   return {
     hub,
-    /** Runs the graph adapter now (or returns its remembered output) and gives its output, or throws why not. */
-    async graph() {
-      const result = await hub.run('graph');
-      if (result.status !== 'ok') throw new Error(`the graph adapter: ${describeResult(result)}`);
-      return result.output;
+    /**
+     * The graph Doppelgänger shows: the Graph adapter's functions with the Routes adapter's routes
+     * put on them. Routes come only from the Routes adapter. Throws why not when there is no graph.
+     */
+    async graph(): Promise<{ graph: Graph; fingerprints: Record<string, string>; problems: string[] }> {
+      const [found, routes] = await Promise.all([hub.run('graph'), hub.run('routes')]);
+      if (found.status !== 'ok') throw new Error(`the graph adapter: ${describeResult(found)}`);
+      const assembled = assembleGraph(found.output.graph, routes.status === 'ok' ? routes.output : undefined);
+      const problems = routes.status === 'ok' ? assembled.problems : [`No routes: the Routes adapter ${describeResult(routes)}`];
+      for (const problem of problems.slice(0, 5)) log(`routes: ${problem}`);
+      return { graph: assembled.graph, fingerprints: found.output.fingerprints ?? {}, problems };
     },
     /** Runs every adapter the project lists again, remembering those whose files have not changed. */
     refresh: (types?: AdapterType[]) => hub.refresh(types),
 
     interactions(): InteractionRoutes[] {
-      // `calls` are the routes an action leads to, written as a route is: this is where the older field name returns.
-      return (hub.output('interactions')?.interactions ?? []).map(({ calls, ...rest }) => ({ ...rest, routes: calls }));
+      // `calls` are what the client asks for; each is matched to a route the Routes adapter lists, so the two
+      // adapters never need to spell a route the same way. This is where the older field name returns.
+      return matchInteractions(hub.output('interactions')?.interactions ?? [], hub.output('routes')).map(({ calls, ...rest }) => ({ ...rest, routes: calls }));
     },
     tables: (): Record<string, string[]> => hub.output('table-use')?.tables ?? {},
     tests(): TestList {

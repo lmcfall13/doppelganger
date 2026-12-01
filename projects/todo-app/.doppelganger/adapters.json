@@ -2,42 +2,38 @@
   "adapters": [
     {
       "type": "run",
-      "entry": "stock:run",
+      "entry": "adapters/run.mjs",
       "reads": [
-        "server/package.json",
-        "server/src/index.ts",
-        "mobile/package.json",
-        "server/src/**/*.ts",
-        "mobile/**/*.{ts,tsx}"
+        ".doppelganger/adapters/run.mjs"
       ],
       "contract": "run@1",
       "status": "exact"
     },
     {
       "type": "graph",
-      "entry": "stock:graph",
+      "entry": "adapters/graph.mjs",
       "reads": [
         "server/src/**/*.ts",
         "server/tsconfig.json",
         "server/package.json"
       ],
-      "contract": "graph@1",
+      "contract": "graph@2",
       "status": "exact"
     },
     {
       "type": "routes",
-      "entry": "stock:routes",
+      "entry": "adapters/routes.mjs",
       "reads": [
         "server/src/**/*.ts",
         "server/tsconfig.json",
         "server/package.json"
       ],
-      "contract": "routes@1",
+      "contract": "routes@2",
       "status": "exact"
     },
     {
       "type": "interactions",
-      "entry": "stock:interactions",
+      "entry": "adapters/interactions.mjs",
       "reads": [
         "server/src/**/*.ts",
         "server/tsconfig.json",
@@ -50,7 +46,7 @@
     },
     {
       "type": "screens",
-      "entry": "stock:screens",
+      "entry": "adapters/screens.mjs",
       "reads": [
         "mobile/**/*.{ts,tsx}",
         "mobile/tsconfig.json"
@@ -60,7 +56,7 @@
     },
     {
       "type": "table-use",
-      "entry": "stock:table-use",
+      "entry": "adapters/table-use.mjs",
       "reads": [
         "server/src/**/*.ts",
         "server/tsconfig.json",
@@ -71,7 +67,7 @@
     },
     {
       "type": "tests",
-      "entry": "stock:tests",
+      "entry": "adapters/tests.mjs",
       "reads": [
         "server/**/*.{ts,tsx}",
         "shared/**/*.{ts,tsx}"
@@ -81,8 +77,23 @@
     },
     {
       "type": "test-results",
-      "entry": "stock:test-results",
+      "entry": "adapters/test-results.mjs",
       "contract": "test-results@1",
+      "status": "exact"
+    },
+    {
+      "type": "database-schema",
+      "entry": "adapters/database-schema.mjs",
+      "reads": [
+        "server/src/store/schema.sql"
+      ],
+      "contract": "database-schema@1",
+      "status": "exact"
+    },
+    {
+      "type": "database-rows",
+      "entry": "adapters/database-rows.mjs",
+      "contract": "database-rows@1",
       "status": "exact"
     }
   ]

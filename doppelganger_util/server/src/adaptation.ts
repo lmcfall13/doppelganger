@@ -99,11 +99,12 @@ export function checkAdaptation(projectDir: string): AdaptationCheck {
 }
 
 /**
- * Whether the agent may change a file in an imported project: it returns why not, or null. Adapters
- * and their manifest live under .doppelganger/; the log and the import record are written only by
- * Doppelgänger; the app's own files may not change, except test files. A link is followed, so a
- * file that is only a way out of the project can't be written. Nothing may be written until the
- * person has approved the plan.
+ * Whether an agent may change a file while a project is being imported: it returns why not, or null.
+ * Adapters live in .doppelganger/adapters/ and are listed in .doppelganger/adapters.json; everything
+ * else in .doppelganger/ is written only by Doppelgänger; the app's own files may not change, except
+ * test files. A link is followed, so a file that is only a way out of the project can't be written.
+ * Nothing may be written until the person has approved the plan. These limits hold only while the
+ * import runs (`importRunning`): once it is finished, the project is worked on like any other.
  */
 export function createImportGuard(projectDir: string, approved: () => boolean = () => isApproved(projectDir)): (file: string) => string | null {
   const root = realpathSync.native(projectDir);
@@ -119,8 +120,11 @@ export function createImportGuard(projectDir: string, approved: () => boolean = 
     const relative = path.relative(root, target).split(path.sep).join('/');
     if (relative === OWN_DIR || relative.startsWith(`${OWN_DIR}/`)) {
       const name = relative.slice(OWN_DIR.length + 1);
-      if (name === LOG_FILE || name === 'import.json') return `${name} is written only by Doppelgänger. Use log_change to log a change`;
-      return null;
+      // In Doppelgänger's folder the agent writes the adapters and their list, and nothing else. The import's
+      // records (the plan, the change log, what the tests did before and after, that it is finished) are
+      // written only by Doppelgänger, through its tools, so they can't be made to say what didn't happen.
+      if (name === 'adapters.json' || name.startsWith('adapters/')) return null;
+      return `${OWN_DIR}/${name} is written only by Doppelgänger. Adapters go in ${OWN_DIR}/adapters/ and are listed in ${OWN_DIR}/adapters.json; use log_change, check_tests and finish_adaptation for the rest`;
     }
     if (isTestFile(relative)) return null;
     return `${relative} is part of the app. In an imported project you may write adapters under ${OWN_DIR}/ and change test files (numbering them, adding headers), and nothing else: adapters read the app as it is`;

@@ -5,14 +5,14 @@ import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { RanFunction, TestResultsOutput, TestRunResult } from '../contracts';
-import type { StockAdapter } from '../runner';
+import type { Helper } from './context';
 import { parseTestArgs } from './testResults';
 
 // Runs any project's own tests with its own Jest or Vitest, and says what happened to each and which
 // of the app's functions it ran (vault/Specs/Adapters.md, "Test results"). The project's tests and
 // its config are not touched: Doppelgänger writes a config of its own that extends the project's
-// and adds the recorder, in a folder under .doppelganger/ that is removed afterwards. A project is
-// listed with `stock:test-results-runner` and settings `{ runner: 'jest' | 'vitest', cwd: 'client' }`.
+// and adds the recorder, in a folder under .doppelganger/ that is removed afterwards. A project's
+// Test results adapter calls it as `kit.runTests({ runner: 'jest' | 'vitest', cwd: 'client' })`.
 
 const HOOKS = path.join(path.dirname(fileURLToPath(import.meta.url)), 'hooks');
 const MAX_MESSAGE = 2_000;
@@ -183,7 +183,7 @@ interface JsonReport {
   testResults?: { name?: string; assertionResults?: { title?: string; fullName?: string; status?: string; duration?: number | null; failureMessages?: string[] }[] }[];
 }
 
-export const testResultsRunner: StockAdapter = async (context): Promise<TestResultsOutput | { unavailable: string }> => {
+export const testResultsRunner: Helper = async (context): Promise<TestResultsOutput | { unavailable: string }> => {
   const settings = parseRunnerSettings(context.settings);
   const ids = parseTestArgs(context.args);
   const projectDir = realpathSync.native(context.projectDir);

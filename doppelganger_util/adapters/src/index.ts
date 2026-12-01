@@ -1,10 +1,12 @@
 export * from './contracts';
 export { readManifest, manifestPath, resolveEntry, OWN_DIR, type Manifest, type ManifestEntry, type ManifestRead } from './manifest';
-export { explainStderr } from './runner';
-export { createAdapterHub, type AdapterHub, type AdapterHubOptions, type AdapterResult, type StockAdapter, type StockContext } from './runner';
+export { explainStderr, KIT_URL } from './runner';
+export { createAdapterHub, type AdapterHub, type AdapterHubOptions, type AdapterResult } from './runner';
+export { assembleGraph, matchCall, matchInteractions, routeText, type Assembled } from './assemble';
 export { fingerprintFiles, globToRegExp, watchedFolders } from './glob';
-export { stockAdapters, todoShapedManifest } from './stock';
-export { databaseRowsSqlite, databaseSchemaSqlite, parseRowsArgs } from './stock/sqlite';
-export { findConfig, findReplaced, joinResults, normalizeName, parseRunnerSettings, testResultsRunner } from './stock/runnerTests';
-export { parseTestArgs, runVitestTests, TEST_TIMEOUT_MS, vitestPath, type RunOptions } from './stock/testResults';
+export type { Helper, KitContext } from './kit/context';
+export { databaseRowsSqlite, databaseSchemaSqlite, parseRowsArgs } from './kit/sqlite';
+export { findConfig, findReplaced, joinResults, normalizeName, parseRunnerSettings, testResultsRunner } from './kit/runnerTests';
+export { parseTestArgs, runVitestTests, TEST_TIMEOUT_MS, vitestFor, type RunOptions } from './kit/testResults';
 export { fillPorts, fillRun, fillStep, readyPort, type Ports } from './ports';
+export { resolveCommand } from './command';

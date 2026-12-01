@@ -26,10 +26,20 @@ export interface ExtractOptions {
   packages: string[];
 }
 
+/** A route as the extractor read it: the handler, and the middleware that runs before it, in order. */
+export interface ExtractedRoute {
+  method: string;
+  path: string;
+  handler: string;
+  before: string[];
+}
+
 /** The graph, plus a fingerprint of each process's code, which is never written to graph.json. */
 export interface Extraction {
   graph: Graph;
   fingerprints: Record<string, string>;
+  /** Every route registered, in the order read. */
+  routes: ExtractedRoute[];
 }
 
 export function extract(options: ExtractOptions): Graph {
@@ -40,6 +50,7 @@ export function extractWithFingerprints(options: ExtractOptions): Extraction {
   const appRoot = path.resolve(options.repoRoot, options.root);
   const ids = new Set<string>();
   const fingerprints: Record<string, string> = {};
+  const routes: ExtractedRoute[] = [];
   const graph: Graph = {
     root: options.root.split(path.sep).join('/'),
     packages: [...options.packages],
@@ -64,6 +75,7 @@ export function extractWithFingerprints(options: ExtractOptions): Extraction {
       graph.nodes[proc.id] = node;
       fingerprints[proc.id] = fingerprint(proc.node);
     }
+    routes.push(...found.routes);
     copyEdges(found.calls, graph.calls);
     copyEdges(found.next, graph.next);
     for (const [id, items] of found.unresolved) {
@@ -72,7 +84,7 @@ export function extractWithFingerprints(options: ExtractOptions): Extraction {
   }
 
   assignPhases(graph);
-  return { graph, fingerprints };
+  return { graph, fingerprints, routes };
 }
 
 /**
@@ -129,6 +141,7 @@ class PackageExtractor {
   readonly calls = new Map<string, Set<string>>();
   readonly next = new Map<string, Set<string>>();
   readonly unresolved = new Map<string, Unresolved[]>();
+  readonly routes: ExtractedRoute[] = [];
 
   private readonly byNode = new Map<ts.Node, Proc>();
   private readonly modules = new Map<SourceFile, Proc>();
@@ -399,6 +412,7 @@ class PackageExtractor {
       }
       const chain = [...context.middleware, ...route.chain];
       chain.at(-1)!.entry = `${route.method.toUpperCase()} ${joinPath(context.prefix, route.path)}`;
+      this.routes.push({ method: route.method.toUpperCase(), path: joinPath(context.prefix, route.path), handler: chain.at(-1)!.id, before: chain.slice(0, -1).map((proc) => proc.id) });
       for (let i = 1; i < chain.length; i++) this.addEdge(this.next, chain[i - 1].id, chain[i].id);
     }
   }

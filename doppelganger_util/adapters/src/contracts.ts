@@ -1,5 +1,5 @@
 import type { ScreenMap } from '@doppelganger/extractor';
-import type { Graph, Interaction, RouteProblem, TestList } from '@doppelganger/extractor/schema';
+import type { Interaction, RouteProblem, TestList, Unresolved } from '@doppelganger/extractor/schema';
 
 // The contract of each adapter type: the one fixed format its output has, whatever the project.
 // vault/Specs/Adapters.md says what each type is for. Doppelgänger reads an adapter only through
@@ -22,8 +22,9 @@ export type AdapterType = (typeof ADAPTER_TYPES)[number];
 /** Raised when a contract's format changes in a way old adapters can't satisfy. */
 export const CONTRACT_VERSION: Record<AdapterType, number> = {
   run: 1,
-  graph: 1,
-  routes: 1,
+  // 2: routes are no longer written on the graph. The Routes adapter is the one place they come from.
+  graph: 2,
+  routes: 2,
   interactions: 1,
   screens: 1,
   'table-use': 1,
@@ -75,8 +76,38 @@ export interface RunOutput {
   problems?: string[];
 }
 
+/** One function of the project's server, as the Graph adapter reports it. */
+export interface GraphFunction {
+  /** The folder it belongs to, such as `server`. */
+  package: string;
+  /** Relative to the project, with `/`. */
+  file: string;
+  lines: [number, number];
+  /** The class or function it is written inside, or null. */
+  owner: string | null;
+  /**
+   * `implements <interface>` when it fills a member of one of the project's interfaces, else `plain` (or left out).
+   * Never `handler` or `middleware`: which functions answer requests is the Routes adapter's to say.
+   */
+  role?: string;
+}
+
+/** The server's functions and who calls whom. It says nothing about routes. */
 export interface GraphOutput {
-  graph: Graph;
+  graph: {
+    /** The project's folder from the repo, such as `projects/todo-app`. */
+    root: string;
+    /** The folders read. */
+    packages: string[];
+    /** Node ID (`file#qualifiedName`) to the function. */
+    nodes: Record<string, GraphFunction>;
+    /** A's code calls B. */
+    calls: Record<string, string[]>;
+    /** Code that could not be followed, by the node it is in. Never guessed. */
+    unresolved: Record<string, Unresolved[]>;
+    /** Nodes that run when the server starts, not for a request: usually a file's top-level code. */
+    startup?: string[];
+  };
   /** A fingerprint of each node's code, so explanations can tell when it changed. Optional. */
   fingerprints?: Record<string, string>;
 }
@@ -85,13 +116,18 @@ export interface RouteEntry {
   method: string;
   /** The complete path, with every mount. */
   path: string;
-  /** A graph node ID, or null when a library serves it (such as Swagger). */
+  /** The function that answers it: a graph node ID, or null when a library serves it (such as Swagger). */
   handler: string | null;
+  /** The project's functions that run before the handler on this route, in order (middleware). Graph node IDs. */
+  before?: string[];
   note?: string;
 }
 
+/** What the server answers. This is the one place Doppelgänger takes routes from. */
 export interface RoutesOutput {
   routes: RouteEntry[];
+  /** Functions that run for requests without belonging to one route's `before`, such as an error handler. Graph node IDs. */
+  global?: string[];
   unresolved: RouteProblem[];
 }
 
@@ -278,13 +314,15 @@ const CHECKS: { [T in AdapterType]: (p: Problems, doc: Obj) => void } = {
       p.that(isString(node.package) && isString(node.file), at, 'needs package and file');
       p.that(Array.isArray(node.lines) && node.lines.length === 2 && node.lines.every(isNumber), `${at}.lines`, 'must be [start, end]');
       p.that(node.owner === null || isString(node.owner), `${at}.owner`, 'must be a string or null');
-      p.that(isString(node.role), `${at}.role`, 'must be a string');
-      p.that(['request', 'setup', 'unreached'].includes(node.phase as string), `${at}.phase`, 'must be request, setup or unreached');
+      p.that(node.role === undefined || (isString(node.role) && node.role !== 'handler' && node.role !== 'middleware'), `${at}.role`, 'must be "plain" or "implements <interface>" (which functions answer requests comes from the Routes adapter)');
+      // Routes are the Routes adapter's: a graph that also wrote them would be a second copy that can disagree.
+      p.that(node.entry === undefined, `${at}.entry`, 'must not be here: routes come from the Routes adapter');
+      p.that(node.phase === undefined, `${at}.phase`, 'must not be here: Doppelgänger works it out from the routes');
     });
-    for (const edges of ['calls', 'next'] as const) {
-      p.record(graph[edges], `graph.${edges}`, (targets, at) => p.that(isStrings(targets), at, 'must be a list of node IDs'));
-    }
+    p.that(graph.next === undefined, 'graph.next', 'must not be here: what runs before a handler is `before` in the Routes adapter');
+    p.record(graph.calls, 'graph.calls', (targets, at) => p.that(isStrings(targets), at, 'must be a list of node IDs'));
     p.record(graph.unresolved, 'graph.unresolved', (items, at) => p.each(items, at, (item, w) => checkProblem(p, item, w, false)));
+    if (graph.startup !== undefined) p.that(isStrings(graph.startup), 'graph.startup', 'must be a list of node IDs');
     if (doc.fingerprints !== undefined) p.record(doc.fingerprints, 'fingerprints', (v, at) => p.that(isString(v), at, 'must be a string'));
   },
 
@@ -294,7 +332,9 @@ const CHECKS: { [T in AdapterType]: (p: Problems, doc: Obj) => void } = {
       p.that(isString(item.method) && item.method === (item.method as string).toUpperCase(), `${at}.method`, 'must be an upper-case HTTP method');
       p.that(isString(item.path) && (item.path as string).startsWith('/'), `${at}.path`, 'must be a complete path starting with /');
       p.that(item.handler === null || isString(item.handler), `${at}.handler`, 'must be a node ID or null');
+      if (item.before !== undefined) p.that(isStrings(item.before), `${at}.before`, 'must be a list of node IDs');
     });
+    if (doc.global !== undefined) p.that(isStrings(doc.global), 'global', 'must be a list of node IDs');
     p.each(doc.unresolved, 'unresolved', (item, at) => checkProblem(p, item, at, true));
   },
 

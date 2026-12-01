@@ -1,6 +1,7 @@
 import { execFile } from 'node:child_process';
 import { cpSync, existsSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
+import { resolveCommand } from '@doppelganger/adapters';
 import { PROJECT_LAYOUT } from '@doppelganger/extractor';
 import { ensureProject, type Database } from './store/db';
 
@@ -101,7 +102,7 @@ export function createProjects(options: ProjectsOptions) {
     }
     ensureProject(db, slug, name);
     db.prepare('UPDATE project SET name = ?, description = ? WHERE id = ?').run(name, description, slug);
-    await install();
+    await install(dir);
     return read(slug);
   }
 
@@ -121,10 +122,10 @@ export function createProjects(options: ProjectsOptions) {
     return taken;
   }
 
-  // One install at a time: two projects made in a row share the repo's node_modules.
+  // Each project has its own install, in its own folder. One runs at a time, as an install is heavy.
   let installing: Promise<void> = Promise.resolve();
-  function install(): Promise<void> {
-    const next = installing.then(() => (options.install ?? npmInstall)(options.repoRoot));
+  function install(dir: string): Promise<void> {
+    const next = installing.then(() => (options.install ?? npmInstall)(dir));
     installing = next.catch(() => undefined);
     return next;
   }
@@ -191,14 +192,14 @@ function jsonSafe(text: string): string {
   return JSON.stringify(text).slice(1, -1);
 }
 
-function npmInstall(repoRoot: string): Promise<void> {
-  // npm is a .cmd file on Windows, which Node only starts through a shell.
-  const windows = process.platform === 'win32';
+/** Installs a project made from the template, in its own folder: the same step its Run adapter lists. */
+function npmInstall(projectDir: string): Promise<void> {
+  const [command, ...rest] = resolveCommand(['npm', 'install', '--prefer-offline', '--no-audit', '--no-fund']);
   return new Promise((resolve, reject) => {
     execFile(
-      windows ? 'npm.cmd' : 'npm',
-      ['install', '--prefer-offline', '--no-audit', '--no-fund'],
-      { cwd: repoRoot, timeout: 600_000, maxBuffer: 16 * 1024 * 1024, shell: windows },
+      command,
+      rest,
+      { cwd: projectDir, timeout: 900_000, maxBuffer: 16 * 1024 * 1024 },
       (error, _stdout, stderr) => {
         if (error) reject(new ProjectError(500, `npm install failed: ${stderr.trim().split('\n').slice(-3).join(' ') || error.message}`));
         else resolve();

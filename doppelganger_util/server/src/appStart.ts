@@ -1,7 +1,7 @@
 import { spawn, type ChildProcess } from 'node:child_process';
 import { existsSync, realpathSync, statSync } from 'node:fs';
 import path from 'node:path';
-import { fillRun, readyPort, type Ports, type RunOutput } from '@doppelganger/adapters';
+import { fillRun, readyPort, resolveCommand, type Ports, type RunOutput } from '@doppelganger/adapters';
 import { isAnswering, killTree, PortTaken } from './miniApp';
 
 // Starts a project from what its Run adapter says (vault/Specs/Adapters.md), instead of from a
@@ -62,7 +62,9 @@ export async function startFromRun(options: StartOptions): Promise<() => void> {
 }
 
 function launch(name: string, argv: string[], options: { cwd: string; env: Record<string, string>; log: (message: string) => void }): ChildProcess {
-  const child = spawn(argv[0], argv.slice(1), { cwd: options.cwd, env: options.env, shell: false, stdio: ['ignore', 'pipe', 'pipe'] });
+  // `node`, `npm` and `npx` are started as this Node and its npm, which also works on Windows with no shell.
+  const [command, ...rest] = resolveCommand(argv);
+  const child = spawn(command, rest, { cwd: options.cwd, env: options.env, shell: false, stdio: ['ignore', 'pipe', 'pipe'] });
   const forward = (chunk: Buffer) => {
     for (const line of chunk.toString().split(/\r?\n/)) if (line.trim()) options.log(`[${name}] ${line}`);
   };

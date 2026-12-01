@@ -32,7 +32,7 @@ export function featureNodes(graph: Graph, entryId: string): Set<string> {
 export function featureSubgraph(graph: Graph, routes: readonly string[]): Set<string> {
   const out = new Set<string>();
   for (const route of routes) {
-    const id = Object.keys(graph.nodes).find((node) => graph.nodes[node].entry === route);
+    const id = Object.keys(graph.nodes).find((node) => entriesOf(graph.nodes[node]).includes(route));
     if (!id) continue;
     for (const node of featureNodes(graph, id)) out.add(node);
   }
@@ -54,6 +54,11 @@ export function handsInto(graph: Graph, id: string): string[] {
     }
   }
   return out;
+}
+
+/** Every route a node answers: usually one. */
+export function entriesOf(node: { entry?: string; entries?: string[] }): string[] {
+  return node.entries ?? (node.entry ? [node.entry] : []);
 }
 
 export function parseEntry(entry: string): { method: string; path: string } {
@@ -82,9 +87,10 @@ export function matchEntry(entry: string, method: string, path: string): Record<
 /** The handler node that serves `method path`, if the graph has one. */
 export function findEntryNode(graph: Graph, method: string, path: string): { id: string; params: Record<string, string> } | null {
   for (const [id, node] of Object.entries(graph.nodes)) {
-    if (!node.entry) continue;
-    const params = matchEntry(node.entry, method, path);
-    if (params) return { id, params };
+    for (const entry of entriesOf(node)) {
+      const params = matchEntry(entry, method, path);
+      if (params) return { id, params };
+    }
   }
   return null;
 }

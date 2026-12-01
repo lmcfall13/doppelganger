@@ -3,7 +3,7 @@ import path from 'node:path';
 import { checkAdaptation } from './adaptation';
 import { isApproved } from './adaptationPlan';
 import { readRun } from './adaptationResults';
-import { OWN_DIR } from './importProject';
+import { OWN_DIR, readImportRecord } from './importProject';
 
 // The agent says when it is done, and what it did, so the page can tell the person
 // (vault/Specs/Import Spec.md). The server only lets it say so when the work holds up: the plan was approved, every
@@ -32,6 +32,11 @@ export function readFinished(projectDir: string): Finished | null {
   } catch {
     return null;
   }
+}
+
+/** True from the moment a project is imported until its adaptation is finished. The import's write limits hold only then. */
+export function importRunning(projectDir: string): boolean {
+  return readImportRecord(projectDir) !== null && readFinished(projectDir) === null;
 }
 
 /** What stops the adaptation being finished, in words, or null. `testCount` is how many tests the project has (null if not known). */

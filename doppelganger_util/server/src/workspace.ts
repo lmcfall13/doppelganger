@@ -1,11 +1,10 @@
-import { existsSync, mkdirSync, readdirSync, statSync } from 'node:fs';
+import { mkdirSync } from 'node:fs';
 import path from 'node:path';
-import { PROJECT_LAYOUT, projectPaths, toJson } from '@doppelganger/extractor';
+import { toJson } from '@doppelganger/extractor';
 import type { DatabaseDump, Graph } from '@doppelganger/extractor/schema';
 import { createAgentRecords, type AgentRecords } from './agent/agentRecords';
 import type { ChatService } from './agent/chat';
 import type { AgentRole } from './agent/roles';
-import { readDatabase } from './database';
 import { createFeatureService, type FeatureService } from './featureView';
 import { createGraphService, type GraphService } from './graphService';
 import { createKnowledgeService, type KnowledgeService } from './knowledge/service';
@@ -61,8 +60,7 @@ export async function openWorkspace(
   db: Database,
   log: (message: string) => void = console.log,
 ): Promise<Workspace> {
-  const { root } = projectPaths(project.slug);
-  const layout = PROJECT_LAYOUT;
+  const root = project.root;
   const projectDir = path.join(repoRoot, root);
   // Doppelgänger's own files for the project, in the repo this workspace was opened on.
   const graphFile = path.join(projectDir, '.doppelganger', 'graph.json');
@@ -80,7 +78,7 @@ export async function openWorkspace(
     build: async () => {
       try {
         const output = await adapters.graph();
-        fingerprints = output.fingerprints ?? {};
+        fingerprints = output.fingerprints;
         return toJson(output.graph);
       } catch (error) {
         // Keep the last graph if there is one. A project with none yet (its Graph adapter isn't written, or is unavailable)
@@ -197,11 +195,11 @@ export async function openWorkspace(
     runAdapter: (type, args) => adapters.hub.run(type, args),
     reload,
     database: () => {
-      // A project whose Database schema adapter works is read through its adapters; one without (the to-do app) from its .sqlite file.
+      // Every project's database is read through its two Database adapters, the to-do app's included.
       const schema = adapters.hub.output('database-schema');
       if (schema) return readRows(schema.tables, (table) => adapters.hub.run('database-rows', ['--table', table, '--limit', '200', '--offset', '0']));
-      const file = serverDatabase(path.join(projectDir, layout.packages[0]));
-      return file ? readDatabase(file) : { file: `${root}/${layout.packages[0]}/*.sqlite`, missing: true, tables: [] };
+      const why = adapters.statuses().find((status) => status.type === 'database-schema')?.reason ?? 'This project lists no Database schema adapter';
+      return { file: why, missing: true, tables: [] };
     },
     chat,
     chats,
@@ -243,19 +241,6 @@ export function rowsReader(): (tables: SchemaTables, rows: (table: string) => Pr
     cache = { at: Date.now(), key, dump };
     return dump;
   };
-}
-
-/**
- * The project's own database: the .sqlite file its server keeps in its folder, such as the
- * to-do app's server/todo.sqlite. The most recently changed one when there are several.
- */
-export function serverDatabase(serverDir: string): string | null {
-  if (!existsSync(serverDir)) return null;
-  const files = readdirSync(serverDir)
-    .filter((name) => name.endsWith('.sqlite'))
-    .map((name) => path.join(serverDir, name))
-    .sort((a, b) => statSync(b).mtimeMs - statSync(a).mtimeMs);
-  return files[0] ?? null;
 }
 
 /** Something whose changes the page listens to: graph, features, explanations, screens, tests. */

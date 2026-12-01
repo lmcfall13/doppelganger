@@ -1,0 +1,20 @@
+{
+  "name": "todo-app",
+  "private": true,
+  "description": "The to-do app. It has its own install: run `npm install` in this folder.",
+  "workspaces": [
+    "shared",
+    "server",
+    "mobile"
+  ],
+  "scripts": {
+    "server": "npm run dev -w @todo/server",
+    "web": "npm run web -w @todo/mobile",
+    "test": "npm test -w @todo/shared -w @todo/server",
+    "typecheck": "npm run typecheck -w @todo/shared -w @todo/server -w @todo/mobile"
+  },
+  "devDependencies": {
+    "typescript": "~6.0.3",
+    "vitest": "^5.0.3"
+  }
+}

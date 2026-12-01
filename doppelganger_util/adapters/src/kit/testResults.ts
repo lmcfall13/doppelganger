@@ -1,4 +1,5 @@
 import { spawn } from 'node:child_process';
+import { createRequire } from 'node:module';
 import { mkdtempSync, readFileSync, realpathSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -6,7 +7,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { findNumberedTests } from '@doppelganger/extractor';
 import type { TestList } from '@doppelganger/extractor/schema';
 import type { RanFunction, TestResultsOutput, TestRunResult, TestStepResult } from '../contracts';
-import type { StockAdapter } from '../runner';
+import type { Helper } from './context';
 import { where } from './where';
 
 // Runs a project's Vitest tests and says what happened to each, for a project laid out like the
@@ -172,8 +173,13 @@ function realpathOf(file: string): string {
   }
 }
 
-export function vitestPath(repoRoot: string): string {
-  return path.join(repoRoot, 'node_modules', 'vitest', 'vitest.mjs');
+/** The project's own Vitest, as the folder `dir` would find it, or null when it is not installed. */
+export function vitestFor(dir: string): string | null {
+  try {
+    return path.join(path.dirname(createRequire(path.join(dir, 'package.json')).resolve('vitest/package.json')), 'vitest.mjs');
+  } catch {
+    return null;
+  }
 }
 
 /** `--all`, or `--tests T001,T002`. Anything else is refused, never guessed at. */
@@ -183,9 +189,12 @@ export function parseTestArgs(args: string[]): string[] | 'all' {
   throw new Error('Give --all, or --tests T001,T002 with test numbers');
 }
 
-export const testResults: StockAdapter = async (context): Promise<TestResultsOutput> => {
+export const testResults: Helper = async (context): Promise<TestResultsOutput | { unavailable: string }> => {
   const { repoRoot, root, layout } = where(context);
   const ids = parseTestArgs(context.args);
   const list = findNumberedTests({ repoRoot, root, packages: layout.testPackages });
-  return { results: await runVitestTests({ appRoot: context.projectDir, vitest: vitestPath(repoRoot), packages: layout.testPackages, list, ids }) };
+  // The project's own Vitest: each project has its own install.
+  const vitest = vitestFor(path.join(context.projectDir, layout.testPackages[0]));
+  if (!vitest) return { unavailable: 'Vitest is not installed for this project: install the project first' };
+  return { results: await runVitestTests({ appRoot: context.projectDir, vitest, packages: layout.testPackages, list, ids }) };
 };

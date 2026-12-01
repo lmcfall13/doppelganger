@@ -1,0 +1,20 @@
+{
+  "name": "__SLUG__",
+  "private": true,
+  "description": "__NAME__. It has its own install: run `npm install` in this folder.",
+  "workspaces": [
+    "shared",
+    "server",
+    "mobile"
+  ],
+  "scripts": {
+    "server": "npm run dev -w @__SLUG__/server",
+    "web": "npm run web -w @__SLUG__/mobile",
+    "test": "npm test -w @__SLUG__/shared -w @__SLUG__/server",
+    "typecheck": "npm run typecheck -w @__SLUG__/shared -w @__SLUG__/server -w @__SLUG__/mobile"
+  },
+  "devDependencies": {
+    "typescript": "~6.0.3",
+    "vitest": "^5.0.3"
+  }
+}

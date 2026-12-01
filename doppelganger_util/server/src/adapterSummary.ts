@@ -31,11 +31,11 @@ function countsOf(result: Extract<AdapterResult, { status: 'ok' }>): { counts: R
   switch (result.type) {
     case 'graph': {
       const { graph, fingerprints } = output as OutputOf['graph'];
-      return { counts: { nodes: Object.keys(graph.nodes).length, calls: total(graph.calls), next: total(graph.next), unresolved: total(graph.unresolved), fingerprints: Object.keys(fingerprints ?? {}).length } };
+      return { counts: { nodes: Object.keys(graph.nodes).length, calls: total(graph.calls), startup: (graph.startup ?? []).length, unresolved: total(graph.unresolved), fingerprints: Object.keys(fingerprints ?? {}).length } };
     }
     case 'routes': {
       const { routes, unresolved } = output as OutputOf['routes'];
-      return { counts: { routes: routes.length, withoutHandler: routes.filter((route) => route.handler === null).length, unresolved: unresolved.length }, sample: routes.slice(0, SAMPLE) };
+      return { counts: { routes: routes.length, withoutHandler: routes.filter((route) => route.handler === null).length, withBefore: routes.filter((route) => (route.before ?? []).length > 0).length, unresolved: unresolved.length }, sample: routes.slice(0, SAMPLE) };
     }
     case 'interactions': {
       const { interactions } = output as OutputOf['interactions'];

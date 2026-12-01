@@ -4,7 +4,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { DatabaseSync } from 'node:sqlite';
 import type { DatabaseRowsOutput, DatabaseSchemaOutput } from '../contracts';
-import type { StockAdapter } from '../runner';
+import type { Helper } from './context';
 
 // SQLite, for any project that keeps its data in it (vault/Specs/Adapters.md, "Database schema" and
 // "Database rows"). The schema is what the project's own SQL migrations make; rows are read from the
@@ -28,12 +28,21 @@ function strings(value: unknown): string[] | null {
 }
 
 /** The schema the project's SQL migrations make, applied in file-name order to an empty database in a process of its own. */
-export const databaseSchemaSqlite: StockAdapter = async ({ projectDir, settings }): Promise<DatabaseSchemaOutput | { unavailable: string }> => {
-  const folders = strings(settings.migrations);
-  if (!folders) throw new Error('settings.migrations must be the folder (or folders) holding the SQL migrations');
+export const databaseSchemaSqlite: Helper = async ({ projectDir, settings }): Promise<DatabaseSchemaOutput | { unavailable: string }> => {
+  const folders = strings(settings.migrations) ?? [];
+  const named = strings(settings.files) ?? [];
+  if (folders.length === 0 && named.length === 0) throw new Error('Say where the schema is: `migrations`, the folder (or folders) holding the SQL migrations, or `files`, the .sql files themselves');
   const timeoutMs = typeof settings.timeoutMs === 'number' ? settings.timeoutMs : 30_000;
 
   const files: { name: string; path: string }[] = [];
+  // Files named one by one, in the order given: for a project that keeps its schema in one .sql file beside its code.
+  for (const name of named) {
+    const dir = insideProject(projectDir, path.dirname(name));
+    const file = dir ? path.join(dir, path.basename(name)) : null;
+    if (!file || !name.endsWith('.sql') || !existsSync(file) || !statSync(file).isFile()) return { unavailable: `${name} is not a .sql file inside the project` };
+    if (statSync(file).size > MAX_FILE_BYTES) return { unavailable: `${name} is larger than ${MAX_FILE_BYTES / 1024 / 1024} MB` };
+    files.push({ name, path: file });
+  }
   for (const folder of folders) {
     const dir = insideProject(projectDir, folder);
     if (!dir || !statSync(dir).isDirectory()) return { unavailable: `${folder} is not a folder inside the project` };
@@ -48,6 +57,7 @@ export const databaseSchemaSqlite: StockAdapter = async ({ projectDir, settings 
     }
   }
   if (files.length === 0) return { unavailable: `there are no .sql files in ${folders.join(', ')}` };
+
 
   const result = await new Promise<{ ok: string } | { error: string }>((resolve) => {
     const child = spawn(process.execPath, ['--no-warnings', WORKER, JSON.stringify(files)], { env: { PATH: process.env.PATH ?? '' }, shell: false, stdio: ['ignore', 'pipe', 'pipe'] });
@@ -117,7 +127,7 @@ const displayable = (value: unknown): string | number | boolean | null => {
 };
 
 /** One page of one table's rows, read-only. The table name is checked against the database's own list before it is used. */
-export const databaseRowsSqlite: StockAdapter = ({ projectDir, settings, args }): DatabaseRowsOutput | { unavailable: string } => {
+export const databaseRowsSqlite: Helper = ({ projectDir, settings, args }): DatabaseRowsOutput | { unavailable: string } => {
   const request = parseRowsArgs(args);
   const file = databaseFile(projectDir, settings);
   if (!file || !existsSync(file)) return { unavailable: 'there is no database file yet (it is made when the app first runs)' };
