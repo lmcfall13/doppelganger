@@ -18,6 +18,8 @@ files in it. There is no shell: run tests with `run_tests`, and typecheck the ph
 - **Features** (`list_features`, `get_feature`): what a person can do in the app, such as
   "Delete a to-do". Each is keyed by the function its triggers run, and reaches some server
   routes. Its **subgraph** is every server function those routes can reach.
+  A real app has hundreds: give `list_features` an `about` (a screen or button name, a route such
+  as `/accounts`, a table, a file) to list only the ones that mention it.
 - **The process graph** (`get_node`): the server's functions (nodes) and two kinds of edge.
   `calls`: A's code calls B, and B returns. `next`: Express hands the request from A to B.
   A node ID is `file#qualifiedName`, such as `server/src/services/todoService.ts#deleteTodo`.

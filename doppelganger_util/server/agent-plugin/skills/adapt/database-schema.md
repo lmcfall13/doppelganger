@@ -1,16 +1,19 @@
 # Database schema: tables and columns
 
-**Output** (`database-schema@1`): `tables`, each with `columns` (`name`, `type`, `nullable?`, `key?`, `references?`),
-and `enforcedBy`: `database`, or `application` where the schema lives in the app's models (MongoDB).
+**Output** (`database-schema@1`): `tables`, each with `columns` (`name`, `type`, `nullable?`, `key?`, `references?`)
+and, where the schema has them, `unique` (groups of columns unique together) and `uniqueWhere` (unique only among
+some rows); and `enforcedBy`: `database`, or `application` where the schema lives in the app's models (MongoDB).
 
 **May:** read where the project defines its tables: migrations, models, SQL files, templates. **May not:** connect
 to a live database, or fill a gap from what the code queries.
 
-**For SQLite with `.sql` migrations, use the stock adapter:** `"entry": "stock:database-schema-sqlite"` with
-`"settings": { "migrations": "path/to/migrations" }` (a list of folders is allowed). It applies them in file-name order and
-reads the result. It is `unavailable` if a migration is code, doesn't apply, or reaches for files: say that, don't work
-around it, unless you can read the SQL out of the code exactly. For rows: `stock:database-rows-sqlite` with
-`{ "file": "path/to/app.sqlite" }` or `{ "dir": "path/to/folder" }`.
+**SQLite with `.sql` files:** `kit.sqliteSchema({ migrations: 'path/to/migrations' })` (a folder, or a list of
+folders) applies them in file-name order to an empty database and reads the result. For a project that keeps its
+schema in one file beside its code, name the file: `kit.sqliteSchema({ files: ['server/src/db/schema.sql'] })`.
+It is `unavailable` if a migration in the folder is code, doesn't apply, or reaches for files: say that, don't work
+around it, unless you can read the SQL out of the code exactly. If the project also changes tables in code
+(`ALTER TABLE` when it opens an old database), read that code and say in the adapter's comment whether the `.sql`
+already has those columns.
 
 **Mongoose (MongoDB):** the schema lives in the app's models, so `enforcedBy` is `application`. Each model is a
 collection, named as Mongoose names it (`Trip` is `trips`, `Activity` is `activities`: use Mongoose's own pluralizer from
@@ -22,7 +25,8 @@ written (`String`, `Number`, `Date`, `ObjectId`, `[String]`); `nullable` is `fal
 `unique` when `unique: true`; `references` is the collection a field's `ref` names (as `collection._id`). Read the models
 exactly as written. Not part of the contract, so left out: `index`, `default`, `enum`, `min`/`max`.
 
-1. Find where tables are defined. If nothing in the project defines them (lab1 makes them in the Supabase
-   dashboard), the adapter is **`unavailable`**, with that reason. Doppelgänger then shows the table names from Table use.
+1. Find where tables are defined. If nothing in the project defines them (they are made in a hosted dashboard),
+   the adapter is **`unavailable`**, with that reason.
 2. Read every column's type as written; don't translate between systems.
-3. Check against the definitions: table and column counts, names, types, required and index flags.
+3. Check against the definitions: table and column counts, names, types, which columns must be filled, primary
+   keys, unique columns and groups, and what each column points to.

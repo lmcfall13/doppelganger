@@ -30,13 +30,18 @@ describe('contracts.md', () => {
     },
   );
 
-  it('has the stock settings the stock adapters really take', () => {
-    const where = readFileSync(path.join(here, '../src/stock/where.ts'), 'utf8');
+  it('has the settings the kit readers really take', () => {
+    const where = readFileSync(path.join(here, '../src/kit/where.ts'), 'utf8');
     for (const setting of ['client', 'navigator', 'screensDir', 'packages', 'testPackages']) {
       expect(where).toContain(`'${setting}'`);
       expect(doc).toContain(`\`${setting}\``);
     }
-    // And not the two that were once claimed.
-    expect(doc).not.toMatch(/`wrappers`|`exclude`/);
+    const kit = readFileSync(path.join(here, '../src/kit/index.ts'), 'utf8');
+    for (const setting of ['wrappers', 'testFiles', 'sources', 'naming', 'components', 'request']) {
+      expect(kit).toMatch(new RegExp(`\\b${setting}\\?:`));
+      expect(doc).toContain(`\`${setting}`);
+    }
+    // There are no adapters inside Doppelgänger any more: the skill must not send the agent to one.
+    expect(doc).not.toMatch(/stock:/);
   });
 });
