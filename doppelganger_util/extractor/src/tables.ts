@@ -26,6 +26,8 @@ export interface TableOptions {
 export interface TableUse {
   /** Node ID to the tables its SQL names, sorted. Nodes that run no SQL are left out. */
   tables: Record<string, string[]>;
+  /** Node ID to the tables its SQL changes (INSERT, UPDATE, DELETE, or the table's shape), sorted. A subset of `tables`. */
+  writes: Record<string, string[]>;
   /** SQL with a part built at run time, so its tables may not all be listed. */
   unresolved: RouteProblem[];
 }
@@ -67,6 +69,7 @@ export function findTableUse(options: TableOptions): TableUse {
   };
 
   const found = new Map<string, Set<string>>();
+  const changed = new Map<string, Set<string>>();
   const unresolved: RouteProblem[] = [];
   const credit = (site: Node, sql: string, unknown: Node[]) => {
     if (!STATEMENT.test(sql)) return;
@@ -77,6 +80,12 @@ export function findTableUse(options: TableOptions): TableUse {
       const set = found.get(owner) ?? new Set<string>();
       for (const table of tables) set.add(table);
       found.set(owner, set);
+    }
+    const written = tablesChangedIn(sql);
+    if (written.length) {
+      const set = changed.get(owner) ?? new Set<string>();
+      for (const table of written) set.add(table);
+      changed.set(owner, set);
     }
     for (const part of unknown) {
       const code = part.getText().replace(/\s+/g, ' ');
@@ -108,7 +117,9 @@ export function findTableUse(options: TableOptions): TableUse {
 
   const tables: Record<string, string[]> = {};
   for (const id of [...found.keys()].sort()) tables[id] = [...found.get(id)!].sort();
-  return { tables, unresolved };
+  const writes: Record<string, string[]> = {};
+  for (const id of [...changed.keys()].sort()) writes[id] = [...changed.get(id)!].sort();
+  return { tables, writes, unresolved };
 }
 
 type TextNode = Node;
@@ -183,6 +194,15 @@ const KEYWORD = /^(SELECT|SET|WHERE|VALUES|DEFAULT|ON|USING|AS|AND|OR|NOT|NULL|L
  * a function used as a table (`json_each(…)`), and a subquery. A schema prefix (`main.`) is dropped.
  */
 export function tablesIn(sql: string): string[] {
+  return readTables(sql).all;
+}
+
+/** The tables one statement changes: the target of INSERT, UPDATE, DELETE and REPLACE, and of a change to a table's shape. */
+export function tablesChangedIn(sql: string): string[] {
+  return readTables(sql).changed;
+}
+
+function readTables(sql: string): { all: string[]; changed: string[] } {
   // Quoted text and comments can hold any words; they are blanked so they are never read as SQL.
   const text = sql
     .replace(/--[^\n]*/g, ' ')
@@ -201,8 +221,9 @@ export function tablesIn(sql: string): string[] {
   }
 
   const found: string[] = [];
+  const changed: string[] = [];
   /** Reads a table name at `index` (with an optional schema before it); returns the index after it. */
-  const readTable = (index: number, columnsFollow = false): number => {
+  const readTable = (index: number, columnsFollow = false, isChanged = false): number => {
     let at = index;
     if (!isName(word(at))) return at;
     // schema.<a table only known at run time>: nothing to name. It is already in `unresolved`.
@@ -212,7 +233,10 @@ export function tablesIn(sql: string): string[] {
     // name( … ) is a function used as a table, except where a column list follows the name (INSERT INTO x (…), CREATE TABLE x (…)).
     if (word(at + 1) === '(' && !columnsFollow) return at + 1;
     const name = bare(word(at));
-    if (!defined.has(name.toLowerCase())) found.push(name);
+    if (!defined.has(name.toLowerCase())) {
+      found.push(name);
+      if (isChanged) changed.push(name);
+    }
     return at + 1;
   };
 
@@ -222,23 +246,24 @@ export function tablesIn(sql: string): string[] {
       // ALTER TABLE x, CREATE TABLE [IF NOT EXISTS] x, DROP TABLE [IF EXISTS] x
       let at = i + 1;
       if (upper(at) === 'IF') at += upper(at + 1) === 'NOT' ? 3 : 2;
-      readTable(at, true);
+      readTable(at, true, true);
     } else if (token === 'UPDATE') {
       // DO UPDATE SET …: an upsert's second half names no table.
       if (upper(i - 1) === 'DO') continue;
       let at = i + 1;
       if (upper(at) === 'OR') at += 2;
-      readTable(at);
+      readTable(at, false, true);
     } else if (token === 'INTO') {
-      readTable(i + 1, true);
+      readTable(i + 1, true, true);
     } else if (token === 'JOIN') {
       readTable(i + 1);
     } else if (token === 'FROM') {
-      // FROM a [AS x], b [y] …
+      // FROM a [AS x], b [y] …   (DELETE FROM a changes a)
       let at = i + 1;
+      const deleting = upper(i - 1) === 'DELETE';
       for (;;) {
         const before = at;
-        at = readTable(at);
+        at = readTable(at, false, deleting);
         if (at === before) break;
         if (upper(at) === 'AS') at++;
         if (isName(word(at)) && word(at + 1) !== '(' && word(at) !== ',') at++;
@@ -247,7 +272,7 @@ export function tablesIn(sql: string): string[] {
       }
     }
   }
-  return [...new Set(found)];
+  return { all: [...new Set(found)], changed: [...new Set(changed)] };
 }
 
 function posix(file: string): string {

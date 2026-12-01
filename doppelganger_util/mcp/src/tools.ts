@@ -145,6 +145,34 @@ export function createDoppelgangerServer(api: Api): McpServer {
   );
 
   server.registerTool(
+    'table_use',
+    {
+      description:
+        'Which server functions use a database table, and which routes run them. Without `table`: every table, with how many functions change it and how many only read it. With `table`: the functions that change it (add, update or remove rows) and the ones that only read it, each with its file, lines and the routes whose requests can reach it. Use it to find every place a rule about some data has to hold, including the places that never mention the rule.',
+      inputSchema: { table: z.string().optional().describe('A table name, such as accounts. Leave out to list every table.') },
+    },
+    ({ table }) => call(() => api('GET', table?.trim() ? `/api/tables/${segment(table.trim())}/use` : '/api/tables/use')),
+  );
+
+  server.registerTool(
+    'list_routes',
+    {
+      description:
+        "Every route the server answers: the function that handles it, its file and lines, the tables a request to it can change and the ones it only reads, through every function it reaches. Use it to compare routes: which ones change some data, and which of those don't also change a table they should (a log, a history, a counter).",
+      inputSchema: {
+        about: z.string().optional().describe('List only routes whose path, method, handler, file or tables mention this text. Case does not matter.'),
+      },
+    },
+    ({ about }) =>
+      call(async () => {
+        const found = await api<{ changesKnown: boolean; routes: unknown[] }>('GET', '/api/routes/use');
+        const wanted = about?.trim().toLowerCase();
+        const shown = wanted ? found.routes.filter((route) => JSON.stringify(route).toLowerCase().includes(wanted)) : found.routes;
+        return { changesKnown: found.changesKnown, routes: shown, shown: shown.length, of: found.routes.length };
+      }),
+  );
+
+  server.registerTool(
     'list_tests',
     { description: "The mini-app's numbered tests (T001, T002, ...), with each test's header: who exists first, the requests it sends and what it expects back." },
     () => call(() => api('GET', '/api/tests')),

@@ -3,7 +3,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { repoRoot, todoFixture } from '../src/config';
-import { findTables } from '../src/tables';
+import { findTables, findTableUse, tablesChangedIn } from '../src/tables';
 import type { Graph, GraphNode } from '../src/schema';
 
 const graph: Graph = JSON.parse(readFileSync(todoFixture.graphFile, 'utf8'));
@@ -50,5 +50,36 @@ describe('the rules', () => {
   it('ignores comments and strings that are not SQL statements', () => {
     expect(tables['store#makeStore']).toBeUndefined();
     expect(tables['store#plain']).toBeUndefined();
+  });
+});
+
+describe('the tables a statement changes', () => {
+  it.each([
+    ['SELECT * FROM todos t JOIN users u ON u.id = t.owner', []],
+    ['INSERT INTO todos(title) VALUES(?)', ['todos']],
+    ['INSERT OR IGNORE INTO todos(title) SELECT title FROM drafts WHERE owner = ?', ['todos']],
+    ['UPDATE accounts SET status = ? WHERE id IN (SELECT account_id FROM rounds)', ['accounts']],
+    ['update or replace accounts set table_id = ?', ['accounts']],
+    ['DELETE FROM sessions WHERE user_id = (SELECT id FROM users WHERE name = ?)', ['sessions']],
+    ['REPLACE INTO settings(key, value) VALUES(?, ?)', ['settings']],
+    ['WITH gone AS (SELECT id FROM todos WHERE done = 1) DELETE FROM notes WHERE todo_id IN (SELECT id FROM gone)', ['notes']],
+    ['ALTER TABLE users ADD COLUMN pin TEXT', ['users']],
+    ['CREATE TABLE IF NOT EXISTS audit(id INTEGER PRIMARY KEY)', ['audit']],
+  ])('%s', (sql, changed) => {
+    expect(tablesChangedIn(sql)).toEqual(changed);
+  });
+
+  it("credits the to-do app's store functions with what they change, and no reader", () => {
+    const graph: Graph = JSON.parse(readFileSync(todoFixture.graphFile, 'utf8'));
+    const { writes } = findTableUse({ repoRoot, root: todoFixture.root, packages: todoFixture.packages, graph });
+    const store = 'server/src/store/sqliteStore.ts#createSqliteStore.';
+    expect(writes).toEqual({
+      [`${store}insertTodo`]: ['todos'],
+      [`${store}insertUser`]: ['users'],
+      [`${store}removeTodo`]: ['todos'],
+      [`${store}setPasswordHash`]: ['users'],
+      [`${store}updateTodo`]: ['todos'],
+      'server/src/store/sqliteStore.ts#migrate': ['users'],
+    });
   });
 });

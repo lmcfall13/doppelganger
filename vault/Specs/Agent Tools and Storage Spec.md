@@ -112,6 +112,11 @@ The MCP server wraps the HTTP API, so the page and the agent change the same rec
 - `list_features()`: key, description, status, triggers, routes, tables, tests.
 - `get_feature(key)`: the above, plus its subgraph, annotations, selections and open proposals.
 - `get_node(id)`: file, lines, role, source, callers and callees, and the features that use it.
+- `table_use(table?)`: for one table, the functions that change it and the ones that only read it, each with its
+  file, lines and the routes whose requests reach it. With no table, every table with how many functions change and
+  read it. It comes from the Table use adapter's `tables` and `writes` and the graph.
+- `list_routes(about?)`: every route with its handler and the tables a request to it changes and only reads, through
+  every function it reaches. For comparing routes: which change some data without also changing a table they should.
 - `list_tests()` and `run_tests(ids)`: results, and the functions each step ran.
 - `get_glossary()`.
 

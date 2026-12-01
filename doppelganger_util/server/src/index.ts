@@ -94,7 +94,7 @@ const api = createApi({
   tests: open.tests,
   database: open.database,
   routes: [
-    pageRoutes({ channel, features: open.features, graph: open.currentGraph, repoRoot }),
+    pageRoutes({ channel, features: open.features, graph: open.currentGraph, tableUse: open.tableUse, repoRoot }),
     chatRoutes(open.chats.build),
     chatRoutes(open.chats.design, '/api/design-chat'),
     chatRoutes(open.chats.test, '/api/test-chat'),

@@ -23,6 +23,11 @@ files in it. There is no shell: run tests with `run_tests`, and typecheck the ph
 - **The process graph** (`get_node`): the server's functions (nodes) and two kinds of edge.
   `calls`: A's code calls B, and B returns. `next`: Express hands the request from A to B.
   A node ID is `file#qualifiedName`, such as `server/src/services/todoService.ts#deleteTodo`.
+- **Table use** (`table_use`): for a database table, the functions that change it and the ones
+  that only read it, each with the routes whose requests reach it. It comes from the SQL in the
+  code, so it lists a function whether or not its code mentions the thing you are looking for.
+  `list_routes` is the same knowledge by route: each route with the tables a request to it changes
+  and the ones it only reads.
 - **Tests** (`list_tests`, `run_tests`): numbered T001, T002, ... Each has a header saying who
   exists first, the requests it sends and what it expects. A run reports, per step, what came
   back and which functions ran.
@@ -90,6 +95,35 @@ user clicks it and those nodes and edges light up once.
   encoded to-ID: encode the two IDs separately and leave the `>` between them as it is. Separate
   edges with commas. `nodes` and `edges` are each optional, but give at least one.
 - Example: `[deleteTodo](dg:cite?feature=mobile%2Fsrc%2Fcomponents%2FTodoItem.tsx%23TodoItem%2FPressable%5BDelete%5D%2FonPress&nodes=server%2Fsrc%2Fservices%2FtodoService.ts%23deleteTodo)`
+
+## Fixing a bug
+
+A bug report describes one case. The cause is usually a rule the code stopped keeping, and the
+same rule often has to hold in other routes the report never mentions. Fix the rule, not only the
+case in the report.
+
+1. **Find the reported case.** `list_features` with `about` (the screen, button or route the report
+   names), then read the handler with `get_node`.
+2. **Say the rule** in one sentence, in the report's words where it has them, such as "a closed
+   order never changes". Take it as widely as the report states it.
+3. **Find every place the rule has to hold.** Name each table that holds something the rule
+   protects, including the tables of the things that belong to it (an order's lines, say), and call
+   `table_use` for each one. A rule about what may change has to hold in every function under
+   `changes`. A rule about what is counted or shown has to hold in every function under `reads`.
+   Read each of those functions with `get_node` and check the rule there yourself. Searching the
+   code for a word finds the places that already mention the rule. The broken ones are the places
+   that don't mention it, and `table_use` lists those too.
+   A rule that every change must also leave something behind (a history row, a log entry) is a
+   comparison between routes: `list_routes` shows, for each route, the tables it changes, so the
+   routes that change the data without also changing the record's table stand out.
+4. **Fix every place that breaks the rule**, the way the code beside it already does it: the same
+   kind of check, the same error and the same style of message. Leave alone the places that already
+   keep it.
+5. **Test.** Add a numbered test for each place you fixed, and run them with the tests of the
+   features you touched.
+6. **Report** the rule, every place you checked, and which of them you changed.
+
+A fix like this adds checks inside functions that exist, so it needs no proposal.
 
 ## Changing the app: propose first
 

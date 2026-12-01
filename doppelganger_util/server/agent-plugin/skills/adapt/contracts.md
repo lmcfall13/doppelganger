@@ -62,6 +62,8 @@ name. For one of the project's own buttons used as `<AppButton onPress={pay} />`
 ## table-use
 
 `tables`: node ID to a sorted list of the tables or collections its code touches. Leave out nodes that touch none.
+`writes` (optional): node ID to the tables it changes (adds, updates or removes rows, or changes the table itself),
+sorted. Each must be in `tables` for the same node. Leave `writes` out only if you can't tell reading from changing.
 `unresolved`: `[{ file, line, code, why }]`, for database code with a part only known at run time, where a table could be missing.
 
 ## database-schema

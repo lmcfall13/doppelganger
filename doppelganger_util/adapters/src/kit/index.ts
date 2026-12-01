@@ -161,7 +161,7 @@ export const extractor = {
   tableUse(layout: Layout = {}): TableUseOutput {
     const { graph, repoRoot, root, layout: full } = extraction(layout);
     const found = findTableUse({ repoRoot, root, packages: full.packages, graph });
-    return { tables: found.tables, ...(found.unresolved.length ? { unresolved: found.unresolved } : {}) };
+    return { tables: found.tables, writes: found.writes, ...(found.unresolved.length ? { unresolved: found.unresolved } : {}) };
   },
 
   /** The numbered tests (`T001 …`) and their headers. */

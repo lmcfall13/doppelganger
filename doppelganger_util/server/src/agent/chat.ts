@@ -18,7 +18,8 @@ import type { AgentSetup } from './roles';
 // There is no shell; tests run through run_tests. The repo's own CLAUDE.md and
 // AGENTS.md are rules for building Doppelganger, not this app, so no settings files load.
 
-export const MODEL = 'claude-opus-5-5';
+export const MODEL = process.env.DG_AGENT_MODEL || 'claude-opus-5-5';
+const EFFORT = process.env.DG_AGENT_EFFORT as Options['effort'] | undefined;
 
 const BUILT_IN = ['Read', 'Glob', 'Grep', 'Edit', 'Write', 'Skill'];
 const EDITS = new Set(['Edit', 'Write', 'NotebookEdit']);
@@ -148,6 +149,8 @@ export function createChatService(options: {
     return {
       cwd: options.appRoot,
       model: MODEL,
+      // DG_AGENT_EFFORT sets how hard the agent thinks (low, medium, high …), for comparing it with other setups.
+      ...(EFFORT ? { effort: EFFORT } : {}),
       resume,
       includePartialMessages: true,
       settingSources: [],

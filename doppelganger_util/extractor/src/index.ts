@@ -1,7 +1,7 @@
 export { extract, extractWithFingerprints, type ExtractOptions, type Extraction } from './extract';
 export { toJson } from './serialize';
 export { findRoutes, type RouteOptions } from './routes';
-export { findTables, findTableUse, tablesIn, type TableOptions, type TableUse } from './tables';
+export { findTables, findTableUse, tablesChangedIn, tablesIn, type TableOptions, type TableUse } from './tables';
 export type { RequestRead } from './routes';
 export { findNumberedTests, type TestOptions } from './tests';
 export { extractInteractions, NOT_ACTIONS, type InteractionOptions } from './interactions';

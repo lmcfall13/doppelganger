@@ -1,7 +1,12 @@
 # Table use: which tables each function touches
 
 **Output** (`table-use@1`): `tables`, node ID to the tables or collections it touches, sorted. Functions that touch
-none are left out. `unresolved` lists database code with a part only known at run time, where a table could be missing.
+none are left out. `writes`, node ID to the ones among them that it changes: rows added, updated or removed, or the
+table itself changed. `unresolved` lists database code with a part only known at run time, where a table could be missing.
+
+Doppelgänger's agent asks "which functions change this table, and which routes reach them" and "which routes change
+some data without also changing that table". Both answers come from `writes`, so a missing one hides a function
+from the agent when it checks a rule everywhere.
 
 **May:** read SQL in strings, tagged templates (`` sql`…` ``), query builders and ORM calls. **May not:** name a
 table you only inferred.
@@ -14,5 +19,9 @@ table you only inferred.
    the statement defines with `WITH name AS (…)`, a named parameter (`@from`), text in quotes.
 3. For MongoDB the name is the one the model library gives (`Trip` becomes `trips`): take it from the library's own
    pluralizer, not from your own rule.
-4. Check: every table named is in the Database schema adapter's output; and for a handful of functions, read
-   their source and compare. Read each `unresolved` entry and say, in the adapter's comment, whether it can hide a table.
+4. `kit.extractor.tableUse` fills `writes` from the SQL: the target of `INSERT`, `UPDATE`, `DELETE` and `REPLACE`,
+   and of `CREATE`/`ALTER TABLE`. A table an `INSERT … SELECT` only reads from is not a change. With a query builder
+   or an ORM, a change is a call that creates, updates, upserts or deletes (`insert`, `update`, `save`, `deleteMany`, …).
+5. Check: every table named is in the Database schema adapter's output; and for a handful of functions, read
+   their source and compare. For `writes`, search the code for the words that change data and compare the tables
+   file by file. Read each `unresolved` entry and say, in the adapter's comment, whether it can hide a table.

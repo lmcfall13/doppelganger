@@ -153,6 +153,11 @@ export interface ScreensOutput {
 export interface TableUseOutput {
   /** Node ID to the tables or collections it touches, sorted. */
   tables: Record<string, string[]>;
+  /**
+   * Node ID to the tables or collections it changes (adds, updates or removes rows, or changes the table itself),
+   * sorted: a subset of what `tables` has for that node. Left out when the adapter can't tell reading from changing.
+   */
+  writes?: Record<string, string[]>;
   /** Database code that could not be read exactly (a table name built at run time, say), so a table may be missing. */
   unresolved?: RouteProblem[];
 }
@@ -387,6 +392,15 @@ const CHECKS: { [T in AdapterType]: (p: Problems, doc: Obj) => void } = {
 
   'table-use'(p, doc) {
     p.record(doc.tables, 'tables', (value, at) => p.that(isStrings(value), at, 'must be a list of table names'));
+    if (doc.writes !== undefined) {
+      p.record(doc.writes, 'writes', (value, at) => p.that(isStrings(value), at, 'must be a list of table names'));
+      if (isObject(doc.writes) && isObject(doc.tables)) {
+        for (const [node, tables] of Object.entries(doc.writes)) {
+          const touched = (doc.tables as Obj)[node];
+          p.that(Array.isArray(tables) && Array.isArray(touched) && (tables as unknown[]).every((table) => (touched as unknown[]).includes(table)), `writes.${node}`, 'must be tables that `tables` lists for the same function');
+        }
+      }
+    }
     if (doc.unresolved !== undefined) p.each(doc.unresolved, 'unresolved', (item, at) => checkProblem(p, item, at, true));
   },
 

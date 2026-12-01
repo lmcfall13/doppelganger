@@ -94,6 +94,8 @@ export function createProjectAdapters(options: { projectDir: string; log?: (mess
       return matchInteractions(hub.output('interactions')?.interactions ?? [], hub.output('routes')).map(({ calls, ...rest }) => ({ ...rest, routes: calls }));
     },
     tables: (): Record<string, string[]> => hub.output('table-use')?.tables ?? {},
+    /** For each function, the tables it changes. Null when the Table use adapter doesn't say which uses are changes. */
+    tableWrites: (): Record<string, string[]> | null => hub.output('table-use')?.writes ?? null,
     tests(): TestList {
       return hub.output('tests')?.tests ?? { tests: [], unnumbered: [], duplicates: [], unstructured: [] };
     },

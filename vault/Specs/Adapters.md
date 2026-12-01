@@ -132,7 +132,8 @@ where adapters live is below. Contracts that exist today are links to the code; 
 
 ## Table use
 
-- **Output:** node ID to tables (`doppelganger_util/extractor/src/tables.ts:25`).
+- **Output:** node ID to tables, and `writes`: node ID to the tables it changes (`doppelganger_util/extractor/src/tables.ts`).
+  The agent's `table_use` and `list_routes` tools are answered from these two maps and the graph.
 - **May:** read SQL in strings, `sql\`…\`` templates, query builders and ORM calls. **May not:** name a
   table it only inferred.
 - **Way:** A.

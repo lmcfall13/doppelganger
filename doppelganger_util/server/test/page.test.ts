@@ -76,7 +76,7 @@ describe('the page and node routes', () => {
       features,
       tests,
       database: () => ({ file: 'x', missing: true, tables: [] }),
-      routes: [pageRoutes({ channel, features, graph: () => graph, repoRoot })],
+      routes: [pageRoutes({ channel, features, graph: () => graph, tableUse: () => ({ tables: { h: ['todos', 'users'], svc: ['todos'] }, writes: { svc: ['todos'] } }), repoRoot })],
     });
     const service = createGraphService({ build: () => '{}\n', outFile: path.join(repoRoot, 'graph.json'), log: () => {} });
     const server = createHttpServer(service, repoRoot, { handle, messages: channel });
@@ -128,5 +128,27 @@ describe('the page and node routes', () => {
     });
     expect((await (await fetch(`${base}/api/nodes/svc`)).json()).callers).toEqual([{ id: 'h', kind: 'calls' }]);
     expect((await fetch(`${base}/api/nodes/nope`)).status).toBe(404);
+  });
+
+  it('says which functions change a table and which only read it, with the routes that run them', async () => {
+    const base = await start();
+    expect(await (await fetch(`${base}/api/tables/use`)).json()).toEqual({
+      changesKnown: true,
+      tables: [{ table: 'todos', changedBy: 1, readBy: 1 }, { table: 'users', changedBy: 0, readBy: 1 }],
+    });
+    // Table names match in any case.
+    expect(await (await fetch(`${base}/api/tables/TODOS/use`)).json()).toEqual({
+      table: 'TODOS',
+      changesKnown: true,
+      changes: [{ function: 'svc', file: 'server/a.ts', lines: [5, 5], routes: ['DELETE /todos/:id'] }],
+      reads: [{ function: 'h', file: 'server/a.ts', lines: [2, 4], routes: ['DELETE /todos/:id'] }],
+    });
+    expect(await (await fetch(`${base}/api/routes/use`)).json()).toEqual({
+      changesKnown: true,
+      routes: [{ route: 'DELETE /todos/:id', function: 'h', file: 'server/a.ts', lines: [2, 4], changes: ['todos'], reads: ['users'] }],
+    });
+    const missing = await fetch(`${base}/api/tables/nope/use`);
+    expect(missing.status).toBe(404);
+    expect((await missing.json()).error).toContain('Tables in use: todos, users');
   });
 });

@@ -94,3 +94,100 @@ export function findEntryNode(graph: Graph, method: string, path: string): { id:
   }
   return null;
 }
+
+/** For every function, the routes whose requests can run it, sorted. A function no route reaches is left out. */
+export function routesReaching(graph: Graph): Map<string, string[]> {
+  const found = new Map<string, Set<string>>();
+  for (const [id, node] of Object.entries(graph.nodes)) {
+    const entries = entriesOf(node);
+    if (!entries.length) continue;
+    for (const reached of featureNodes(graph, id)) {
+      const routes = found.get(reached) ?? new Set<string>();
+      for (const entry of entries) routes.add(entry);
+      found.set(reached, routes);
+    }
+  }
+  return new Map([...found].map(([id, routes]) => [id, [...routes].sort()]));
+}
+
+/** One function that uses a table, and the routes whose requests can run it (none for start-up code). */
+export interface TableUser {
+  id: string;
+  routes: string[];
+}
+
+export interface TableUsers {
+  /** Functions whose code adds, updates or removes the table's rows. */
+  changes: TableUser[];
+  /** Functions that use the table without changing it. When `changesKnown` is false, every user is here. */
+  reads: TableUser[];
+  /** False when nothing says which uses are changes. */
+  changesKnown: boolean;
+}
+
+/**
+ * Who uses one table. `uses` and `writes` map a function to its tables, as the Table use adapter gives them;
+ * `writes` is null when the adapter can't tell reading from changing. Table names match in any case.
+ */
+export function tableUsers(graph: Graph, uses: Record<string, string[]>, writes: Record<string, string[]> | null, table: string): TableUsers {
+  const wanted = table.toLowerCase();
+  const has = (tables: string[] | undefined) => !!tables?.some((name) => name.toLowerCase() === wanted);
+  const reaching = routesReaching(graph);
+  const out: TableUsers = { changes: [], reads: [], changesKnown: writes !== null };
+  for (const id of Object.keys(uses).sort()) {
+    if (!has(uses[id])) continue;
+    const user = { id, routes: reaching.get(id) ?? [] };
+    if (writes && has(writes[id])) out.changes.push(user);
+    else out.reads.push(user);
+  }
+  return out;
+}
+
+/** Every table some function uses, with how many functions change it and how many only read it, by name. */
+export function tablesUsed(uses: Record<string, string[]>, writes: Record<string, string[]> | null): { table: string; changedBy: number; readBy: number }[] {
+  const counts = new Map<string, { table: string; changedBy: number; readBy: number }>();
+  for (const [id, tables] of Object.entries(uses)) {
+    for (const table of tables) {
+      const count = counts.get(table) ?? { table, changedBy: 0, readBy: 0 };
+      if (writes?.[id]?.includes(table)) count.changedBy += 1;
+      else count.readBy += 1;
+      counts.set(table, count);
+    }
+  }
+  return [...counts.values()].sort((a, b) => (a.table < b.table ? -1 : a.table > b.table ? 1 : 0));
+}
+
+/** One route, the function that answers it, and the tables a request to it can change or only read. */
+export interface RouteTables {
+  route: string;
+  id: string;
+  /** Tables some function the request reaches changes, sorted. Empty when nothing says which uses are changes. */
+  changes: string[];
+  /** Tables the request's functions use without changing, sorted. */
+  reads: string[];
+}
+
+/**
+ * Every route with the tables its request can touch, through every function it reaches (its middleware included).
+ * `uses` and `writes` are the Table use adapter's maps, as in `tableUsers`. Sorted by path, then method.
+ */
+export function routeTables(graph: Graph, uses: Record<string, string[]>, writes: Record<string, string[]> | null): RouteTables[] {
+  const out: RouteTables[] = [];
+  for (const [id, node] of Object.entries(graph.nodes)) {
+    const entries = entriesOf(node);
+    if (!entries.length) continue;
+    const changes = new Set<string>();
+    const touched = new Set<string>();
+    for (const reached of featureNodes(graph, id)) {
+      for (const table of uses[reached] ?? []) touched.add(table);
+      for (const table of writes?.[reached] ?? []) changes.add(table);
+    }
+    const row = { id, changes: [...changes].sort(), reads: [...touched].filter((table) => !changes.has(table)).sort() };
+    for (const route of entries) out.push({ route, ...row });
+  }
+  const key = (route: string) => {
+    const { method, path } = parseEntry(route);
+    return `${path} ${method}`;
+  };
+  return out.sort((a, b) => (key(a.route) < key(b.route) ? -1 : key(a.route) > key(b.route) ? 1 : 0));
+}

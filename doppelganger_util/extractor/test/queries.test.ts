@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { todoFixture } from '../src/config';
 import { describe, expect, it } from 'vitest';
-import { entriesOf, featureNodes, featureSubgraph, findEntryNode } from '../src/queries';
+import { entriesOf, featureNodes, featureSubgraph, findEntryNode, routesReaching, routeTables, tablesUsed, tableUsers } from '../src/queries';
 import type { Graph } from '../src/schema';
 
 const graph: Graph = JSON.parse(readFileSync(todoFixture.graphFile, 'utf8'));
@@ -109,5 +109,59 @@ describe('a handler that answers several routes', () => {
     expect(featureSubgraph(several, ['PUT /todos/:todoId'])).toEqual(featureNodes(several, patch));
     expect(featureSubgraph(several, ['PUT /todos/:todoId']).size).toBeGreaterThan(1);
     expect(featureSubgraph(graph, ['PUT /todos/:todoId']).size).toBe(0);
+  });
+});
+
+describe('who uses a table', () => {
+  const node = (entry?: string) => ({ package: 'server', file: 'a.ts', lines: [1, 2] as [number, number], owner: null, role: 'plain' as const, phase: 'request' as const, ...(entry ? { entry } : {}) });
+  const small: Graph = {
+    root: '.',
+    packages: ['server'],
+    nodes: { auth: node(), pay: node('POST /pay'), move: node('POST /move'), save: node(), read: node(), boot: node() },
+    calls: { pay: ['save', 'read'], move: ['save'], boot: ['save'] },
+    next: { auth: ['pay', 'move'] },
+    unresolved: {},
+  };
+  const uses = { auth: ['users'], save: ['Accounts', 'log'], read: ['accounts'], boot: ['accounts'] };
+  const writes = { save: ['Accounts', 'log'], boot: ['accounts'] };
+
+  it('gives each function the routes whose requests can run it, middleware included', () => {
+    const reaching = routesReaching(small);
+    expect(reaching.get('save')).toEqual(['POST /move', 'POST /pay']);
+    expect(reaching.get('read')).toEqual(['POST /pay']);
+    expect(reaching.get('auth')).toEqual(['POST /move', 'POST /pay']);
+    expect(reaching.has('boot')).toBe(false);
+  });
+
+  it('splits the functions that change a table from the ones that only read it, in any case', () => {
+    expect(tableUsers(small, uses, writes, 'accounts')).toEqual({
+      changesKnown: true,
+      changes: [{ id: 'boot', routes: [] }, { id: 'save', routes: ['POST /move', 'POST /pay'] }],
+      reads: [{ id: 'read', routes: ['POST /pay'] }],
+    });
+  });
+
+  it('lists every user as a reader when nothing says which uses are changes', () => {
+    const users = tableUsers(small, uses, null, 'accounts');
+    expect(users.changesKnown).toBe(false);
+    expect(users.changes).toEqual([]);
+    expect(users.reads.map((user) => user.id)).toEqual(['boot', 'read', 'save']);
+  });
+
+  it('gives each route the tables its request changes and the ones it only reads, middleware included', () => {
+    expect(routeTables(small, uses, writes)).toEqual([
+      { route: 'POST /move', id: 'move', changes: ['Accounts', 'log'], reads: ['users'] },
+      { route: 'POST /pay', id: 'pay', changes: ['Accounts', 'log'], reads: ['accounts', 'users'] },
+    ]);
+    expect(routeTables(small, uses, null)[0]).toEqual({ route: 'POST /move', id: 'move', changes: [], reads: ['Accounts', 'log', 'users'] });
+  });
+
+  it('counts, per table, the functions that change it and the ones that only read it', () => {
+    expect(tablesUsed(uses, writes)).toEqual([
+      { table: 'Accounts', changedBy: 1, readBy: 0 },
+      { table: 'accounts', changedBy: 1, readBy: 1 },
+      { table: 'log', changedBy: 1, readBy: 0 },
+      { table: 'users', changedBy: 0, readBy: 1 },
+    ]);
   });
 });

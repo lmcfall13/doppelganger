@@ -29,6 +29,8 @@ export interface Workspace {
   project: ProjectInfo;
   graph: GraphService;
   currentGraph: () => Graph;
+  /** For each function, the tables it uses and the ones it changes (null when the Table use adapter doesn't say). */
+  tableUse: () => { tables: Record<string, string[]>; writes: Record<string, string[]> | null };
   features: FeatureService;
   knowledge: KnowledgeService;
   screens: ScreenService;
@@ -179,6 +181,7 @@ export async function openWorkspace(
     project,
     graph,
     currentGraph,
+    tableUse: () => ({ tables: adapters.tables(), writes: adapters.tableWrites() }),
     features,
     knowledge,
     screens,
@@ -341,6 +344,7 @@ export function createSwitchable(first: Workspace) {
       test: follow((ws) => ws.chats.test),
     },
     currentGraph: () => current.currentGraph(),
+    tableUse: () => current.tableUse(),
     adapters: {
       list: () => current.adapters(),
       run: (type: AdapterType, args: string[]) => current.runAdapter(type, args),

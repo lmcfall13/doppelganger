@@ -56,14 +56,16 @@ describe('the Doppelganger MCP server', () => {
     const names = (await client.listTools()).tools.map((tool) => tool.name).sort();
     expect(names).toEqual([
       'adaptation_status', 'annotate', 'cancel_proposal', 'check_tests', 'finish_adaptation', 'get_feature', 'get_glossary', 'get_node', 'glossary_add', 'glossary_remove',
-      'glossary_update', 'install_project', 'list_adapters', 'list_features', 'list_tests', 'log_change', 'propose', 'propose_adaptation', 'run_adapter', 'run_tests', 'select',
-      'set_feature', 'set_scope', 'set_title', 'show_feature',
+      'glossary_update', 'install_project', 'list_adapters', 'list_features', 'list_routes', 'list_tests', 'log_change', 'propose', 'propose_adaptation', 'run_adapter', 'run_tests', 'select',
+      'set_feature', 'set_scope', 'set_title', 'show_feature', 'table_use',
     ]);
   });
 
   it.each([
     ['get_node', { id: NODE }, 'GET', `/api/nodes/${enc(NODE)}`, undefined],
     ['list_tests', {}, 'GET', '/api/tests', undefined],
+    ['table_use', {}, 'GET', '/api/tables/use', undefined],
+    ['table_use', { table: 'accounts' }, 'GET', '/api/tables/accounts/use', undefined],
     ['run_tests', { ids: ['T001'] }, 'POST', '/api/tests/run', { ids: ['T001'] }],
     ['list_adapters', {}, 'GET', '/api/adapters', undefined],
     ['adaptation_status', {}, 'GET', '/api/adaptation', undefined],
