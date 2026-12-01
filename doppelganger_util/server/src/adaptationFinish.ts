@@ -1,6 +1,6 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { checkAdaptation } from './adaptation';
+import { checkAdaptation, FINISHED_FILE } from './adaptation';
 import { isApproved } from './adaptationPlan';
 import { readRun } from './adaptationResults';
 import { OWN_DIR } from './importProject';
@@ -23,7 +23,7 @@ export class FinishError extends Error {
   }
 }
 
-const file = (projectDir: string) => path.join(projectDir, OWN_DIR, 'finished.json');
+const file = (projectDir: string) => path.join(projectDir, OWN_DIR, FINISHED_FILE);
 
 export function readFinished(projectDir: string): Finished | null {
   if (!existsSync(file(projectDir))) return null;

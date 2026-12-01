@@ -165,11 +165,21 @@ describe('what the agent may write in an imported project', () => {
     expect(guard('.gitignore')).toContain('is part of the app');
   });
 
-  it('not the log or the import record: they are written only by Doppelgänger', async () => {
+  it('not the records Doppelgänger writes: the log, import, plan, install, test runs and finish', async () => {
     const { dir } = await imported();
     const guard = createImportGuard(dir, () => true);
     expect(guard('.doppelganger/adaptation-log.json')).toContain('log_change');
-    expect(guard('.doppelganger/import.json')).toContain('written only by Doppelgänger');
+    for (const name of ['import.json', 'plan.json', 'install.json', 'finished.json', 'graph.json', 'tests-after.json', 'env'])
+      expect(guard(`.doppelganger/${name}`), name).toContain('a record Doppelgänger writes');
+  });
+
+  it('only while the import runs: once it is finished the app can be changed', async () => {
+    const { dir } = await imported();
+    const guard = createImportGuard(dir, () => true);
+    expect(guard('server/src/server.ts')).toContain('is part of the app');
+    writeFileSync(path.join(dir, '.doppelganger', 'finished.json'), '{}');
+    expect(guard('server/src/server.ts')).toBeNull();
+    expect(guard('mobile/App.tsx')).toBeNull();
   });
 
   it('nothing outside the project', async () => {

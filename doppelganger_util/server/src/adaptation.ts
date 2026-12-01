@@ -10,6 +10,22 @@ import { hashFiles, OWN_DIR, readImportRecord } from './importProject';
 // the log is checked against the files.
 
 export const LOG_FILE = 'adaptation-log.json';
+/** Written by Doppelgänger when the agent finishes the import (adaptationFinish.ts). */
+export const FINISHED_FILE = 'finished.json';
+
+/**
+ * Whether the import is still running: the project was imported and the agent has not finished it.
+ * The import's write limits hold only while this is true, so once an app is imported it can be
+ * worked on like any other.
+ */
+export function isImporting(projectDir: string): boolean {
+  return readImportRecord(projectDir) !== null && !existsSync(path.join(projectDir, OWN_DIR, FINISHED_FILE));
+}
+
+/** What the agent may write under .doppelganger/: the adapters and their manifest. Every other file there is Doppelgänger's record. */
+function isAgentOwned(name: string): boolean {
+  return name === 'adapters.json' || name.startsWith('adapters/');
+}
 
 export interface Change {
   id: number;
@@ -100,14 +116,16 @@ export function checkAdaptation(projectDir: string): AdaptationCheck {
 
 /**
  * Whether the agent may change a file in an imported project: it returns why not, or null. Adapters
- * and their manifest live under .doppelganger/; the log and the import record are written only by
- * Doppelgänger; the app's own files may not change, except test files. A link is followed, so a
+ * and their manifest live under .doppelganger/; every other file there (the log, the import record,
+ * the plan and its approval, the install, the test runs, the finish) is written only by Doppelgänger; the app's own files may not change, except test files. The guard is on only while the import runs (isImporting). A link is followed, so a
  * file that is only a way out of the project can't be written. Nothing may be written until the
  * person has approved the plan.
  */
 export function createImportGuard(projectDir: string, approved: () => boolean = () => isApproved(projectDir)): (file: string) => string | null {
   const root = realpathSync.native(projectDir);
   return (file) => {
+    // Once the import is finished the limits are off: the app can be changed like any other.
+    if (!isImporting(projectDir)) return null;
     if (!approved()) return 'Propose the plan with propose_adaptation first, and wait for the person to approve it. You may read the project, but not change it, until then';
     const absolute = path.resolve(projectDir, file);
     let target = absolute;
@@ -119,7 +137,7 @@ export function createImportGuard(projectDir: string, approved: () => boolean = 
     const relative = path.relative(root, target).split(path.sep).join('/');
     if (relative === OWN_DIR || relative.startsWith(`${OWN_DIR}/`)) {
       const name = relative.slice(OWN_DIR.length + 1);
-      if (name === LOG_FILE || name === 'import.json') return `${name} is written only by Doppelgänger. Use log_change to log a change`;
+      if (!isAgentOwned(name)) return `${OWN_DIR}/${name} is a record Doppelgänger writes (the log, the plan, the install and test runs, the finish). You may write adapters under ${OWN_DIR}/adapters/ and adapters.json. Use log_change to log a change`;
       return null;
     }
     if (isTestFile(relative)) return null;

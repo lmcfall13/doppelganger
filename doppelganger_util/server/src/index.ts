@@ -48,8 +48,10 @@ const chatsFor: ChatsFor = (projectRoot, records) =>
         appRoot: projectRoot,
         pluginDir: path.join(serverDir, 'agent-plugin'),
         setup: setups[role],
-        // An imported project: the Build agent also has the adapt skill, and may change only adapters and tests.
-        ...(role === 'build' && readImportRecord(projectRoot) ? { skills: [...setups.build.skills, 'doppelganger:adapt'], mayEdit: createImportGuard(projectRoot) } : {}),
+        // While an import runs, every agent may change only adapters and tests, and the Build agent also has
+        // the adapt skill. The guard lifts itself when the import finishes.
+        mayEdit: createImportGuard(projectRoot),
+        ...(role === 'build' && readImportRecord(projectRoot) ? { skills: [...setups.build.skills, 'doppelganger:adapt'] } : {}),
         owns: (session) => records.owns(role, session),
         onSession: (session) => records.remember(role, session),
         onEdit: (file) => records.edited(role, file),
