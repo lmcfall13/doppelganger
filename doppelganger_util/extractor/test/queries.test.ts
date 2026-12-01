@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { todoFixture } from '../src/config';
 import { describe, expect, it } from 'vitest';
-import { entriesOf, featureNodes, featureSubgraph, findEntryNode, functionTables, routesReaching, routeTables, tablesUsed, tableUsers } from '../src/queries';
+import { entriesOf, featureNodes, featureSubgraph, findEntryNode, routesReaching, routeTables, tablesUsed, tableUsers } from '../src/queries';
 import type { Graph } from '../src/schema';
 
 const graph: Graph = JSON.parse(readFileSync(todoFixture.graphFile, 'utf8'));
@@ -163,17 +163,5 @@ describe('who uses a table', () => {
       { table: 'log', changedBy: 1, readBy: 0 },
       { table: 'users', changedBy: 0, readBy: 1 },
     ]);
-  });
-
-  it("splits each function's tables into the ones it changes and the ones it only reads", () => {
-    expect(functionTables({ ...uses, both: ['users', 'log'], none: [] }, { ...writes, both: ['log'] })).toEqual({
-      auth: { changes: [], reads: ['users'] },
-      boot: { changes: ['accounts'], reads: [] },
-      both: { changes: ['log'], reads: ['users'] },
-      read: { changes: [], reads: ['accounts'] },
-      save: { changes: ['Accounts', 'log'], reads: [] },
-    });
-    // When nothing says which uses are changes, every table is a read.
-    expect(functionTables(uses, null).save).toEqual({ changes: [], reads: ['Accounts', 'log'] });
   });
 });

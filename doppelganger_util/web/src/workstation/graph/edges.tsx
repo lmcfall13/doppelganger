@@ -46,27 +46,3 @@ export const CodeEdgeView = memo(function CodeEdgeView({ id, sourceX, sourceY, t
     </g>
   );
 });
-export interface TableEdgeData extends Record<string, unknown> {
-  kind: 'changes' | 'reads';
-  on: boolean;
-}
-
-export type TableFlowEdge = Edge<TableEdgeData, 'table'>;
-
-/** A function's line to a table: solid when it changes the table, dotted when it only reads it. */
-export const TableEdgeView = memo(function TableEdgeView({ id, sourceX, sourceY, targetX, targetY, data }: EdgeProps<TableFlowEdge>) {
-  const kind = data?.kind ?? 'reads';
-  const on = !!data?.on;
-  const tx = targetX - 2;
-  const dx = Math.max(34, (tx - sourceX) * 0.5);
-  const d = `M${sourceX},${sourceY} C${sourceX + dx},${sourceY} ${tx - dx},${targetY} ${tx},${targetY}`;
-  return (
-    <path
-      data-edge-id={id}
-      className={`ws-edge ws-t-${kind}${on ? ' ws-on' : ''}`}
-      style={{ strokeDasharray: kind === 'reads' ? '1 4' : undefined }}
-      d={d}
-      markerEnd={`url(#${kind === 'changes' ? 'ws-arrow-table' : on ? 'ws-arrow-lit' : 'ws-arrow'})`}
-    />
-  );
-});

@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
-import { featureSubgraph, functionTables, routeTables, tablesUsed, tableUsers, type TableUser } from '@doppelganger/extractor/queries';
+import { featureSubgraph, routeTables, tablesUsed, tableUsers, type TableUser } from '@doppelganger/extractor/queries';
 import type { Graph } from '@doppelganger/extractor/schema';
 import type { FeatureService } from '../featureView';
 import type { PageChannel } from '../pageChannel';
@@ -18,7 +18,6 @@ import { ApiError, isObject, match, readJson, readObject, send, text, type Route
 // GET  /api/tables/use          every table the server's functions use, with how many change it and how many read it
 // GET  /api/tables/:name/use    the functions that change one table and the ones that only read it, each with the
 //                               routes whose requests can run it
-// GET  /api/tables/functions    each function that touches a table, with the tables it changes and the ones it only reads
 // GET  /api/routes/use          every route with its handler and the tables a request to it changes and only reads
 
 /** For each function, the tables it uses and the ones it changes (null when nothing says which uses are changes). */
@@ -82,13 +81,6 @@ export function pageRoutes(options: { channel: PageChannel; features: FeatureSer
     if (pathname === '/api/tables/use' && method === 'GET') {
       const use = options.tableUse?.() ?? { tables: {}, writes: null };
       send(res, 200, { changesKnown: use.writes !== null, tables: tablesUsed(use.tables, use.writes) });
-      return true;
-    }
-
-    // For the graph on the page: each function's tables, so it can draw them beside the functions.
-    if (pathname === '/api/tables/functions' && method === 'GET') {
-      const use = options.tableUse?.() ?? { tables: {}, writes: null };
-      send(res, 200, { changesKnown: use.writes !== null, functions: functionTables(use.tables, use.writes) });
       return true;
     }
 

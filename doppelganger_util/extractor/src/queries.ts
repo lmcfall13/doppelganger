@@ -157,27 +157,6 @@ export function tablesUsed(uses: Record<string, string[]>, writes: Record<string
   return [...counts.values()].sort((a, b) => (a.table < b.table ? -1 : a.table > b.table ? 1 : 0));
 }
 
-/** What one function does to the database: the tables it changes, and the ones it uses without changing. */
-export interface FunctionTables {
-  changes: string[];
-  reads: string[];
-}
-
-/**
- * Every function that touches a table, with its tables split into changed and only read, each sorted.
- * With no `writes` (the adapter can't tell a change from a read), every table is under `reads`.
- */
-export function functionTables(uses: Record<string, string[]>, writes: Record<string, string[]> | null): Record<string, FunctionTables> {
-  const out: Record<string, FunctionTables> = {};
-  for (const id of Object.keys(uses).sort()) {
-    const tables = [...uses[id]].sort();
-    if (tables.length === 0) continue;
-    const changed = new Set(writes?.[id] ?? []);
-    out[id] = { changes: tables.filter((table) => changed.has(table)), reads: tables.filter((table) => !changed.has(table)) };
-  }
-  return out;
-}
-
 /** One route, the function that answers it, and the tables a request to it can change or only read. */
 export interface RouteTables {
   route: string;

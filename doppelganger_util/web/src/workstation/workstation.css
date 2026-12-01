@@ -2515,58 +2515,6 @@ body.ws-resizing iframe {
 .ws-root .ws-box.ws-on {
   box-shadow: 0 0 0 1px color-mix(in srgb, var(--ws-signal) 45%, transparent), 0 6px 16px -8px color-mix(in srgb, var(--ws-signal) 45%, transparent);
 }
-/* Database tables in the graph: a node per table, and a line from each function that uses it. */
-.ws-root .ws-node.ws-table {
-  --ws-role: var(--ws-table, #b26a00);
-  border-radius: 14px;
-  background: color-mix(in srgb, var(--ws-role) 5%, var(--ws-surface));
-}
-.ws-root .ws-canvas .react-flow__node-table {
-  cursor: pointer;
-}
-.ws-root .ws-edge.ws-t-changes {
-  stroke: color-mix(in srgb, var(--ws-table, #b26a00) 70%, transparent);
-  stroke-width: 1.5;
-}
-.ws-root .ws-edge.ws-t-reads {
-  stroke-linecap: round;
-  stroke-width: 1.5;
-}
-.ws-root .ws-edge.ws-t-changes.ws-on {
-  stroke: var(--ws-table, #b26a00);
-  opacity: 1;
-}
-.ws-root .ws-arrow.ws-table-change {
-  fill: var(--ws-table, #b26a00);
-}
-.ws-root .ws-table-banner {
-  position: absolute;
-  top: 12px;
-  left: 50%;
-  transform: translateX(-50%);
-  z-index: 5;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  max-width: calc(100% - 24px);
-  padding: 8px 12px;
-  border-radius: 12px;
-  background: var(--ws-surface, #fff);
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.12);
-  font-size: 12.5px;
-}
-.ws-root .ws-table-banner code {
-  font-size: 11.5px;
-}
-.ws-root .ws-table-banner button {
-  flex: none;
-  border: 0;
-  background: none;
-  color: var(--ws-signal-ink);
-  font: inherit;
-  font-weight: 500;
-  cursor: pointer;
-}
 .ws-root .ws-g-dim .ws-box:not(.ws-on) {
   opacity: 0.3;
   filter: saturate(0);

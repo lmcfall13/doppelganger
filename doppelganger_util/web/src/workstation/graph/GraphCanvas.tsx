@@ -11,25 +11,18 @@ import {
 } from '@xyflow/react';
 import { layoutGraph, type Positions } from '../layout';
 import { Icon } from '../icons';
-import { BoxNodeView, CodeNodeView, FrameNodeView, TableNodeView, type BoxFlowNode, type CodeExplain, type CodeFlowNode, type FrameFlowNode, type ProposalMark, type TableFlowNode } from './nodes';
-import { CodeEdgeView, TableEdgeView, type CodeFlowEdge, type TableFlowEdge } from './edges';
+import { BoxNodeView, CodeNodeView, FrameNodeView, type BoxFlowNode, type CodeExplain, type CodeFlowNode, type FrameFlowNode, type ProposalMark } from './nodes';
+import { CodeEdgeView, type CodeFlowEdge } from './edges';
 import { FIT_OPTIONS, FIT_PAD, FIT_PAD_FOCUS } from './FlowDefs';
-import { NODE_H, NODE_W, framesFor, type CanvasEdge, type CanvasNode, type Frame, type TableEdge, type TableNode } from './model';
+import { NODE_H, NODE_W, framesFor, type CanvasEdge, type CanvasNode, type Frame } from './model';
 import { BOX_H, BOX_W, type ZoomView } from './zoom';
 
-const nodeTypes: NodeTypes = { code: CodeNodeView, frame: FrameNodeView, box: BoxNodeView, table: TableNodeView };
-const edgeTypes: EdgeTypes = { code: CodeEdgeView, table: TableEdgeView };
-const NO_TABLES: { tables: TableNode[]; edges: TableEdge[] } = { tables: [], edges: [] };
-const DATABASE = 'database';
+const nodeTypes: NodeTypes = { code: CodeNodeView, frame: FrameNodeView, box: BoxNodeView };
+const edgeTypes: EdgeTypes = { code: CodeEdgeView };
 
 interface Props {
   nodes: CanvasNode[];
   edges: CanvasEdge[];
-  /** The database tables the drawn functions use, and the lines to them. Drawn at the Code zoom only. */
-  tables?: { tables: TableNode[]; edges: TableEdge[] };
-  /** The table whose functions are being shown, if any. */
-  tableFocus?: string | null;
-  onTableClick?: (id: string) => void;
   /** At the Story and Parts zooms, boxes are drawn instead of functions. */
   zoom?: ZoomView | null;
   /** IDs of what is lit: functions and edges, or at a zoom, boxes and merged edges. */
@@ -59,9 +52,6 @@ interface Props {
 export function GraphCanvas({
   nodes: codeNodes,
   edges: codeEdges,
-  tables: tableLayer = NO_TABLES,
-  tableFocus,
-  onTableClick,
   zoom,
   highlight,
   explain,
@@ -92,18 +82,14 @@ export function GraphCanvas({
           zoom.edges,
         )
       : layoutGraph(
-          [
-            ...codeNodes.map((n) => ({ id: n.id, width: NODE_W, height: NODE_H, group: `${n.node.package}/${n.folder}` })),
-            // Tables get a band of their own, after the code: every line to them comes from a function.
-            ...tableLayer.tables.map((t) => ({ id: t.id, width: NODE_W, height: NODE_H, group: DATABASE })),
-          ],
-          [...codeEdges, ...tableLayer.edges],
+          codeNodes.map((n) => ({ id: n.id, width: NODE_W, height: NODE_H, group: `${n.node.package}/${n.folder}` })),
+          codeEdges,
         );
     laidOut.then((p) => alive && setPositions(p));
     return () => {
       alive = false;
     };
-  }, [codeNodes, codeEdges, tableLayer, zoom]);
+  }, [codeNodes, codeEdges, zoom]);
 
   const fitCurrent = useCallback(
     (duration = 500) => {
@@ -134,18 +120,7 @@ export function GraphCanvas({
 
   const frames = useMemo<Frame[]>(() => {
     if (!positions) return [];
-    if (!zoom) {
-      const out = framesFor(codeNodes, positions);
-      const ps = tableLayer.tables.map((t) => positions.get(t.id)).filter((p) => !!p);
-      if (ps.length > 0) {
-        const x0 = Math.min(...ps.map((p) => p.x));
-        const y0 = Math.min(...ps.map((p) => p.y));
-        const x1 = Math.max(...ps.map((p) => p.x + NODE_W));
-        const y1 = Math.max(...ps.map((p) => p.y + NODE_H));
-        out.push({ id: 'frame:database', label: 'tables', kind: 'database', outer: false, x: x0 - 18, y: y0 - 40, w: x1 - x0 + 36, h: y1 - y0 + 58 });
-      }
-      return out;
-    }
+    if (!zoom) return framesFor(codeNodes, positions);
     // At the Parts zoom, a frame around each stage's parts.
     const out: Frame[] = [];
     const groups = new Map<string, { label: string; ids: string[] }>();
@@ -164,18 +139,9 @@ export function GraphCanvas({
       out.push({ id: `frame:${id}`, label, kind: 'stage', outer: false, x: x0 - 18, y: y0 - 40, w: x1 - x0 + 36, h: y1 - y0 + 58 });
     }
     return out;
-  }, [codeNodes, tableLayer, positions, zoom]);
+  }, [codeNodes, positions, zoom]);
 
-  // A table is lit when a lit function uses it; while one table's functions are shown, only that table is.
-  const litTables = useMemo(() => {
-    const lit = new Set<string>();
-    for (const edge of tableLayer.edges) {
-      if (tableFocus ? edge.target === tableFocus : !highlight || highlight.nodes.has(edge.source)) lit.add(edge.target);
-    }
-    return lit;
-  }, [tableLayer, tableFocus, highlight]);
-
-  const nodes = useMemo<(CodeFlowNode | FrameFlowNode | BoxFlowNode | TableFlowNode)[]>(() => {
+  const nodes = useMemo<(CodeFlowNode | FrameFlowNode | BoxFlowNode)[]>(() => {
     if (!positions) return [];
     const frameNodes: FrameFlowNode[] = frames.map((f) => ({
       id: f.id,
@@ -229,24 +195,13 @@ export function GraphCanvas({
           },
         };
       });
-    const tables: TableFlowNode[] = tableLayer.tables
-      .filter((t) => positions.has(t.id))
-      .map((t) => ({
-        id: t.id,
-        type: 'table',
-        position: positions.get(t.id)!,
-        width: NODE_W,
-        height: NODE_H,
-        draggable: false,
-        data: { table: t, on: litTables.has(t.id), focus: tableFocus === t.id },
-      }));
-    return [...frameNodes, ...code, ...tables];
-  }, [positions, frames, codeNodes, tableLayer, litTables, tableFocus, zoom, highlight, selectedNode, explain, marks]);
+    return [...frameNodes, ...code];
+  }, [positions, frames, codeNodes, zoom, highlight, selectedNode, explain, marks]);
 
-  const edges = useMemo<(CodeFlowEdge | TableFlowEdge)[]>(
+  const edges = useMemo<CodeFlowEdge[]>(
     () =>
       zoom
-        ? zoom.edges.map((e): CodeFlowEdge => ({
+        ? zoom.edges.map((e) => ({
             id: e.id,
             source: e.source,
             target: e.target,
@@ -255,28 +210,16 @@ export function GraphCanvas({
             focusable: false,
             data: { kind: e.kind, on: !!highlight?.edges.has(e.id), count: e.count },
           }))
-        : [
-            ...codeEdges.map((e): CodeFlowEdge => ({
-              id: e.id,
-              source: e.source,
-              target: e.target,
-              type: 'code',
-              selectable: false,
-              focusable: false,
-              data: { kind: e.kind, on: !!highlight?.edges.has(e.id), proposal: marks?.edges.get(e.id) },
-            })),
-            ...tableLayer.edges.map((e): TableFlowEdge => ({
-              id: e.id,
-              source: e.source,
-              target: e.target,
-              type: 'table',
-              selectable: false,
-              focusable: false,
-              // Lit with its function. While one table's functions are shown, only the lines to that table are.
-              data: { kind: e.kind, on: (!highlight || highlight.nodes.has(e.source)) && (!tableFocus || e.target === tableFocus) },
-            })),
-          ],
-    [codeEdges, tableLayer, tableFocus, zoom, highlight, marks],
+        : codeEdges.map((e) => ({
+            id: e.id,
+            source: e.source,
+            target: e.target,
+            type: 'code',
+            selectable: false,
+            focusable: false,
+            data: { kind: e.kind, on: !!highlight?.edges.has(e.id), proposal: marks?.edges.get(e.id) },
+          })),
+    [codeEdges, zoom, highlight, marks],
   );
 
   // A new set of nodes gets a new layout: fit the view to it once it is drawn.
@@ -300,7 +243,6 @@ export function GraphCanvas({
           onNodeClick={(_, n) => {
             if (n.type === 'code') onNodeClick(n.id);
             else if (n.type === 'box') onBoxClick?.(n.id);
-            else if (n.type === 'table') onTableClick?.(n.id);
           }}
           onPaneClick={onPaneClick}
           nodesDraggable={false}
