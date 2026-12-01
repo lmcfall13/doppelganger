@@ -1,36 +1,37 @@
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { repoRoot } from '@doppelganger/extractor';
-import { checkOutput, createAdapterHub, findConfig, findReplaced, joinResults, normalizeName, parseRunnerSettings, stockAdapters } from '../src';
-import type { Recorded, ReportedTest } from '../src/stock/runnerTests';
+import { checkOutput, createAdapterHub, findConfig, findReplaced, joinResults, normalizeName, parseRunnerSettings } from '../src';
+import type { Recorded, ReportedTest } from '../src/kit/runnerTests';
+import { linkTo, remove, withKit, writeFiles as write } from './helpers';
 
 const cleanup: string[] = [];
 afterEach(() => {
-  while (cleanup.length) rmSync(cleanup.pop()!, { recursive: true, force: true });
+  while (cleanup.length) remove(cleanup.pop()!);
 });
 const temp = (prefix: string) => {
   const dir = mkdtempSync(path.join(tmpdir(), prefix));
   cleanup.push(dir);
   return dir;
 };
-function write(dir: string, files: Record<string, string>) {
-  for (const [name, text] of Object.entries(files)) {
-    mkdirSync(path.dirname(path.join(dir, name)), { recursive: true });
-    writeFileSync(path.join(dir, name), text);
-  }
-}
 
 describe('the settings', () => {
   it('names the runner and the folder the tests run in', () => {
-    expect(parseRunnerSettings({ runner: 'jest', cwd: 'client' })).toEqual({ runner: 'jest', cwds: ['client'] });
-    expect(parseRunnerSettings({ runner: 'vitest', cwd: 'server', timeoutMs: 60000 })).toEqual({ runner: 'vitest', cwds: ['server'], timeoutMs: 60000 });
+    expect(parseRunnerSettings({ runner: 'jest', cwd: 'client' })).toEqual({ runner: 'jest', cwds: ['client'], record: 'always' });
+    expect(parseRunnerSettings({ runner: 'vitest', cwd: 'server', timeoutMs: 60000 })).toEqual({ runner: 'vitest', cwds: ['server'], record: 'always', timeoutMs: 60000 });
   });
 
   it('or a list of folders, for a project whose tests are in several packages, without repeats', () => {
-    expect(parseRunnerSettings({ runner: 'vitest', cwds: ['packages/a', 'packages/b', 'packages/a'] })).toEqual({ runner: 'vitest', cwds: ['packages/a', 'packages/b'] });
+    expect(parseRunnerSettings({ runner: 'vitest', cwds: ['packages/a', 'packages/b', 'packages/a'] })).toEqual({ runner: 'vitest', cwds: ['packages/a', 'packages/b'], record: 'always' });
+  });
+
+  it('says when to record which functions ran: always, never, or only for a few tests at once', () => {
+    expect(parseRunnerSettings({ runner: 'vitest', cwd: 'server', record: 'never' }).record).toBe('never');
+    expect(parseRunnerSettings({ runner: 'vitest', cwd: 'server', record: 6 }).record).toBe(6);
+    for (const record of [0, 1.5, 'sometimes', true]) expect(() => parseRunnerSettings({ runner: 'vitest', cwd: 'server', record })).toThrow();
   });
   it.each([{}, { runner: 'mocha', cwd: 'a' }, { runner: 'jest' }, { runner: 'jest', cwd: '' }, { runner: 'jest', cwd: 'a', timeoutMs: 5 }, { runner: 'jest', cwd: 'a', timeoutMs: '9' }, { runner: 'jest', cwds: [] }, { runner: 'jest', cwds: 'a' }, { runner: 'jest', cwds: ['a', ''] }, { runner: 'jest', cwds: Array.from({ length: 21 }, (_, i) => `p${i}`) }])('refuses %j', (settings) => {
     expect(() => parseRunnerSettings(settings as Record<string, unknown>)).toThrow();
@@ -164,12 +165,17 @@ describe('running a project\'s own Vitest tests', () => {
     return hash.digest('hex');
   };
 
-  /** A project with a package called pkg, run with the repo's Vitest as if it were the project's own. */
-  function project() {
-    const dir = temp('dg-vt-');
+  /** Gives a project the repo's packages as if it had installed them, so the repo's Vitest is the project's own. */
+  function install(dir: string) {
     const real = path.join(repoRoot, 'node_modules');
     mkdirSync(path.join(dir, 'node_modules'));
-    for (const name of readdirSync(real)) symlinkSync(path.join(real, name), path.join(dir, 'node_modules', name));
+    for (const name of readdirSync(real)) if (statSync(path.join(real, name)).isDirectory()) linkTo(path.join(real, name), path.join(dir, 'node_modules', name));
+  }
+
+  /** A project with a package called pkg. */
+  function project() {
+    const dir = temp('dg-vt-');
+    install(dir);
     write(dir, {
       'pkg/package.json': '{"type":"module"}',
       'pkg/vitest.config.ts': "export default { test: { include: ['test/**/*.test.ts'] } };\n",
@@ -191,9 +197,13 @@ it('T004 only talks to a stand-in', () => { expect(go()).toBe(42); });
     });
     return dir;
   }
-  const hub = (dir: string) => createAdapterHub({ projectDir: dir, stock: stockAdapters });
-  const adapt = (dir: string) => {
-    write(dir, { '.doppelganger/adapters.json': JSON.stringify({ adapters: [{ type: 'test-results', entry: 'stock:test-results-runner', settings: { runner: 'vitest', cwd: 'pkg' }, contract: 'test-results@1', status: 'exact' }] }) });
+  const hub = (dir: string) => createAdapterHub({ projectDir: dir });
+  /** The project's own Test results adapter: a script that hands its settings to the kit's runner. */
+  const adapt = (dir: string, settings: Record<string, unknown> = { runner: 'vitest', cwd: 'pkg' }) => {
+    write(dir, {
+      '.doppelganger/adapters/test-results.mjs': withKit('kit.runTests(kit.settings)'),
+      '.doppelganger/adapters.json': JSON.stringify({ adapters: [{ type: 'test-results', entry: 'adapters/test-results.mjs', settings, contract: 'test-results@1', status: 'exact' }] }),
+    });
     return hub(dir);
   };
 
@@ -238,22 +248,30 @@ it('T004 only talks to a stand-in', () => { expect(go()).toBe(42); });
 
   it('is unavailable, with why, when the runner is not installed', async () => {
     const dir = temp('dg-vt-');
-    write(dir, { 'pkg/package.json': '{}', '.doppelganger/adapters.json': JSON.stringify({ adapters: [{ type: 'test-results', entry: 'stock:test-results-runner', settings: { runner: 'jest', cwd: 'pkg' }, contract: 'test-results@1', status: 'exact' }] }) });
-    const result = await hub(dir).run('test-results', ['--all']);
+    write(dir, { 'pkg/package.json': '{}' });
+    const result = await adapt(dir, { runner: 'jest', cwd: 'pkg' }).run('test-results', ['--all']);
     expect(result).toMatchObject({ status: 'unavailable', reason: 'jest is not installed for pkg: install the project first' });
-  });
+  }, 30_000);
 
   it('is unavailable when the folder is outside the project, or the config is a kind it can not extend', async () => {
     const dir = temp('dg-vt-');
-    write(dir, { 'pkg/package.json': '{}', '.doppelganger/adapters.json': JSON.stringify({ adapters: [{ type: 'test-results', entry: 'stock:test-results-runner', settings: { runner: 'vitest', cwd: '../elsewhere' }, contract: 'test-results@1', status: 'exact' }] }) });
-    expect(await hub(dir).run('test-results', ['--all'])).toMatchObject({ status: 'unavailable', reason: expect.stringContaining('not a folder inside the project') });
-  });
+    write(dir, { 'pkg/package.json': '{}', 'ts/package.json': '{}', 'ts/jest.config.ts': 'export default {}' });
+    expect(await adapt(dir, { runner: 'vitest', cwd: '../elsewhere' }).run('test-results', ['--all'])).toMatchObject({ status: 'unavailable', reason: expect.stringContaining('not a folder inside the project') });
+    const out = temp('dg-vt-');
+    linkTo(out, path.join(dir, 'link'));
+    expect(await adapt(dir, { runner: 'vitest', cwd: 'link' }).run('test-results', ['--all'])).toMatchObject({ status: 'unavailable', reason: expect.stringContaining('not a folder inside the project') });
+  }, 30_000);
+
+  it('refuses settings that name no runner or no folder', async () => {
+    const dir = temp('dg-vt-');
+    write(dir, { 'pkg/package.json': '{}' });
+    expect(await adapt(dir, { runner: 'mocha', cwd: 'pkg' }).run('test-results', ['--all'])).toMatchObject({ status: 'failed', message: expect.stringContaining('settings.runner must be "jest" or "vitest"') });
+    expect(await adapt(dir, { runner: 'vitest' }).run('test-results', ['--all'])).toMatchObject({ status: 'failed', message: expect.stringContaining('settings.cwd must be the folder the tests run in') });
+  }, 30_000);
 
   it('runs the tests of several packages and names every file from the project', async () => {
     const dir = temp('dg-vt-');
-    const real = path.join(repoRoot, 'node_modules');
-    mkdirSync(path.join(dir, 'node_modules'));
-    for (const name of readdirSync(real)) symlinkSync(path.join(real, name), path.join(dir, 'node_modules', name));
+    install(dir);
     for (const pkg of ['a', 'b']) {
       write(dir, {
         [`packages/${pkg}/package.json`]: '{"type":"module"}',
@@ -261,8 +279,7 @@ it('T004 only talks to a stand-in', () => { expect(go()).toBe(42); });
         [`packages/${pkg}/test/${pkg}.test.ts`]: `import { expect, it } from 'vitest';\nimport { ${pkg}Go } from '../src/lib';\nit('${pkg === 'a' ? 'T001' : 'T002'} ${pkg} goes', () => { expect(${pkg}Go()).toBe(1); });\n`,
       });
     }
-    write(dir, { '.doppelganger/adapters.json': JSON.stringify({ adapters: [{ type: 'test-results', entry: 'stock:test-results-runner', settings: { runner: 'vitest', cwds: ['packages/a', 'packages/b'] }, contract: 'test-results@1', status: 'exact' }] }) });
-    const adapters = hub(dir);
+    const adapters = adapt(dir, { runner: 'vitest', cwds: ['packages/a', 'packages/b'] });
 
     const all = await adapters.run('test-results', ['--all']);
     if (all.status !== 'ok') throw new Error(JSON.stringify(all));
@@ -278,14 +295,14 @@ it('T004 only talks to a stand-in', () => { expect(go()).toBe(42); });
 
   it('is unavailable when any one of the folders can not be run, and says which', async () => {
     const dir = temp('dg-vt-');
-    write(dir, { 'a/package.json': '{}', 'b/package.json': '{}', '.doppelganger/adapters.json': JSON.stringify({ adapters: [{ type: 'test-results', entry: 'stock:test-results-runner', settings: { runner: 'vitest', cwds: ['a', 'b'] }, contract: 'test-results@1', status: 'exact' }] }) });
-    expect(await hub(dir).run('test-results', ['--all'])).toMatchObject({ status: 'unavailable', reason: 'a: vitest is not installed for a: install the project first' });
-  });
+    write(dir, { 'a/package.json': '{}', 'b/package.json': '{}' });
+    expect(await adapt(dir, { runner: 'vitest', cwds: ['a', 'b'] }).run('test-results', ['--all'])).toMatchObject({ status: 'unavailable', reason: 'a: vitest is not installed for a: install the project first' });
+  }, 30_000);
 
   it('refuses arguments that are not --all or test numbers', async () => {
     const dir = project();
     const result = await adapt(dir).run('test-results', ['-t', 'T001; touch pwned']);
-    expect(result).toMatchObject({ status: 'failed' });
+    expect(result).toMatchObject({ status: 'failed', message: expect.stringContaining('Give --all, or --tests T001,T002') });
     expect(existsSync(path.join(dir, 'pwned'))).toBe(false);
-  });
+  }, 30_000);
 });

@@ -1,11 +1,15 @@
+import { existsSync, realpathSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { findNumberedTests, PROJECT_LAYOUT, repoRoot } from '@doppelganger/extractor';
-import { checkOutput, createAdapterHub, parseTestArgs, stockAdapters } from '../src';
+import { findNumberedTests, repoRoot } from '@doppelganger/extractor';
+import { checkOutput, createAdapterHub, parseTestArgs, vitestFor } from '../src';
+import { entryFor, makeProject, withKit, writeManifest } from './helpers';
 
+// The to-do app's Test results adapter is its own script, .doppelganger/adapters/test-results.mjs,
+// which calls the kit's reader for numbered Vitest tests. It runs them with the project's own Vitest.
 const projectDir = path.join(repoRoot, 'projects', 'todo-app');
-const hub = createAdapterHub({ projectDir, stock: stockAdapters });
-const tests = findNumberedTests({ repoRoot, root: 'projects/todo-app', packages: PROJECT_LAYOUT.testPackages });
+const hub = createAdapterHub({ projectDir });
+const tests = findNumberedTests({ repoRoot, root: 'projects/todo-app', packages: ['server', 'shared'] });
 
 async function results(args: string[]) {
   const result = await hub.run('test-results', args);
@@ -36,6 +40,29 @@ describe('the arguments', () => {
   ])('refuses %j, so nothing a caller sends becomes part of a command', (args) => {
     expect(() => parseTestArgs(args)).toThrow(/--all, or --tests/);
   });
+});
+
+describe('the project\'s own Vitest', () => {
+  it('is the one installed in the project, not Doppelgänger\'s', () => {
+    const found = vitestFor(path.join(projectDir, 'server'));
+    expect(found).not.toBeNull();
+    expect(realpathSync(found!)).toBe(realpathSync(path.join(projectDir, 'node_modules', 'vitest', 'vitest.mjs')));
+    expect(existsSync(found!)).toBe(true);
+  });
+
+  it('is null for a folder with no install', () => {
+    expect(vitestFor(makeProject({ 'server/package.json': '{}' }))).toBeNull();
+  });
+
+  it('a project that has not been installed is unavailable, and says to install it', async () => {
+    const dir = makeProject({
+      'server/package.json': '{}',
+      'server/test/a.test.ts': "import { it } from 'vitest';\nit('T001 works', () => {});\n",
+      '.doppelganger/adapters/test-results.mjs': withKit(`kit.extractor.testResults({ testPackages: ['server'] })`),
+    });
+    writeManifest(dir, [entryFor('test-results', 'adapters/test-results.mjs')]);
+    expect(await createAdapterHub({ projectDir: dir }).run('test-results', ['--all'])).toEqual({ status: 'unavailable', type: 'test-results', reason: 'Vitest is not installed for this project: install the project first' });
+  }, 30_000);
 });
 
 describe('on the to-do app', () => {
@@ -83,7 +110,7 @@ describe('on the to-do app', () => {
     const result = await hub.run('test-results', ['--tests', 'T999']);
     expect(result).toMatchObject({ status: 'failed' });
     expect((result as { message: string }).message).toContain('No test numbered T999');
-  });
+  }, 30_000);
 
   it('is never remembered: each run goes to the tests', async () => {
     const wanted = tests.tests[0].id;

@@ -6,9 +6,10 @@ export const repoRoot = path.resolve(fileURLToPath(new URL('../../../', import.m
 /**
  * Every project is a folder in projects/, beside doppelganger_util/: the to-do app, and each
  * one made with New project. They sit side by side in the repo, so the team sees every
- * project's edits (vault/Decisions/0031).
+ * project's edits (vault/Decisions/0031). DG_PROJECTS_DIR points a test copy at another folder
+ * of projects, so a trial can run on copies without touching the repo's own.
  */
-export const projectsDir = path.join(repoRoot, 'projects');
+export const projectsDir = process.env.DG_PROJECTS_DIR ? path.resolve(process.env.DG_PROJECTS_DIR) : path.join(repoRoot, 'projects');
 
 /** Doppelganger's own database, for every project. Local to each machine, ignored by git. */
 export const storeFile = path.join(repoRoot, 'doppelganger_util', 'doppelganger.sqlite');

@@ -1,10 +1,11 @@
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { AdaptationError, checkAdaptation, createImportGuard, isTestFile, logChange, readLog } from '../src/adaptation';
 import { decidePlan, proposePlan } from '../src/adaptationPlan';
 import { importProject } from '../src/importProject';
+import { linkFolder } from './helpers/links';
 import { makeRepo } from './helpers/repo';
 
 const cleanup: string[] = [];
@@ -151,6 +152,8 @@ describe('what the agent may write in an imported project', () => {
     expect(guard('.doppelganger/adapters/routes.mjs')).toBeNull();
     expect(guard(path.join(dir, '.doppelganger/adapters.json'))).toBeNull();
     expect(guard('.doppelganger/adapters/package.json')).toBeNull();
+    expect(guard('.doppelganger/adapters/lib/shared.mjs')).toBeNull();
+    expect(guard('.doppelganger/adapters.json')).toBeNull();
     expect(guard('server/src/__tests__/todo.test.ts')).toBeNull();
     expect(guard('server/test/spec.ts')).toBeNull();
     expect(guard(path.join(dir, 'client/src/__tests__/new.test.tsx'))).toBeNull();
@@ -172,6 +175,29 @@ describe('what the agent may write in an imported project', () => {
     expect(guard('.doppelganger/import.json')).toContain('written only by Doppelgänger');
   });
 
+  // The import's records: the plan and its approval, the install, what the tests did before and after, and that it is finished.
+  it('not the plan, the install, the test runs, the finish, the keys, nor anything else in .doppelganger/ but adapters', async () => {
+    const { dir, write } = await imported();
+    const guard = createImportGuard(dir, () => true);
+    for (const name of ['plan.json', 'install.json', 'tests-before.json', 'tests-after.json', 'finished.json', 'adaptation-log.json', 'env', 'graph.json', 'features.json']) {
+      const refusal = `.doppelganger/${name} is written only by Doppelgänger. Adapters go in .doppelganger/adapters/ and are listed in .doppelganger/adapters.json; use log_change, check_tests and finish_adaptation for the rest`;
+      expect(guard(`.doppelganger/${name}`), name).toBe(refusal);
+      expect(guard(path.join(dir, '.doppelganger', name)), name).toBe(refusal);
+      // Whether or not the file is there yet.
+      write(`.doppelganger/${name}`, '{}');
+      expect(guard(`.doppelganger/${name}`), name).toBe(refusal);
+    }
+  });
+
+  it('not a record reached by way of the adapters folder, nor a test file kept beside the records', async () => {
+    const { dir } = await imported();
+    const guard = createImportGuard(dir, () => true);
+    expect(guard('.doppelganger/adapters/../finished.json')).toContain('.doppelganger/finished.json is written only by Doppelgänger');
+    expect(guard('.doppelganger/adapters.json.bak')).toContain('written only by Doppelgänger');
+    expect(guard('.doppelganger/adaptersX/routes.mjs')).toContain('written only by Doppelgänger');
+    expect(guard('.doppelganger/tests/made-up.test.ts')).toContain('written only by Doppelgänger');
+  });
+
   it('nothing outside the project', async () => {
     const { dir } = await imported();
     const guard = createImportGuard(dir, () => true);
@@ -185,8 +211,8 @@ describe('what the agent may write in an imported project', () => {
     const outside = mkdtempSync(path.join(tmpdir(), 'dg-out-'));
     cleanup.push(outside);
     mkdirSync(path.join(outside, 'test'));
-    symlinkSync(outside, path.join(dir, '.doppelganger', 'escape'));
-    symlinkSync(path.join(outside, 'test'), path.join(dir, 'server', 'test'));
+    linkFolder(outside, path.join(dir, '.doppelganger', 'escape'));
+    linkFolder(path.join(outside, 'test'), path.join(dir, 'server', 'test'));
     const guard = createImportGuard(dir, () => true);
     expect(guard('.doppelganger/escape/new.mjs')).toContain('outside the project');
     expect(guard('server/test/new.test.ts')).toContain('outside the project');

@@ -9,6 +9,7 @@ import { createApi } from '../src/api';
 import { adaptationRoutes } from '../src/api/adaptation';
 import { createProjects } from '../src/projects';
 import { openDatabase } from '../src/store/db';
+import './helpers/keys';
 import { makeRepo } from './helpers/repo';
 
 const cleanup: (() => void)[] = [];

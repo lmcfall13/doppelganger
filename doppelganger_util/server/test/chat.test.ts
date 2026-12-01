@@ -147,7 +147,8 @@ describe('the chat service', () => {
     const build = (options.mcpServers as Record<string, { args: string[]; env: Record<string, string> }>).doppelganger_build;
     expect(build.args.at(-1)).toBe('/repo/mcp-build/src/index.ts');
     expect(build.env.DG_URL).toBe('http://127.0.0.1:4000');
-    expect(options.allowedTools).toContain('mcp__doppelganger_build');
+    // Read, Glob and Grep are tools it has, but not ones it may use without being asked about: each read is checked.
+    expect(options.allowedTools).toEqual(['Skill', 'mcp__doppelganger', 'mcp__doppelganger_build']);
   });
 
   it('allows edits inside the app folder only, and no other tools', async () => {
@@ -193,6 +194,110 @@ describe('the chat service', () => {
     expect(await ask('Write', { file_path: path.join(APP, '.doppelganger', 'adapters', 'a.mjs') })).toMatchObject({ behavior: 'allow' });
     // The rule can't widen what the app folder allows.
     expect(await ask('Write', { file_path: '../../outside.ts' })).toMatchObject({ behavior: 'deny' });
+  });
+
+  describe('what it may read', () => {
+    const KEYS = path.resolve('/home/person/.doppelganger/keys');
+    const KEPT = "That folder holds the person's keys, which the agent never reads. The app and its adapters are given the keys they name.";
+    const OUTSIDE = `Only files inside the app's folder (${APP}) can be read.`;
+
+    /** Asks whether a read may go ahead: the message that refuses it, or 'allow'. `confine` is DG_AGENT_CONFINE for this chat. */
+    async function reader(extra: Partial<Parameters<typeof createChatService>[0]>, confine?: string) {
+      const before = process.env.DG_AGENT_CONFINE;
+      if (confine === undefined) delete process.env.DG_AGENT_CONFINE;
+      else process.env.DG_AGENT_CONFINE = confine;
+      try {
+        const { chat, calls, release } = setup(undefined, extra);
+        chat.send('Hello');
+        release();
+        await settle();
+        const canUseTool = calls[0].options.canUseTool as (name: string, input: Record<string, unknown>, extra: object) => Promise<{ behavior: string; message?: string }>;
+        return async (name: string, input: Record<string, unknown>) => {
+          const answer = await canUseTool(name, input, { signal: new AbortController().signal });
+          return answer.behavior === 'allow' ? 'allow' : answer.message;
+        };
+      } finally {
+        if (before === undefined) delete process.env.DG_AGENT_CONFINE;
+        else process.env.DG_AGENT_CONFINE = before;
+      }
+    }
+
+    it('anywhere, when nothing is kept from it', async () => {
+      const read = await reader({});
+      expect(await read('Read', { file_path: path.join(APP, 'server', 'src', 'app.ts') })).toBe('allow');
+      expect(await read('Read', { file_path: path.resolve('/repo/AGENTS.md') })).toBe('allow');
+      expect(await read('Glob', { pattern: '../../**/*.md' })).toBe('allow');
+      expect(await read('Grep', { pattern: 'createApp', path: path.resolve('/repo') })).toBe('allow');
+    });
+
+    it('not a file in a folder kept from it, however the file is named', async () => {
+      const read = await reader({ keptFrom: [KEYS] });
+      expect(await read('Read', { file_path: path.join(KEYS, 'todo-app-1a2b3c4d.env') })).toBe(KEPT);
+      expect(await read('Read', { file_path: KEYS })).toBe(KEPT);
+      expect(await read('Read', { file_path: path.relative(APP, path.join(KEYS, 'todo-app-1a2b3c4d.env')) })).toBe(KEPT);
+      expect(await read('Read', { file_path: `${path.dirname(KEYS)}${path.sep}other${path.sep}..${path.sep}keys${path.sep}x.env` })).toBe(KEPT);
+      // A folder beside it, and the app's own files, are not kept from it.
+      expect(await read('Read', { file_path: `${KEYS}-old${path.sep}notes.md` })).toBe('allow');
+      expect(await read('Read', { file_path: 'server/src/app.ts' })).toBe('allow');
+    });
+
+    it('not a search in a folder kept from it', async () => {
+      const read = await reader({ keptFrom: [KEYS] });
+      expect(await read('Glob', { pattern: '*.env', path: KEYS })).toBe(KEPT);
+      expect(await read('Glob', { pattern: `${KEYS}${path.sep}*.env` })).toBe(KEPT);
+      expect(await read('Glob', { pattern: 'keys/*.env', path: path.dirname(KEYS) })).toBe(KEPT);
+      expect(await read('Grep', { pattern: 'SECRET', path: KEYS })).toBe(KEPT);
+      expect(await read('Grep', { pattern: 'SECRET', path: KEYS, output_mode: 'content' })).toBe(KEPT);
+      // What Grep looks for is text, not a place: text that looks like a path does not move where it searches.
+      expect(await read('Grep', { pattern: '/', path: KEYS })).toBe(KEPT);
+      expect(await read('Grep', { pattern: '/todos/:id' })).toBe('allow');
+      expect(await read('Glob', { pattern: '**/*.ts' })).toBe('allow');
+    });
+
+    it('not a search that starts above a folder kept from it, which would go into it', async () => {
+      const read = await reader({ keptFrom: [KEYS] });
+      const above = path.dirname(KEYS);
+      expect(await read('Grep', { pattern: 'SECRET', path: above, output_mode: 'content' })).toBe(KEPT);
+      expect(await read('Grep', { pattern: 'SECRET', path: path.parse(KEYS).root })).toBe(KEPT);
+      expect(await read('Glob', { pattern: '**/*.env', path: above })).toBe(KEPT);
+      expect(await read('Glob', { pattern: 'k*/*.env', path: above })).toBe(KEPT);
+      expect(await read('Glob', { pattern: `${above}${path.sep}**` })).toBe(KEPT);
+      // Reading one file above it is still fine: a file is not searched into.
+      expect(await read('Read', { file_path: path.join(above, 'notes.md') })).toBe('allow');
+    });
+
+    it('only the app folder, its plugins and the folders named, when it is told to stay in', async () => {
+      const extra = path.resolve('/repo/vault');
+      const read = await reader({ readOnlyIn: [extra] });
+      expect(await read('Read', { file_path: path.join(APP, 'server', 'src', 'app.ts') })).toBe('allow');
+      expect(await read('Read', { file_path: 'mobile/App.tsx' })).toBe('allow');
+      expect(await read('Read', { file_path: path.join('/repo/plugin', 'skills', 'doppelganger', 'SKILL.md') })).toBe('allow');
+      expect(await read('Read', { file_path: path.join(extra, 'Specs', 'Adapters.md') })).toBe('allow');
+      expect(await read('Glob', { pattern: '**/*.ts' })).toBe('allow');
+      expect(await read('Grep', { pattern: 'createApp', path: 'server' })).toBe('allow');
+      expect(await read('Grep', { pattern: '/todos/:id' })).toBe('allow');
+
+      expect(await read('Read', { file_path: path.resolve('/repo/AGENTS.md') })).toBe(OUTSIDE);
+      expect(await read('Read', { file_path: '../other-app/server/src/app.ts' })).toBe(OUTSIDE);
+      expect(await read('Read', { file_path: `${APP}-copy${path.sep}a.ts` })).toBe(OUTSIDE);
+      expect(await read('Glob', { pattern: '../**/*.ts' })).toBe(OUTSIDE);
+      expect(await read('Glob', { pattern: '*.md', path: path.resolve('/repo') })).toBe(OUTSIDE);
+      expect(await read('Grep', { pattern: 'createApp', path: path.resolve('/repo') })).toBe(OUTSIDE);
+    });
+
+    it('never a folder kept from it, even inside a folder it may read', async () => {
+      const read = await reader({ readOnlyIn: [path.dirname(KEYS)], keptFrom: [KEYS] });
+      expect(await read('Read', { file_path: path.join(path.dirname(KEYS), 'notes.md') })).toBe('allow');
+      expect(await read('Read', { file_path: path.join(KEYS, 'todo-app-1a2b3c4d.env') })).toBe(KEPT);
+    });
+
+    it('DG_AGENT_CONFINE keeps it in the app folder and its plugins, with no other folders', async () => {
+      const read = await reader({}, '1');
+      expect(await read('Read', { file_path: 'server/src/app.ts' })).toBe('allow');
+      expect(await read('Read', { file_path: path.join('/repo/plugin', 'skills', 'doppelganger', 'SKILL.md') })).toBe('allow');
+      expect(await read('Read', { file_path: path.resolve('/repo/AGENTS.md') })).toBe(OUTSIDE);
+      expect(await read('Grep', { pattern: 'x', path: path.resolve('/repo') })).toBe(OUTSIDE);
+    });
   });
 
   it('ends the turn with the error when the agent fails', async () => {

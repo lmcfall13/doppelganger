@@ -13,6 +13,8 @@ export interface ManifestEntry {
   settings?: Record<string, unknown>;
   /** Keys the adapter needs to do its reading, by name (such as `DATABASE_URL`). It is given the values the person supplied for these, and no others. */
   needs?: string[];
+  /** Time allowed for one run of this adapter, in milliseconds, when the usual two minutes is not enough (running every test of a large project, say). */
+  timeoutMs?: number;
   /** Globs, relative to the project, of the files it reads. When they change, it is run again. */
   reads?: string[];
   /** The contract and version it was written for, such as `routes@1`. */
@@ -78,6 +80,9 @@ export function readManifest(projectDir: string): ManifestRead {
     if (item.reads !== undefined) {
       const ok = Array.isArray(item.reads) && item.reads.every((glob) => typeof glob === 'string' && isInside(projectDir, glob.replace(/\*+/g, 'x')));
       if (!ok) problems.push(`${at}.reads: must be a list of globs inside the project`);
+    }
+    if (item.timeoutMs !== undefined && !(typeof item.timeoutMs === 'number' && item.timeoutMs >= 1000 && item.timeoutMs <= 3_600_000)) {
+      problems.push(`${at}.timeoutMs: must be between 1000 and 3600000 (one second to one hour)`);
     }
     if (item.settings !== undefined && (typeof item.settings !== 'object' || item.settings === null || Array.isArray(item.settings))) {
       problems.push(`${at}.settings: must be an object`);

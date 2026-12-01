@@ -102,14 +102,19 @@ describe('POST /api/adapters/:type/run', () => {
 
 describe('summarize', () => {
   it('counts a graph, so the agent can check it against the code', () => {
-    const graph = { root: 'p', packages: ['server'], nodes: { a: {}, b: {} }, calls: { a: ['b'] }, next: {}, unresolved: { a: [{}, {}] } };
-    expect(summarize(ok('graph', { graph, fingerprints: { a: 'x' } }), false)).toMatchObject({ counts: { nodes: 2, calls: 1, next: 0, unresolved: 2, fingerprints: 1 } });
+    const graph = { root: 'p', packages: ['server'], nodes: { a: {}, b: {} }, calls: { a: ['b'] }, unresolved: { a: [{}, {}] }, startup: ['a'] };
+    const counts = (output: unknown) => (summarize(ok('graph', output), false) as { counts: Record<string, number> }).counts;
+    // No `next`: what runs before a handler is counted with the routes.
+    expect(counts({ graph, fingerprints: { a: 'x' } })).toEqual({ nodes: 2, calls: 1, startup: 1, unresolved: 2, fingerprints: 1 });
+    expect(counts({ graph: { ...graph, startup: undefined } })).toEqual({ nodes: 2, calls: 1, startup: 0, unresolved: 2, fingerprints: 0 });
   });
 
   it('counts routes and actions, and shows a sample', () => {
-    const routes = Array.from({ length: 15 }, (_, i) => ({ method: 'GET', path: `/r${i}`, handler: i === 0 ? null : `h${i}` }));
+    // Two routes have something that runs before the handler; an empty `before` is not one of them.
+    const before = (i: number) => (i === 1 ? { before: ['auth'] } : i === 2 ? { before: ['auth', 'limit'] } : i === 3 ? { before: [] } : {});
+    const routes = Array.from({ length: 15 }, (_, i) => ({ method: 'GET', path: `/r${i}`, handler: i === 0 ? null : `h${i}`, ...before(i) }));
     const summary = summarize(ok('routes', { routes, unresolved: [] }), false) as { counts: Record<string, number>; sample: unknown[] };
-    expect(summary.counts).toEqual({ routes: 15, withoutHandler: 1, unresolved: 0 });
+    expect(summary.counts).toEqual({ routes: 15, withoutHandler: 1, withBefore: 2, unresolved: 0 });
     expect(summary.sample).toHaveLength(10);
     const actions = [{ key: 'k', calls: ['GET /a'], unresolved: [] }, { key: 'j', calls: [], unresolved: [{}] }];
     expect(summarize(ok('interactions', { interactions: actions }), false)).toMatchObject({ counts: { actions: 2, withCalls: 1, unresolved: 1 } });

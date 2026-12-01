@@ -1,29 +1,23 @@
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, utimesSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import { afterEach, describe, expect, it } from 'vitest';
-import { checkOutput, createAdapterHub, parseRowsArgs, stockAdapters, type AdapterType } from '../src';
+import { describe, expect, it, vi } from 'vitest';
+import { checkOutput, createAdapterHub, parseRowsArgs, type AdapterType } from '../src';
+import { entryFor, linkTo, makeProject as project, withKit, writeFiles, writeManifest } from './helpers';
 
-const cleanup: string[] = [];
-afterEach(() => {
-  while (cleanup.length) rmSync(cleanup.pop()!, { recursive: true, force: true });
-});
-function project(files: Record<string, string> = {}) {
-  const dir = mkdtempSync(path.join(tmpdir(), 'dg-sqlite-'));
-  cleanup.push(dir);
-  for (const [name, text] of Object.entries(files)) {
-    mkdirSync(path.dirname(path.join(dir, name)), { recursive: true });
-    writeFileSync(path.join(dir, name), text);
-  }
-  return dir;
+// Each case is read through an adapter script of the project's own, which hands its settings to
+// the kit's SQLite reader, as the to-do app's database adapters do. Every run is a process.
+vi.setConfig({ testTimeout: 60_000 });
+
+const SCRIPTS = { 'database-schema': withKit('kit.sqliteSchema(kit.settings)'), 'database-rows': withKit('kit.sqliteRows(kit.settings)') };
+
+function adapt(dir: string, type: keyof typeof SCRIPTS & AdapterType, settings: Record<string, unknown>) {
+  writeFiles(dir, { [`.doppelganger/adapters/${type}.mjs`]: SCRIPTS[type] });
+  writeManifest(dir, [entryFor(type, `adapters/${type}.mjs`, { settings })]);
+  return createAdapterHub({ projectDir: dir });
 }
-function adapt(dir: string, type: AdapterType, entry: string, settings: Record<string, unknown>) {
-  mkdirSync(path.join(dir, '.doppelganger'), { recursive: true });
-  writeFileSync(path.join(dir, '.doppelganger', 'adapters.json'), JSON.stringify({ adapters: [{ type, entry, settings, contract: `${type}@1`, status: 'exact' }] }));
-  return createAdapterHub({ projectDir: dir, stock: stockAdapters });
-}
-const schema = (dir: string, settings: Record<string, unknown>) => adapt(dir, 'database-schema', 'stock:database-schema-sqlite', settings).run('database-schema');
+const schema = (dir: string, settings: Record<string, unknown>) => adapt(dir, 'database-schema', settings).run('database-schema');
 
 describe('the schema the SQL migrations make', () => {
   const MIGRATIONS = {
@@ -85,16 +79,19 @@ describe('the schema the SQL migrations make', () => {
     expect(result).toMatchObject({ status: 'unavailable', reason: expect.stringMatching(/m\/002\.sql can't be applied.*no such table/) });
   });
 
+  // Where a refused migration would have written, had it been run.
+  const pwned = path.join(tmpdir(), `dg-pwned-${process.pid}`).split(path.sep).join('/');
+
   it.each([
-    ['ATTACH', "ATTACH DATABASE '/tmp/dg-pwned.db' AS x;"],
-    ['VACUUM', "VACUUM INTO '/tmp/dg-pwned.db';"],
+    ['ATTACH', `ATTACH DATABASE '${pwned}.db' AS x;`],
+    ['VACUUM', `VACUUM INTO '${pwned}.db';`],
     ['LOAD_EXTENSION', "SELECT load_extension('evil');"],
-    ['WRITEFILE', "SELECT writefile('/tmp/dg-pwned', 'x');"],
+    ['WRITEFILE', `SELECT writefile('${pwned}', 'x');`],
   ])('refuses a migration that uses %s, and does not run it', async (word, sql) => {
     const result = await schema(project({ 'm/001.sql': sql }), { migrations: 'm' });
     expect(result).toMatchObject({ status: 'unavailable', reason: expect.stringContaining(`uses ${word}`) });
-    expect(existsSync('/tmp/dg-pwned.db')).toBe(false);
-    expect(existsSync('/tmp/dg-pwned')).toBe(false);
+    expect(existsSync(`${pwned}.db`)).toBe(false);
+    expect(existsSync(pwned)).toBe(false);
   });
 
   it('stops a migration that never finishes', async () => {
@@ -110,12 +107,31 @@ describe('the schema the SQL migrations make', () => {
     expect(await schema(project(), { migrations: '../elsewhere' })).toMatchObject({ status: 'unavailable', reason: expect.stringContaining('not a folder inside the project') });
     const out = project({ 'x.sql': 'CREATE TABLE a (id INT);' });
     const dir = project();
-    symlinkSync(out, path.join(dir, 'link'));
+    linkTo(out, path.join(dir, 'link'));
     expect(await schema(dir, { migrations: 'link' })).toMatchObject({ status: 'unavailable', reason: expect.stringContaining('not a folder inside the project') });
   });
 
+  it('takes .sql files named one by one, in the order given, before any folder', async () => {
+    const dir = project({ 'src/store/schema.sql': 'CREATE TABLE t (id INT);', 'src/store/more.sql': 'ALTER TABLE t ADD COLUMN extra TEXT;', 'm/1.sql': 'ALTER TABLE t ADD COLUMN last TEXT;' });
+    const result = await schema(dir, { files: ['src/store/schema.sql', 'src/store/more.sql'], migrations: 'm' });
+    if (result.status !== 'ok') throw new Error(JSON.stringify(result));
+    expect(result.output.tables).toEqual([{ name: 't', columns: [{ name: 'id', type: 'INT', nullable: true }, { name: 'extra', type: 'TEXT', nullable: true }, { name: 'last', type: 'TEXT', nullable: true }] }]);
+  });
+
+  it('is unavailable for a named file that is not .sql, is not there, or is outside the project', async () => {
+    const out = project({ 'x.sql': 'CREATE TABLE a (id INT);' });
+    const dir = project({ 'db/schema.txt': 'CREATE TABLE a (id INT);', 'db/schema.sql': 'CREATE TABLE a (id INT);' });
+    linkTo(out, path.join(dir, 'link'));
+    for (const name of ['db/schema.txt', 'db/none.sql', 'db', `../${path.basename(out)}/x.sql`, 'link/x.sql']) {
+      expect(await schema(dir, { files: [name] })).toEqual({ status: 'unavailable', type: 'database-schema', reason: `${name} is not a .sql file inside the project` });
+    }
+    expect((await schema(dir, { files: 'db/schema.sql' })).status).toBe('ok');
+  });
+
   it('asks for settings it can\'t do without', async () => {
-    expect(await schema(project(), {})).toMatchObject({ status: 'failed', message: expect.stringContaining('settings.migrations') });
+    const result = await schema(project(), {});
+    expect(result).toMatchObject({ status: 'failed', message: expect.stringContaining('Say where the schema is: `migrations`') });
+    expect((result as { message: string }).message).toContain('or `files`');
   });
 });
 
@@ -133,7 +149,7 @@ describe('a page of rows', () => {
     for (let i = 1; i <= 7; i++) insert.run(`todo ${i}`, i === 1 ? new Uint8Array([1, 2, 3]) : null, i === 2 ? 9007199254740993n : i, i === 3 ? null : 'n');
     db.close();
   }
-  const rows = (dir: string, settings: Record<string, unknown>, ...args: string[]) => adapt(dir, 'database-rows', 'stock:database-rows-sqlite', settings).run('database-rows', args);
+  const rows = (dir: string, settings: Record<string, unknown>, ...args: string[]) => adapt(dir, 'database-rows', settings).run('database-rows', args);
 
   it('reads the columns, a page of rows, and how many there are in all', async () => {
     const dir = project();
@@ -143,8 +159,8 @@ describe('a page of rows', () => {
     expect(checkOutput('database-rows', result.output)).toEqual({ ok: true });
     expect(result.output.columns).toEqual(['id', 'title', 'blob', 'big', 'note']);
     expect(result.output.total).toBe(7);
-    expect(result.output.rows.map((row) => row[0])).toEqual([3, 4, 5]);
-    expect(result.output.rows[0]).toEqual([3, 'todo 3', null, 3, null]);
+    expect(result.output.rows!.map((row) => row[0])).toEqual([3, 4, 5]);
+    expect(result.output.rows![0]).toEqual([3, 'todo 3', null, 3, null]);
   });
 
   it('shows a blob by its size and a big integer without losing it', async () => {
@@ -152,8 +168,8 @@ describe('a page of rows', () => {
     database(dir);
     const result = await rows(dir, { file: 'data/app.sqlite' }, '--table', 'todos', '--limit', '2', '--offset', '0');
     if (result.status !== 'ok') throw new Error(JSON.stringify(result));
-    expect(result.output.rows[0][2]).toBe('<3 bytes>');
-    expect(result.output.rows[1][3]).toBe('9007199254740993');
+    expect(result.output.rows![0][2]).toBe('<3 bytes>');
+    expect(result.output.rows![1][3]).toBe('9007199254740993');
   });
 
   it('finds the most recently changed database in a folder', async () => {
@@ -192,9 +208,17 @@ describe('a page of rows', () => {
     const outside = project();
     database(outside, 'app.sqlite');
     const dir = project();
-    symlinkSync(outside, path.join(dir, 'link'));
+    linkTo(outside, path.join(dir, 'link'));
     expect(await rows(dir, { file: 'link/app.sqlite' }, '--table', 'todos', '--limit', '1', '--offset', '0')).toMatchObject({ status: 'unavailable' });
-    expect(await rows(dir, { file: '../app.sqlite' }, '--table', 'todos', '--limit', '1', '--offset', '0')).toMatchObject({ status: 'unavailable' });
+    expect(await rows(dir, { file: `../${path.basename(outside)}/app.sqlite` }, '--table', 'todos', '--limit', '1', '--offset', '0')).toMatchObject({ status: 'unavailable' });
+    expect(await rows(dir, { dir: 'link' }, '--table', 'todos', '--limit', '1', '--offset', '0')).toMatchObject({ status: 'unavailable' });
+  });
+
+  it('asks where the database is, and for a table, a limit and an offset', async () => {
+    const dir = project();
+    database(dir);
+    expect(await rows(dir, {}, '--table', 'todos', '--limit', '1', '--offset', '0')).toMatchObject({ status: 'failed', message: expect.stringContaining('settings.file, or settings.dir, must say where the database is') });
+    expect(await rows(dir, { file: 'data/app.sqlite' }, '--table', 'todos')).toMatchObject({ status: 'failed', message: expect.stringContaining('Give --table <name> --limit <n> --offset <n>') });
   });
 });
 

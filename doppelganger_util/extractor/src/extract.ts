@@ -24,7 +24,16 @@ export interface ExtractOptions {
   root: string;
   /** Package folders under root to extract, each with its own tsconfig.json. */
   packages: string[];
+  /**
+   * Names of the project's functions that take a handler and hand back a wrapped one, such as
+   * `asyncHandler(fn)` or `route(fn)`. A handler written inside one is read as the handler itself:
+   * `router.get('/x', route((req, res) => …))`, or `export const getTodos = asyncHandler(async …)`.
+   */
+  wrappers?: string[];
 }
+
+/** A test file by its name or folder. Tests kept beside the code are not the server's functions. */
+const TEST_FILE = /(\.(test|spec)\.[cm]?[jt]sx?$)|([\\/](__tests__|__mocks__)[\\/])/;
 
 /** A route as the extractor read it: the handler, and the middleware that runs before it, in order. */
 export interface ExtractedRoute {
@@ -60,8 +69,11 @@ export function extractWithFingerprints(options: ExtractOptions): Extraction {
     unresolved: {},
   };
 
+  // Where each function is written (file and position), for calls from one package into another.
+  const places = new Map<string, string>();
+  const crossing: { from: string; place: string }[] = [];
   for (const pkg of options.packages) {
-    const found = new PackageExtractor(appRoot, pkg, ids).run();
+    const found = new PackageExtractor(appRoot, pkg, ids, new Set(options.wrappers ?? []), places, crossing).run();
     for (const proc of found.procs) {
       const node: GraphNode = {
         package: pkg,
@@ -82,6 +94,17 @@ export function extractWithFingerprints(options: ExtractOptions): Extraction {
       graph.unresolved[id] = [...items].sort((a, b) => a.line - b.line || compare(a.code, b.code));
     }
   }
+
+  // A call into another package that was read too becomes an edge; otherwise it stays unresolved.
+  for (const { from, place } of crossing) {
+    const to = places.get(place);
+    if (!to || !graph.nodes[from]) continue;
+    graph.calls[from] = [...new Set([...(graph.calls[from] ?? []), to])].sort(compare);
+    const left = (graph.unresolved[from] ?? []).filter((item) => (item as Unresolved & { place?: string }).place !== place);
+    if (left.length) graph.unresolved[from] = left;
+    else delete graph.unresolved[from];
+  }
+  for (const items of Object.values(graph.unresolved)) for (const item of items) delete (item as Unresolved & { place?: string }).place;
 
   assignPhases(graph);
   return { graph, fingerprints, routes };
@@ -105,6 +128,13 @@ export function fingerprint(node: Node): string {
 }
 
 const VERBS = new Set(['get', 'post', 'put', 'patch', 'delete']);
+/** Methods of JavaScript's own lists that call the function they are given, while they run. */
+const LIST_METHODS = new Set(['map', 'filter', 'forEach', 'some', 'every', 'find', 'findIndex', 'findLast', 'findLastIndex', 'flatMap', 'reduce', 'reduceRight', 'sort', 'toSorted']);
+
+/** Where a declaration is written: its file and where it starts. The same in every package's reading of the file. */
+function placeOf(node: ts.Node): string {
+  return `${node.getSourceFile().fileName.replace(/\\/g, '/').toLowerCase()}:${node.getStart()}`;
+}
 const EXPRESS_TYPES = /[\\/]@types[\\/]express(-serve-static-core)?[\\/]/;
 
 interface Proc {
@@ -125,7 +155,7 @@ interface Proc {
 type Target =
   | { kind: 'proc'; proc: Proc }
   | { kind: 'external' }
-  | { kind: 'unresolved'; why: string };
+  | { kind: 'unresolved'; why: string; place?: string };
 
 type ArgTarget = Target | { kind: 'router'; router: RouterInfo };
 
@@ -153,13 +183,16 @@ class PackageExtractor {
     private readonly appRoot: string,
     private readonly pkg: string,
     private readonly ids: Set<string>,
+    private readonly wrappers: ReadonlySet<string> = new Set(),
+    private readonly places: Map<string, string> = new Map(),
+    private readonly crossing: { from: string; place: string }[] = [],
   ) {
     const project = new Project({ tsConfigFilePath: path.join(appRoot, pkg, 'tsconfig.json') });
     this.checker = project.getTypeChecker().compilerObject;
     const src = path.join(appRoot, pkg, 'src');
     this.files = project
       .getSourceFiles()
-      .filter((sf) => !sf.isDeclarationFile() && isUnder(sf.getFilePath(), src))
+      .filter((sf) => !sf.isDeclarationFile() && isUnder(sf.getFilePath(), src) && !TEST_FILE.test(sf.getFilePath()))
       .sort((a, b) => compare(this.relative(a), this.relative(b)));
   }
 
@@ -188,7 +221,13 @@ class PackageExtractor {
     if (Node.isConstructorDeclaration(node)) return node.hasBody() ? { local: 'constructor' } : undefined;
     if (!Node.isArrowFunction(node) && !Node.isFunctionExpression(node)) return undefined;
 
-    const parent = node.getParentOrThrow();
+    let parent = node.getParentOrThrow();
+    // A handler written inside a wrapper, `route((req, res) => …)`: it stands where the wrapper call stands.
+    let site: Node = node;
+    if (this.isWrapperCall(parent) && parent.getArguments()[0] === node) {
+      site = parent;
+      parent = parent.getParentOrThrow();
+    }
     if (Node.isVariableDeclaration(parent) && Node.isIdentifier(parent.getNameNode())) {
       return { local: parent.getName() };
     }
@@ -211,7 +250,7 @@ class PackageExtractor {
       const recv = reg.recv.getText();
       if (reg.method === 'use') return { local: `use#${this.useOrdinal(parent, recv)}`, recv };
       const route = `${reg.method}(${literal(args[0]) !== undefined ? `'${literal(args[0])}'` : '?'})`;
-      const index = args.indexOf(node);
+      const index = args.indexOf(site);
       return { local: index === args.length - 1 ? route : `${route}›mw${index}`, recv };
     }
     return undefined;
@@ -243,6 +282,11 @@ class PackageExtractor {
     }
     this.procs.push(proc);
     this.byNode.set(node.compilerNode, proc);
+    this.places.set(placeOf(node.compilerNode), proc.id);
+    // `const f = () => …` and `const f = wrap(() => …)`: other packages reach it through the variable.
+    for (let up = node.getParent(); up && (Node.isCallExpression(up) || Node.isVariableDeclaration(up)); up = up.getParent()) {
+      if (Node.isVariableDeclaration(up)) this.places.set(placeOf(up.compilerNode), proc.id);
+    }
   }
 
   /** The nearest enclosing class or function process. */
@@ -276,6 +320,13 @@ class PackageExtractor {
     return undefined;
   }
 
+  /** `route(fn)` or `asyncHandler(fn)`: a call to one of the project's handler wrappers. */
+  private isWrapperCall(node: Node | undefined): node is CallExpression {
+    if (!node || !Node.isCallExpression(node) || this.wrappers.size === 0) return false;
+    const callee = node.getExpression();
+    return Node.isIdentifier(callee) && this.wrappers.has(callee.getText());
+  }
+
   private useOrdinal(call: CallExpression, recv: string): number {
     const scope = call.getFirstAncestor(isFunctionLike) ?? call.getSourceFile();
     return scope
@@ -304,13 +355,20 @@ class PackageExtractor {
     for (const call of found) {
       const target = this.resolveCall(call);
       if (target.kind === 'proc') this.addEdge(this.calls, from().id, target.proc.id);
-      if (target.kind === 'unresolved') this.addUnresolved(from(), call, target.why);
+      if (target.kind === 'unresolved') {
+        this.addUnresolved(from(), call, target.why, target.place);
+        // The function may be in another package of this project: settled once every package is read.
+        if (target.place) this.crossing.push({ from: from().id, place: target.place });
+      }
 
-      // A process handed to other code as a value: whether it runs is not knowable.
       if (Node.isCallExpression(call) && !expressCall(call)) {
         for (const arg of call.getArguments()) {
           const passed = Node.isIdentifier(arg) ? this.procForIdentifier(arg) : undefined;
-          if (passed) this.addUnresolved(from(), arg, `${passed.qualified} is passed as a value`);
+          if (!passed) continue;
+          // rows.map(view): a list's own methods call what they are given, so this is a call.
+          if (this.isListMethod(call)) this.addEdge(this.calls, from().id, passed.id);
+          // Handed to anything else (a timer, an event), whether and when it runs is not knowable.
+          else this.addUnresolved(from(), arg, `${passed.qualified} is passed as a value`);
         }
       }
     }
@@ -333,7 +391,15 @@ class PackageExtractor {
         why: `${impls.length} implementations of ${member.iface.name.text}.${member.name}`,
       };
     }
-    return { kind: 'unresolved', why: 'the callee is not a process in this package' };
+    return { kind: 'unresolved', why: 'the callee is not a process in this package', place: placeOf(this.implementationOf(declaration)) };
+  }
+
+  /** `list.map(f)`, `list.filter(f)` and the like: a method of JavaScript's own lists that calls the function it is given. */
+  private isListMethod(call: CallExpression): boolean {
+    const callee = call.getExpression();
+    if (!Node.isPropertyAccessExpression(callee) || !LIST_METHODS.has(callee.getName())) return false;
+    const declarations = callee.getNameNode().getSymbol()?.getDeclarations() ?? [];
+    return declarations.length > 0 && declarations.every((d) => /[\\/]typescript[\\/]lib[\\/]lib\.[^\\/]*\.d\.ts$/.test(d.getSourceFile().getFilePath()));
   }
 
   /** For an overload signature, the declaration that has the body. */
@@ -347,7 +413,9 @@ class PackageExtractor {
     const declaration = resolvedDeclaration(id);
     if (Node.isVariableDeclaration(declaration)) {
       const init = declaration.getInitializer();
-      return init ? this.byNode.get(init.compilerNode) : undefined;
+      // const getTodos = asyncHandler(async (req, res) => …): the variable names the function inside.
+      const inner = this.isWrapperCall(init) ? init.getArguments()[0] : init;
+      return inner ? this.byNode.get(inner.compilerNode) : undefined;
     }
     return declaration ? this.byNode.get(declaration.compilerNode) : undefined;
   }
@@ -449,6 +517,8 @@ class PackageExtractor {
       return proc ? { kind: 'proc', proc } : { kind: 'unresolved', why: 'not a function or router of ours' };
     }
     if (Node.isCallExpression(arg)) {
+      // route(handler): the handler is what is wrapped, not what the wrapper hands back.
+      if (this.isWrapperCall(arg) && arg.getArguments()[0]) return this.argTarget(arg.getArguments()[0]);
       const target = this.resolveCall(arg);
       return target.kind === 'proc' ? this.returnedBy(target.proc) : target;
     }
@@ -532,9 +602,9 @@ class PackageExtractor {
     targets.add(to);
   }
 
-  private addUnresolved(from: Proc, node: Node, why: string) {
+  private addUnresolved(from: Proc, node: Node, why: string, place?: string) {
     const code = node.getText().replace(/\s+/g, ' ');
-    const item = { line: node.getStartLineNumber(), code: code.length > 80 ? `${code.slice(0, 79)}…` : code, why };
+    const item = { line: node.getStartLineNumber(), code: code.length > 80 ? `${code.slice(0, 79)}…` : code, why, ...(place ? { place } : {}) };
     let items = this.unresolved.get(from.id);
     if (!items) this.unresolved.set(from.id, (items = []));
     items.push(item);

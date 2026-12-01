@@ -49,11 +49,52 @@ describe('what each contract insists on', () => {
     expect(problems('run', doc('run', { ...MINIMAL.run, needs: [{ name: 'SUPABASE_KEY' }] })).join()).toContain('why');
   });
 
-  it('graph: nodes need a phase and a [start, end] range', () => {
-    const graph = { ...(MINIMAL.graph.graph as object), nodes: { 'a#f': { package: 'server', file: 'a.ts', lines: [1], owner: null, role: 'plain', phase: 'later' } } };
-    const found = problems('graph', doc('graph', { graph })).join('\n');
-    expect(found).toContain('graph.nodes.a#f.lines');
-    expect(found).toContain('graph.nodes.a#f.phase');
+  it('graph: a node needs a package, a file and a [start, end] range', () => {
+    const graph = { ...(MINIMAL.graph.graph as object), nodes: { 'a#f': { package: 'server', lines: [1], owner: null, role: 'plain' } } };
+    const found = problems('graph', doc('graph', { graph }));
+    expect(found).toEqual(['graph.nodes.a#f: needs package and file', 'graph.nodes.a#f.lines: must be [start, end]']);
+  });
+
+  const node = { package: 'server', file: 'a.ts', lines: [1, 3], owner: null };
+  const graphWith = (more: object, nodes: object = { 'a#f': node }) => doc('graph', { graph: { ...(MINIMAL.graph.graph as object), nodes, ...more } });
+
+  it('graph: a node is plain, or implements an interface, or leaves its role out', () => {
+    expect(checkOutput('graph', graphWith({}))).toEqual({ ok: true });
+    expect(checkOutput('graph', graphWith({}, { 'a#f': { ...node, role: 'plain' }, 'a#g': { ...node, role: 'implements Store' } }))).toEqual({ ok: true });
+  });
+
+  it.each(['handler', 'middleware'])('graph: refuses the role %s, which only the routes can give', (role) => {
+    const found = problems('graph', graphWith({}, { 'a#f': { ...node, role } }));
+    expect(found).toHaveLength(1);
+    expect(found[0]).toContain('graph.nodes.a#f.role');
+    expect(found[0]).toContain('Routes adapter');
+  });
+
+  it('graph: refuses a route written on a node, and a phase', () => {
+    const found = problems('graph', graphWith({}, { 'a#f': { ...node, entry: 'GET /todos', phase: 'request' } }));
+    expect(found).toEqual([
+      'graph.nodes.a#f.entry: must not be here: routes come from the Routes adapter',
+      'graph.nodes.a#f.phase: must not be here: Doppelgänger works it out from the routes',
+    ]);
+  });
+
+  it('graph: refuses next, even an empty one', () => {
+    for (const next of [{}, { 'a#f': ['a#g'] }]) {
+      expect(problems('graph', graphWith({ next }))).toEqual(['graph.next: must not be here: what runs before a handler is `before` in the Routes adapter']);
+    }
+  });
+
+  it('graph: startup is a list of node IDs, and may be left out', () => {
+    expect(checkOutput('graph', graphWith({ startup: ['a#f'] }))).toEqual({ ok: true });
+    expect(checkOutput('graph', graphWith({ startup: [] }))).toEqual({ ok: true });
+    expect(problems('graph', graphWith({ startup: 'a#f' }))).toEqual(['graph.startup: must be a list of node IDs']);
+    expect(problems('graph', graphWith({ startup: [1] }))).toEqual(['graph.startup: must be a list of node IDs']);
+  });
+
+  it('graph: calls are lists of node IDs, and fingerprints are strings', () => {
+    expect(problems('graph', graphWith({ calls: { 'a#f': 'a#g' } }))).toEqual(['graph.calls.a#f: must be a list of node IDs']);
+    expect(checkOutput('graph', { ...graphWith({}), fingerprints: { 'a#f': 'abc' } })).toEqual({ ok: true });
+    expect(problems('graph', { ...graphWith({}), fingerprints: { 'a#f': 3 } })).toEqual(['fingerprints.a#f: must be a string']);
   });
 
   it('graph: unresolved entries must say why', () => {
@@ -61,11 +102,39 @@ describe('what each contract insists on', () => {
     expect(problems('graph', doc('graph', { graph })).join()).toContain('saying why it could not be read');
   });
 
+  const routes = (route: object, more: object = {}) => doc('routes', { routes: [route], unresolved: [], ...more });
+
   it('routes: complete paths and upper-case methods', () => {
-    const routes = (route: object) => doc('routes', { routes: [route], unresolved: [] });
     expect(problems('routes', routes({ method: 'get', path: '/todos', handler: null }))[0]).toContain('upper-case');
     expect(problems('routes', routes({ method: 'GET', path: 'todos', handler: null }))[0]).toContain('starting with /');
     expect(checkOutput('routes', routes({ method: 'GET', path: '/api-docs', handler: null }))).toEqual({ ok: true });
+  });
+
+  it('routes: the handler is a node ID, or null when a library answers', () => {
+    expect(checkOutput('routes', routes({ method: 'GET', path: '/todos', handler: 'a#list' }))).toEqual({ ok: true });
+    expect(problems('routes', routes({ method: 'GET', path: '/todos' }))).toEqual(['routes[0].handler: must be a node ID or null']);
+    expect(problems('routes', routes({ method: 'GET', path: '/todos', handler: 3 }))).toEqual(['routes[0].handler: must be a node ID or null']);
+  });
+
+  it('routes: before is the list of node IDs that run before the handler, and may be left out', () => {
+    const route = { method: 'GET', path: '/todos', handler: 'a#list' };
+    expect(checkOutput('routes', routes({ ...route, before: ['a#auth', 'a#log'] }))).toEqual({ ok: true });
+    expect(checkOutput('routes', routes({ ...route, before: [] }))).toEqual({ ok: true });
+    expect(problems('routes', routes({ ...route, before: 'a#auth' }))).toEqual(['routes[0].before: must be a list of node IDs']);
+    expect(problems('routes', routes({ ...route, before: [{ id: 'a#auth' }] }))).toEqual(['routes[0].before: must be a list of node IDs']);
+  });
+
+  it('routes: global is a list of node IDs, and may be left out', () => {
+    const route = { method: 'GET', path: '/todos', handler: null };
+    expect(checkOutput('routes', routes(route, { global: ['a#onError'] }))).toEqual({ ok: true });
+    expect(problems('routes', routes(route, { global: 'a#onError' }))).toEqual(['global: must be a list of node IDs']);
+    expect(problems('routes', routes(route, { global: [null] }))).toEqual(['global: must be a list of node IDs']);
+  });
+
+  it('routes: what could not be read says where and why', () => {
+    const unresolved = [{ line: 3, code: 'app.use(x)', why: 'x is a variable' }];
+    expect(problems('routes', doc('routes', { routes: [], unresolved }))).toEqual(['unresolved[0].file: must be a string']);
+    expect(checkOutput('routes', doc('routes', { routes: [], unresolved: [{ file: 'a.ts', ...unresolved[0] }] }))).toEqual({ ok: true });
   });
 
   it('interactions: every action says what it calls and what it could not read', () => {

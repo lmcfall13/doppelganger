@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { todoFixture } from '../src/config';
 import { describe, expect, it } from 'vitest';
-import { featureNodes, featureSubgraph, findEntryNode } from '../src/queries';
+import { entriesOf, featureNodes, featureSubgraph, findEntryNode } from '../src/queries';
 import type { Graph } from '../src/schema';
 
 const graph: Graph = JSON.parse(readFileSync(todoFixture.graphFile, 'utf8'));
@@ -83,5 +83,31 @@ describe('findEntryNode', () => {
     expect(findEntryNode(graph, 'PATCH', '/todos/t_2')).toEqual({ id: entry('PATCH /todos/:id'), params: { id: 't_2' } });
     expect(findEntryNode(graph, 'post', '/todos')?.id).toBe(entry('POST /todos'));
     expect(findEntryNode(graph, 'POST', '/auth/register')).toBeNull();
+  });
+});
+
+describe('a handler that answers several routes', () => {
+  // The same graph, with the PATCH handler answering PUT as well.
+  const patch = entry('PATCH /todos/:id');
+  const several: Graph = structuredClone(graph);
+  several.nodes[patch].entries = ['PATCH /todos/:id', 'PUT /todos/:todoId'];
+
+  it('entriesOf is every route it answers; one route for an ordinary handler; none for other functions', () => {
+    expect(entriesOf(several.nodes[patch])).toEqual(['PATCH /todos/:id', 'PUT /todos/:todoId']);
+    expect(entriesOf(graph.nodes[patch])).toEqual(['PATCH /todos/:id']);
+    expect(entriesOf({})).toEqual([]);
+    expect(entriesOf(graph.nodes['server/src/services/todoService.ts#setTodoDone'])).toEqual([]);
+  });
+
+  it('findEntryNode finds it by any of them, with that route\'s params', () => {
+    expect(findEntryNode(several, 'PUT', '/todos/t_2')).toEqual({ id: patch, params: { todoId: 't_2' } });
+    expect(findEntryNode(several, 'PATCH', '/todos/t_2')).toEqual({ id: patch, params: { id: 't_2' } });
+    expect(findEntryNode(graph, 'PUT', '/todos/t_2')).toBeNull();
+  });
+
+  it('featureSubgraph finds it by any of them', () => {
+    expect(featureSubgraph(several, ['PUT /todos/:todoId'])).toEqual(featureNodes(several, patch));
+    expect(featureSubgraph(several, ['PUT /todos/:todoId']).size).toBeGreaterThan(1);
+    expect(featureSubgraph(graph, ['PUT /todos/:todoId']).size).toBe(0);
   });
 });

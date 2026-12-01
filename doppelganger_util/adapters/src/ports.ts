@@ -20,7 +20,8 @@ export function fillStep(step: StartStep, ports: Ports): StartStep {
 }
 
 export function fillRun(run: RunOutput, ports: Ports): RunOutput {
-  return { ...run, start: run.start.map((step) => fillStep(step, ports)), web: run.web ? { url: fillPorts(run.web.url, ports) } : null };
+  const storage = run.web?.storage ? { storage: Object.fromEntries(Object.entries(run.web.storage).map(([key, value]) => [key, fillPorts(value, ports)])) } : {};
+  return { ...run, start: run.start.map((step) => fillStep(step, ports)), web: run.web ? { url: fillPorts(run.web.url, ports), ...storage } : null };
 }
 
 /** The port a started step listens on, once filled in: from `ready.port`, else from the port in `ready.url`. */

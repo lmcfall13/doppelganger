@@ -21,13 +21,26 @@ export interface AppProxy {
 // the app's code is not touched. Everything the app then asks for goes through as before.
 const ROOT_ADDRESS = '<script>try{history.replaceState(history.state,"","/"+location.search+location.hash)}catch(e){}</script>';
 
-export function withRootAddress(html: string): string {
+export function withRootAddress(html: string, storage: Record<string, string> = {}): string {
+  const first = ROOT_ADDRESS + storageScript(storage);
   const head = /<head[^>]*>/i.exec(html);
-  if (head) return html.slice(0, head.index + head[0].length) + ROOT_ADDRESS + html.slice(head.index + head[0].length);
-  return ROOT_ADDRESS + html;
+  if (head) return html.slice(0, head.index + head[0].length) + first + html.slice(head.index + head[0].length);
+  return first + html;
 }
 
-export function createAppProxy(options: { port: number }): AppProxy {
+/**
+ * What the app's Run adapter says the page's storage starts with (`web.storage`), put there before
+ * any of the app's scripts run, and only where the person has not saved a value of their own. It is
+ * the same as the person typing a setting into the app once; the app's code is not touched.
+ */
+export function storageScript(storage: Record<string, string>): string {
+  if (Object.keys(storage).length === 0) return '';
+  // `<` is written as \u003c so that nothing in a value can end the script.
+  const values = JSON.stringify(storage).replace(/</g, '\\u003c');
+  return `<script>try{var s=${values};for(var k in s){if(localStorage.getItem(k)===null)localStorage.setItem(k,s[k])}}catch(e){}</script>`;
+}
+
+export function createAppProxy(options: { port: number; storage?: () => Record<string, string> }): AppProxy {
   const target = (url: string) => {
     const stripped = url === PREFIX || url.startsWith(`${PREFIX}/`) || url.startsWith(`${PREFIX}?`) ? url.slice(PREFIX.length) : url;
     return stripped.startsWith('/') ? stripped : `/${stripped}`;
@@ -57,7 +70,7 @@ export function createAppProxy(options: { port: number }): AppProxy {
           const chunks: Buffer[] = [];
           answer.on('data', (chunk: Buffer) => chunks.push(chunk));
           answer.on('end', () => {
-            const html = withRootAddress(Buffer.concat(chunks).toString('utf8'));
+            const html = withRootAddress(Buffer.concat(chunks).toString('utf8'), options.storage?.() ?? {});
             const out = { ...answer.headers };
             delete out['content-length'];
             delete out['content-encoding'];

@@ -9,6 +9,10 @@
 const fs = require('fs');
 const path = require('path');
 const inspector = require('inspector');
+const { fileURLToPath } = require('url');
+
+/** A script's file, from its address. (The address's own path is `/C:/…` on Windows, which is not a file there.) */
+const fileOf = (url) => (url.startsWith('file:') ? fileURLToPath(url) : url);
 
 /** What the original source looks like where a function starts: `function`, `async`, `(`, `name(`, `name =>`, `name = function`. */
 const STARTS_A_FUNCTION = /^(?:async\b|function\b|\(|[A-Za-z_$][\w$]*\s*(?:\(|=>|=\s*(?:async\b|function\b|\()|:\s*(?:async\b|function\b|\()))/;
@@ -32,7 +36,7 @@ exports.createRecorder = function createRecorder({ appRoot, out, traceMapping })
         const ref = [...scriptSource.matchAll(/\/\/# sourceMappingURL=(\S+)/g)].at(-1);
         if (ref && fs.existsSync(ref[1])) map = new TraceMap(JSON.parse(fs.readFileSync(ref[1], 'utf8')));
       }
-      let file = url.startsWith('file:') ? new URL(url).pathname : url;
+      let file = fileOf(url);
       try {
         file = fs.realpathSync.native(file);
       } catch {}
@@ -61,8 +65,8 @@ exports.createRecorder = function createRecorder({ appRoot, out, traceMapping })
   /** The app's code: inside the project, and not packages, tests, mocks, nor Doppelgänger's own files. */
   const isApp = (file) =>
     file.startsWith(root + path.sep) &&
-    !file.includes('/node_modules/') &&
-    !file.includes('/.doppelganger/') &&
+    !file.split(path.sep).join('/').includes('/node_modules/') &&
+    !file.split(path.sep).join('/').includes('/.doppelganger/') &&
     !/(^|\/)(__tests__|__mocks__|tests?)\//.test(path.relative(root, file).split(path.sep).join('/')) &&
     !/\.(test|spec)\.[cm]?[jt]sx?$/.test(file);
 
@@ -74,7 +78,7 @@ exports.createRecorder = function createRecorder({ appRoot, out, traceMapping })
     for (const entry of coverage.result) {
       const url = entry.url;
       if (!url || url.startsWith('node:')) continue;
-      const abs = url.startsWith('file:') ? new URL(url).pathname : url;
+      const abs = fileOf(url);
       let real = abs;
       try {
         real = fs.realpathSync.native(abs);
@@ -118,6 +122,10 @@ exports.createRecorder = function createRecorder({ appRoot, out, traceMapping })
     async start() {
       await post('Profiler.enable');
       await post('Debugger.enable');
+      // Calls are counted, because that is the only way V8 says, test after test, which functions ran:
+      // without counts it reports a function the first time only. Counting keeps V8 from speeding code
+      // up, so a suite that does real work (hashing passwords, say) runs many times slower while it is
+      // recorded. A project's adapter can record only small runs: see `record` in runTests.
       await post('Profiler.startPreciseCoverage', { callCount: true, detailed: false });
     },
     /** Zeroes the counters, at the start of a test. */

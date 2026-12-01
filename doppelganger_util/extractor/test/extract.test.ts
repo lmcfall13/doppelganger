@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { extract, repoRoot, todoFixture, toJson, type Graph } from '../src';
+import { extract, extractWithFingerprints, repoRoot, todoFixture, toJson, type Graph } from '../src';
+import type { ExtractedRoute } from '../src/extract';
 
 // The expected graph for the toy server: vault/Specs/Graph and Feature Spec.md.
 const routes = 'server/src/routes/todoRoutes.ts#todoRoutes';
@@ -93,10 +94,13 @@ const count = (edges: Record<string, string[]>) => Object.values(edges).reduce((
 
 describe('the toy server', () => {
   let graph: Graph;
+  let listed: ExtractedRoute[];
   let json: string;
 
   beforeAll(() => {
-    graph = extract({ repoRoot, root: todoFixture.root, packages: todoFixture.packages });
+    const found = extractWithFingerprints({ repoRoot, root: todoFixture.root, packages: todoFixture.packages });
+    graph = found.graph;
+    listed = found.routes;
     json = toJson(graph);
   }, 120_000);
 
@@ -130,6 +134,30 @@ describe('the toy server', () => {
     expect(graph.next).toEqual(sorted(expectedNext));
   });
 
+  it('lists each route in the order it is registered, with its handler and the middleware before it', () => {
+    const auth = 'server/src/middleware/requireAuth.ts#requireAuth›fn';
+    expect(listed).toEqual([
+      { method: 'POST', path: '/auth/login', handler: "server/src/routes/authRoutes.ts#authRoutes.post('/login')", before: [] },
+      { method: 'GET', path: '/todos', handler: `${routes}.get('/')`, before: [auth] },
+      { method: 'POST', path: '/todos', handler: `${routes}.post('/')`, before: [auth] },
+      { method: 'PATCH', path: '/todos/:id', handler: `${routes}.patch('/:id')`, before: [auth] },
+      { method: 'DELETE', path: '/todos/:id', handler: `${routes}.delete('/:id')`, before: [auth] },
+    ]);
+  });
+
+  it('lists the same routes the graph writes on its handlers, and the same chains as its next edges', () => {
+    const entries = Object.values(graph.nodes).flatMap((node) => (node.entry ? [node.entry] : []));
+    expect(listed.map((route) => `${route.method} ${route.path}`).sort()).toEqual(entries.sort());
+    const next: Record<string, Set<string>> = {};
+    for (const route of listed) {
+      expect(graph.nodes[route.handler]).toMatchObject({ role: 'handler', entry: `${route.method} ${route.path}` });
+      const chain = [...route.before, route.handler];
+      for (let i = 1; i < chain.length; i++) (next[chain[i - 1]] ??= new Set()).add(chain[i]);
+      for (const id of route.before) expect(graph.nodes[id].role).toBe('middleware');
+    }
+    expect(Object.fromEntries(Object.entries(next).map(([id, targets]) => [id, [...targets].sort()]))).toEqual(graph.next);
+  });
+
   it('gives byte-identical output on a second run', () => {
     expect(toJson(extract({ repoRoot, root: todoFixture.root, packages: todoFixture.packages }))).toBe(json);
   }, 120_000);
@@ -142,9 +170,12 @@ describe('the toy server', () => {
 describe('code outside the supported patterns', () => {
   const file = 'unsupported/src/index.ts';
   let graph: Graph;
+  let listed: ExtractedRoute[];
 
   beforeAll(() => {
-    graph = extract({ repoRoot, root: 'doppelganger_util/extractor/test/fixtures', packages: ['unsupported'] });
+    const found = extractWithFingerprints({ repoRoot, root: 'doppelganger_util/extractor/test/fixtures', packages: ['unsupported'] });
+    graph = found.graph;
+    listed = found.routes;
   }, 120_000);
 
   const whys = (id: string) => (graph.unresolved[id] ?? []).map((u) => u.why);
@@ -161,6 +192,10 @@ describe('code outside the supported patterns', () => {
       'the callee has no known signature',
       'the route path is not a literal string',
     ]);
+  });
+
+  it('lists the route it could read, and not the one whose path is computed', () => {
+    expect(listed).toEqual([{ method: 'GET', path: '/count', handler: `${file}#app.get('/count')`, before: [] }]);
   });
 
   it('marks functions nothing reaches as unreached', () => {

@@ -110,7 +110,7 @@ const api = createApi({
 });
 
 // The open project's phone app is served from this port too, under /app/, so the page can look inside it.
-const app = createAppProxy({ port: ports.client });
+const app = createAppProxy({ port: ports.client, storage: () => runner.pageStorage() });
 
 // Local only: the page and the graph are for this machine.
 createHttpServer(open.graph, webDir, {

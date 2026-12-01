@@ -197,7 +197,13 @@ export async function openWorkspace(
     database: () => {
       // Every project's database is read through its two Database adapters, the to-do app's included.
       const schema = adapters.hub.output('database-schema');
-      if (schema) return readRows(schema.tables, (table) => adapters.hub.run('database-rows', ['--table', table, '--limit', '200', '--offset', '0']));
+      if (schema) {
+        return readRows(
+          schema.tables,
+          (table) => adapters.hub.run('database-rows', ['--table', table, '--limit', '200', '--offset', '0']),
+          (tables) => adapters.hub.run('database-rows', ['--tables', tables.join(','), '--limit', '200']),
+        );
+      }
       const why = adapters.statuses().find((status) => status.type === 'database-schema')?.reason ?? 'This project lists no Database schema adapter';
       return { file: why, missing: true, tables: [] };
     },
@@ -219,12 +225,45 @@ type SchemaTables = { name: string; columns: { name: string }[] }[];
  * adapter gives each one's rows. A table whose rows can't be read says why. One reader per open
  * project, so two projects with the same table names never share rows.
  */
-export function rowsReader(): (tables: SchemaTables, rows: (table: string) => Promise<AdapterResult>) => Promise<DatabaseDump> {
+export function rowsReader(): (tables: SchemaTables, rows: (table: string) => Promise<AdapterResult>, all?: (tables: string[]) => Promise<AdapterResult>) => Promise<DatabaseDump> {
   let cache: { at: number; key: string; dump: DatabaseDump } | undefined;
-  return async (tables, rows) => {
+  // Whether the Rows adapter answers for several tables at once. Not known until it is asked.
+  let together: boolean | undefined;
+  let reading: Promise<DatabaseDump> | undefined;
+  const plain = (value: string | number | boolean | null) => (typeof value === 'boolean' ? String(value) : value);
+  return async (tables, rows, all) => {
     const key = tables.map((table) => table.name).join(',');
-    // The page asks every 2 seconds; a live database is asked at most every 5.
+    // The page asks every 2 seconds; a live database is asked at most every 5, and one read at a time.
     if (cache && cache.key === key && Date.now() - cache.at < 5000) return cache.dump;
+    if (reading) return reading;
+    reading = (async () => {
+      // One run for every table, when the adapter can: a process per table on every refresh is slow.
+      if (all && together !== false && tables.length > 1) {
+        const result = await all(tables.map((table) => table.name));
+        const found = result.status === 'ok' && result.type === 'database-rows' ? (result.output as { tables?: ({ name: string } & ({ columns: string[]; rows: (string | number | boolean | null)[][]; total: number } | { why: string }))[] }).tables : undefined;
+        together = Array.isArray(found);
+        if (found) {
+          const dump: DatabaseDump = {
+            file: 'through the Database adapters',
+            missing: false,
+            tables: tables.map((table) => {
+              const one = found.find((item) => item.name === table.name);
+              if (one && 'columns' in one) return { name: table.name, columns: one.columns, rows: one.rows.map((row) => row.map(plain)), truncated: one.total > one.rows.length };
+              return { name: table.name, columns: table.columns.map((column) => column.name), rows: [], truncated: false, why: one && 'why' in one ? one.why : 'the Rows adapter said nothing about this table' };
+            }),
+          };
+          cache = { at: Date.now(), key, dump };
+          return dump;
+        }
+      }
+      return oneByOne(tables, rows, key);
+    })().finally(() => {
+      reading = undefined;
+    });
+    return reading;
+  };
+
+  async function oneByOne(tables: SchemaTables, rows: (table: string) => Promise<AdapterResult>, key: string): Promise<DatabaseDump> {
     const read = await Promise.all(
       tables.map(async (table) => {
         const result = await rows(table.name);
@@ -240,7 +279,7 @@ export function rowsReader(): (tables: SchemaTables, rows: (table: string) => Pr
     const dump: DatabaseDump = { file: 'through the Database adapters', missing: false, tables: read };
     cache = { at: Date.now(), key, dump };
     return dump;
-  };
+  }
 }
 
 /** Something whose changes the page listens to: graph, features, explanations, screens, tests. */

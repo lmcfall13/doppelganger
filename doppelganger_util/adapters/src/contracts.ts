@@ -68,8 +68,12 @@ export interface Need {
 export interface RunOutput {
   install: CommandStep[];
   start: StartStep[];
-  /** The page that shows the app, or null when there is none. */
-  web: { url: string } | null;
+  /**
+   * The page that shows the app, or null when there is none. `storage` is what the page's local
+   * storage starts with, when it is not there already: for an app that takes a setting (its
+   * server's address, say) from what the person saved in it. `{serverPort}` and `{clientPort}` are filled in.
+   */
+  web: { url: string; storage?: Record<string, string> } | null;
   needs: Need[];
   /** Dated claims the adapter checked, such as "npm ci works". */
   checked?: string[];
@@ -149,6 +153,8 @@ export interface ScreensOutput {
 export interface TableUseOutput {
   /** Node ID to the tables or collections it touches, sorted. */
   tables: Record<string, string[]>;
+  /** Database code that could not be read exactly (a table name built at run time, say), so a table may be missing. */
+  unresolved?: RouteProblem[];
 }
 
 export interface SchemaColumn {
@@ -162,6 +168,10 @@ export interface SchemaColumn {
 export interface SchemaTable {
   name: string;
   columns: SchemaColumn[];
+  /** Groups of columns that must be unique together, such as [account_id, number]. A single unique column is `key: 'unique'` on the column. */
+  unique?: string[][];
+  /** Columns that must be unique only among some rows, with the condition as the schema writes it. */
+  uniqueWhere?: { columns: string[]; where?: string }[];
 }
 
 export interface DatabaseSchemaOutput {
@@ -170,11 +180,21 @@ export interface DatabaseSchemaOutput {
   enforcedBy?: 'database' | 'application';
 }
 
-/** One page of one table's rows. Asked for with `--table <name> --limit <n> --offset <n>`. */
-export interface DatabaseRowsOutput {
+/** One page of one table's rows. */
+export interface TableRows {
   columns: string[];
   rows: (string | number | boolean | null)[][];
   total: number;
+}
+
+/**
+ * Asked for with `--table <name> --limit <n> --offset <n>`: one page of that table, as `columns`,
+ * `rows` and `total`. An adapter may also answer `--tables <a,b,c> --limit <n>` (the first page of
+ * each, in one run) with `tables`: each one's page, or `why` it could not be read. Doppelgänger asks
+ * that way first and falls back to one table at a time.
+ */
+export interface DatabaseRowsOutput extends Partial<TableRows> {
+  tables?: ({ name: string } & (TableRows | { why: string }))[];
 }
 
 export interface TestsOutput {
@@ -295,6 +315,7 @@ const CHECKS: { [T in AdapterType]: (p: Problems, doc: Obj) => void } = {
       if (item.env !== undefined) p.record(item.env, `${at}.env`, (v, w) => p.that(isString(v), w, 'must be a string'));
     });
     p.that(doc.web === null || (isObject(doc.web) && isString(doc.web.url)), 'web', 'must be null or { url }');
+    if (isObject(doc.web) && doc.web.storage !== undefined) p.record(doc.web.storage, 'web.storage', (value, at) => p.that(isString(value), at, 'must be a string'));
     p.each(doc.needs, 'needs', (item, at) => {
       if (!p.object(item, at)) return;
       p.that(isString(item.name), `${at}.name`, 'must be a name, never a value');
@@ -366,6 +387,7 @@ const CHECKS: { [T in AdapterType]: (p: Problems, doc: Obj) => void } = {
 
   'table-use'(p, doc) {
     p.record(doc.tables, 'tables', (value, at) => p.that(isStrings(value), at, 'must be a list of table names'));
+    if (doc.unresolved !== undefined) p.each(doc.unresolved, 'unresolved', (item, at) => checkProblem(p, item, at, true));
   },
 
   'database-schema'(p, doc) {
@@ -377,20 +399,36 @@ const CHECKS: { [T in AdapterType]: (p: Problems, doc: Obj) => void } = {
         p.that(isString(column.name) && isString(column.type), w, 'needs name and type');
         p.that(column.key === undefined || column.key === 'primary' || column.key === 'unique', `${w}.key`, 'must be primary or unique');
       });
+      if (table.unique !== undefined) p.each(table.unique, `${at}.unique`, (group, w) => p.that(isStrings(group), w, 'must be a list of column names'));
+      if (table.uniqueWhere !== undefined) p.each(table.uniqueWhere, `${at}.uniqueWhere`, (item, w) => p.that(isObject(item) && isStrings(item.columns), w, 'needs columns'));
     });
     p.that(doc.enforcedBy === undefined || doc.enforcedBy === 'database' || doc.enforcedBy === 'application', 'enforcedBy', 'must be database or application');
   },
 
   'database-rows'(p, doc) {
-    p.that(isStrings(doc.columns), 'columns', 'must be a list of strings');
-    p.each(doc.rows, 'rows', (row, at) => {
-      p.that(Array.isArray(row) && row.every((cell) => cell === null || ['string', 'number', 'boolean'].includes(typeof cell)), at, 'must be a list of plain values');
-    });
-    p.that(isNumber(doc.total), 'total', 'must be a number');
-    if (Array.isArray(doc.rows) && isStrings(doc.columns)) {
-      const width = (doc.columns as string[]).length;
-      p.that((doc.rows as unknown[]).every((row) => Array.isArray(row) && row.length === width), 'rows', `every row must have ${width} cells, one per column`);
+    const page = (item: Obj, at: string) => {
+      const where = (field: string) => (at ? `${at}.${field}` : field);
+      p.that(isStrings(item.columns), where('columns'), 'must be a list of strings');
+      p.each(item.rows, where('rows'), (row, w) => {
+        p.that(Array.isArray(row) && row.every((cell) => cell === null || ['string', 'number', 'boolean'].includes(typeof cell)), w, 'must be a list of plain values');
+      });
+      p.that(isNumber(item.total), where('total'), 'must be a number');
+      if (Array.isArray(item.rows) && isStrings(item.columns)) {
+        const width = (item.columns as string[]).length;
+        p.that((item.rows as unknown[]).every((row) => Array.isArray(row) && row.length === width), where('rows'), `every row must have ${width} cells, one per column`);
+      }
+    };
+    // Several tables at once: each with its page, or why it could not be read.
+    if (doc.tables !== undefined) {
+      p.each(doc.tables, 'tables', (item, at) => {
+        if (!p.object(item, at)) return;
+        p.that(isString(item.name), `${at}.name`, 'must be a string');
+        if (item.why !== undefined) p.that(isString(item.why), `${at}.why`, 'must say why, in words');
+        else page(item, at);
+      });
+      return;
     }
+    page(doc, '');
   },
 
   tests(p, doc) {

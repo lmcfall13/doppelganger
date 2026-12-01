@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { createAdapterHub } from '@doppelganger/adapters';
+import { createAdapterHub, fillRun } from '@doppelganger/adapters';
 import { startFromRun } from './appStart';
 import { isAnswering, PortTaken, waitForFree } from './miniApp';
 import { neededEnv } from './projectEnv';
@@ -25,6 +25,7 @@ export function createAppRunner(options: AppRunnerOptions) {
   const log = options.log ?? console.log;
   let active: ProjectInfo | null = null;
   let stop: (() => void) | null = null;
+  let pageStorage: Record<string, string> = {};
   let queue: Promise<unknown> = Promise.resolve();
 
   async function start(project: ProjectInfo, first: boolean) {
@@ -50,6 +51,7 @@ export function createAppRunner(options: AppRunnerOptions) {
       await options.onStart?.(project);
       return;
     }
+    pageStorage = fillRun(found.output, options.ports).web?.storage ?? {};
     stop = await startFromRun({
       projectDir,
       run: found.output,
@@ -98,6 +100,8 @@ export function createAppRunner(options: AppRunnerOptions) {
       return next;
     },
     active: () => active,
+    /** What the open project's Run adapter says its page's storage starts with. */
+    pageStorage: () => pageStorage,
     /** True once the phone app's dev server answers, which is when the phone can load it. */
     ready: () => (active ? isAnswering(options.ports.client) : Promise.resolve(false)),
   };

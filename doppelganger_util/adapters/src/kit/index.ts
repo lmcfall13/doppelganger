@@ -1,4 +1,4 @@
-import { extractWithFingerprints, findNumberedTests, findRoutes, findScreens, findTables } from '@doppelganger/extractor';
+import { extractWithFingerprints, findNumberedTests, findRoutes, findScreens, findTableUse, type RouteOptions } from '@doppelganger/extractor';
 import type { Graph } from '@doppelganger/extractor/schema';
 import { contractName, isAdapterType } from '../contracts';
 import type { GraphFunction, GraphOutput, InteractionsOutput, RoutesOutput, ScreensOutput, TableUseOutput, TestResultsOutput, TestsOutput } from '../contracts';
@@ -67,13 +67,36 @@ export interface Layout {
   navigator?: string;
   /** Where screen files are. Default `mobile/src/screens`. */
   screensDir?: string;
+  /**
+   * The project's functions that wrap a handler and hand it back, such as `asyncHandler` or
+   * `route`. A handler written inside one is read as the handler.
+   */
+  wrappers?: string[];
+  /** Where each test package keeps its test files, as globs relative to the package. Default: `test/**` files ending in `.test.ts(x)`. */
+  testFiles?: string[];
+}
+
+/** How a project's phone app is read, on top of where it is. */
+export interface ClientReading extends Layout {
+  /** The client's source files, as globs relative to the client folder. Default: `*.tsx` and `src/**`. */
+  sources?: RouteOptions['sources'];
+  /** More attributes that name an element in this project, such as `label` on its own button. */
+  naming?: RouteOptions['naming'];
+  /** `'usage'`: one of the project's own components given a handler is the interaction, at the place it is used. */
+  components?: RouteOptions['components'];
+  /**
+   * Says whether a call in the client's code is a request to the server, and for what. With it, each
+   * call is reported as the client writes it (`DELETE /todos/:id`), and Doppelgänger matches it to the
+   * Routes adapter's routes. Without it, requests are `request('METHOD', path)`, matched to the server here.
+   */
+  request?: RouteOptions['request'];
 }
 
 const context = (layout: Layout, given: string[] = args): KitContext => ({ projectDir, settings: { ...layout }, args: given });
 
 function extraction(layout: Layout) {
   const { repoRoot, root, layout: full } = where(context(layout));
-  return { ...extractWithFingerprints({ repoRoot, root, packages: full.packages }), repoRoot, root, layout: full };
+  return { ...extractWithFingerprints({ repoRoot, root, packages: full.packages, wrappers: layout.wrappers }), repoRoot, root, layout: full };
 }
 
 /** The extractor's graph as the Graph contract has it: functions and calls, with nothing about routes. */
@@ -118,9 +141,15 @@ export const extractor = {
   },
 
   /** What a person can press in the phone app, and the server calls each press leads to. */
-  interactions(layout: Layout = {}): InteractionsOutput {
+  interactions(reading: ClientReading = {}): InteractionsOutput {
+    const { sources, naming, components, request, ...layout } = reading;
+    if (request) {
+      // The client is read on its own: its calls are reported as written, for Doppelgänger to match with the routes.
+      const { repoRoot, root, layout: full } = where(context(layout));
+      return { interactions: findRoutes({ repoRoot, root, client: full.client, sources, naming, components, request }).map(({ routes, ...rest }) => ({ ...rest, calls: routes })) };
+    }
     const { graph, repoRoot, root, layout: full } = extraction(layout);
-    return { interactions: findRoutes({ repoRoot, root, client: full.client, graph }).map(({ routes, ...rest }) => ({ ...rest, calls: routes })) };
+    return { interactions: findRoutes({ repoRoot, root, client: full.client, graph, sources, naming, components }).map(({ routes, ...rest }) => ({ ...rest, calls: routes })) };
   },
 
   /** The screens the navigator registers. */
@@ -131,13 +160,15 @@ export const extractor = {
   /** For each function, the database tables its SQL touches. */
   tableUse(layout: Layout = {}): TableUseOutput {
     const { graph, repoRoot, root, layout: full } = extraction(layout);
-    return { tables: findTables({ repoRoot, root, packages: full.packages, graph }) };
+    const found = findTableUse({ repoRoot, root, packages: full.packages, graph });
+    return { tables: found.tables, ...(found.unresolved.length ? { unresolved: found.unresolved } : {}) };
   },
 
   /** The numbered tests (`T001 …`) and their headers. */
   tests(layout: Layout = {}): TestsOutput {
     const { repoRoot, root, layout: full } = where(context(layout));
-    return { tests: findNumberedTests({ repoRoot, root, packages: full.testPackages }), searched: full.testPackages.map((pkg) => `every .test.ts file in ${pkg}/`) };
+    const files = layout.testFiles;
+    return { tests: findNumberedTests({ repoRoot, root, packages: full.testPackages, ...(files ? { files } : {}) }), searched: full.testPackages.map((pkg) => `${(files ?? ['test/**/*.test.{ts,tsx}']).join(', ')} in ${pkg}/`) };
   },
 
   /** Runs the numbered Vitest tests asked for, recording each request's answer and the functions that ran. */

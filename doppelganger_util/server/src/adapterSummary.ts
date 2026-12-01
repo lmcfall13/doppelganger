@@ -57,7 +57,7 @@ function countsOf(result: Extract<AdapterResult, { status: 'ok' }>): { counts: R
       return { counts: { tables: tables.length, columns: tables.reduce((n, table) => n + table.columns.length, 0), enforcedBy: enforcedBy ?? null }, sample: tables.map((table) => table.name) };
     }
     case 'database-rows': {
-      const { columns, rows, total: all } = output as OutputOf['database-rows'];
+      const { columns = [], rows = [], total: all = 0 } = output as OutputOf['database-rows'];
       return { counts: { columns: columns.length, rows: rows.length, total: all } };
     }
     case 'tests': {

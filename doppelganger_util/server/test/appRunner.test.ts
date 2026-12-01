@@ -7,6 +7,7 @@ import { createAppRunner } from '../src/appRunner';
 import { isAnswering, waitForFree } from '../src/miniApp';
 import { setEnv } from '../src/projectEnv';
 import type { ProjectInfo } from '../src/projects';
+import './helpers/keys';
 
 // The app runner starts a project from its Run adapter. An import is opened before the agent has written that adapter, so
 // nothing starts then, and `restart` starts it once the adapter is there.

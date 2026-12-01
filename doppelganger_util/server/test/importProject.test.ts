@@ -1,16 +1,20 @@
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { readFileSync as readText } from 'node:fs';
 import { hashFiles, IGNORE_BEGIN, IMPORTED, importProject, parseSource, readImportRecord } from '../src/importProject';
 import { ProjectError } from '../src/projects';
-import { makeRepo } from './helpers/repo';
+import { linkFolder, noFileLinks } from './helpers/links';
+import { gitKeepsLineEndings, makeRepo } from './helpers/repo';
 
 const cleanup: string[] = [];
 afterEach(() => {
   while (cleanup.length) rmSync(cleanup.pop()!, { recursive: true, force: true });
 });
+let restoreGit = () => {};
+beforeAll(() => void (restoreGit = gitKeepsLineEndings()));
+afterAll(() => restoreGit());
 const temp = (prefix: string) => {
   const dir = mkdtempSync(path.join(tmpdir(), prefix));
   cleanup.push(dir);
@@ -98,7 +102,7 @@ describe('importProject', () => {
     expect(existsSync(projectsDir) ? readdirSync(projectsDir) : []).toEqual([]);
   });
 
-  it('hashes a link by what it points at, and does not follow it', () => {
+  it.skipIf(noFileLinks)('hashes a link by what it points at, and does not follow it', () => {
     const dir = temp('dg-hash-');
     writeFileSync(path.join(dir, 'a.txt'), 'a');
     symlinkSync('/etc/hosts', path.join(dir, 'link'));
@@ -106,6 +110,19 @@ describe('importProject', () => {
     expect(Object.keys(hashes).sort()).toEqual(['a.txt', 'link']);
     writeFileSync(path.join(dir, 'b.txt'), 'b');
     expect(hashFiles(dir)['link']).toBe(hashes['link']);
+  });
+
+  it('hashes a link to a folder the same way, and does not go into it', () => {
+    const outside = temp('dg-hash-out-');
+    writeFileSync(path.join(outside, 'inside.txt'), 'one');
+    const dir = temp('dg-hash-');
+    writeFileSync(path.join(dir, 'a.txt'), 'a');
+    linkFolder(outside, path.join(dir, 'link'));
+    const hashes = hashFiles(dir);
+    expect(Object.keys(hashes).sort()).toEqual(['a.txt', 'link']);
+    // What is in the folder it leads to is not part of the project, so changing it changes nothing.
+    writeFileSync(path.join(outside, 'inside.txt'), 'two');
+    expect(hashFiles(dir)).toEqual(hashes);
   });
 
   it('skips installed packages and caches', () => {
@@ -118,19 +135,23 @@ describe('importProject', () => {
   });
 });
 
-describe('keeping an imported project out of the shared install', () => {
-  // Every project in projects/ with packages joins the repo's one npm install, and two projects can both have a `server`
-  // (importing the same one twice made every npm command in the repo fail). So an import's folder starts with `imported-`,
-  // and the root package.json excludes that. These two must agree.
-  const root = JSON.parse(readText(path.join(__dirname, '../../../package.json'), 'utf8')) as { workspaces: string[] };
+describe('keeping every project out of the shared install', () => {
+  // Each project has its own install, in its own folder: none of them is part of the repo's. Two projects can both have
+  // a `server` (importing the same one twice once made every npm command in the repo fail), and an import's packages
+  // are whatever its authors chose. An import's folder still starts with `imported-`, so it is plain what it is.
+  const json = (file: string) => JSON.parse(readText(path.join(__dirname, '../../..', file), 'utf8')) as { workspaces: string[] };
 
-  it('the root package.json excludes projects whose names start with what the importer uses', () => {
-    expect(IMPORTED).toBe('imported-');
-    expect(root.workspaces).toContain(`!projects/${IMPORTED}*/**`);
+  it('the root package.json lists only Doppelgänger\'s own packages, and no project', () => {
+    expect(json('package.json').workspaces).toEqual(['doppelganger_util/*']);
   });
 
-  it('still includes every other project', () => {
-    expect(root.workspaces).toContain('projects/*/*');
+  it('the to-do app and the template each list their own packages', () => {
+    expect(json('projects/todo-app/package.json').workspaces).toEqual(['shared', 'server', 'mobile']);
+    expect(json('doppelganger_util/templates/project/package.json').workspaces).toEqual(['shared', 'server', 'mobile']);
+  });
+
+  it('an import\'s folder starts with imported-', () => {
+    expect(IMPORTED).toBe('imported-');
   });
 
   it('an import is always given that name, however the repository is called', async () => {

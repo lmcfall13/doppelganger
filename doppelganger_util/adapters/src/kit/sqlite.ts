@@ -126,22 +126,51 @@ const displayable = (value: unknown): string | number | boolean | null => {
   return `<${(value as { byteLength?: number }).byteLength ?? '?'} bytes>`;
 };
 
-/** One page of one table's rows, read-only. The table name is checked against the database's own list before it is used. */
+/** `--tables <a,b,c> --limit <n>`: the first page of each of several tables, in one run. */
+export function parseTablesArgs(args: string[]): { tables: string[]; limit: number } | null {
+  if (args[0] !== '--tables') return null;
+  if (args.length !== 4 || args[2] !== '--limit' || !/^\d{1,9}$/.test(args[3])) throw new Error('Give --tables <a,b,c> --limit <n>');
+  const limit = Number(args[3]);
+  if (!(limit >= 1 && limit <= ROW_LIMIT)) throw new Error(`--limit must be a whole number from 1 to ${ROW_LIMIT}`);
+  const tables = args[1].split(',').filter(Boolean);
+  if (tables.length === 0 || tables.length > 200) throw new Error('--tables takes 1 to 200 table names, separated by commas');
+  return { tables, limit };
+}
+
+/**
+ * Rows of a SQLite file, read-only: one page of one table, or the first page of several tables at once.
+ * A table name is checked against the database's own list before it is used.
+ */
 export const databaseRowsSqlite: Helper = ({ projectDir, settings, args }): DatabaseRowsOutput | { unavailable: string } => {
-  const request = parseRowsArgs(args);
+  const several = parseTablesArgs(args);
+  const request = several ? null : parseRowsArgs(args);
   const file = databaseFile(projectDir, settings);
   if (!file || !existsSync(file)) return { unavailable: 'there is no database file yet (it is made when the app first runs)' };
   const db = new DatabaseSync(file, { readOnly: true, timeout: 1000 });
   try {
     const names = db.prepare("SELECT name FROM sqlite_schema WHERE type = 'table' AND name NOT LIKE 'sqlite_%'").all().map((row) => String(row.name));
-    if (!names.includes(request.table)) throw new Error(`There is no table called ${request.table}. The tables are ${names.sort().join(', ') || '(none)'}`);
-    const quoted = `"${request.table.replace(/"/g, '""')}"`;
-    const columns = db.prepare(`PRAGMA table_info(${quoted})`).all().map((row) => String(row.name));
-    const select = db.prepare(`SELECT * FROM ${quoted} LIMIT ? OFFSET ?`);
-    select.setReadBigInts(true);
-    const rows = select.all(request.limit, request.offset);
-    const total = Number((db.prepare(`SELECT COUNT(*) AS n FROM ${quoted}`).get() as { n: number | bigint }).n);
-    return { columns, rows: rows.map((row) => columns.map((column) => displayable(row[column]))), total };
+    const page = (table: string, limit: number, offset: number) => {
+      if (!names.includes(table)) throw new Error(`There is no table called ${table}. The tables are ${names.sort().join(', ') || '(none)'}`);
+      const quoted = `"${table.replace(/"/g, '""')}"`;
+      const columns = db.prepare(`PRAGMA table_info(${quoted})`).all().map((row) => String(row.name));
+      const select = db.prepare(`SELECT * FROM ${quoted} LIMIT ? OFFSET ?`);
+      select.setReadBigInts(true);
+      const rows = select.all(limit, offset);
+      const total = Number((db.prepare(`SELECT COUNT(*) AS n FROM ${quoted}`).get() as { n: number | bigint }).n);
+      return { columns, rows: rows.map((row) => columns.map((column) => displayable(row[column]))), total };
+    };
+    if (several) {
+      return {
+        tables: several.tables.map((name) => {
+          try {
+            return { name, ...page(name, several.limit, 0) };
+          } catch (error) {
+            return { name, why: error instanceof Error ? error.message : String(error) };
+          }
+        }),
+      };
+    }
+    return page(request!.table, request!.limit, request!.offset);
   } finally {
     db.close();
   }

@@ -53,10 +53,37 @@ export function explainReminder(explanation: ExplanationSummary): string | null 
   return `This feature is not fully explained: ${what.join(' and ')}. Explain it before you answer: ${steps.join(', then ')}.`;
 }
 
+/** A feature as /api/features gives it, as far as the short list needs. */
+interface FeatureListed {
+  key: string;
+  description: string;
+  status: string;
+  routes: string[];
+  tables: string[];
+  tests: string[];
+  unresolved?: unknown[];
+  triggers: { component: string; element: string; name: string; event: string; file: string; line: number }[];
+}
+
+/** One feature, briefly: what the list shows. Its layout on the graph and each trigger's own fields are left to get_feature. */
+export function briefFeature(feature: FeatureListed) {
+  return {
+    key: feature.key,
+    ...(feature.description ? { description: feature.description } : {}),
+    status: feature.status,
+    triggers: feature.triggers.map((trigger) => `${trigger.component}: ${trigger.element} "${trigger.name}" ${trigger.event} (${trigger.file}:${trigger.line})`),
+    routes: feature.routes,
+    tables: feature.tables,
+    ...(feature.tests.length ? { tests: feature.tests } : {}),
+    ...(feature.unresolved?.length ? { couldNotFollow: feature.unresolved.length } : {}),
+  };
+}
+
 export function createDoppelgangerServer(api: Api): McpServer {
   const server = new McpServer({ name: 'doppelganger', version: '0.0.0' });
 
-  const result = (value: unknown) => ({ content: [{ type: 'text' as const, text: JSON.stringify(value, null, 2) }] });
+  // One level of indentation only where it helps reading: long lists are kept on few lines so more fits in an answer.
+  const result = (value: unknown) => ({ content: [{ type: 'text' as const, text: JSON.stringify(value, null, 1) }] });
   const failure = (error: unknown) => ({
     isError: true,
     content: [{ type: 'text' as const, text: error instanceof ApiFailure ? `${error.status}: ${error.message}` : String(error) }],
@@ -75,9 +102,19 @@ export function createDoppelgangerServer(api: Api): McpServer {
     'list_features',
     {
       description:
-        "Every feature of the app: what a person can do, keyed by the function its triggers run. Each has a description, status (current, new or stale), triggers (the buttons and keys that run it), the server routes it reaches, the database tables its code touches, and its test numbers.",
+        "The app's features: what a person can do, keyed by the function its triggers run. Each is listed briefly: its key, description, status (current, new or stale), triggers (the button or key that runs it, with its screen and file), the server routes it reaches, the database tables its code touches, and its test numbers. Give `about` to list only the features that mention a word: part of a key, a screen or button name, a route (`/accounts`), a table or a file. A large app has hundreds of features, so ask about something whenever you can; `get_feature` has one feature's full details.",
+      inputSchema: {
+        about: z.string().optional().describe('List only features whose key, description, triggers, routes, tables or tests mention this text. Case does not matter.'),
+      },
     },
-    () => call(() => api('GET', '/api/features')),
+    ({ about }) =>
+      call(async () => {
+        const features = await api<FeatureListed[]>('GET', '/api/features');
+        const brief = features.map(briefFeature);
+        const wanted = about?.trim().toLowerCase();
+        const shown = wanted ? brief.filter((feature) => JSON.stringify(feature).toLowerCase().includes(wanted)) : brief;
+        return { features: shown, shown: shown.length, of: features.length, ...(wanted && shown.length === 0 ? { note: `No feature mentions "${about}". Try another word, or list them all.` } : {}) };
+      }),
   );
 
   server.registerTool(

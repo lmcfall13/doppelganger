@@ -29,20 +29,32 @@ function schema() {
       .map((row) => {
         const name = String(row.name);
         const unique = new Set();
+        const together = [];
+        const partly = [];
         for (const index of db.prepare(`PRAGMA index_list(${quote(name)})`).all()) {
-          if (!index.unique) continue;
-          const columns = db.prepare(`PRAGMA index_info(${quote(String(index.name))})`).all();
-          if (columns.length === 1) unique.add(String(columns[0].name));
+          // A primary key's own index says nothing new.
+          if (!index.unique || index.origin === 'pk') continue;
+          const columns = db.prepare(`PRAGMA index_info(${quote(String(index.name))})`).all().map((column) => String(column.name));
+          // An index over only some rows (CREATE UNIQUE INDEX … WHERE …) does not make the column unique.
+          if (index.partial) {
+            const sql = db.prepare("SELECT sql FROM sqlite_schema WHERE type = 'index' AND name = ?").get(String(index.name))?.sql;
+            const where = /\bWHERE\b([\s\S]*)$/i.exec(String(sql ?? ''))?.[1]?.replace(/\s+/g, ' ').trim();
+            partly.push({ columns, ...(where ? { where } : {}) });
+          } else if (columns.length === 1) unique.add(columns[0]);
+          else together.push(columns);
         }
         const references = new Map(db.prepare(`PRAGMA foreign_key_list(${quote(name)})`).all().map((fk) => [String(fk.from), fk.to ? `${fk.table}.${fk.to}` : String(fk.table)]));
-        const columns = db.prepare(`PRAGMA table_info(${quote(name)})`).all().map((column) => ({
+        const info = db.prepare(`PRAGMA table_info(${quote(name)})`).all();
+        const keyColumns = info.filter((column) => column.pk).length;
+        const columns = info.map((column) => ({
           name: String(column.name),
           type: String(column.type),
-          nullable: !column.notnull && !column.pk,
+          // SQLite lets a primary key be empty unless it says NOT NULL, except a lone INTEGER PRIMARY KEY, which is the row's own number.
+          nullable: !column.notnull && !(column.pk && keyColumns === 1 && /^INTEGER$/i.test(String(column.type))),
           ...(column.pk ? { key: 'primary' } : unique.has(String(column.name)) ? { key: 'unique' } : {}),
           ...(references.has(String(column.name)) ? { references: references.get(String(column.name)) } : {}),
         }));
-        return { name, columns };
+        return { name, columns, ...(together.length ? { unique: together } : {}), ...(partly.length ? { uniqueWhere: partly } : {}) };
       });
     return { tables };
   } finally {

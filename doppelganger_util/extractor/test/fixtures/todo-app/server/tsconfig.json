@@ -6,7 +6,8 @@
     "strict": true,
     "noEmit": true,
     "skipLibCheck": true,
-    "types": ["node"]
+    "types": ["node"],
+    "paths": { "@todo/shared": ["../shared/src/index.ts"] }
   },
-  "include": ["src", "test"]
+  "include": ["src", "test", "types"]
 }

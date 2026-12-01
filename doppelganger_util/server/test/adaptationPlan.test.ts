@@ -1,10 +1,11 @@
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { runInstall } from '../src/adaptationInstall';
 import { decidePlan, isApproved, PlanError, proposePlan, readPlan } from '../src/adaptationPlan';
 import { importProject } from '../src/importProject';
+import { linkFolder } from './helpers/links';
 import { makeRepo } from './helpers/repo';
 
 const cleanup: string[] = [];
@@ -103,6 +104,26 @@ describe('installing', () => {
     expect(JSON.parse(readFileSync(path.join(dir, '.doppelganger', 'install.json'), 'utf8')).ok).toBe(true);
   });
 
+  it('starts a step written as node or npm with this Node and its npm, wherever PATH leads', async () => {
+    const dir = await imported();
+    // With nothing on PATH, a step can only start if `node` and `npm` are not looked up there.
+    const before = process.env.PATH;
+    const nowhere = mkdtempSync(path.join(tmpdir(), 'dg-no-path-'));
+    cleanup.push(nowhere);
+    process.env.PATH = nowhere;
+    try {
+      const result = await runInstall(dir, [{ cwd: '.', argv: ['node', '-e', "require('fs').writeFileSync('which', process.execPath)"] }, { cwd: '.', argv: ['npm', '--version'] }]);
+      expect(result.stopped).toBeUndefined();
+      expect(result.steps.map((each) => each.exitCode)).toEqual([0, 0]);
+      expect(readFileSync(path.join(dir, 'which'), 'utf8')).toBe(process.execPath);
+      expect(result.steps[1].tail).toMatch(/^\d+\.\d+\.\d+/);
+      // The record keeps each step as the Run adapter wrote it.
+      expect(result.steps.map((each) => each.argv[0])).toEqual(['node', 'npm']);
+    } finally {
+      process.env.PATH = before;
+    }
+  }, 60_000);
+
   it('stops at the first step that fails, and keeps what it printed', async () => {
     const dir = await imported();
     const result = await runInstall(dir, [step('.', "console.error('ERESOLVE could not resolve'); process.exit(1)"), step('.', "require('fs').writeFileSync('never', '')")]);
@@ -117,7 +138,7 @@ describe('installing', () => {
     const dir = await imported();
     const outside = mkdtempSync(path.join(tmpdir(), 'dg-out-'));
     cleanup.push(outside);
-    symlinkSync(outside, path.join(dir, 'link'));
+    linkFolder(outside, path.join(dir, 'link'));
     mkdirSync(path.join(dir, 'real'));
     for (const cwd of ['..', '../elsewhere', 'link', 'missing']) {
       const result = await runInstall(dir, [step(cwd, "require('fs').writeFileSync('pwned', '')")]);

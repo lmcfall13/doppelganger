@@ -24,6 +24,8 @@ describe('the real todo app', () => {
       [`${store}removeTodo`]: ['todos'],
       [`${store}setPasswordHash`]: ['users'],
       [`${store}updateTodo`]: ['todos'],
+      // ALTER TABLE users ADD COLUMN …: changing a table's shape touches it too.
+      'server/src/store/sqliteStore.ts#migrate': ['users'],
     });
   });
 });

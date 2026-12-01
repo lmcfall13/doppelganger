@@ -3,8 +3,8 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { TestRunResult } from '@doppelganger/adapters';
-import { logChange } from '../src/adaptation';
-import { FinishError, finish, readFinished, whyNotFinished } from '../src/adaptationFinish';
+import { createImportGuard, logChange } from '../src/adaptation';
+import { FinishError, finish, importRunning, readFinished, whyNotFinished } from '../src/adaptationFinish';
 import { decidePlan, proposePlan } from '../src/adaptationPlan';
 import { saveRun, summarizeRun } from '../src/adaptationResults';
 import { approvedHandoff, importHandoff } from '../src/handoff';
@@ -103,6 +103,44 @@ describe('finishing', () => {
     const early = await imported();
     expect(status(() => finish(early.dir, 'done', 0))).toBe(409);
     expect(readFinished(early.dir)).toBeNull();
+  });
+});
+
+describe('while an import is running', () => {
+  it('runs from the import until the agent has finished, and not after', async () => {
+    const { dir, write, approve } = await imported();
+    expect(importRunning(dir)).toBe(true);
+    approve();
+    write('.doppelganger/adapters/routes.mjs', 'x');
+    expect(importRunning(dir)).toBe(true);
+    // Trying to finish and being refused does not end it.
+    expect(status(() => finish(dir, '', 0))).toBe(400);
+    expect(importRunning(dir)).toBe(true);
+    finish(dir, 'Read the routes.', 0);
+    expect(importRunning(dir)).toBe(false);
+  });
+
+  it('is never running for a project that was not imported', () => {
+    const dir = mkdtempSync(path.join(tmpdir(), 'dg-plain-'));
+    cleanup.push(dir);
+    expect(importRunning(dir)).toBe(false);
+    // Not even one with a plan in it: only the import record starts one.
+    mkdirSync(path.join(dir, '.doppelganger'));
+    writeFileSync(path.join(dir, '.doppelganger', 'plan.json'), '{}');
+    expect(importRunning(dir)).toBe(false);
+  });
+
+  it('is when the limits on what an agent may write hold: after it, the project is worked on like any other', async () => {
+    const { dir, approve } = await imported();
+    approve();
+    // As the server gives it to each of the three agents.
+    const guard = createImportGuard(dir);
+    const mayEdit = (file: string) => (importRunning(dir) ? guard(file) : null);
+    expect(mayEdit('server/src/a.ts')).toContain('is part of the app');
+    expect(mayEdit('.doppelganger/finished.json')).toContain('written only by Doppelgänger');
+    expect(mayEdit('.doppelganger/adapters/routes.mjs')).toBeNull();
+    finish(dir, 'Read the routes.', 0);
+    expect(mayEdit('server/src/a.ts')).toBeNull();
   });
 });
 

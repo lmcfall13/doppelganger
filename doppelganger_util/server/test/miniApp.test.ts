@@ -5,15 +5,16 @@ import { fileURLToPath } from 'node:url';
 import { DatabaseSync } from 'node:sqlite';
 import { describe, expect, it } from 'vitest';
 import type { TestList } from '@doppelganger/extractor/schema';
-import { findNumberedTests, repoRoot } from '@doppelganger/extractor';
+import { findNumberedTests } from '@doppelganger/extractor';
 import { readDatabase } from '../src/database';
 import type { Graph } from '@doppelganger/extractor/schema';
-import { runVitestTests } from '@doppelganger/adapters';
+import { runVitestTests, vitestFor } from '@doppelganger/adapters';
 import { createTestRunner, ranToNodes, TestRunBusy, UnknownTests } from '../src/miniAppTests';
 import { watchFolders } from '../src/watch';
 
-const vitest = path.join(repoRoot, 'node_modules', 'vitest', 'vitest.mjs');
 const appRoot = path.dirname(fileURLToPath(new URL('./fixtures/miniapp/pkg/', import.meta.url)));
+// The Vitest the fixture package finds from its own folder, looked up as a project's Test results adapter looks up its own.
+const vitest = vitestFor(path.join(appRoot, 'pkg')) ?? '';
 const list = (): TestList => ({
   tests: ['T101', 'T102', 'T103', 'T104', 'T105'].map((id) => ({ id, name: id, package: 'pkg', file: 'pkg/test/sample.test.ts', line: 1, kind: 'unstructured', spec: null, problems: [] })),
   unnumbered: [],
@@ -52,6 +53,10 @@ describe('running tests', () => {
   // As the Test results adapter does, for this fixture package.
   const results = (ids: string[]) => runVitestTests({ appRoot, vitest, packages: ['pkg'], list: list(), ids });
   const runner = () => createTestRunner({ appRoot, results, list });
+
+  it('finds the Vitest the package would use', () => {
+    expect(vitest).toMatch(/[\\/]node_modules[\\/]vitest[\\/]vitest\.mjs$/);
+  });
 
   it('runs only the requested numbers and reports pass and fail', async () => {
     const results = await runner().run(['T101', 'T102']);

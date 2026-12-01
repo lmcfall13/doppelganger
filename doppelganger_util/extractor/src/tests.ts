@@ -16,6 +16,8 @@ export interface TestOptions {
   root: string;
   /** Package folders under root that have a test folder. */
   packages: string[];
+  /** Where each package keeps its test files, as globs relative to the package. Default: `test/**` files ending in `.test.ts` or `.test.tsx`. */
+  files?: string[];
 }
 
 const NUMBERED = /^(T\d{3}) (.+)$/;
@@ -31,7 +33,7 @@ export function findNumberedTests(options: TestOptions): TestList {
   const unnumbered: TestList['unnumbered'] = [];
 
   for (const pkg of options.packages) {
-    const files = project.addSourceFilesAtPaths(`${posix(path.join(appRoot, pkg))}/test/**/*.test.{ts,tsx}`);
+    const files = project.addSourceFilesAtPaths((options.files ?? ['test/**/*.test.{ts,tsx}']).map((glob) => `${posix(path.join(appRoot, pkg))}/${glob}`));
     for (const sourceFile of files.sort((a, b) => a.getFilePath().localeCompare(b.getFilePath()))) {
       const file = posix(path.relative(appRoot, sourceFile.getFilePath()));
       for (const call of sourceFile.getDescendantsOfKind(SyntaxKind.CallExpression)) {

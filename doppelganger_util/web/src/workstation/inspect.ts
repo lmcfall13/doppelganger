@@ -12,6 +12,14 @@ export interface ChainLink {
   label: string | null;
   /** The text inside it, as in <button>Send</button> or <Pressable><Text>Send</Text></Pressable>. */
   text: string | null;
+  /**
+   * The component whose code wrote this element, as React records it in development: for
+   * `<AppButton onPress={pay} />` written in Checkout, that is Checkout, however many components
+   * sit between them on the page. Null when React recorded none; left out when it can't be read.
+   */
+  owner?: string | null;
+  /** Every piece of text the element was given as a prop (`label="Pay"`, `title="Save"`), for a project whose own button takes its name that way. */
+  labels?: string[];
 }
 
 export interface InspectedObject {
@@ -28,7 +36,12 @@ interface Fiber {
   type: unknown;
   memoizedProps?: Record<string, unknown> | null;
   return: Fiber | null;
+  /** In development, the component whose render made this element. */
+  _debugOwner?: { type?: unknown; name?: unknown } | null;
 }
+
+/** Props that hold text but never a name a person reads. */
+const NOT_LABELS = new Set(['className', 'style', 'id', 'testID', 'nativeID', 'key', 'href', 'role', 'accessibilityRole', 'type', 'variant', 'icon', 'name', 'value', 'keyboardType', 'placeholderTextColor', 'color']);
 
 /**
  * Walks up from a DOM element through what React recorded about it. In development
@@ -44,11 +57,15 @@ export function readChain(element: Element): ChainLink[] {
     if (!name) continue;
     const props = fiber.memoizedProps ?? {};
     const label = NAMING_PROPS.map((prop) => props[prop]).find((value): value is string => typeof value === 'string') ?? null;
+    const debugOwner = fiber._debugOwner;
     chain.push({
       name,
       handlers: Object.keys(props).filter((prop) => /^on[A-Z]/.test(prop) && typeof props[prop] === 'function'),
       label,
       text: textOf(props.children),
+      // Left out when React keeps no record of owners (a production build), so the older rule is used.
+      ...('_debugOwner' in fiber ? { owner: debugOwner ? (nameOf(debugOwner.type) ?? (typeof debugOwner.name === 'string' ? plainName(debugOwner.name) : null)) : null } : {}),
+      labels: Object.entries(props).flatMap(([prop, value]) => (typeof value === 'string' && value.trim() && !NOT_LABELS.has(prop) ? [value.trim()] : [])),
     });
   }
   return chain;
@@ -74,7 +91,7 @@ function nameOf(type: unknown): string | null {
   if (typeof type === 'function' || typeof type === 'object') {
     const value = type as { displayName?: string; name?: string; render?: unknown; type?: unknown };
     const name = value.displayName || value.name || nameOf(value.render) || nameOf(value.type) || null;
-    return name && withoutRoute(name);
+    return name && plainName(name);
   }
   return null;
 }
@@ -88,6 +105,15 @@ export function withoutRoute(name: string): string {
 }
 
 /**
+ * A component's name as the code writes it. Two libraries rename what React sees: Expo Router adds
+ * the file (`Login(./login.tsx)`), and NativeWind wraps an element it styles (`CssInterop.Pressable`
+ * for a `<Pressable className=…>`). The code, and so the interactions, say `Login` and `Pressable`.
+ */
+export function plainName(name: string): string {
+  return withoutRoute(name).replace(/^CssInterop\./, '') || name;
+}
+
+/**
  * The object an element belongs to, and its actions. Usually one object; more when
  * two elements in a component can't be told apart, and none when the element isn't
  * part of any interaction in the code.
@@ -98,9 +124,18 @@ export function matchObjects(chain: ChainLink[], interactions: Interaction[]): I
     const sameElement = interactions.filter((interaction) => interaction.element === link.name && link.handlers.includes(interaction.event));
     if (sameElement.length === 0) continue;
 
-    const owner = chain.slice(at + 1).find((ancestor) => sameElement.some((interaction) => interaction.component === ancestor.name));
-    if (!owner) continue;
-    const candidates = sameElement.filter((interaction) => interaction.component === owner.name);
+    let candidates: Interaction[];
+    if (link.owner !== undefined) {
+      // React says whose code wrote this element, so only that component's interactions can be it. An
+      // element inside a shared button (the Pressable in AppButton) has none: the walk goes on up to
+      // the button itself, which the screen wrote.
+      candidates = link.owner === null ? [] : sameElement.filter((interaction) => interaction.component === link.owner);
+      if (candidates.length === 0) continue;
+    } else {
+      const owner = chain.slice(at + 1).find((ancestor) => sameElement.some((interaction) => interaction.component === ancestor.name));
+      if (!owner) continue;
+      candidates = sameElement.filter((interaction) => interaction.component === owner.name);
+    }
 
     // Prefer objects whose fixed text matches what is on screen; otherwise objects named by their handler or position.
     const strong = candidates.filter((interaction) => textMatches(interaction, link));
@@ -151,13 +186,27 @@ function isVisible(element: Element): boolean {
 
 function textMatches(interaction: Interaction, link: ChainLink): boolean {
   if (interaction.nameFrom === 'label') {
-    if (link.label === null) return false;
-    // `Delete ${todo.title}` keeps "Delete": the rest of the label is data.
-    return interaction.data.length > 0 ? link.label.includes(interaction.name) : link.label === interaction.name;
+    const labels = [...(link.label === null ? [] : [link.label]), ...(link.labels ?? [])];
+    if (labels.length === 0) return false;
+    // A name the code picks between (`active ? 'Hide' : 'Show'`) is written `Hide / Show`: either one is it.
+    const alternatives = interaction.name.split(' / ');
+    // `Delete ${todo.title}` keeps "Delete": the rest of the label is data, so the name's words only have to be there, in order.
+    return labels.some((label) => alternatives.some((name) => (interaction.data.length > 0 ? label.includes(name) || wordsInOrder(name, label) : label === name)));
   }
   // Text in the code may sit beside values shown at run time, as in "Total: {count}".
   if (interaction.nameFrom === 'text') return !!link.text && (link.text === interaction.name || link.text.startsWith(`${interaction.name} `));
   return false;
+}
+
+/** True when every word of `name` is in `label`, in the same order: "Charge and bill" in "Charge $25 and bill". */
+function wordsInOrder(name: string, label: string): boolean {
+  let from = 0;
+  for (const word of name.split(/\s+/).filter(Boolean)) {
+    const at = label.indexOf(word, from);
+    if (at === -1) return false;
+    from = at + word.length;
+  }
+  return true;
 }
 
 const PLAIN: Record<string, string> = {

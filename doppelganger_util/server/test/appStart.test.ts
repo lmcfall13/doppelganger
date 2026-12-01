@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { connect, createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import type { RunOutput } from '@doppelganger/adapters';
 import { startFromRun } from '../src/appStart';
 import { isAnswering, PortTaken, waitForFree } from '../src/miniApp';
+import { linkFolder } from './helpers/links';
 
 // A project is started from what its Run adapter says. These use tiny node servers, not the real apps.
 
@@ -108,6 +109,27 @@ describe('startFromRun', () => {
     await waitForFree(port, 10_000);
   }, 30_000);
 
+  it('starts a step written as node with this Node, wherever PATH leads', async () => {
+    const port = await freePort();
+    const dir = project({ 'which.js': `require('fs').writeFileSync('which', process.execPath);\n${SERVER}` });
+    const start = run({ start: [{ name: 'server', cwd: '.', argv: ['node', 'which.js'], env: { PORT: '{serverPort}' }, ready: { port: '{serverPort}' } }] });
+    // With nothing on PATH, it can only start if `node` is not looked up there.
+    const before = process.env.PATH;
+    const nowhere = mkdtempSync(path.join(tmpdir(), 'dg-no-path-'));
+    cleanup.push(() => rmSync(nowhere, { recursive: true, force: true }));
+    process.env.PATH = nowhere;
+    let stop: () => void;
+    try {
+      stop = await startFromRun({ projectDir: dir, run: start, ports: { server: port, client: 0 }, name: 'demo', log: () => {} });
+    } finally {
+      process.env.PATH = before;
+    }
+    expect(await until(() => isAnswering(port))).toBe(true);
+    expect(readFileSync(path.join(dir, 'which'), 'utf8')).toBe(process.execPath);
+    stop();
+    await waitForFree(port, 10_000);
+  }, 30_000);
+
   it.each(['..', '../elsewhere', 'missing'])('refuses the folder %s', async (cwd) => {
     const dir = project();
     const start = run({ start: [{ name: 'x', cwd, argv: [process.execPath, '-e', "require('fs').writeFileSync('../pwned','')"], ready: { port: '1' } }] });
@@ -118,7 +140,7 @@ describe('startFromRun', () => {
     const outside = mkdtempSync(path.join(tmpdir(), 'dg-out-'));
     cleanup.push(() => rmSync(outside, { recursive: true, force: true }));
     const dir = project();
-    symlinkSync(outside, path.join(dir, 'link'));
+    linkFolder(outside, path.join(dir, 'link'));
     const start = run({ start: [{ name: 'x', cwd: 'link', argv: [process.execPath, '-e', ''], ready: { port: '1' } }] });
     await expect(startFromRun({ projectDir: dir, run: start, ports: { server: 1, client: 1 }, name: 'demo', log: () => {} })).rejects.toThrow(/not a folder inside the project/);
   });

@@ -1,8 +1,9 @@
-import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { accuracyReport, countApp } from '../src/importReport';
+import { linkFolder } from './helpers/links';
 
 const cleanup: string[] = [];
 afterEach(() => {
@@ -62,7 +63,7 @@ describe('counting what the app has, from its code', () => {
 
   it('skips installed packages, build output, and links', () => {
     const dir = project({ 'node_modules/x/a.ts': "app.get('/x', h);", 'dist/a.js': "app.get('/x', h);", 'src/a.ts': "app.get('/x', h);" });
-    symlinkSync(path.join(dir, 'src'), path.join(dir, 'loop'));
+    linkFolder(path.join(dir, 'src'), path.join(dir, 'loop'));
     expect(countApp(dir).routes).toBe(1);
   });
 });

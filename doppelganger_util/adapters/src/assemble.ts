@@ -40,6 +40,8 @@ export function assembleGraph(found: GraphOutput['graph'], routes: RoutesOutput 
       chain.push(route.handler);
     }
     for (let i = 1; i < chain.length; i++) {
+      // The same function twice in a row (a check made for the whole router and again for the route) hands on to itself: no edge.
+      if (chain[i - 1] === chain[i]) continue;
       if (!next.has(chain[i - 1])) next.set(chain[i - 1], new Set());
       next.get(chain[i - 1])!.add(chain[i]);
     }

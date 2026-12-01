@@ -62,7 +62,6 @@ describe('the Doppelganger MCP server', () => {
   });
 
   it.each([
-    ['list_features', {}, 'GET', '/api/features', undefined],
     ['get_node', { id: NODE }, 'GET', `/api/nodes/${enc(NODE)}`, undefined],
     ['list_tests', {}, 'GET', '/api/tests', undefined],
     ['run_tests', { ids: ['T001'] }, 'POST', '/api/tests/run', { ids: ['T001'] }],
@@ -91,6 +90,39 @@ describe('the Doppelganger MCP server', () => {
     const { call, seen } = await connect();
     expect((await call(tool, args)).isError).toBe(false);
     expect(seen).toEqual([{ method, path, body }]);
+  });
+
+  it('list_features lists each feature briefly, and only the ones that mention a word when asked', async () => {
+    const feature = (key: string, name: string, routes: string[], tables: string[]) => ({
+      key,
+      description: '',
+      status: 'new',
+      routes,
+      tables,
+      tests: [],
+      unresolved: [],
+      layout: { a: { x: 1, y: 2 } },
+      handler: null,
+      triggers: [{ key, file: 'app/src/Pay.tsx', line: 12, component: 'Pay', element: 'AppButton', name, nameFrom: 'label', event: 'onPress', data: [] }],
+    });
+    const all = [feature('app/src/Pay.tsx#Pay/AppButton[Charge]/onPress', 'Charge', ['POST /accounts/:id/charge'], ['invoices', 'payments']), feature('app/src/Pay.tsx#Pay/AppButton[Back]/onPress', 'Back', [], [])];
+    const { call, seen } = await connect(() => ({ body: all }));
+
+    const everything = JSON.parse((await call('list_features')).text);
+    expect(seen).toEqual([{ method: 'GET', path: '/api/features', body: undefined }]);
+    expect(everything).toMatchObject({ shown: 2, of: 2 });
+    expect(everything.features[0]).toEqual({
+      key: 'app/src/Pay.tsx#Pay/AppButton[Charge]/onPress',
+      status: 'new',
+      triggers: ['Pay: AppButton "Charge" onPress (app/src/Pay.tsx:12)'],
+      routes: ['POST /accounts/:id/charge'],
+      tables: ['invoices', 'payments'],
+    });
+
+    const some = JSON.parse((await call('list_features', { about: 'PAYMENTS' })).text);
+    expect(some).toMatchObject({ shown: 1, of: 2 });
+    expect(some.features[0].key).toContain('[Charge]');
+    expect(JSON.parse((await call('list_features', { about: 'refund' })).text)).toMatchObject({ shown: 0, of: 2, note: expect.stringContaining('refund') });
   });
 
   it('propose passes added and removed nodes and edges through', async () => {

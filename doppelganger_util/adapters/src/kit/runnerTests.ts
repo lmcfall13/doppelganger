@@ -23,6 +23,12 @@ export interface RunnerSettings {
   /** The folders the tests run in, relative to the project: where the runner and its config are. One run in each. */
   cwds: string[];
   timeoutMs?: number;
+  /**
+   * When to record which functions each test ran. Recording makes a test many times slower.
+   * `always` (the default), `never`, or a number: record only when that many tests or fewer are
+   * asked for at once, so a few tests show what they ran and a whole suite still finishes quickly.
+   */
+  record: 'always' | 'never' | number;
 }
 
 const MAX_FOLDERS = 20;
@@ -44,7 +50,9 @@ export function parseRunnerSettings(settings: Record<string, unknown>): RunnerSe
   }
   const timeoutMs = settings.timeoutMs;
   if (timeoutMs !== undefined && (typeof timeoutMs !== 'number' || !(timeoutMs >= 1000 && timeoutMs <= 3_600_000))) throw new Error('settings.timeoutMs must be between 1000 and 3600000');
-  return { runner: settings.runner, cwds, ...(timeoutMs === undefined ? {} : { timeoutMs }) };
+  const record = settings.record ?? 'always';
+  if (record !== 'always' && record !== 'never' && !(typeof record === 'number' && Number.isInteger(record) && record >= 1)) throw new Error('settings.record must be "always", "never", or the most tests to record at once (a whole number, 1 or more)');
+  return { runner: settings.runner, cwds, record, ...(timeoutMs === undefined ? {} : { timeoutMs }) };
 }
 
 /** What a runner reports for one test, in the shape both Jest's and Vitest's JSON reports share. */
@@ -126,7 +134,7 @@ export function findReplaced(projectDir: string, testFile: string): string[] {
     const base = path.resolve(path.dirname(abs), match[2]);
     for (const extension of EXTENSIONS) {
       const candidate = base + extension;
-      if (existsSync(candidate) && statSync(candidate).isFile() && candidate.startsWith(projectDir + path.sep) && !candidate.includes('/node_modules/')) {
+      if (existsSync(candidate) && statSync(candidate).isFile() && candidate.startsWith(projectDir + path.sep) && !candidate.split(path.sep).join('/').includes('/node_modules/')) {
         found.add(path.relative(projectDir, candidate).split(path.sep).join('/'));
         break;
       }
@@ -206,6 +214,9 @@ export const testResultsRunner: Helper = async (context): Promise<TestResultsOut
 
 /** One folder's run, with its results already named from the project. */
 async function runFolder(projectDir: string, folder: string, settings: RunnerSettings, ids: string[] | 'all'): Promise<{ results: TestRunResult[] } | { unavailable: string }> {
+  // A large run is not recorded when the project says so: it would take many times longer.
+  const recording = settings.record === 'always' || (settings.record !== 'never' && ids !== 'all' && ids.length <= settings.record);
+  const notRecorded = recording ? undefined : settings.record === 'never' ? 'which functions ran is not recorded for this project' : `which functions ran is recorded only for ${settings.record} tests or fewer at once: ask for fewer to see it`;
   const cwd = path.resolve(projectDir, folder);
   if (!existsSync(cwd) || !statSync(cwd).isDirectory() || !(realpathSync.native(cwd) === projectDir || realpathSync.native(cwd).startsWith(projectDir + path.sep))) {
     return { unavailable: `${folder} is not a folder inside the project` };
@@ -248,10 +259,12 @@ async function runFolder(projectDir: string, folder: string, settings: RunnerSet
     writeFileSync(recordFile, '');
 
     const filter = ids === 'all' ? [] : [settings.runner === 'jest' ? '--testNamePattern' : '-t', ids.join('|')];
+    // Not recording: the project's own config, untouched, and no recorder loaded.
+    const withConfig = recording ? (settings.runner === 'jest' ? ['-c', configFile] : ['--config', configFile]) : [];
     const args =
       settings.runner === 'jest'
-        ? [bin, '--runInBand', '--ci', '--silent', '--json', `--outputFile=${reportFile}`, '-c', configFile, ...filter]
-        : [bin, 'run', '--config', configFile, '--reporter=json', `--outputFile=${reportFile}`, ...filter];
+        ? [bin, '--runInBand', '--ci', '--silent', '--json', `--outputFile=${reportFile}`, ...withConfig, ...filter]
+        : [bin, 'run', ...withConfig, '--reporter=json', `--outputFile=${reportFile}`, ...filter];
     const outcome = await execute(args, real, { CI: '1', NO_COLOR: '1', DG_APP_ROOT: real, DG_OUT: recordFile, DG_TRACE_MAPPING: traceMapping }, settings.timeoutMs ?? 300_000);
 
     let report: JsonReport;
@@ -294,7 +307,12 @@ async function runFolder(projectDir: string, folder: string, settings: RunnerSet
 
     // Reported by the project's own folders, so a file is `client/api/x.test.ts`, not `api/x.test.ts`.
     const inProject = (file: string) => path.relative(projectDir, path.join(real, file)).split(path.sep).join('/');
-    const joined = joinResults(reported, recorded, replacedBy).map((result) => ({ ...result, file: inProject(result.file), ...(Array.isArray(result.ran) ? { ran: result.ran.map((fn) => ({ ...fn, file: inProject(fn.file) })) } : {}) }));
+    const joined = joinResults(reported, recorded, replacedBy).map((result) => ({
+      ...result,
+      file: inProject(result.file),
+      ...(Array.isArray(result.ran) ? { ran: result.ran.map((fn) => ({ ...fn, file: inProject(fn.file) })) } : {}),
+      ...(notRecorded ? { ran: 'unavailable' as const, ranNote: notRecorded, testsApp: null } : {}),
+    }));
     // With numbers asked for, the runner's own filter already ran only those; this keeps the others out of the answer.
     return { results: ids === 'all' ? joined : joined.filter((result) => result.id !== null && ids.includes(result.id)) };
   } finally {

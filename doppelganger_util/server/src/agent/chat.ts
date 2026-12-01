@@ -1,5 +1,6 @@
+import os from 'node:os';
 import path from 'node:path';
-import { getSessionMessages, listSessions, query, type CanUseTool, type Options } from '@anthropic-ai/claude-agent-sdk';
+import { getSessionMessages, listSessions, query, type CanUseTool, type HookCallback, type Options } from '@anthropic-ai/claude-agent-sdk';
 import type { ChatEvent, ChatSession, ChatTurn } from '@doppelganger/extractor/schema';
 import { fromSdkMessage, fromSessionMessages } from './messages';
 import type { AgentSetup } from './roles';
@@ -93,22 +94,38 @@ export function createChatService(options: {
   };
 
   const readOnlyIn = options.readOnlyIn ?? (process.env.DG_AGENT_CONFINE ? [] : undefined);
+  // What a confined agent may read: its app, its own skills, and what Claude Code saved for it when a
+  // tool's answer was too long to show (kept under its own folder for this app, in `tool-results`).
+  const savedAnswers = path.join(os.homedir(), '.claude', 'projects', path.resolve(options.appRoot).replace(/[^A-Za-z0-9]/g, '-'));
   const readable = readOnlyIn ? [options.appRoot, ...setup.plugins, ...readOnlyIn] : undefined;
+  const isSavedAnswer = (file: string) => isInside(savedAnswers, file) && /[\\/]tool-results[\\/]/.test(file);
 
   /** Why the place a read-only tool looks at is off limits, or null. */
-  function whyNotRead(input: Record<string, unknown>): string | null {
+  function whyNotRead(name: string, input: Record<string, unknown>): string | null {
     const base = typeof input.path === 'string' ? path.resolve(options.appRoot, input.path) : options.appRoot;
-    // A file to read, or the folder a search starts in; a search pattern may itself reach elsewhere, up to its first wildcard.
-    const pattern = typeof input.pattern === 'string' && typeof input.file_path !== 'string' && !('output_mode' in input) ? input.pattern.split(/[*?[{]/)[0] : '';
-    const target = typeof input.file_path === 'string' ? path.resolve(options.appRoot, input.file_path) : path.resolve(base, pattern);
-    if ((options.keptFrom ?? []).some((dir) => isInside(dir, target))) return "That folder holds the person's keys, which the agent never reads. The app and its adapters are given the keys they name.";
-    if (readable && !readable.some((dir) => isInside(dir, target))) return `Only files inside the app's folder (${options.appRoot}) can be read.`;
+    // A file to read, or the folder a search starts in. Glob's pattern is a path that may itself reach elsewhere, so the
+    // folders written before its first wildcard count. Grep's pattern is text to look for, never a place.
+    const file = name === 'Read' && typeof input.file_path === 'string' ? path.resolve(options.appRoot, input.file_path) : null;
+    const pattern = name === 'Glob' && typeof input.pattern === 'string' ? input.pattern.split(/[*?[{]/)[0].replace(/[^\\/]*$/, '') : '';
+    const target = file ?? path.resolve(base, pattern);
+    // A search goes into every folder under the one it starts in, so it may not start above a kept folder either.
+    const kept = (dir: string) => isInside(dir, target) || (file === null && isInside(target, path.resolve(dir)));
+    if ((options.keptFrom ?? []).some(kept)) return "That folder holds the person's keys, which the agent never reads. The app and its adapters are given the keys they name.";
+    if (readable && !readable.some((dir) => isInside(dir, target)) && !isSavedAnswer(target)) return `Only files inside the app's folder (${options.appRoot}) can be read.`;
     return null;
   }
 
+  // Claude Code asks no permission for reading, so canUseTool is never asked about Read, Glob or Grep.
+  // This runs before each of them instead, and refuses a read the rules above don't allow.
+  const beforeRead: HookCallback = async (input) => {
+    if (input.hook_event_name !== 'PreToolUse' || !READS.has(input.tool_name)) return {};
+    const why = whyNotRead(input.tool_name, (input.tool_input ?? {}) as Record<string, unknown>);
+    return why ? { hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'deny', permissionDecisionReason: why } } : {};
+  };
+
   const canUseTool: CanUseTool = async (name, input) => {
     if (READS.has(name)) {
-      const why = whyNotRead(input);
+      const why = whyNotRead(name, input);
       return why ? { behavior: 'deny', message: why } : { behavior: 'allow', updatedInput: input };
     }
     if (EDITS.has(name)) {
@@ -141,6 +158,7 @@ export function createChatService(options: {
       allowedTools: ['Skill', 'mcp__doppelganger', ...(options.buildMcpEntry ? ['mcp__doppelganger_build'] : [])],
       disallowedTools: ['Bash', 'WebFetch', 'WebSearch'],
       canUseTool,
+      hooks: { PreToolUse: [{ matcher: 'Read|Glob|Grep', hooks: [beforeRead] }] },
       mcpServers: {
         doppelganger: {
           type: 'stdio',

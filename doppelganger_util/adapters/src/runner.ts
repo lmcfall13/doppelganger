@@ -116,7 +116,7 @@ export function createAdapterHub(options: AdapterHubOptions) {
     const resolved = resolveEntry(projectDir, entry.entry ?? '');
     if (!resolved.ok) return { status: 'failed', type, message: resolved.why };
     const spawned = await limited(() => runProcess(resolved.file, args, entry));
-    if (spawned.kind === 'timeout') return { status: 'timeout', type, message: `${type} took longer than ${Math.round(timeoutMs / 1000)} seconds and was stopped` };
+    if (spawned.kind === 'timeout') return { status: 'timeout', type, message: `${type} took longer than ${Math.round((entry.timeoutMs ?? timeoutMs) / 1000)} seconds and was stopped` };
     if (spawned.kind === 'failed') return { status: 'failed', type, message: spawned.message };
     try {
       raw = JSON.parse(spawned.stdout);
@@ -173,7 +173,7 @@ export function createAdapterHub(options: AdapterHubOptions) {
       const timer = setTimeout(() => {
         child.kill('SIGKILL');
         finish({ kind: 'timeout' });
-      }, timeoutMs);
+      }, entry.timeoutMs ?? timeoutMs);
       child.stdout.on('data', (chunk: Buffer) => {
         size += chunk.length;
         if (size > maxOutputBytes) {
