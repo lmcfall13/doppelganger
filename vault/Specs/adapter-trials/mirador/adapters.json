@@ -1,0 +1,101 @@
+{
+  "adapters": [
+    {
+      "type": "run",
+      "entry": "adapters/run.mjs",
+      "reads": [
+        ".doppelganger/adapters/run.mjs"
+      ],
+      "contract": "run@1",
+      "status": "exact"
+    },
+    {
+      "type": "graph",
+      "entry": "adapters/graph.mjs",
+      "reads": [
+        "server/src/**/*.ts",
+        "shared/src/**/*.ts",
+        "server/tsconfig.json",
+        "shared/tsconfig.json",
+        "server/package.json"
+      ],
+      "contract": "graph@2",
+      "status": "exact"
+    },
+    {
+      "type": "routes",
+      "entry": "adapters/routes.mjs",
+      "reads": [
+        "server/src/**/*.ts",
+        "shared/src/**/*.ts",
+        "server/tsconfig.json",
+        "server/package.json"
+      ],
+      "contract": "routes@2",
+      "status": "exact"
+    },
+    {
+      "type": "interactions",
+      "entry": "adapters/interactions.mjs",
+      "reads": [
+        "app/src/**/*.{ts,tsx}",
+        "app/tsconfig.json",
+        "app/package.json"
+      ],
+      "contract": "interactions@1",
+      "status": "exact"
+    },
+    {
+      "type": "screens",
+      "entry": "adapters/screens.mjs",
+      "reads": [
+        "app/src/app/**/*.tsx"
+      ],
+      "contract": "screens@1",
+      "status": "exact"
+    },
+    {
+      "type": "table-use",
+      "entry": "adapters/table-use.mjs",
+      "reads": [
+        "server/src/**/*.ts",
+        "shared/src/**/*.ts",
+        "server/tsconfig.json"
+      ],
+      "contract": "table-use@1",
+      "status": "exact"
+    },
+    {
+      "type": "database-schema",
+      "entry": "adapters/database-schema.mjs",
+      "reads": [
+        "server/src/db/schema.sql"
+      ],
+      "contract": "database-schema@1",
+      "status": "exact"
+    },
+    {
+      "type": "database-rows",
+      "entry": "adapters/database-rows.mjs",
+      "contract": "database-rows@1",
+      "status": "exact"
+    },
+    {
+      "type": "tests",
+      "entry": "adapters/tests.mjs",
+      "reads": [
+        "server/src/**/*.test.ts",
+        "shared/src/**/*.test.ts"
+      ],
+      "contract": "tests@1",
+      "status": "exact"
+    },
+    {
+      "type": "test-results",
+      "entry": "adapters/test-results.mjs",
+      "contract": "test-results@1",
+      "status": "exact",
+      "timeoutMs": 900000
+    }
+  ]
+}

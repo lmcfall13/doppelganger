@@ -1,20 +1,21 @@
 ---
 type: spec
-status: draft
-updated: 2026-11-25
+status: active
+updated: 2026-12-01
 ---
 
 # Adapters
 
 **An adapter is code, written for one project, that gives Doppelgänger one thing it needs from that
 project.** Its database schema, its tests, what a person can press and which server call each press
-leads to. A project's adapters are its doppelgänger. **Partly built (branch `urja-adapter-runner`, 2026-11-27):** the runner, the contracts and
-six stock adapters exist, and the workspace reads a project's graph, interactions, table use, tests and
-screens only through them (see "What is built" below). Database schema and Database rows exist
-for SQLite (and as the contract and skill for the rest); Test results exists for Vitest tests written like the to-do app's and,
-through `stock:test-results-runner`, for any project's Jest or Vitest. The decision is
-[[0041 Each project gets its own adapters, and Doppelganger reads only their output]], and the
-evidence is [[Adapter Trial lab1-todoApp]].
+leads to. A project's adapters are its doppelgänger. **Built.** Urja built the runner, the contracts
+and the Import flow on `urja-adapter-runner`. `Jerry-adaptation-test` (2026-12-01) applied Jerry's review
+of PR #11: every project, the to-do app included, is read by scripts in its own
+`.doppelganger/adapters/`; there are no adapters inside Doppelgänger ("stock" adapters are gone); the
+scripts share code through the kit; and routes come only from the Routes adapter. The decision is
+[[0041 Each project gets its own adapters, and Doppelganger reads only their output]]. The evidence is
+[[Adapter Trial lab1-todoApp]] (the first approach, ruled out) and [[Adapter Trial Mirador]] (a real
+app read through its own adapters, with every part checked against the code).
 
 ## Rules for every adapter
 
@@ -26,9 +27,13 @@ evidence is [[Adapter Trial lab1-todoApp]].
   `unavailable` with a reason, and that tab shows the reason.
 - **Two ways to build one.**
   - **Way A, read the project as it is.** The project is not touched. Every type may use it.
-  - **Way B, change the project's format** so a stock adapter can read it. Only where the contract is
-    a format, which today is **Tests** alone. It edits test files only, never the app's code, and a
+  - **Way B, change the project's format** so a reader that exists can read it. Only where the contract
+    is a format, which today is **Tests** alone. It edits test files only, never the app's code, and a
     test must do the same before and after.
+- **One place for each fact.** Routes come only from the Routes adapter. The Graph adapter says which
+  functions there are and who calls whom, and nothing about routes. Doppelgänger puts the two together
+  (`doppelganger_util/adapters/src/assemble.ts`), and matches the calls the Interactions adapter lists
+  to the routes, whatever each side calls a path's data segments.
 - **Never allowed:** refactoring the app's own code to fit a reader (unwrapping `asyncHandler`,
   rewriting `fetch` into `request()`, renaming folders).
 - **Run first.** Adapters that need type information (Graph, Routes) are `unavailable` until the Run
@@ -77,9 +82,9 @@ where adapters live is below. Contracts that exist today are links to the code; 
 
 ## Graph
 
-- **Output:** `Graph` (`doppelganger_util/extractor/src/schema.ts:25`), one per part. Its `unresolved`
-  already says what it could not follow. Each entry carries a reason class (`any` value, dynamic call, …),
-  so the real ones are not buried under `.trim()` on request bodies.
+- **Output (`graph@2`):** `nodes` (each function's file, lines and owner), `calls`, `unresolved` (what
+  it could not follow, with why) and `startup` (code that runs when the server starts). Nothing about
+  routes: no `entry`, no handler or middleware role, no `next`. The check refuses them.
 - **May:** read the code any way it takes. **May not:** add an edge it did not see.
 - **Way:** A.
 - **Skill:** find the entry file, routers and handlers; read wrappers such as `asyncHandler(fn)` as
@@ -87,9 +92,12 @@ where adapters live is below. Contracts that exist today are links to the code; 
 
 ## Routes
 
-- **Output (draft):** `routes`, each `{ method, path, handler }`, the path complete with every mount
-  and `handler` a Graph node ID or null (a library handler, such as Swagger), plus `unresolved`.
-  Today this is `findRoutes` in `doppelganger_util/extractor/src/routes.ts:24`, mixed with interactions.
+- **Output (`routes@2`):** `routes`, each `{ method, path, handler, before }`, the path complete with
+  every mount, `handler` a Graph node ID or null (a library handler, such as Swagger) and `before` the
+  project's own functions that run before the handler on that route, in order; `global`, functions that
+  run for requests without belonging to one route (an error handler); plus `unresolved`. **This is the
+  only place Doppelgänger takes routes from.** From it Doppelgänger works out which functions are
+  handlers and middleware, the order requests pass through them, and which functions run for a request at all.
 - **May:** read registrations in any style. **May not:** invent a path from a variable.
 - **Way:** A.
 - **Skill:** follow `app.use` mounts to full paths; match each handler to a Graph node.
@@ -209,18 +217,25 @@ In the project, `projects/<slug>/.doppelganger/` (out of git for imports, see th
 - **`adapters/`**, a small package with the adapter files (JavaScript modules) and its own
   dependencies, installed with the project.
 
-`entry` is a file under `.doppelganger/`, or `stock:<name>` with `settings`: the stock adapters are
-today's extractor, for projects shaped like the to-do app, run in Doppelgänger's own process behind the same
-contracts (they are wrappers in `doppelganger_util/adapters/src/stock/`; the extractor itself has not moved).
-The to-do app's own `adapters.json` uses them. A stock adapter takes `settings` that say where a project keeps things:
-`packages` (the server folders, each with a `tsconfig.json`; default `["server"]`), `testPackages`, `client` (the phone
-app's folder; default `mobile`), `navigator` and `screensDir`. It reads every file a package's `tsconfig.json` includes,
-so it needs no entry file. It does **not** take `wrappers` or `exclude`: lab1-todoApp needed both (`asyncHandler`, tests
-inside `src`), and the scratch adapters that handled it did so by changing the extractor's code, which is not in the repo,
-so on lab1 the stock Graph and Routes find 3 of 12 routes and an agent has to write its own.
+`entry` is always a file under `.doppelganger/`. An entry may also list `needs` (the keys the adapter
+must be given, by name) and `timeoutMs` (more than the usual two minutes for one run).
 
-Adapters are `.mjs` entries that may load TypeScript through `tsx` and read code with `ts-morph`, so the
-adapters package depends on both; a run takes 1 to 2 seconds.
+**The kit.** Adapters share code through `doppelganger_util/adapters/src/kit`, which a script loads
+with `const kit = await import(process.env.DG_KIT)`:
+
+- `kit.main(fn)` prints what `fn` returns as the one JSON document, with the contract line.
+- `kit.extractor`: the readers for an Express server in TypeScript (`graph`, `routes`, `tableUse`),
+  a React Native client (`interactions`), a `<Stack.Screen>` navigator (`screens`) and numbered Vitest
+  tests (`tests`, `testResults`). Each is told what differs in this project: where things are, the
+  handler wrappers (`wrappers: ['asyncHandler']`), where tests are, how the client calls the server
+  (`request`), that the project's own buttons are interactions where they are used (`components:
+  'usage'`), and which attributes name an element (`naming`).
+- `kit.runTests` (any project's Jest or Vitest), `kit.sqliteSchema`, `kit.sqliteRows`.
+- `kit.tsMorph`, for an adapter that reads code its own way (Mirador's Screens adapter reads Expo
+  Router's folders with it).
+
+The to-do app's adapters and the template's are two-line scripts that call the kit, because that code
+is what the kit's readers were written for. A run takes 1 to 3 seconds, and at most three run at once.
 
 **Finding and running:** when a project opens, Doppelgänger reads `adapters.json`. With none, every tab
 is empty and says so. For each `exact` adapter it starts `node <entry>` with the project as the working
@@ -232,7 +247,22 @@ today ([[0018 Routes and tables are read from the code, never stored]]).
 
 ## What is built
 
-On `urja-adapter-runner`, with tests (`npm run dg:test`):
+**On `Jerry-adaptation-test` (2026-12-01), on top of the list below:**
+
+- No adapters inside Doppelgänger. The to-do app and the template have their own scripts; a project
+  made from the template before this is given a copy of the template's.
+- `graph@2` and `routes@2`, and Doppelgänger putting them together.
+- One install per project: the repo's own install covers `doppelganger_util/*` only.
+- Keys in the person's home folder, given by name to the app and to adapters that list `needs`.
+- While a project is imported, every agent writes only adapters and tests, and only Doppelgänger
+  writes the import's records; the limits lift when the import is finished.
+- What reading Mirador needed ([[Adapter Trial Mirador]]): handler wrappers, calls across packages,
+  SQL kept in constants, the project's own buttons, requests read by the project's adapter, Inspect by
+  the owner React records, the page's storage, unique groups in the schema, every table in one run,
+  recording functions only for small test runs, and a brief feature list for the agent.
+
+**Where the list below says `stock:<name>`, read "the kit's reader, called from the project's own
+adapter script".** It was written on `urja-adapter-runner`, with tests (`npm run dg:test`):
 
 - **`doppelganger_util/adapters/`** (`@doppelganger/adapters`): `src/contracts.ts` (the 10 types and a
   check for each output), `src/manifest.ts` (`adapters.json`, and refusing an entry that leaves

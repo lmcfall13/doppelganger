@@ -58,6 +58,19 @@ From Jerry's review of PR #9:
 
 ## Built so far
 
+**Changed on `Jerry-adaptation-test` (2026-12-01), from Jerry's review of PR #11** ([[0041 Each project gets its own adapters, and Doppelganger reads only their output]]):
+
+- There are no stock adapters. An imported project's adapters are scripts in its own
+  `.doppelganger/adapters/`, which may call the kit ([[Adapters]]).
+- While the import runs, every agent (Design, Build, Test) may write only `.doppelganger/adapters/`,
+  `.doppelganger/adapters.json` and test files. Everything else in `.doppelganger/` (the plan, the change
+  log, the test runs before and after, the install record, that it is finished) is written only by
+  Doppelgänger, so the agent can't make a record say what didn't happen.
+- When the import is finished the limits lift: the project is worked on in the Workstation like any other.
+- Keys are kept in the person's home folder (`~/.doppelganger/keys/`), not in the project. The app gets
+  the ones its Run adapter names; an adapter gets the ones its entry lists under `needs`.
+- Install steps written as `npm`, `npx` or `node` are started the same way on Windows, macOS and Linux.
+
 On `urja-adapter-runner`: the adapter hub, the contracts and six stock adapters
 (`doppelganger_util/adapters/`); the workspace reading through them; `list_adapters` and `run_adapter`;
 the `adapt` skill. Detail in [[Adapters]]. The Import page, with its Approve button, which shows

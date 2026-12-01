@@ -1,14 +1,16 @@
 ---
 type: decision
-status: proposed
-updated: 2026-11-25
-decided-by:
+status: accepted
+updated: 2026-12-01
+decided-by: jerry
 ---
 
 # 0041 Each project gets its own adapters, and Doppelganger reads only their output
 
-**A draft. The rules are Jerry's, from his review of PR #9; the adapter types, where they live and
-the Jest hook are Urja's proposals for Jerry to confirm.** The adapter runner and six stock adapters are built on `urja-adapter-runner`, and the workspace reads through them; the Import flow is not ([[Import Spec]], [[Adapters]]).
+The rules are Jerry's, from his reviews of PR #9 and PR #11. Urja built the adapter runner, the
+contracts and the Import flow (`urja-adapter-runner`). The branch `Jerry-adaptation-test` applies the
+PR #11 review and adapts a real app, Mirador ([[Adapter Trial Mirador]]). What each adapter type
+outputs is in [[Adapters]]; how a project is imported is in [[Import Spec]].
 
 ## Context
 
@@ -19,47 +21,58 @@ own code. Jerry's answer was to move the abstraction up a level: each project ge
 
 ## Decision
 
-**From Jerry's review (stated as given):**
-- An adapter is code written for one project that gives Doppelgänger one thing it needs from it.
-  **Doppelgänger only reads adapter outputs.** Today's extractor becomes the adapters for todo-shaped projects.
-- Each type has one fixed output, its contract.
-- **No guessing.** If an adapter cannot read something exactly, it says so.
-- Two ways to build one: read the project as it is, or change the project's format where the contract is
-  a format (tests). **No refactoring the app's own code.**
-- **One environment per project.** Installing it is part of the adaptation. Amends 0031.
-- The licence check is dropped. Imported code is out of git by default.
-- **One Approve**, grouped into a few plain lines with details under each. `move_path` is dropped.
-- Jest is the test adapter's job. A test that ran none of the app's functions is flagged as not testing
-  the app.
-
-**Proposed by Urja, for Jerry to confirm** ([[Adapters]]):
-- The 10 types: Run, Graph, Routes, Interactions, Screens, Table use, Database schema, Database rows,
-  Tests, Test results. Sign-in and route shapes were weighed and left out.
-- Adapters live in `projects/<slug>/.doppelganger/`, listed in `adapters.json`, and run as separate
-  `node` processes whose JSON output is checked against the contract.
-- The step recorder hooks into Jest through an adapter-owned config and a setup file.
+- **An adapter is a script written for one project** that gives Doppelgänger one thing it needs from
+  it. **Doppelgänger only reads adapter outputs.**
+- **Every project has its own adapters, the to-do app included.** They are files in the project's
+  `.doppelganger/adapters/`, listed in `.doppelganger/adapters.json`. There is no adapter inside
+  Doppelgänger ("stock" adapters are gone). A project made from the template gets the template's scripts.
+- **Adapters share code through the kit** (`doppelganger_util/adapters/src/kit`): the extractor's
+  readers, a Jest and Vitest runner, and SQLite readers. An adapter loads it from `DG_KIT`. The kit's
+  readers take what differs between projects (handler wrappers, how the client calls the server, the
+  project's own buttons); what a project does that they don't read, its adapter reads with its own code.
+- **Each type has one fixed output, its contract.** There are 10 types.
+- **One place for each fact.** Routes come only from the Routes adapter (`routes@2`: the handler, and
+  what runs before it). The Graph adapter (`graph@2`) says which functions there are and who calls
+  whom. Doppelgänger puts the two together, and matches the Interactions adapter's calls to the routes.
+- **No guessing.** If an adapter cannot read something exactly, it says so (`unresolved`, or `unavailable`).
+- **Two ways to build one:** read the project as it is, or change the project's format where the
+  contract is a format (tests: numbers and headers). **No refactoring the app's own code.**
+- **One environment per project**, the to-do app included. The repo's own install covers only
+  `doppelganger_util/*`. A project's Run adapter lists its install steps. This replaces 0031's shared install.
+- **Keys** (a database address, a login secret) are kept in the person's home folder
+  (`~/.doppelganger/keys/`), outside the project and the repo. The app gets the ones its Run adapter
+  names; an adapter gets the ones its `adapters.json` entry names under `needs`. Nothing else gets them,
+  and the agents' file tools are refused in that folder.
+- **Importing:** imported code is out of git by default. One Approve, of a few plain lines. While
+  the import runs, every agent may write only adapters and tests, and only Doppelgänger writes the
+  import's records. When the import is finished the limits lift, and the project is worked on like any other.
+- A test that ran none of the app's functions is flagged as not testing the app.
 
 ## Alternatives considered
 
-- **Reshape the app to fit the readers** (the first draft). Ruled out by Jerry: it changes app code and
-  only works for apps written like the to-do app.
-- **Teach the readers `asyncHandler` and custom Buttons.** Ruled out: the service would read code again.
-  Each project's adapter does that instead.
-- **Approve each change.** Not taken: the plan is now a few lines.
-- **Keep adapters in Doppelgänger's repo.** Not proposed: they belong to the project, and the project's
-  environment has the libraries they need.
+- **Reshape the app to fit the readers** (the first draft). Ruled out: it changes app code and only
+  works for apps written like the to-do app.
+- **Adapters that live inside Doppelgänger for apps shaped like the to-do app** ("stock" adapters,
+  built first). Taken out: on any other app they gave wrong answers in the right shape (3 of 12 routes
+  on lab1), and they made two paths where one is enough.
+- **Routes written on the graph as well as in the Routes adapter** (built first). Taken out: two
+  copies of one fact can disagree.
+- **Approve each change.** Not taken: the plan is a few lines.
+- **Keys kept in the project's `.doppelganger/env`** (built first). Taken out: the file was kept from
+  git only by the import's own ignore file, and the project's folder is where agents and adapters work.
 
 ## Consequences
 
-- The service reads code through adapters instead of calling the extractor. Done for the graph,
-  interactions, table use, tests and screens (`workspace.ts`); still to do for `appRunner.ts` (Run),
-  `miniAppTests.ts` (Test results) and the database viewer. `PROJECT_LAYOUT` still exists, for those and as
-  the stock adapters' default. The extractor stays where it is, behind wrappers, for now.
-- Not done yet: the root `workspaces: ["projects/*/*"]` goes; the root install covers `doppelganger_util/*` only, and the
-  to-do app becomes its own install. This replaces 0031's "same layout" and one shared install.
-- Imports need `run_adapter`, `log_change` and `propose_adaptation` tools ([[Import Spec]]).
+- The service reads projects only through adapters: the graph, routes, interactions, table use,
+  tests and test runs, screens, starting the app, and the Database tab. What still reads the app's
+  files directly is Luke's Design tab (the screen writer and `fake.ts`) and the code panel.
+- Each adapter is its own process, so a first read of a project takes a few seconds per adapter.
+  At most three run at once.
 - **Installing and starting run the project's own code on the person's machine.** The Approve says so.
-- Revisit if most adapters end `unavailable`, or if the Jest hook cannot map lines exactly.
+- Adapters are part of the project: when code is added in a way an adapter doesn't read, the adapter
+  has to be fixed. The Build agent has the `adapt` skill on an imported project for that.
+- Open, for Luke and Urja: what the Design tab does on an imported app.
+- Revisit if most adapters of real apps end `unavailable`.
 
 ---
 
