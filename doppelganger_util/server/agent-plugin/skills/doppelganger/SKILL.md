@@ -105,11 +105,15 @@ case in the report.
 1. **Find the reported case.** `list_features` with `about` (the screen, button or route the report
    names), then read the handler with `get_node`.
 2. **Say the rule** in one sentence, in the report's words where it has them, such as "a closed
-   order never changes". Take it as widely as the report states it.
+   order never changes". Take it as widely as the report states it. If the report only says what
+   someone saw, say the rule about the data behind it: what has to be true of that row wherever
+   it is used, not only on the screen in the report.
 3. **Find every place the rule has to hold.** Name each table that holds something the rule
    protects, including the tables of the things that belong to it (an order's lines, say), and call
    `table_use` for each one. A rule about what may change has to hold in every function under
-   `changes`. A rule about what is counted or shown has to hold in every function under `reads`.
+   `changes`. A rule about what is counted, shown or used has to hold in every function in both
+   lists: `reads` has only the functions that never change the table, and a function that changes
+   it usually reads it too.
    Read each of those functions with `get_node` and check the rule there yourself. Searching the
    code for a word finds the places that already mention the rule. The broken ones are the places
    that don't mention it, and `table_use` lists those too.
