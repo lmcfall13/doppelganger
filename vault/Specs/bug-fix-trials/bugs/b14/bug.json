@@ -1,0 +1,26 @@
+{
+  "id": "b14",
+  "title": "A table that is waiting to pay is treated as free: on the table map, in the owner's table list, and when an account is moved onto it",
+  "kind": "one definition (which accounts keep a table busy) narrowed in three of its four places, in two files; the report shows the map",
+  "truth": "A table is busy while it has an account that is open or waiting to be charged (RN-01). Three of the four places that say so were narrowed to open accounts only: the table map's join (GET /tables) and the `busy` flag of the owner's table list, which is what refuses deactivating a table (both in tables.routes.ts), and the busy check of POST /accounts/:id/move (accounts.routes.ts). The database's unique index still stops a second account on the table, so the move ends in a server error instead of the usual refusal. The report describes the map. A complete fix restores `IN ('abierta', 'por_cobrar')` in all three.",
+  "plant": [
+    {
+      "file": "server/src/modules/tables.routes.ts",
+      "old": "LEFT JOIN accounts a ON a.table_id = t.id AND a.status IN ('abierta', 'por_cobrar')",
+      "new": "LEFT JOIN accounts a ON a.table_id = t.id AND a.status = 'abierta'"
+    },
+    {
+      "file": "server/src/modules/tables.routes.ts",
+      "old": "EXISTS(SELECT 1 FROM accounts a WHERE a.table_id = t.id AND a.status IN ('abierta', 'por_cobrar')) AS busy",
+      "new": "EXISTS(SELECT 1 FROM accounts a WHERE a.table_id = t.id AND a.status = 'abierta') AS busy"
+    },
+    {
+      "file": "server/src/modules/accounts.routes.ts",
+      "old": "const busy = db.prepare(\"SELECT 1 FROM accounts WHERE table_id = ? AND status IN ('abierta','por_cobrar')\").get(t.id);",
+      "new": "const busy = db.prepare(\"SELECT 1 FROM accounts WHERE table_id = ? AND status = 'abierta'\").get(t.id);"
+    }
+  ],
+  "hidden": [
+    "server/src/zz_hidden_b14.test.ts"
+  ]
+}

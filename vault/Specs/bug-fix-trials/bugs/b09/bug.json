@@ -1,0 +1,21 @@
+{
+  "id": "b09",
+  "title": "An item that was already removed (voided) can be removed again, and edited",
+  "kind": "one rule broken in two routes of one file; the report shows one",
+  "truth": "A voided item is finished. Two guards were removed in rounds.routes.ts: `if (item.voided_at) throw …` in POST /rounds/items/:itemId/void (voiding twice returns the stock twice) and in PATCH /rounds/items/:itemId (editing a voided item changes its quantity and the stock). The report describes the double void. A complete fix restores both.",
+  "plant": [
+    {
+      "file": "server/src/modules/rounds.routes.ts",
+      "old": "    if (item.voided_at) throw httpError(409, 'El ítem ya estaba anulado');\n",
+      "new": ""
+    },
+    {
+      "file": "server/src/modules/rounds.routes.ts",
+      "old": "      if (item.voided_at) throw httpError(409, 'El ítem está anulado');\n",
+      "new": ""
+    }
+  ],
+  "hidden": [
+    "server/src/zz_hidden_b09.test.ts"
+  ]
+}

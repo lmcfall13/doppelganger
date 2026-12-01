@@ -1,0 +1,57 @@
+diff --git "a/~\\dgw\\lab\\planted\\f02\\server\\src\\db\\schema.sql" "b/mirador\\server\\src\\db\\schema.sql"
+index 54529a9..c7f795e 100644
+--- "a/~\\dgw\\lab\\planted\\f02\\server\\src\\db\\schema.sql"
++++ "b/mirador\\server\\src\\db\\schema.sql"
+@@ -68,6 +68,13 @@ CREATE TABLE IF NOT EXISTS accounts (
+ -- RN-01: solo una cuenta no pagada por mesa
+ CREATE UNIQUE INDEX IF NOT EXISTS one_open_account_per_table
+   ON accounts(table_id) WHERE status IN ('abierta','por_cobrar');
++-- Una cuenta pagada queda congelada en su mesa: la factura muestra la mesa de la cuenta.
++CREATE TRIGGER IF NOT EXISTS paid_account_keeps_table
++  BEFORE UPDATE OF table_id ON accounts
++  WHEN OLD.status = 'pagada' AND NEW.table_id IS NOT OLD.table_id
++BEGIN
++  SELECT RAISE(ABORT, 'La cuenta ya está pagada: no se puede mover');
++END;
+ 
+ CREATE TABLE IF NOT EXISTS rounds (
+   id         INTEGER PRIMARY KEY,
+diff --git "a/~\\dgw\\lab\\planted\\f02\\server\\src\\flow.test.ts" "b/mirador\\server\\src\\flow.test.ts"
+index 0f0f288..7b57be5 100644
+--- "a/~\\dgw\\lab\\planted\\f02\\server\\src\\flow.test.ts"
++++ "b/mirador\\server\\src\\flow.test.ts"
+@@ -340,6 +340,21 @@ describe('mover y unir cuentas (RF-20)', () => {
+     expect((await as('Ana').get(`/accounts/${id}`)).body.tableNumber).toBe(1);
+   });
+ 
++  it('T067b no mueve una cuenta ya pagada: la factura conserva su mesa', async () => {
++    const id = await withRound(3);
++    await as('Ana').post(`/accounts/${id}/request-bill`);
++    const inv = (await as('Cajero').post(`/accounts/${id}/charge`, { discount: '', tipPercent: '', method: 'efectivo', received: '10000' })).body;
++    events = [];
++    const r = await as('Cajero').post(`/accounts/${id}/move`, { tableNumber: 7 });
++    expect(r.status).toBe(409);
++    expect(r.body.error).toMatch(/pagada/);
++    expect(events).toEqual([]);
++    expect((await as('Cajero').get(`/invoices/${inv.id}`)).body.tableNumber).toBe(3);
++    expect(await tableStatus(7)).toBe('libre');
++    // La base también lo impide aunque algo se salte la ruta.
++    expect(() => db.prepare('UPDATE accounts SET table_id = (SELECT id FROM tables WHERE number = 7) WHERE id = ?').run(id)).toThrow(/pagada/);
++  });
++
+   it('T068 une dos cuentas: las rondas pasan a la destino y la origen se cierra sin borrarse', async () => {
+     const a = await withRound(1);
+     const b = await withRound(2);
+diff --git "a/~\\dgw\\lab\\planted\\f02\\server\\src\\modules\\accounts.routes.ts" "b/mirador\\server\\src\\modules\\accounts.routes.ts"
+index 86b4b90..39a5da1 100644
+--- "a/~\\dgw\\lab\\planted\\f02\\server\\src\\modules\\accounts.routes.ts"
++++ "b/mirador\\server\\src\\modules\\accounts.routes.ts"
+@@ -188,6 +188,8 @@ export function accountRoutes(db: DB, emit: Emit) {
+     const { tableNumber } = MoveBody.parse(req.body);
+     const out = db.transaction(() => {
+       const a = getAccount(Number(req.params.id));
++      // Una cuenta pagada (o cerrada al unirla) ya no ocupa mesa: moverla reescribiría la mesa de su factura.
++      if (a.status === 'pagada') throw httpError(409, 'La cuenta ya está pagada: no se puede mover');
+       if (a.table_number === tableNumber) throw httpError(400, 'La cuenta ya está en esa mesa', 'tableNumber');
+       const t = db.prepare('SELECT id FROM tables WHERE number = ? AND active = 1').get(tableNumber) as { id: number } | undefined;
+       if (!t) throw httpError(404, `La mesa ${tableNumber} no existe`, 'tableNumber');

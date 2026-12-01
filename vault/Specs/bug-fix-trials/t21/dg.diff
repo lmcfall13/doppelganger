@@ -1,0 +1,103 @@
+diff --git "a/~\\dgw\\lab\\planted\\t21\\server\\src\\flow.test.ts" "b/mirador\\server\\src\\flow.test.ts"
+index 0f0f288..77976f6 100644
+--- "a/~\\dgw\\lab\\planted\\t21\\server\\src\\flow.test.ts"
++++ "b/mirador\\server\\src\\flow.test.ts"
+@@ -203,6 +203,18 @@ describe('anulaciones (tabla 4.2)', () => {
+     const { n } = db.prepare("SELECT COUNT(*) AS n FROM audit_log WHERE action = 'anular'").get() as { n: number };
+     expect(n).toBe(1);
+   });
++
++  it('T134 un ítem ya anulado → 409 sin devolver stock dos veces', async () => {
++    const { itemId } = await setup();
++    expect((await as('Ana').post(`/rounds/items/${itemId}/void`, { reason: 'Se equivocó de mesa' })).status).toBe(200);
++    expect(stock('Club Colombia')).toBe(30);
++    const again = await as('Ana').post(`/rounds/items/${itemId}/void`, { reason: 'Doble toque' });
++    expect(again.status).toBe(409);
++    expect(again.body.error).toBe('El ítem ya estaba anulado');
++    expect(stock('Club Colombia')).toBe(30);
++    const { n } = db.prepare("SELECT COUNT(*) AS n FROM audit_log WHERE action = 'anular'").get() as { n: number };
++    expect(n).toBe(1);
++  });
+ });
+ 
+ describe('cobro y factura', () => {
+@@ -408,6 +420,19 @@ describe('editar ítem en ronda tomada (RF-33)', () => {
+     await as('Preparador').patch(`/rounds/${roundId}/status`, { status: 'preparacion' });
+     expect((await as('Ana').patch(`/rounds/items/${itemId}`, { qty: 1 })).status).toBe(409);
+   });
++
++  it('T135 un ítem anulado no se edita: ni vuelve a la cuenta ni toca el stock', async () => {
++    const id = await openTable();
++    const acc = (await as('Ana').post(`/accounts/${id}/rounds`, { items: [{ productId: pid('Club Colombia'), qty: 2 }] }, key())).body;
++    const itemId = acc.rounds[0].items[0].id as number;
++    await as('Ana').post(`/rounds/items/${itemId}/void`, { reason: 'La mesa canceló' });
++    expect(stock('Club Colombia')).toBe(30);
++    const r = await as('Ana').patch(`/rounds/items/${itemId}`, { qty: 5 });
++    expect(r.status).toBe(409);
++    expect(r.body.error).toBe('El ítem ya estaba anulado');
++    expect(stock('Club Colombia')).toBe(30);
++    expect((await as('Ana').get(`/accounts/${id}`)).body.subtotal).toBe(0);
++  });
+ });
+ 
+ describe('anular factura (RF-44)', () => {
+diff --git "a/~\\dgw\\lab\\planted\\t21\\server\\src\\inventory.test.ts" "b/mirador\\server\\src\\inventory.test.ts"
+index f36536b..df126ff 100644
+--- "a/~\\dgw\\lab\\planted\\t21\\server\\src\\inventory.test.ts"
++++ "b/mirador\\server\\src\\inventory.test.ts"
+@@ -177,4 +177,22 @@ describe('sugerencia de surtido (RF-51)', () => {
+     const s = (await as('Dueño').get('/inventory/suggestions')).body.find((x: { name: string }) => x.name === 'Club Colombia');
+     expect(s).toMatchObject({ sold7d: 25, stock: 5 });
+   });
++
++  it('T133 un ítem anulado no cuenta como vendido aunque la cuenta se cobre', async () => {
++    // Agua 600 ml arranca en 24 (mín. 6). La mesa pide 4, luego 20, y cancela los 20 antes de servirlos.
++    const id = (await as('Ana').post('/accounts', { tableNumber: 1 })).body.id as number;
++    await as('Ana').post(`/accounts/${id}/rounds`, { items: [{ productId: pid('Agua 600 ml'), qty: 4 }] }, `inv-${++keySeq}-xxxxxxxx`);
++    const acc = (await as('Ana').post(`/accounts/${id}/rounds`, { items: [{ productId: pid('Agua 600 ml'), qty: 20 }] }, `inv-${++keySeq}-xxxxxxxx`)).body;
++    expect((await as('Ana').post(`/rounds/items/${acc.rounds[1].items[0].id}/void`, { reason: 'La mesa canceló' })).status).toBe(200);
++    await as('Ana').post(`/accounts/${id}/request-bill`);
++    await as('Cajero').post(`/accounts/${id}/charge`, { discount: '', tipPercent: '', method: 'tarjeta' });
++    expect(stock('Agua 600 ml')).toBe(20);
++    // Vendido 4 → max(12, 4) − 20 < 0: no hace falta surtir. Contando los 20 anulados pediría comprar 4.
++    const s = (await as('Dueño').get('/inventory/suggestions')).body.find((x: { name: string }) => x.name === 'Agua 600 ml');
++    expect(s).toBeUndefined();
++    // Con poco stock sí entra, y con lo vendido de verdad.
++    await adjust({ productId: pid('Agua 600 ml'), type: 'ajuste', qty: 3, reason: 'Conteo' });
++    const low = (await as('Dueño').get('/inventory/suggestions')).body.find((x: { name: string }) => x.name === 'Agua 600 ml');
++    expect(low).toMatchObject({ stock: 3, sold7d: 4, suggested: 9, lowStock: true });
++  });
+ });
+diff --git "a/~\\dgw\\lab\\planted\\t21\\server\\src\\modules\\inventory.routes.ts" "b/mirador\\server\\src\\modules\\inventory.routes.ts"
+index 2184be8..c34d982 100644
+--- "a/~\\dgw\\lab\\planted\\t21\\server\\src\\modules\\inventory.routes.ts"
++++ "b/mirador\\server\\src\\modules\\inventory.routes.ts"
+@@ -52,7 +52,7 @@ export function inventoryRoutes(db: DB, emit: Emit) {
+         SELECT i.product_id, SUM(i.qty) AS qty FROM round_items i
+         JOIN rounds r ON r.id = i.round_id
+         JOIN invoices v ON v.account_id = r.account_id
+-        WHERE v.voided_at IS NULL AND v.created_at >= datetime('now', '-7 days')
++        WHERE i.voided_at IS NULL AND v.voided_at IS NULL AND v.created_at >= datetime('now', '-7 days')
+         GROUP BY i.product_id)
+       SELECT p.id, p.name, c.name AS category_name, p.stock, p.min_stock, COALESCE(s.qty, 0) AS sold
+       FROM products p JOIN categories c ON c.id = p.category_id LEFT JOIN sold s ON s.product_id = p.id
+diff --git "a/~\\dgw\\lab\\planted\\t21\\server\\src\\modules\\rounds.routes.ts" "b/mirador\\server\\src\\modules\\rounds.routes.ts"
+index fab9c08..69d5444 100644
+--- "a/~\\dgw\\lab\\planted\\t21\\server\\src\\modules\\rounds.routes.ts"
++++ "b/mirador\\server\\src\\modules\\rounds.routes.ts"
+@@ -75,6 +75,7 @@ export function roundRoutes(db: DB, emit: Emit) {
+         | { id: number; round_id: number; product_id: number; qty: number; note: string | null; voided_at: string | null; name: string; stock: number; min_stock: number; active: number }
+         | undefined;
+       if (!item) throw httpError(404, 'Ítem no encontrado');
++      if (item.voided_at) throw httpError(409, 'El ítem ya estaba anulado');
+       const round = getRound(item.round_id);
+       if (round.status !== 'tomado') throw httpError(409, 'Solo se editan ítems de una ronda tomada; barra ya la empezó');
+       if (round.account_status !== 'abierta') throw httpError(409, round.account_status === 'por_cobrar' ? 'La cuenta está por cobrar: pide a caja que la reabra' : 'La cuenta ya está pagada');
+@@ -107,6 +108,7 @@ export function roundRoutes(db: DB, emit: Emit) {
+       | { id: number; round_id: number; product_id: number; qty: number; voided_at: string | null }
+       | undefined;
+     if (!item) throw httpError(404, 'Ítem no encontrado');
++    if (item.voided_at) throw httpError(409, 'El ítem ya estaba anulado');
+     const round = getRound(item.round_id);
+     if (round.account_status === 'pagada') throw httpError(409, 'Cuenta pagada: solo el dueño la corrige anulando la factura');
+     const role = req.user!.role;

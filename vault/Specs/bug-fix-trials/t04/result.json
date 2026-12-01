@@ -1,0 +1,56 @@
+{
+ "trial": "t04",
+ "bug": "b02",
+ "title": "A paid account can still be changed: moved to another table, and its rounds advanced",
+ "effort": "default",
+ "raw": {
+  "fixed": false,
+  "hidden": [
+   [
+    "b02: a paid account is closed cannot be moved to another table, and its invoice keeps its table",
+    "passed"
+   ],
+   [
+    "b02: a paid account is closed the owner cannot move it either",
+    "passed"
+   ],
+   [
+    "b02: a paid account is closed its rounds cannot change state any more",
+    "failed"
+   ],
+   [
+    "b02: a paid account is closed its items cannot be edited or voided, and it takes no more rounds",
+    "passed"
+   ],
+   [
+    "b02: a paid account is closed an account that is still open is moved, and its rounds advance, as before",
+    "passed"
+   ]
+  ]
+ },
+ "dg": {
+  "fixed": true,
+  "hidden": [
+   [
+    "b02: a paid account is closed cannot be moved to another table, and its invoice keeps its table",
+    "passed"
+   ],
+   [
+    "b02: a paid account is closed the owner cannot move it either",
+    "passed"
+   ],
+   [
+    "b02: a paid account is closed its rounds cannot change state any more",
+    "passed"
+   ],
+   [
+    "b02: a paid account is closed its items cannot be edited or voided, and it takes no more rounds",
+    "passed"
+   ],
+   [
+    "b02: a paid account is closed an account that is still open is moved, and its rounds advance, as before",
+    "passed"
+   ]
+  ]
+ }
+}

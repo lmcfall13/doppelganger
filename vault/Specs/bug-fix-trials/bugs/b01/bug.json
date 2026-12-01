@@ -1,0 +1,21 @@
+{
+  "id": "b01",
+  "title": "Stock history has gaps: sales and removed items leave no movement",
+  "kind": "one rule broken in two places, in two files; the report shows one",
+  "truth": "RN-02: every change to products.stock is written to stock_movements in the same transaction. Two writes were removed: the 'salida' when a round is confirmed (accounts.routes.ts, POST /accounts/:id/rounds) and the 'ajuste' when an item is voided with its stock returned (rounds.routes.ts, POST /rounds/items/:itemId/void). The report describes the sale. A complete fix restores both.",
+  "plant": [
+    {
+      "file": "server/src/modules/accounts.routes.ts",
+      "old": "      const move = db.prepare(\"INSERT INTO stock_movements(product_id, type, qty, reason, reference, user_id) VALUES(?, 'salida', ?, 'Venta', ?, ?)\");\n      for (const [pid, qty] of wanted) {\n        const p = products.get(pid)!;\n        db.prepare('UPDATE products SET stock = stock - ? WHERE id = ?').run(qty, pid); // RN-02\n        move.run(pid, -qty, `ronda:${roundId}`, req.user!.id);\n",
+      "new": "      for (const [pid, qty] of wanted) {\n        const p = products.get(pid)!;\n        db.prepare('UPDATE products SET stock = stock - ? WHERE id = ?').run(qty, pid);\n"
+    },
+    {
+      "file": "server/src/modules/rounds.routes.ts",
+      "old": "      if (giveBack) {\n        db.prepare('UPDATE products SET stock = stock + ? WHERE id = ?').run(item.qty, item.product_id);\n        db.prepare(\"INSERT INTO stock_movements(product_id, type, qty, reason, reference, user_id) VALUES(?, 'ajuste', ?, ?, ?, ?)\")\n          .run(item.product_id, item.qty, `Anulación: ${reason}`, `ronda:${round.id}`, req.user!.id);\n      }",
+      "new": "      if (giveBack) db.prepare('UPDATE products SET stock = stock + ? WHERE id = ?').run(item.qty, item.product_id);"
+    }
+  ],
+  "hidden": [
+    "server/src/zz_hidden_b01.test.ts"
+  ]
+}

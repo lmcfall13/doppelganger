@@ -1,0 +1,31 @@
+{
+  "id": "b10",
+  "title": "A deactivated product is still in use: it is suggested for restocking, and more of it can be added to a round",
+  "kind": "one rule broken in a reader and a writer, in two files; the report shows the reader",
+  "truth": "A deactivated product is out of use. Two checks were removed: `WHERE p.active = 1` in the restock suggestions (GET /inventory/suggestions, inventory.routes.ts) and `if (delta > 0 && !item.active) throw …` when PATCH /rounds/items/:itemId raises a quantity (rounds.routes.ts; its query no longer asks for `active` either). The report describes the suggestions. A complete fix restores both.",
+  "plant": [
+    {
+      "file": "server/src/modules/inventory.routes.ts",
+      "old": "      WHERE p.active = 1 ORDER BY sold DESC, p.name`).all() as",
+      "new": "      ORDER BY sold DESC, p.name`).all() as"
+    },
+    {
+      "file": "server/src/modules/rounds.routes.ts",
+      "old": "      if (delta > 0 && !item.active) throw httpError(409, `${item.name} ya no está disponible`, 'qty');\n",
+      "new": ""
+    },
+    {
+      "file": "server/src/modules/rounds.routes.ts",
+      "old": "SELECT i.*, p.name, p.stock, p.min_stock, p.active FROM round_items i JOIN products p",
+      "new": "SELECT i.*, p.name, p.stock, p.min_stock FROM round_items i JOIN products p"
+    },
+    {
+      "file": "server/src/modules/rounds.routes.ts",
+      "old": "voided_at: string | null; name: string; stock: number; min_stock: number; active: number }",
+      "new": "voided_at: string | null; name: string; stock: number; min_stock: number }"
+    }
+  ],
+  "hidden": [
+    "server/src/zz_hidden_b10.test.ts"
+  ]
+}

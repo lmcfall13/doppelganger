@@ -1,0 +1,162 @@
+diff --git "a/~\\dgw\\lab\\planted\\t04\\server\\package.json" "b/mirador\\server\\package.json"
+index c6fd812..8ae091f 100644
+--- "a/~\\dgw\\lab\\planted\\t04\\server\\package.json"
++++ "b/mirador\\server\\package.json"
+@@ -9,6 +9,7 @@
+     "start": "tsx src/index.ts",
+     "db:reset": "tsx src/db/reset.ts",
+     "db:limpia": "tsx src/db/init-limpia.ts",
++    "db:fix-move-pagada": "tsx src/db/fix-move-pagada.ts",
+     "typecheck": "tsc --noEmit",
+     "test": "vitest run"
+   },
+diff --git "a/mirador\\server\\src\\db\\fix-move-pagada.ts" "b/mirador\\server\\src\\db\\fix-move-pagada.ts"
+new file mode 100644
+index 0000000..3197fc5
+--- /dev/null
++++ "b/mirador\\server\\src\\db\\fix-move-pagada.ts"
+@@ -0,0 +1,53 @@
++// npm run db:fix-move-pagada -w server [-- --apply]
++// Corrección única: antes el servidor dejaba mover cuentas ya pagadas a otra mesa (p. ej. la factura
++// 000012 pasó de la mesa 3 a la 7). Busca en la bitácora los movimientos hechos después del cierre
++// y devuelve cada cuenta a la mesa que tenía al cerrarse. Sin --apply solo muestra lo que haría.
++import { fileURLToPath } from 'node:url';
++import { audit } from '../lib/audit';
++import { openDb, type DB } from './index';
++
++export interface Fix { accountId: number; invoiceNumber: number | null; current: number; restoreTo: number }
++
++export function findMovedPaid(db: DB): Fix[] {
++  const rows = db.prepare(`SELECT a.id, t.number AS current, inv.number AS invoice_number, l.detail
++      FROM accounts a
++      JOIN tables t ON t.id = a.table_id
++      LEFT JOIN invoices inv ON inv.account_id = a.id
++      JOIN audit_log l ON l.entity = 'cuenta' AND l.entity_id = a.id AND l.action = 'mover'
++      WHERE a.status = 'pagada' AND a.closed_at IS NOT NULL AND l.created_at >= a.closed_at
++      ORDER BY a.id, l.id`).all() as { id: number; current: number; invoice_number: number | null; detail: string }[];
++  const out = new Map<number, Fix>();
++  for (const r of rows) {
++    if (out.has(r.id)) continue; // el primer movimiento tras el cierre dice en qué mesa estaba
++    const { from } = JSON.parse(r.detail) as { from: number };
++    if (from !== r.current) out.set(r.id, { accountId: r.id, invoiceNumber: r.invoice_number, current: r.current, restoreTo: from });
++  }
++  return [...out.values()];
++}
++
++export function applyFixes(db: DB, fixes: Fix[]) {
++  db.transaction(() => {
++    for (const f of fixes) {
++      const t = db.prepare('SELECT id FROM tables WHERE number = ?').get(f.restoreTo) as { id: number } | undefined;
++      if (!t) throw new Error(`La mesa ${f.restoreTo} no existe; no se corrigió nada`);
++      db.prepare("UPDATE accounts SET table_id = ? WHERE id = ? AND status = 'pagada'").run(t.id, f.accountId);
++      audit(db, null, 'corregir', 'cuenta', f.accountId, { motivo: 'cuenta pagada movida por error', from: f.current, to: f.restoreTo });
++    }
++  })();
++}
++
++if (process.argv[1] === fileURLToPath(import.meta.url)) {
++  const apply = process.argv.includes('--apply');
++  const db = openDb();
++  const fixes = findMovedPaid(db);
++  if (!fixes.length) console.log('No hay cuentas pagadas movidas después de cerrarse.');
++  for (const f of fixes) {
++    const name = f.invoiceNumber != null ? `Factura ${String(f.invoiceNumber).padStart(6, '0')}` : `Cuenta ${f.accountId} (unida)`;
++    console.log(`${name}: mesa ${f.current} → mesa ${f.restoreTo}`);
++  }
++  if (fixes.length && apply) {
++    applyFixes(db, fixes);
++    console.log('Corregido y registrado en la bitácora.');
++  } else if (fixes.length) console.log('Vista previa. Ejecuta con --apply para corregir.');
++  db.close();
++}
+diff --git "a/mirador\\server\\src\\fix-move-pagada.test.ts" "b/mirador\\server\\src\\fix-move-pagada.test.ts"
+new file mode 100644
+index 0000000..0e56743
+--- /dev/null
++++ "b/mirador\\server\\src\\fix-move-pagada.test.ts"
+@@ -0,0 +1,42 @@
++import { describe, expect, it } from 'vitest';
++import { openDb } from './db/index';
++import { seed } from './db/seed';
++import { applyFixes, findMovedPaid } from './db/fix-move-pagada';
++import { audit } from './lib/audit';
++
++const tableId = (db: ReturnType<typeof openDb>, n: number) => (db.prepare('SELECT id FROM tables WHERE number = ?').get(n) as { id: number }).id;
++const tableOf = (db: ReturnType<typeof openDb>, accountId: number) =>
++  (db.prepare('SELECT t.number AS n FROM accounts a JOIN tables t ON t.id = a.table_id WHERE a.id = ?').get(accountId) as { n: number }).n;
++
++describe('corrección de cuentas pagadas movidas (factura 000012)', () => {
++  it('T110 devuelve la cuenta pagada a su mesa y deja constancia; no toca movimientos previos al cierre', () => {
++    const db = openDb(':memory:');
++    seed(db);
++    const user = (db.prepare('SELECT id FROM users LIMIT 1').get() as { id: number }).id;
++    const paid = (table: number, invoiceNumber: number) => {
++      const id = Number(db.prepare("INSERT INTO accounts(table_id, waiter_id, status, opened_at, closed_at) VALUES(?, ?, 'pagada', '2026-11-30 20:00:00', '2026-11-30 22:00:00')")
++        .run(tableId(db, table), user).lastInsertRowid);
++      db.prepare('INSERT INTO invoices(number, account_id, subtotal, total, cashier_id) VALUES(?, ?, 1000, 1000, ?)').run(invoiceNumber, id, user);
++      return id;
++    };
++    // Lo que permitía el servidor antes: mover una cuenta ya pagada (mesa 3 → 7).
++    const bad = paid(3, 12);
++    db.prepare("INSERT INTO audit_log(user_id, action, entity, entity_id, detail, created_at) VALUES(?, 'mover', 'cuenta', ?, ?, '2026-11-30 23:00:00')")
++      .run(user, bad, JSON.stringify({ from: 3, to: 7 }));
++    db.prepare('UPDATE accounts SET table_id = ? WHERE id = ?').run(tableId(db, 7), bad);
++    // Movimiento legítimo, antes de cobrar (mesa 1 → 2): no se corrige.
++    const ok = paid(2, 13);
++    db.prepare("INSERT INTO audit_log(user_id, action, entity, entity_id, detail, created_at) VALUES(?, 'mover', 'cuenta', ?, ?, '2026-11-30 21:00:00')")
++      .run(user, ok, JSON.stringify({ from: 1, to: 2 }));
++    audit(db, user, 'abrir', 'cuenta', ok, { tableNumber: 1 });
++
++    const fixes = findMovedPaid(db);
++    expect(fixes).toEqual([{ accountId: bad, invoiceNumber: 12, current: 7, restoreTo: 3 }]);
++    applyFixes(db, fixes);
++    expect(tableOf(db, bad)).toBe(3);
++    expect(tableOf(db, ok)).toBe(2);
++    const log = db.prepare("SELECT entity_id, detail FROM audit_log WHERE action = 'corregir'").all();
++    expect(log).toEqual([{ entity_id: bad, detail: JSON.stringify({ motivo: 'cuenta pagada movida por error', from: 7, to: 3 }) }]);
++    expect(findMovedPaid(db)).toEqual([]); // ejecutarlo otra vez no hace nada
++  });
++});
+diff --git "a/~\\dgw\\lab\\planted\\t04\\server\\src\\flow.test.ts" "b/mirador\\server\\src\\flow.test.ts"
+index 0f0f288..8e51176 100644
+--- "a/~\\dgw\\lab\\planted\\t04\\server\\src\\flow.test.ts"
++++ "b/mirador\\server\\src\\flow.test.ts"
+@@ -340,6 +340,25 @@ describe('mover y unir cuentas (RF-20)', () => {
+     expect((await as('Ana').get(`/accounts/${id}`)).body.tableNumber).toBe(1);
+   });
+ 
++  it('T067b no mueve una cuenta pagada: la factura conserva su mesa', async () => {
++    const id = await withRound(3);
++    await as('Ana').post(`/accounts/${id}/request-bill`);
++    const inv = (await as('Cajero').post(`/accounts/${id}/charge`, { discount: '', tipPercent: '', method: 'efectivo', received: '100000' })).body;
++    events = [];
++    const r = await as('Cajero').post(`/accounts/${id}/move`, { tableNumber: 7 });
++    expect(r.status).toBe(409);
++    expect(r.body.error).toBe('La cuenta ya está pagada');
++    expect(events).toEqual([]);
++    expect((await as('Ana').get(`/accounts/${id}`)).body.tableNumber).toBe(3);
++    expect((await as('Cajero').get(`/invoices/${inv.id}`)).body.tableNumber).toBe(3);
++    expect(await tableStatus(7)).toBe('libre');
++    // Tampoco una cuenta cerrada por unión
++    const a = await withRound(1);
++    const b = await withRound(2);
++    await as('Cajero').post(`/accounts/${a}/merge`, { intoAccountId: b });
++    expect((await as('Cajero').post(`/accounts/${a}/move`, { tableNumber: 5 })).status).toBe(409);
++  });
++
+   it('T068 une dos cuentas: las rondas pasan a la destino y la origen se cierra sin borrarse', async () => {
+     const a = await withRound(1);
+     const b = await withRound(2);
+diff --git "a/~\\dgw\\lab\\planted\\t04\\server\\src\\modules\\accounts.routes.ts" "b/mirador\\server\\src\\modules\\accounts.routes.ts"
+index 86b4b90..1ae9ffc 100644
+--- "a/~\\dgw\\lab\\planted\\t04\\server\\src\\modules\\accounts.routes.ts"
++++ "b/mirador\\server\\src\\modules\\accounts.routes.ts"
+@@ -188,6 +188,8 @@ export function accountRoutes(db: DB, emit: Emit) {
+     const { tableNumber } = MoveBody.parse(req.body);
+     const out = db.transaction(() => {
+       const a = getAccount(Number(req.params.id));
++      // Una cuenta pagada (cobrada o unida a otra) está cerrada: su mesa no cambia.
++      if (a.status === 'pagada') throw httpError(409, 'La cuenta ya está pagada');
+       if (a.table_number === tableNumber) throw httpError(400, 'La cuenta ya está en esa mesa', 'tableNumber');
+       const t = db.prepare('SELECT id FROM tables WHERE number = ? AND active = 1').get(tableNumber) as { id: number } | undefined;
+       if (!t) throw httpError(404, `La mesa ${tableNumber} no existe`, 'tableNumber');

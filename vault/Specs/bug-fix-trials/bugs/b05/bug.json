@@ -1,0 +1,26 @@
+{
+  "id": "b05",
+  "title": "Some changes leave no row in the audit log: voiding an invoice, moving a round forward, reopening an account",
+  "kind": "a record every change must leave is missing in three routes, in three files; the report shows one",
+  "truth": "Every change writes one audit row (lib/audit.ts) inside its transaction. Three routes lost their `audit(...)` call: POST /invoices/:id/void (invoices.routes.ts), PATCH /rounds/:id/status (rounds.routes.ts) and POST /accounts/:id/reopen (accounts.routes.ts). The report describes the invoice. A complete fix restores all three.",
+  "plant": [
+    {
+      "file": "server/src/modules/invoices.routes.ts",
+      "old": "      audit(db, req.user!.id, 'anular', 'factura', inv.id, { number: inv.number, reason, restocked: sold });\n",
+      "new": ""
+    },
+    {
+      "file": "server/src/modules/rounds.routes.ts",
+      "old": "      audit(db, req.user!.id, 'estado', 'ronda', round.id, { from: round.status, to: status });\n",
+      "new": ""
+    },
+    {
+      "file": "server/src/modules/accounts.routes.ts",
+      "old": "      audit(db, req.user!.id, 'reabrir', 'cuenta', a.id);\n",
+      "new": ""
+    }
+  ],
+  "hidden": [
+    "server/src/zz_hidden_b05.test.ts"
+  ]
+}

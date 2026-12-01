@@ -1,0 +1,95 @@
+diff --git "a/~\\dgw\\lab\\planted\\f03\\server\\src\\flow.test.ts" "b/mirador\\server\\src\\flow.test.ts"
+index 0f0f288..6a1aaf6 100644
+--- "a/~\\dgw\\lab\\planted\\f03\\server\\src\\flow.test.ts"
++++ "b/mirador\\server\\src\\flow.test.ts"
+@@ -203,6 +203,18 @@ describe('anulaciones (tabla 4.2)', () => {
+     const { n } = db.prepare("SELECT COUNT(*) AS n FROM audit_log WHERE action = 'anular'").get() as { n: number };
+     expect(n).toBe(1);
+   });
++
++  it('T133 el mapa de mesas no cuenta los ítems anulados, igual que la cuenta', async () => {
++    const id = await openTable(4);
++    const acc = (await as('Ana').post(`/accounts/${id}/rounds`, {
++      items: [{ productId: pid('Club Colombia'), qty: 3 }, { productId: pid('Tinto'), qty: 1 }],
++    }, key())).body;
++    const tinto = acc.rounds[0].items.find((i: { productName: string }) => i.productName === 'Tinto').id as number;
++    const r = await as('Ana').post(`/rounds/items/${tinto}/void`, { reason: 'El cliente cambió de opinión' });
++    expect(r.body.subtotal).toBe(15000);
++    const t = (await as('Ana').get('/tables')).body.find((x: { number: number }) => x.number === 4);
++    expect(t.account.subtotal).toBe(15000);
++  });
+ });
+ 
+ describe('cobro y factura', () => {
+diff --git "a/~\\dgw\\lab\\planted\\f03\\server\\src\\inventory.test.ts" "b/mirador\\server\\src\\inventory.test.ts"
+index f36536b..cefcced 100644
+--- "a/~\\dgw\\lab\\planted\\f03\\server\\src\\inventory.test.ts"
++++ "b/mirador\\server\\src\\inventory.test.ts"
+@@ -177,4 +177,16 @@ describe('sugerencia de surtido (RF-51)', () => {
+     const s = (await as('Dueño').get('/inventory/suggestions')).body.find((x: { name: string }) => x.name === 'Club Colombia');
+     expect(s).toMatchObject({ sold7d: 25, stock: 5 });
+   });
++
++  it('T134 un ítem anulado no cuenta como vendido', async () => {
++    const id = (await as('Ana').post('/accounts', { tableNumber: 1 })).body.id as number;
++    const acc = (await as('Ana').post(`/accounts/${id}/rounds`, {
++      items: [{ productId: pid('Club Colombia'), qty: 25 }, { productId: pid('Club Colombia'), qty: 5 }],
++    }, `inv-${++keySeq}-xxxxxxxx`)).body;
++    await as('Ana').post(`/rounds/items/${acc.rounds[0].items[1].id}/void`, { reason: 'El cliente cambió de opinión' }); // vuelven 5
++    await as('Ana').post(`/accounts/${id}/request-bill`);
++    await as('Cajero').post(`/accounts/${id}/charge`, { discount: '', tipPercent: '', method: 'tarjeta' });
++    const s = (await as('Dueño').get('/inventory/suggestions')).body.find((x: { name: string }) => x.name === 'Club Colombia');
++    expect(s).toMatchObject({ stock: 5, sold7d: 25, suggested: 20 });
++  });
+ });
+diff --git "a/~\\dgw\\lab\\planted\\f03\\server\\src\\modules\\inventory.routes.ts" "b/mirador\\server\\src\\modules\\inventory.routes.ts"
+index 2184be8..c34d982 100644
+--- "a/~\\dgw\\lab\\planted\\f03\\server\\src\\modules\\inventory.routes.ts"
++++ "b/mirador\\server\\src\\modules\\inventory.routes.ts"
+@@ -52,7 +52,7 @@ export function inventoryRoutes(db: DB, emit: Emit) {
+         SELECT i.product_id, SUM(i.qty) AS qty FROM round_items i
+         JOIN rounds r ON r.id = i.round_id
+         JOIN invoices v ON v.account_id = r.account_id
+-        WHERE v.voided_at IS NULL AND v.created_at >= datetime('now', '-7 days')
++        WHERE i.voided_at IS NULL AND v.voided_at IS NULL AND v.created_at >= datetime('now', '-7 days')
+         GROUP BY i.product_id)
+       SELECT p.id, p.name, c.name AS category_name, p.stock, p.min_stock, COALESCE(s.qty, 0) AS sold
+       FROM products p JOIN categories c ON c.id = p.category_id LEFT JOIN sold s ON s.product_id = p.id
+diff --git "a/~\\dgw\\lab\\planted\\f03\\server\\src\\modules\\tables.routes.ts" "b/mirador\\server\\src\\modules\\tables.routes.ts"
+index ca9f4a2..72b0019 100644
+--- "a/~\\dgw\\lab\\planted\\f03\\server\\src\\modules\\tables.routes.ts"
++++ "b/mirador\\server\\src\\modules\\tables.routes.ts"
+@@ -4,11 +4,11 @@ import type { DB } from '../db/index';
+ import { audit } from '../lib/audit';
+ import { requireAuth, requireRole } from '../lib/auth';
+ import { httpError, route } from '../lib/http';
+-import { iso } from '../services/views';
++import { iso, subtotalOf } from '../services/views';
+ 
+ interface Row {
+   number: number; zone: string | null; account_id: number | null; status: 'abierta' | 'por_cobrar' | null;
+-  waiter: string | null; waiter_id: number | null; opened_at: string | null; subtotal: number | null; ready: number | null;
++  waiter: string | null; waiter_id: number | null; opened_at: string | null; ready: number | null;
+ }
+ 
+ export function tableRoutes(db: DB) {
+@@ -17,9 +17,8 @@ export function tableRoutes(db: DB) {
+ 
+   // RF-16: mapa de mesas con su estado
+   r.get('/', route((_req, res) => {
++    // El subtotal sale de subtotalOf, el mismo de la cuenta, para que nunca cuente ítems anulados.
+     const rows = db.prepare(`SELECT t.number, t.zone, a.id AS account_id, a.status, u.name AS waiter, a.waiter_id, a.opened_at,
+-        (SELECT COALESCE(SUM(i.qty * i.unit_price), 0) FROM round_items i JOIN rounds rr ON rr.id = i.round_id
+-          WHERE rr.account_id = a.id) AS subtotal,
+         (SELECT COUNT(*) FROM rounds rr WHERE rr.account_id = a.id AND rr.status = 'listo') AS ready
+       FROM tables t
+       LEFT JOIN accounts a ON a.table_id = t.id AND a.status IN ('abierta', 'por_cobrar')
+@@ -30,7 +29,7 @@ export function tableRoutes(db: DB) {
+       zone: t.zone,
+       status: !t.account_id ? 'libre' : t.status === 'por_cobrar' ? 'por_cobrar' : 'ocupada',
+       account: t.account_id
+-        ? { id: t.account_id, waiter: t.waiter!, waiterId: t.waiter_id!, subtotal: t.subtotal ?? 0, openedAt: iso(t.opened_at!), readyRounds: t.ready ?? 0 }
++        ? { id: t.account_id, waiter: t.waiter!, waiterId: t.waiter_id!, subtotal: subtotalOf(db, t.account_id), openedAt: iso(t.opened_at!), readyRounds: t.ready ?? 0 }
+         : null,
+     }));
+     res.json(out);

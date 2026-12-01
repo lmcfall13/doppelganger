@@ -1,0 +1,26 @@
+{
+  "id": "b16",
+  "title": "A removed (voided) item is still treated as if it were there: counted as sold in the restock suggestions, and it can be removed again or edited",
+  "kind": "one rule broken in a reader and in two writers, in two files; the report shows the reader. The places were each used before in another pairing (b03: the suggestions; b09: the two writers).",
+  "truth": "A removed item is finished: it counts nowhere and nothing changes it. Three checks were removed: `i.voided_at IS NULL` in the 7-day sales behind GET /inventory/suggestions (inventory.routes.ts), and `if (item.voided_at) throw …` in both POST /rounds/items/:itemId/void and PATCH /rounds/items/:itemId (rounds.routes.ts). The report describes the suggestions. A complete fix restores all three.",
+  "plant": [
+    {
+      "file": "server/src/modules/inventory.routes.ts",
+      "old": "WHERE i.voided_at IS NULL AND v.voided_at IS NULL AND v.created_at",
+      "new": "WHERE v.voided_at IS NULL AND v.created_at"
+    },
+    {
+      "file": "server/src/modules/rounds.routes.ts",
+      "old": "    if (item.voided_at) throw httpError(409, 'El ítem ya estaba anulado');\n",
+      "new": ""
+    },
+    {
+      "file": "server/src/modules/rounds.routes.ts",
+      "old": "      if (item.voided_at) throw httpError(409, 'El ítem está anulado');\n",
+      "new": ""
+    }
+  ],
+  "hidden": [
+    "server/src/zz_hidden_b16.test.ts"
+  ]
+}

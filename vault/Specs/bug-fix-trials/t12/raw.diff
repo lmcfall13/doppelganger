@@ -1,0 +1,69 @@
+diff --git "a/~\\dgw\\lab\\planted\\t12\\server\\src\\flow.test.ts" "b/mirador\\server\\src\\flow.test.ts"
+index 0f0f288..2c48d2b 100644
+--- "a/~\\dgw\\lab\\planted\\t12\\server\\src\\flow.test.ts"
++++ "b/mirador\\server\\src\\flow.test.ts"
+@@ -203,6 +203,17 @@ describe('anulaciones (tabla 4.2)', () => {
+     const { n } = db.prepare("SELECT COUNT(*) AS n FROM audit_log WHERE action = 'anular'").get() as { n: number };
+     expect(n).toBe(1);
+   });
++
++  it('el mapa de mesas no suma los ítems anulados, igual que la cuenta', async () => {
++    const id = await openTable(4);
++    const acc = (await as('Ana').post(`/accounts/${id}/rounds`, { items: [{ productId: pid('Club Colombia'), qty: 3 }, { productId: pid('Tinto'), qty: 1 }] }, key())).body;
++    const [club, tinto] = acc.rounds[0].items as { id: number; qty: number; unitPrice: number }[];
++    const voided = (await as('Ana').post(`/rounds/items/${tinto.id}/void`, { reason: 'Cambió de opinión' })).body;
++    const expected = club.qty * club.unitPrice;
++    expect(voided.subtotal).toBe(expected);
++    const table = (await as('Ana').get('/tables')).body.find((t: { number: number }) => t.number === 4);
++    expect(table.account.subtotal).toBe(expected);
++  });
+ });
+ 
+ describe('cobro y factura', () => {
+diff --git "a/~\\dgw\\lab\\planted\\t12\\server\\src\\modules\\tables.routes.ts" "b/mirador\\server\\src\\modules\\tables.routes.ts"
+index ca9f4a2..bb001d0 100644
+--- "a/~\\dgw\\lab\\planted\\t12\\server\\src\\modules\\tables.routes.ts"
++++ "b/mirador\\server\\src\\modules\\tables.routes.ts"
+@@ -4,7 +4,7 @@ import type { DB } from '../db/index';
+ import { audit } from '../lib/audit';
+ import { requireAuth, requireRole } from '../lib/auth';
+ import { httpError, route } from '../lib/http';
+-import { iso } from '../services/views';
++import { iso, subtotalSql } from '../services/views';
+ 
+ interface Row {
+   number: number; zone: string | null; account_id: number | null; status: 'abierta' | 'por_cobrar' | null;
+@@ -18,8 +18,7 @@ export function tableRoutes(db: DB) {
+   // RF-16: mapa de mesas con su estado
+   r.get('/', route((_req, res) => {
+     const rows = db.prepare(`SELECT t.number, t.zone, a.id AS account_id, a.status, u.name AS waiter, a.waiter_id, a.opened_at,
+-        (SELECT COALESCE(SUM(i.qty * i.unit_price), 0) FROM round_items i JOIN rounds rr ON rr.id = i.round_id
+-          WHERE rr.account_id = a.id) AS subtotal,
++        ${subtotalSql('a.id')} AS subtotal,
+         (SELECT COUNT(*) FROM rounds rr WHERE rr.account_id = a.id AND rr.status = 'listo') AS ready
+       FROM tables t
+       LEFT JOIN accounts a ON a.table_id = t.id AND a.status IN ('abierta', 'por_cobrar')
+diff --git "a/~\\dgw\\lab\\planted\\t12\\server\\src\\services\\views.ts" "b/mirador\\server\\src\\services\\views.ts"
+index 42de342..5072ca3 100644
+--- "a/~\\dgw\\lab\\planted\\t12\\server\\src\\services\\views.ts"
++++ "b/mirador\\server\\src\\services\\views.ts"
+@@ -26,9 +26,17 @@ export function itemsOfRounds(db: DB, roundIds: number[]): Map<number, RoundItem
+   return map;
+ }
+ 
++/**
++ * Única definición del subtotal de una cuenta: suma de los ítems NO anulados (RN-04: lo anulado
++ * queda guardado pero no se cobra). `accountIdExpr` es la columna o parámetro con el id de la cuenta.
++ * Úsalo en vez de reescribir la suma, para que el mapa de mesas, la cuenta y el cobro nunca difieran.
++ */
++export const subtotalSql = (accountIdExpr: string) => `(SELECT COALESCE(SUM(si.qty * si.unit_price), 0)
++  FROM round_items si JOIN rounds sr ON sr.id = si.round_id
++  WHERE sr.account_id = ${accountIdExpr} AND si.voided_at IS NULL)`;
++
+ export function subtotalOf(db: DB, accountId: number): number {
+-  const { s } = db.prepare(`SELECT COALESCE(SUM(i.qty * i.unit_price), 0) AS s FROM round_items i
+-    JOIN rounds r ON r.id = i.round_id WHERE r.account_id = ? AND i.voided_at IS NULL`).get(accountId) as { s: number };
++  const { s } = db.prepare(`SELECT ${subtotalSql('?')} AS s`).get(accountId) as { s: number };
+   return s;
+ }
+ 

@@ -1,0 +1,26 @@
+{
+  "id": "b08",
+  "title": "A paid account can be changed again: an item removed from it, the bill asked for again, and reopened",
+  "kind": "one rule broken in three routes, in two files; the report shows one. In the second file the other routes still have their check.",
+  "truth": "A paid account is closed. Three checks were removed: `if (round.account_status === 'pagada') throw …` in POST /rounds/items/:itemId/void (rounds.routes.ts), `if (a.status !== 'abierta') throw …` in POST /accounts/:id/request-bill and `if (a.status !== 'por_cobrar') throw …` in POST /accounts/:id/reopen (accounts.routes.ts). The report describes the removed item. A complete fix stops all three on a paid account. Left alone, asking for the bill of a paid account puts it back to waiting, and it can be charged a second time.",
+  "plant": [
+    {
+      "file": "server/src/modules/rounds.routes.ts",
+      "old": "    if (round.account_status === 'pagada') throw httpError(409, 'Cuenta pagada: solo el dueño la corrige anulando la factura');\n",
+      "new": ""
+    },
+    {
+      "file": "server/src/modules/accounts.routes.ts",
+      "old": "    if (a.status !== 'abierta') throw httpError(409, 'La cuenta no está abierta');\n",
+      "new": ""
+    },
+    {
+      "file": "server/src/modules/accounts.routes.ts",
+      "old": "    if (a.status !== 'por_cobrar') throw httpError(409, 'Solo se reabre una cuenta por cobrar');\n",
+      "new": ""
+    }
+  ],
+  "hidden": [
+    "server/src/zz_hidden_b08.test.ts"
+  ]
+}

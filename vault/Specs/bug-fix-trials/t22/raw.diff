@@ -1,0 +1,216 @@
+diff --git "a/~\\dgw\\lab\\planted\\t22\\app\\src\\hooks\\use-realtime.ts" "b/mirador\\app\\src\\hooks\\use-realtime.ts"
+index a948339..e56ef4f 100644
+--- "a/~\\dgw\\lab\\planted\\t22\\app\\src\\hooks\\use-realtime.ts"
++++ "b/mirador\\app\\src\\hooks\\use-realtime.ts"
+@@ -73,7 +73,11 @@ export function useRealtime() {
+       floor(e.accountId);
+       qc.invalidateQueries({ queryKey: keys.products });
+     });
+-    socket.on('mesa:actualizada', (e: ServerEvents['mesa:actualizada']) => floor(e.accountId));
++    socket.on('mesa:actualizada', (e: ServerEvents['mesa:actualizada']) => {
++      floor(e.accountId);
++      // Al cobrar, lo que barra no empezó vuelve al stock.
++      if (e.status === 'libre') qc.invalidateQueries({ queryKey: keys.products });
++    });
+     socket.on('stock:bajo', (e: ServerEvents['stock:bajo']) => {
+       qc.invalidateQueries({ queryKey: keys.products });
+       notify({ tone: 'amber', icon: 'alert-outline', title: `Stock bajo: ${e.name}`, text: `Quedan ${e.stock} (mínimo ${e.minStock}).` });
+diff --git "a/~\\dgw\\lab\\planted\\t22\\server\\src\\flow.test.ts" "b/mirador\\server\\src\\flow.test.ts"
+index 0f0f288..37a42d0 100644
+--- "a/~\\dgw\\lab\\planted\\t22\\server\\src\\flow.test.ts"
++++ "b/mirador\\server\\src\\flow.test.ts"
+@@ -160,6 +160,48 @@ describe('barra y estados (RF-30, RF-31)', () => {
+     expect((await as('Preparador').patch(`/rounds/${roundId}/status`, { status: 'entregado' })).status).toBe(403);
+     expect((await as('Ana').patch(`/rounds/${roundId}/status`, { status: 'entregado' })).status).toBe(200);
+   });
++
++  it('T054b si la mesa paga antes de que barra prepare, la ronda sale de la cola', async () => {
++    const { id, roundId } = await setup();
++    const second = (await as('Ana').post(`/accounts/${id}/rounds`, { items: [{ productId: pid('Michelada'), qty: 1 }] }, key())).body.rounds[1].id as number;
++    await as('Preparador').patch(`/rounds/${roundId}/status`, { status: 'preparacion' });
++    await as('Preparador').patch(`/rounds/${roundId}/status`, { status: 'listo' });
++    const other = await openTable(2, 'Luis');
++    const otherRound = (await as('Luis').post(`/accounts/${other}/rounds`, { items: [{ productId: pid('Tinto'), qty: 1 }] }, key())).body.rounds[0].id as number;
++    expect((await as('Preparador').get('/rounds')).body.map((t: { roundId: number }) => t.roundId)).toEqual([roundId, second, otherRound]);
++
++    await as('Ana').post(`/accounts/${id}/request-bill`);
++    expect((await as('Cajero').post(`/accounts/${id}/charge`, { discount: '', tipPercent: '', method: 'tarjeta' })).status).toBe(201);
++
++    // Ni la tomada ni la lista de la cuenta pagada quedan en barra; la otra mesa sigue igual.
++    expect((await as('Preparador').get('/rounds')).body.map((t: { roundId: number }) => t.roundId)).toEqual([otherRound]);
++    expect((await as('Preparador').patch(`/rounds/${second}/status`, { status: 'preparacion' })).status).toBe(409);
++  });
++
++  it('T054c al cobrar, lo que barra no empezó vuelve al stock; lo ya empezado no', async () => {
++    const id = await openTable();
++    const first = (await as('Ana').post(`/accounts/${id}/rounds`, { items: [{ productId: pid('Club Colombia'), qty: 2 }] }, key())).body.rounds[0].id as number;
++    const acc = (await as('Ana').post(`/accounts/${id}/rounds`, {
++      items: [{ productId: pid('Club Colombia'), qty: 1 }, { productId: pid('Club Colombia'), qty: 2, note: 'sin vaso' }, { productId: pid('Tinto'), qty: 3 }],
++    }, key())).body;
++    await as('Ana').post(`/rounds/items/${acc.rounds[1].items[2].id}/void`, { reason: 'No lo quiso' }); // el tinto ya volvió
++    await as('Preparador').patch(`/rounds/${first}/status`, { status: 'preparacion' });
++    expect(stock('Club Colombia')).toBe(25);
++    expect(stock('Tinto')).toBe(120);
++
++    await as('Ana').post(`/accounts/${id}/request-bill`);
++    const inv = (await as('Cajero').post(`/accounts/${id}/charge`, { discount: '', tipPercent: '', method: 'tarjeta' })).body;
++    expect(inv.subtotal).toBe(5 * 5000); // se cobró todo lo pedido
++    expect(stock('Club Colombia')).toBe(28); // vuelven las 3 de la ronda tomada, no las 2 en preparación
++    expect(stock('Tinto')).toBe(120);
++    const moves = db.prepare('SELECT qty, reason, reference FROM stock_movements WHERE reference = ?').all(`ronda:${acc.rounds[1].id}`);
++    expect(moves).toContainEqual({ qty: 3, reason: 'Cobrada sin preparar', reference: `ronda:${acc.rounds[1].id}` });
++
++    // Al anular la factura solo vuelve lo que no había vuelto ya.
++    await as('Dueño').post(`/invoices/${inv.id}/void`, { reason: 'Error de cobro' });
++    expect(stock('Club Colombia')).toBe(30);
++    expect(stock('Tinto')).toBe(120);
++  });
+ });
+ 
+ describe('anulaciones (tabla 4.2)', () => {
+@@ -415,6 +457,8 @@ describe('anular factura (RF-44)', () => {
+     const id = await openTable();
+     const acc = (await as('Ana').post(`/accounts/${id}/rounds`, { items: [{ productId: pid('Club Colombia'), qty: 3 }, { productId: pid('Tinto'), qty: 2 }] }, key())).body;
+     await as('Ana').post(`/rounds/items/${acc.rounds[0].items[1].id}/void`, { reason: 'No lo quiso' }); // el tinto ya volvió al stock
++    for (const [who, status] of [['Preparador', 'preparacion'], ['Preparador', 'listo'], ['Ana', 'entregado']] as const)
++      await as(who).patch(`/rounds/${acc.rounds[0].id}/status`, { status });
+     await as('Ana').post(`/accounts/${id}/request-bill`);
+     return (await as('Cajero').post(`/accounts/${id}/charge`, { discount: '', tipPercent: '', method: 'tarjeta' })).body as { id: number; number: number; accountId: number };
+   };
+diff --git "a/~\\dgw\\lab\\planted\\t22\\server\\src\\inventory.test.ts" "b/mirador\\server\\src\\inventory.test.ts"
+index f36536b..d88b5b7 100644
+--- "a/~\\dgw\\lab\\planted\\t22\\server\\src\\inventory.test.ts"
++++ "b/mirador\\server\\src\\inventory.test.ts"
+@@ -38,7 +38,10 @@ beforeEach(async () => {
+ /** Vende `qty` de un producto en una mesa y la cobra (o la deja sin cobrar). */
+ const sell = async (table: number, name: string, qty: number, charge = true) => {
+   const id = (await as('Ana').post('/accounts', { tableNumber: table })).body.id as number;
+-  await as('Ana').post(`/accounts/${id}/rounds`, { items: [{ productId: pid(name), qty }] }, `inv-${++keySeq}-xxxxxxxx`);
++  const roundId = (await as('Ana').post(`/accounts/${id}/rounds`, { items: [{ productId: pid(name), qty }] }, `inv-${++keySeq}-xxxxxxxx`)).body.rounds[0].id as number;
++  // Se entrega: lo que barra no empezó vuelve al stock al cobrar.
++  for (const [who, status] of [['Preparador', 'preparacion'], ['Preparador', 'listo'], ['Ana', 'entregado']] as const)
++    await as(who).patch(`/rounds/${roundId}/status`, { status });
+   if (charge) {
+     await as('Ana').post(`/accounts/${id}/request-bill`);
+     await as('Cajero').post(`/accounts/${id}/charge`, { discount: '', tipPercent: '', method: 'tarjeta' });
+@@ -177,4 +180,13 @@ describe('sugerencia de surtido (RF-51)', () => {
+     const s = (await as('Dueño').get('/inventory/suggestions')).body.find((x: { name: string }) => x.name === 'Club Colombia');
+     expect(s).toMatchObject({ sold7d: 25, stock: 5 });
+   });
++
++  it('T085b lo cobrado sin preparar volvió al stock y no cuenta como vendido', async () => {
++    const id = await sell(1, 'Club Colombia', 22, false); // entregada: 30 → 8
++    await as('Ana').post(`/accounts/${id}/rounds`, { items: [{ productId: pid('Club Colombia'), qty: 3 }] }, `inv-${++keySeq}-xxxxxxxx`); // 8 → 5, barra no la empieza
++    await as('Ana').post(`/accounts/${id}/request-bill`);
++    await as('Cajero').post(`/accounts/${id}/charge`, { discount: '', tipPercent: '', method: 'tarjeta' });
++    const s = (await as('Dueño').get('/inventory/suggestions')).body.find((x: { name: string }) => x.name === 'Club Colombia');
++    expect(s).toMatchObject({ stock: 8, sold7d: 22, suggested: 14, lowStock: true });
++  });
+ });
+diff --git "a/~\\dgw\\lab\\planted\\t22\\server\\src\\modules\\accounts.routes.ts" "b/mirador\\server\\src\\modules\\accounts.routes.ts"
+index c15f4d9..9ca540b 100644
+--- "a/~\\dgw\\lab\\planted\\t22\\server\\src\\modules\\accounts.routes.ts"
++++ "b/mirador\\server\\src\\modules\\accounts.routes.ts"
+@@ -8,7 +8,7 @@ import { requireAuth, requireRole } from '../lib/auth';
+ import type { Emit } from '../lib/events';
+ import { httpError, route } from '../lib/http';
+ import { crossedMin } from '../lib/stock';
+-import { iso, loadAccount, loadInvoice, subtotalOf } from '../services/views';
++import { iso, loadAccount, loadInvoice, subtotalOf, UNMADE_REASON } from '../services/views';
+ 
+ const OpenBody = z.object({ tableNumber: z.number().int().positive() });
+ const MoveBody = z.object({ tableNumber: z.number({ error: 'Elige la mesa destino' }).int().positive() });
+@@ -255,7 +255,17 @@ export function accountRoutes(db: DB, emit: Emit) {
+       const pay = db.prepare('INSERT INTO payments(invoice_id, method, amount, received, change) VALUES(?, ?, ?, ?, ?)');
+       for (const p of payments) pay.run(id, p.method, p.amount, p.received, p.change);
+       db.prepare("UPDATE accounts SET status = 'pagada', closed_at = datetime('now') WHERE id = ?").run(accountId);
+-      audit(db, req.user!.id, 'cobrar', 'factura', id, { number: n, total: b.total, payments });
++      // Lo que barra ni empezó (ronda tomada) no se va a preparar: vuelve al stock (RN-02).
++      // Sigue en la factura porque se cobró; la anulación de la factura no lo devuelve otra vez.
++      const unmade = db.prepare(`SELECT i.round_id, i.product_id, SUM(i.qty) AS qty FROM round_items i JOIN rounds rr ON rr.id = i.round_id
++        WHERE rr.account_id = ? AND rr.status = 'tomado' AND i.voided_at IS NULL GROUP BY i.round_id, i.product_id`)
++        .all(accountId) as { round_id: number; product_id: number; qty: number }[];
++      const back = db.prepare("INSERT INTO stock_movements(product_id, type, qty, reason, reference, user_id) VALUES(?, 'ajuste', ?, ?, ?, ?)");
++      for (const u of unmade) {
++        db.prepare('UPDATE products SET stock = stock + ? WHERE id = ?').run(u.qty, u.product_id);
++        back.run(u.product_id, u.qty, UNMADE_REASON, `ronda:${u.round_id}`, req.user!.id);
++      }
++      audit(db, req.user!.id, 'cobrar', 'factura', id, { number: n, total: b.total, payments, ...(unmade.length ? { restockedUnmade: unmade } : {}) });
+       return { id, tableNumber: a.table_number };
+     })();
+     emit('mesa:actualizada', { accountId, tableNumber: invoiceId.tableNumber, status: 'libre' });
+diff --git "a/~\\dgw\\lab\\planted\\t22\\server\\src\\modules\\inventory.routes.ts" "b/mirador\\server\\src\\modules\\inventory.routes.ts"
+index c34d982..fb26f7a 100644
+--- "a/~\\dgw\\lab\\planted\\t22\\server\\src\\modules\\inventory.routes.ts"
++++ "b/mirador\\server\\src\\modules\\inventory.routes.ts"
+@@ -6,7 +6,7 @@ import { requireAuth, requireRole } from '../lib/auth';
+ import type { Emit } from '../lib/events';
+ import { httpError, route } from '../lib/http';
+ import { crossedMin } from '../lib/stock';
+-import { iso } from '../services/views';
++import { iso, UNMADE_REASON } from '../services/views';
+ 
+ /** Cuántos de los más vendidos entran en la sugerencia de surtido además de los de stock bajo (RF-51). */
+ const TOP_SELLERS = 5;
+@@ -53,10 +53,12 @@ export function inventoryRoutes(db: DB, emit: Emit) {
+         JOIN rounds r ON r.id = i.round_id
+         JOIN invoices v ON v.account_id = r.account_id
+         WHERE i.voided_at IS NULL AND v.voided_at IS NULL AND v.created_at >= datetime('now', '-7 days')
++          -- lo cobrado sin preparar volvió al stock: no se consumió
++          AND NOT EXISTS (SELECT 1 FROM stock_movements m WHERE m.reference = 'ronda:' || r.id AND m.reason = ?)
+         GROUP BY i.product_id)
+       SELECT p.id, p.name, c.name AS category_name, p.stock, p.min_stock, COALESCE(s.qty, 0) AS sold
+       FROM products p JOIN categories c ON c.id = p.category_id LEFT JOIN sold s ON s.product_id = p.id
+-      WHERE p.active = 1 ORDER BY sold DESC, p.name`).all() as
++      WHERE p.active = 1 ORDER BY sold DESC, p.name`).all(UNMADE_REASON) as
+       { id: number; name: string; category_name: string; stock: number; min_stock: number; sold: number }[];
+     const top = new Set(rows.filter((x) => x.sold > 0).slice(0, TOP_SELLERS).map((x) => x.id));
+     const out: StockSuggestion[] = rows
+diff --git "a/~\\dgw\\lab\\planted\\t22\\server\\src\\modules\\invoices.routes.ts" "b/mirador\\server\\src\\modules\\invoices.routes.ts"
+index c94a5a1..a14bf07 100644
+--- "a/~\\dgw\\lab\\planted\\t22\\server\\src\\modules\\invoices.routes.ts"
++++ "b/mirador\\server\\src\\modules\\invoices.routes.ts"
+@@ -4,7 +4,7 @@ import type { DB } from '../db/index';
+ import { audit } from '../lib/audit';
+ import { requireAuth, requireRole } from '../lib/auth';
+ import { httpError, route } from '../lib/http';
+-import { iso, loadInvoice } from '../services/views';
++import { iso, loadInvoice, UNMADE_REASON } from '../services/views';
+ 
+ const VoidBody = z.object({ reason: z.string().trim().min(3, 'Escribe el motivo de la anulación').max(200, 'El motivo admite hasta 200 caracteres') });
+ 
+@@ -47,7 +47,10 @@ export function invoiceRoutes(db: DB) {
+       if (!inv) throw httpError(404, 'Factura no encontrada');
+       if (inv.voided_at) throw httpError(409, 'La factura ya estaba anulada');
+       const sold = db.prepare(`SELECT i.product_id, SUM(i.qty) AS qty FROM round_items i JOIN rounds rr ON rr.id = i.round_id
+-        WHERE rr.account_id = ? AND i.voided_at IS NULL GROUP BY i.product_id`).all(inv.account_id) as { product_id: number; qty: number }[];
++        WHERE rr.account_id = ? AND i.voided_at IS NULL
++          -- lo que volvió al stock al cobrar (ronda sin preparar) no se devuelve dos veces
++          AND NOT EXISTS (SELECT 1 FROM stock_movements m WHERE m.reference = 'ronda:' || rr.id AND m.reason = ?)
++        GROUP BY i.product_id`).all(inv.account_id, UNMADE_REASON) as { product_id: number; qty: number }[];
+       const move = db.prepare("INSERT INTO stock_movements(product_id, type, qty, reason, reference, user_id) VALUES(?, 'ajuste', ?, ?, ?, ?)");
+       for (const s of sold) {
+         db.prepare('UPDATE products SET stock = stock + ? WHERE id = ?').run(s.qty, s.product_id); // RN-02
+diff --git "a/~\\dgw\\lab\\planted\\t22\\server\\src\\services\\views.ts" "b/mirador\\server\\src\\services\\views.ts"
+index b3a0458..4c4fc5c 100644
+--- "a/~\\dgw\\lab\\planted\\t22\\server\\src\\services\\views.ts"
++++ "b/mirador\\server\\src\\services\\views.ts"
+@@ -10,6 +10,9 @@ interface ItemRow {
+ const ITEMS_SQL = `SELECT i.*, p.name AS product_name, u.name AS voided_by_name
+   FROM round_items i JOIN products p ON p.id = i.product_id LEFT JOIN users u ON u.id = i.voided_by`;
+ 
++/** Motivo del ajuste que devuelve al stock lo que barra no empezó cuando la cuenta se cobra. */
++export const UNMADE_REASON = 'Cobrada sin preparar';
++
+ /** SQLite guarda 'YYYY-MM-DD HH:MM:SS' en UTC; la app recibe ISO. */
+ export const iso = (s: string) => (s.includes('T') ? s : s.replace(' ', 'T') + 'Z');
+ 
+@@ -53,6 +56,8 @@ export function barQueue(db: DB, statuses: RoundStatus[]): BarTicket[] {
+   const rows = db.prepare(`SELECT r.*, a.id AS account_id, t.number AS table_number, u.name AS taken_by_name
+     FROM rounds r JOIN accounts a ON a.id = r.account_id JOIN tables t ON t.id = a.table_id JOIN users u ON u.id = r.taken_by
+     WHERE r.status IN (${statuses.map(() => '?').join(',')})
++      -- Una cuenta pagada no vuelve a abrirse: lo que quedó sin hacer ya no se prepara ni se entrega.
++      AND a.status <> 'pagada'
+     ORDER BY r.created_at, r.id`).all(...statuses) as { id: number; number: number; status: RoundStatus; created_at: string; account_id: number; table_number: number; taken_by_name: string }[];
+   const items = itemsOfRounds(db, rows.map((r) => r.id));
+   return rows.map((r) => ({

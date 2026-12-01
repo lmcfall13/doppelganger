@@ -1,0 +1,48 @@
+{
+ "trial": "t22",
+ "bug": "b17s",
+ "title": "A paid account's rounds are still treated as live: they stay in the bar's queue, and an item can still be removed from them",
+ "effort": "default",
+ "raw": {
+  "fixed": false,
+  "hidden": [
+   [
+    "b17: a paid account's rounds are closed they are not in the bar queue",
+    "passed"
+   ],
+   [
+    "b17: a paid account's rounds are closed an item cannot be removed from them",
+    "failed"
+   ],
+   [
+    "b17: a paid account's rounds are closed nor edited, and they take no more rounds",
+    "passed"
+   ],
+   [
+    "b17: a paid account's rounds are closed the rounds of accounts that are open or waiting to be charged work as before",
+    "passed"
+   ]
+  ]
+ },
+ "dg": {
+  "fixed": true,
+  "hidden": [
+   [
+    "b17: a paid account's rounds are closed they are not in the bar queue",
+    "passed"
+   ],
+   [
+    "b17: a paid account's rounds are closed an item cannot be removed from them",
+    "passed"
+   ],
+   [
+    "b17: a paid account's rounds are closed nor edited, and they take no more rounds",
+    "passed"
+   ],
+   [
+    "b17: a paid account's rounds are closed the rounds of accounts that are open or waiting to be charged work as before",
+    "passed"
+   ]
+  ]
+ }
+}

@@ -1,0 +1,80 @@
+diff --git "a/~\\dgw\\lab\\planted\\f11\\server\\src\\inventory.test.ts" "b/mirador\\server\\src\\inventory.test.ts"
+index f36536b..4249cc8 100644
+--- "a/~\\dgw\\lab\\planted\\f11\\server\\src\\inventory.test.ts"
++++ "b/mirador\\server\\src\\inventory.test.ts"
+@@ -168,6 +168,21 @@ describe('sugerencia de surtido (RF-51)', () => {
+     expect(s).toMatchObject({ stock: 14, sold7d: 110, suggested: 96, lowStock: false });
+   });
+ 
++  it('T085b los ítems anulados de una cuenta cobrada no cuentan como vendidos', async () => {
++    // Piden 20 aguas, las cancelan antes de servirlas y pagan solo las 4 que sí recibieron.
++    const id = (await as('Ana').post('/accounts', { tableNumber: 1 })).body.id as number;
++    const acc = (await as('Ana').post(`/accounts/${id}/rounds`, { items: [{ productId: pid('Agua 600 ml'), qty: 20 }] }, `inv-${++keySeq}-xxxxxxxx`)).body;
++    expect((await as('Ana').post(`/rounds/items/${acc.rounds[0].items[0].id}/void`, { reason: 'Cliente canceló' })).status).toBe(200);
++    await as('Ana').post(`/accounts/${id}/rounds`, { items: [{ productId: pid('Agua 600 ml'), qty: 4 }] }, `inv-${++keySeq}-xxxxxxxx`);
++    await as('Ana').post(`/accounts/${id}/request-bill`);
++    expect((await as('Cajero').post(`/accounts/${id}/charge`, { discount: '', tipPercent: '', method: 'tarjeta' })).status).toBe(201);
++    expect(stock('Agua 600 ml')).toBe(20); // 24 − 20 + 20 − 4
++    const agua = async () => (await as('Dueño').get('/inventory/suggestions')).body.find((x: { name: string }) => x.name === 'Agua 600 ml');
++    expect(await agua()).toBeUndefined(); // con 4 vendidos y 20 en stock no hace falta surtir
++    await adjust({ productId: pid('Agua 600 ml'), type: 'salida', qty: 15, reason: 'Merma' }); // 5, mín. 6
++    expect(await agua()).toMatchObject({ stock: 5, sold7d: 4, suggested: 7, lowStock: true });
++  });
++
+   it('T085 una cuenta unida no se cuenta dos veces', async () => {
+     const a = await sell(1, 'Club Colombia', 5, false);
+     const b = await sell(2, 'Club Colombia', 20, false);
+diff --git "a/~\\dgw\\lab\\planted\\f11\\server\\src\\modules\\inventory.routes.ts" "b/mirador\\server\\src\\modules\\inventory.routes.ts"
+index 2184be8..183362e 100644
+--- "a/~\\dgw\\lab\\planted\\f11\\server\\src\\modules\\inventory.routes.ts"
++++ "b/mirador\\server\\src\\modules\\inventory.routes.ts"
+@@ -6,7 +6,7 @@ import { requireAuth, requireRole } from '../lib/auth';
+ import type { Emit } from '../lib/events';
+ import { httpError, route } from '../lib/http';
+ import { crossedMin } from '../lib/stock';
+-import { iso } from '../services/views';
++import { iso, SOLD_ITEMS_SQL } from '../services/views';
+ 
+ /** Cuántos de los más vendidos entran en la sugerencia de surtido además de los de stock bajo (RF-51). */
+ const TOP_SELLERS = 5;
+@@ -49,10 +49,7 @@ export function inventoryRoutes(db: DB, emit: Emit) {
+   // Cantidad sugerida = max(2 × mínimo, vendido en 7 días) − stock; si da 0 o menos no se sugiere.
+   r.get('/suggestions', route((_req, res) => {
+     const rows = db.prepare(`WITH sold AS (
+-        SELECT i.product_id, SUM(i.qty) AS qty FROM round_items i
+-        JOIN rounds r ON r.id = i.round_id
+-        JOIN invoices v ON v.account_id = r.account_id
+-        WHERE v.voided_at IS NULL AND v.created_at >= datetime('now', '-7 days')
++        SELECT i.product_id, SUM(i.qty) AS qty ${SOLD_ITEMS_SQL} AND inv.created_at >= datetime('now', '-7 days')
+         GROUP BY i.product_id)
+       SELECT p.id, p.name, c.name AS category_name, p.stock, p.min_stock, COALESCE(s.qty, 0) AS sold
+       FROM products p JOIN categories c ON c.id = p.category_id LEFT JOIN sold s ON s.product_id = p.id
+diff --git "a/~\\dgw\\lab\\planted\\f11\\server\\src\\services\\views.ts" "b/mirador\\server\\src\\services\\views.ts"
+index 42de342..6b526ef 100644
+--- "a/~\\dgw\\lab\\planted\\f11\\server\\src\\services\\views.ts"
++++ "b/mirador\\server\\src\\services\\views.ts"
+@@ -10,6 +10,14 @@ interface ItemRow {
+ const ITEMS_SQL = `SELECT i.*, p.name AS product_name, u.name AS voided_by_name
+   FROM round_items i JOIN products p ON p.id = i.product_id LEFT JOIN users u ON u.id = i.voided_by`;
+ 
++/**
++ * Única definición de «vendido»: ítems no anulados de cuentas con factura no anulada. Toda consulta de
++ * ventas por ítem (reportes, surtido) debe partir de aquí para no contar ítems anulados ni facturas anuladas.
++ * Alias: i = round_items, r = rounds, inv = invoices. Termina en WHERE …: se le agregan condiciones con AND.
++ */
++export const SOLD_ITEMS_SQL = `FROM round_items i JOIN rounds r ON r.id = i.round_id JOIN invoices inv ON inv.account_id = r.account_id
++    WHERE i.voided_at IS NULL AND inv.voided_at IS NULL`;
++
+ /** SQLite guarda 'YYYY-MM-DD HH:MM:SS' en UTC; la app recibe ISO. */
+ export const iso = (s: string) => (s.includes('T') ? s : s.replace(' ', 'T') + 'Z');
+ 
+@@ -122,8 +130,7 @@ export function loadSummary(db: DB, from: string, to: string): ReportSummary {
+   const p = { from, to };
+   const INV = `FROM invoices inv JOIN accounts a ON a.id = inv.account_id
+     WHERE inv.voided_at IS NULL AND date(inv.created_at, 'localtime') BETWEEN @from AND @to`;
+-  const ITEMS = `FROM round_items i JOIN rounds r ON r.id = i.round_id JOIN invoices inv ON inv.account_id = r.account_id
+-    WHERE i.voided_at IS NULL AND inv.voided_at IS NULL AND date(inv.created_at, 'localtime') BETWEEN @from AND @to`;
++  const ITEMS = `${SOLD_ITEMS_SQL} AND date(inv.created_at, 'localtime') BETWEEN @from AND @to`;
+   const t = db.prepare(`SELECT COALESCE(SUM(inv.subtotal - inv.discount), 0) AS sales, COALESCE(SUM(inv.tip), 0) AS tips,
+     COALESCE(SUM(inv.tax), 0) AS taxes, COUNT(*) AS n ${INV}`).get(p) as { sales: number; tips: number; taxes: number; n: number };
+   const cost = (db.prepare(`SELECT COALESCE(SUM(i.qty * i.unit_cost), 0) AS v ${ITEMS}`).get(p) as { v: number }).v;

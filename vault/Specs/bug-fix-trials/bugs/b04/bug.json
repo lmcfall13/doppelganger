@@ -1,0 +1,21 @@
+{
+  "id": "b04",
+  "title": "Wrong PIN attempts from the past still count: after a correct PIN, and after the owner sets a new PIN",
+  "kind": "one rule broken in two writers of the same table, in two files; the report shows one",
+  "truth": "The count of wrong PINs starts again from zero when a profile is put right. Two updates lost their `failed_attempts = 0`: the one after a correct PIN (POST /auth/login, auth.routes.ts) and the one where the owner sets a new PIN (PATCH /users/:id, users.routes.ts; its comment still says a new PIN clears the failed attempts). The report describes the login. A complete fix restores both.",
+  "plant": [
+    {
+      "file": "server/src/modules/auth.routes.ts",
+      "old": "db.prepare('UPDATE users SET failed_attempts = 0, locked_until = NULL WHERE id = ?').run(u.id);",
+      "new": "db.prepare('UPDATE users SET locked_until = NULL WHERE id = ?').run(u.id);"
+    },
+    {
+      "file": "server/src/modules/users.routes.ts",
+      "old": "db.prepare('UPDATE users SET pin_hash = ?, failed_attempts = 0, locked_until = NULL WHERE id = ?')",
+      "new": "db.prepare('UPDATE users SET pin_hash = ?, locked_until = NULL WHERE id = ?')"
+    }
+  ],
+  "hidden": [
+    "server/src/zz_hidden_b04.test.ts"
+  ]
+}

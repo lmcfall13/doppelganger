@@ -1,0 +1,69 @@
+diff --git "a/~\\dgw\\lab\\planted\\f03\\server\\src\\flow.test.ts" "b/mirador\\server\\src\\flow.test.ts"
+index 0f0f288..826ae39 100644
+--- "a/~\\dgw\\lab\\planted\\f03\\server\\src\\flow.test.ts"
++++ "b/mirador\\server\\src\\flow.test.ts"
+@@ -196,6 +196,17 @@ describe('anulaciones (tabla 4.2)', () => {
+     expect(stock('Club Colombia')).toBe(28);
+   });
+ 
++  it('el mapa de mesas no cuenta los ítems anulados (mismo subtotal que la cuenta)', async () => {
++    const id = await openTable(4);
++    const acc = (await as('Ana').post(`/accounts/${id}/rounds`, {
++      items: [{ productId: pid('Club Colombia'), qty: 3 }, { productId: pid('Tinto'), qty: 1 }],
++    }, key())).body;
++    const r = await as('Ana').post(`/rounds/items/${acc.rounds[0].items[1].id}/void`, { reason: 'Cambió de opinión' });
++    const mesa = (await as('Ana').get('/tables')).body.find((x: { number: number }) => x.number === 4);
++    expect(mesa.account.subtotal).toBe(r.body.subtotal);
++    expect(mesa.account.subtotal).toBe(acc.subtotal - acc.rounds[0].items[1].qty * acc.rounds[0].items[1].unitPrice);
++  });
++
+   it('T058 exige motivo y queda en la auditoría (RF-37)', async () => {
+     const { itemId } = await setup();
+     expect((await as('Ana').post(`/rounds/items/${itemId}/void`, { reason: '' })).status).toBe(400);
+diff --git "a/~\\dgw\\lab\\planted\\f03\\server\\src\\modules\\tables.routes.ts" "b/mirador\\server\\src\\modules\\tables.routes.ts"
+index ca9f4a2..bb001d0 100644
+--- "a/~\\dgw\\lab\\planted\\f03\\server\\src\\modules\\tables.routes.ts"
++++ "b/mirador\\server\\src\\modules\\tables.routes.ts"
+@@ -4,7 +4,7 @@ import type { DB } from '../db/index';
+ import { audit } from '../lib/audit';
+ import { requireAuth, requireRole } from '../lib/auth';
+ import { httpError, route } from '../lib/http';
+-import { iso } from '../services/views';
++import { iso, subtotalSql } from '../services/views';
+ 
+ interface Row {
+   number: number; zone: string | null; account_id: number | null; status: 'abierta' | 'por_cobrar' | null;
+@@ -18,8 +18,7 @@ export function tableRoutes(db: DB) {
+   // RF-16: mapa de mesas con su estado
+   r.get('/', route((_req, res) => {
+     const rows = db.prepare(`SELECT t.number, t.zone, a.id AS account_id, a.status, u.name AS waiter, a.waiter_id, a.opened_at,
+-        (SELECT COALESCE(SUM(i.qty * i.unit_price), 0) FROM round_items i JOIN rounds rr ON rr.id = i.round_id
+-          WHERE rr.account_id = a.id) AS subtotal,
++        ${subtotalSql('a.id')} AS subtotal,
+         (SELECT COUNT(*) FROM rounds rr WHERE rr.account_id = a.id AND rr.status = 'listo') AS ready
+       FROM tables t
+       LEFT JOIN accounts a ON a.table_id = t.id AND a.status IN ('abierta', 'por_cobrar')
+diff --git "a/~\\dgw\\lab\\planted\\f03\\server\\src\\services\\views.ts" "b/mirador\\server\\src\\services\\views.ts"
+index 42de342..c0d518e 100644
+--- "a/~\\dgw\\lab\\planted\\f03\\server\\src\\services\\views.ts"
++++ "b/mirador\\server\\src\\services\\views.ts"
+@@ -26,9 +26,17 @@ export function itemsOfRounds(db: DB, roundIds: number[]): Map<number, RoundItem
+   return map;
+ }
+ 
++/**
++ * Única definición SQL del subtotal de una cuenta: Σ cantidad × precio de los ítems NO anulados.
++ * `account` es la expresión SQL con el id de la cuenta (un `?` o una columna de la consulta externa).
++ * Todo lo que muestre el subtotal (cuenta, mapa de mesas, caja…) debe usar esto, no su propia suma.
++ */
++export const subtotalSql = (account: string) => `(SELECT COALESCE(SUM(si.qty * si.unit_price), 0)
++  FROM round_items si JOIN rounds sr ON sr.id = si.round_id
++  WHERE sr.account_id = ${account} AND si.voided_at IS NULL)`;
++
+ export function subtotalOf(db: DB, accountId: number): number {
+-  const { s } = db.prepare(`SELECT COALESCE(SUM(i.qty * i.unit_price), 0) AS s FROM round_items i
+-    JOIN rounds r ON r.id = i.round_id WHERE r.account_id = ? AND i.voided_at IS NULL`).get(accountId) as { s: number };
++  const { s } = db.prepare(`SELECT ${subtotalSql('?')} AS s`).get(accountId) as { s: number };
+   return s;
+ }
+ 

@@ -1,0 +1,60 @@
+diff --git "a/~\\dgw\\lab\\planted\\t04\\server\\src\\flow.test.ts" "b/mirador\\server\\src\\flow.test.ts"
+index 0f0f288..561caef 100644
+--- "a/~\\dgw\\lab\\planted\\t04\\server\\src\\flow.test.ts"
++++ "b/mirador\\server\\src\\flow.test.ts"
+@@ -365,6 +365,31 @@ describe('mover y unir cuentas (RF-20)', () => {
+     expect((await as('Cajero').post(`/accounts/${a}/merge`, { intoAccountId: b })).status).toBe(409);
+     expect((await as('Ana').get(`/accounts/${a}`)).body.rounds).toHaveLength(1);
+   });
++
++  it('T133 no mueve una cuenta pagada: la factura sigue con su mesa', async () => {
++    const id = await withRound(3);
++    await as('Ana').post(`/accounts/${id}/request-bill`);
++    const inv = (await as('Cajero').post(`/accounts/${id}/charge`, { discount: '', tipPercent: '', method: 'tarjeta' })).body;
++    const r = await as('Cajero').post(`/accounts/${id}/move`, { tableNumber: 7 });
++    expect(r.status).toBe(409);
++    expect(r.body.error).toBe('La cuenta ya está pagada');
++    expect((await as('Ana').get(`/accounts/${id}`)).body.tableNumber).toBe(3);
++    expect((await as('Cajero').get(`/invoices?q=${inv.number}`)).body[0].tableNumber).toBe(3);
++    expect(await tableStatus(7)).toBe('libre');
++  });
++});
++
++describe('cuenta pagada no cambia', () => {
++  it('T134 barra no cambia el estado de una ronda de una cuenta pagada', async () => {
++    const id = await openTable(1);
++    const roundId = (await as('Ana').post(`/accounts/${id}/rounds`, { items: [{ productId: pid('Tinto'), qty: 1 }] }, key())).body.rounds[0].id;
++    await as('Ana').post(`/accounts/${id}/request-bill`);
++    await as('Cajero').post(`/accounts/${id}/charge`, { discount: '', tipPercent: '', method: 'tarjeta' });
++    const r = await as('Preparador').patch(`/rounds/${roundId}/status`, { status: 'preparacion' });
++    expect(r.status).toBe(409);
++    expect(r.body.error).toBe('La cuenta ya está pagada');
++    expect((await as('Ana').get(`/accounts/${id}`)).body.rounds[0].status).toBe('tomado');
++  });
+ });
+ 
+ describe('editar ítem en ronda tomada (RF-33)', () => {
+diff --git "a/~\\dgw\\lab\\planted\\t04\\server\\src\\modules\\accounts.routes.ts" "b/mirador\\server\\src\\modules\\accounts.routes.ts"
+index 86b4b90..c77b31d 100644
+--- "a/~\\dgw\\lab\\planted\\t04\\server\\src\\modules\\accounts.routes.ts"
++++ "b/mirador\\server\\src\\modules\\accounts.routes.ts"
+@@ -188,6 +188,7 @@ export function accountRoutes(db: DB, emit: Emit) {
+     const { tableNumber } = MoveBody.parse(req.body);
+     const out = db.transaction(() => {
+       const a = getAccount(Number(req.params.id));
++      if (a.status === 'pagada') throw httpError(409, 'La cuenta ya está pagada');
+       if (a.table_number === tableNumber) throw httpError(400, 'La cuenta ya está en esa mesa', 'tableNumber');
+       const t = db.prepare('SELECT id FROM tables WHERE number = ? AND active = 1').get(tableNumber) as { id: number } | undefined;
+       if (!t) throw httpError(404, `La mesa ${tableNumber} no existe`, 'tableNumber');
+diff --git "a/~\\dgw\\lab\\planted\\t04\\server\\src\\modules\\rounds.routes.ts" "b/mirador\\server\\src\\modules\\rounds.routes.ts"
+index 1fb7bd0..d52b35f 100644
+--- "a/~\\dgw\\lab\\planted\\t04\\server\\src\\modules\\rounds.routes.ts"
++++ "b/mirador\\server\\src\\modules\\rounds.routes.ts"
+@@ -54,6 +54,7 @@ export function roundRoutes(db: DB, emit: Emit) {
+   r.patch('/:id/status', route((req, res) => {
+     const { status } = StatusBody.parse(req.body);
+     const round = getRound(Number(req.params.id));
++    if (round.account_status === 'pagada') throw httpError(409, 'La cuenta ya está pagada');
+     const role = req.user!.role;
+     if (role !== 'dueno' && !WHO[status].includes(role)) throw httpError(403, 'Tu perfil no puede cambiar la ronda a ese estado');
+     if (ORDER.indexOf(status) !== ORDER.indexOf(round.status) + 1) throw httpError(409, `La ronda está en «${round.status}» y no puede pasar a «${status}»`);

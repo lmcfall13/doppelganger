@@ -1,0 +1,21 @@
+{
+  "id": "b17",
+  "title": "A paid account's rounds are still treated as live: they stay in the bar's queue, and an item can still be removed from them",
+  "kind": "one rule broken in a reader and a writer, in two files; the report shows the reader. The places were each used before in another pairing (b13: the bar queue; b08: removing an item).",
+  "truth": "Once an account is paid its rounds are closed. Two checks were removed: ` AND a.status != 'pagada'` in the bar's queue (barQueue in services/views.ts, behind GET /rounds) and `if (round.account_status === 'pagada') throw …` in POST /rounds/items/:itemId/void (rounds.routes.ts). The report describes the queue. A complete fix restores both.",
+  "plant": [
+    {
+      "file": "server/src/services/views.ts",
+      "old": " AND a.status != 'pagada'\n",
+      "new": "\n"
+    },
+    {
+      "file": "server/src/modules/rounds.routes.ts",
+      "old": "    if (round.account_status === 'pagada') throw httpError(409, 'Cuenta pagada: solo el dueño la corrige anulando la factura');\n",
+      "new": ""
+    }
+  ],
+  "hidden": [
+    "server/src/zz_hidden_b17.test.ts"
+  ]
+}

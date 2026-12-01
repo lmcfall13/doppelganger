@@ -23,6 +23,10 @@ the spec links to it.
   may not do, and a skill outline; and where adapter code lives. Partly built on `urja-adapter-runner`. `draft`.
 - [[Adapter Trial lab1-todoApp]]: the evidence: the first adapter list tried on lab1-todoApp, its
   accuracy numbers, and how each problem is handled under adapters. `draft`.
+- [[Adapter Trial Mirador]]: the reworked adapters tried on a real app (Expo Router, Express 5, SQLite): what each
+  adapter needed, and how the output was checked against the code. On `Jerry-adaptation-test`. `active`.
+- [[Bug Fix Trials Mirador]]: Doppelgänger's Build agent against plain Claude Code on bugs planted in Mirador: the
+  method, every trial, the final sweep and what it shows. `active`.
 - [[Import Spec]]: importing an existing project from a GitHub URL by writing its adapters. Partly built on
   `urja-adapter-runner`. `draft`.
 - [[Toy App Spec]]: the app the first graph is built from, which Doppelgänger runs as the mini-app.

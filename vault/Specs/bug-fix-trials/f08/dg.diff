@@ -1,0 +1,80 @@
+diff --git "a/~\\dgw\\lab\\planted\\f08\\server\\src\\flow.test.ts" "b/mirador\\server\\src\\flow.test.ts"
+index 0f0f288..5959d7d 100644
+--- "a/~\\dgw\\lab\\planted\\f08\\server\\src\\flow.test.ts"
++++ "b/mirador\\server\\src\\flow.test.ts"
+@@ -408,6 +408,20 @@ describe('editar ítem en ronda tomada (RF-33)', () => {
+     await as('Preparador').patch(`/rounds/${roundId}/status`, { status: 'preparacion' });
+     expect((await as('Ana').patch(`/rounds/items/${itemId}`, { qty: 1 })).status).toBe(409);
+   });
++
++  it('T134 un producto desactivado no sube en una ronda tomada; bajar y cambiar la nota sí', async () => {
++    const id = await openTable();
++    const acc = (await as('Ana').post(`/accounts/${id}/rounds`, { items: [{ productId: pid('Tinto'), qty: 2 }] }, key())).body;
++    const itemId = acc.rounds[0].items[0].id as number;
++    await as('Dueño').patch(`/products/${pid('Tinto')}`, { active: false });
++    const up = await as('Ana').patch(`/rounds/items/${itemId}`, { qty: 3 });
++    expect(up.status).toBe(409);
++    expect(up.body.field).toBe('qty');
++    expect(stock('Tinto')).toBe(118);
++    const down = await as('Ana').patch(`/rounds/items/${itemId}`, { qty: 1, note: 'sin azúcar' });
++    expect(down.status).toBe(200);
++    expect(stock('Tinto')).toBe(119);
++  });
+ });
+ 
+ describe('anular factura (RF-44)', () => {
+diff --git "a/~\\dgw\\lab\\planted\\f08\\server\\src\\inventory.test.ts" "b/mirador\\server\\src\\inventory.test.ts"
+index f36536b..4a60c04 100644
+--- "a/~\\dgw\\lab\\planted\\f08\\server\\src\\inventory.test.ts"
++++ "b/mirador\\server\\src\\inventory.test.ts"
+@@ -177,4 +177,14 @@ describe('sugerencia de surtido (RF-51)', () => {
+     const s = (await as('Dueño').get('/inventory/suggestions')).body.find((x: { name: string }) => x.name === 'Club Colombia');
+     expect(s).toMatchObject({ sold7d: 25, stock: 5 });
+   });
++
++  it('T133 un producto inactivo no se sugiere ni ocupa lugar entre los más vendidos', async () => {
++    await sell(1, 'Club Colombia', 25); // vendido y bajo el mínimo: se sugeriría
++    await as('Dueño').patch(`/products/${pid('Mojito')}`, { active: false });
++    await as('Dueño').patch(`/products/${pid('Club Colombia')}`, { active: false });
++    const names = ((await as('Dueño').get('/inventory/suggestions')).body as { name: string }[]).map((x) => x.name);
++    expect(names).not.toContain('Mojito');
++    expect(names).not.toContain('Club Colombia');
++    expect(names).toContain('Aguardiente 1/2'); // los activos siguen igual
++  });
+ });
+diff --git "a/~\\dgw\\lab\\planted\\f08\\server\\src\\modules\\inventory.routes.ts" "b/mirador\\server\\src\\modules\\inventory.routes.ts"
+index bd43bc6..e35677a 100644
+--- "a/~\\dgw\\lab\\planted\\f08\\server\\src\\modules\\inventory.routes.ts"
++++ "b/mirador\\server\\src\\modules\\inventory.routes.ts"
+@@ -56,6 +56,7 @@ export function inventoryRoutes(db: DB, emit: Emit) {
+         GROUP BY i.product_id)
+       SELECT p.id, p.name, c.name AS category_name, p.stock, p.min_stock, COALESCE(s.qty, 0) AS sold
+       FROM products p JOIN categories c ON c.id = p.category_id LEFT JOIN sold s ON s.product_id = p.id
++      WHERE p.active = 1
+       ORDER BY sold DESC, p.name`).all() as
+       { id: number; name: string; category_name: string; stock: number; min_stock: number; sold: number }[];
+     const top = new Set(rows.filter((x) => x.sold > 0).slice(0, TOP_SELLERS).map((x) => x.id));
+diff --git "a/~\\dgw\\lab\\planted\\f08\\server\\src\\modules\\rounds.routes.ts" "b/mirador\\server\\src\\modules\\rounds.routes.ts"
+index d400467..a56e2f3 100644
+--- "a/~\\dgw\\lab\\planted\\f08\\server\\src\\modules\\rounds.routes.ts"
++++ "b/mirador\\server\\src\\modules\\rounds.routes.ts"
+@@ -70,9 +70,9 @@ export function roundRoutes(db: DB, emit: Emit) {
+   r.patch('/items/:itemId', requireRole('mesero', 'todo', 'caja'), route((req, res) => {
+     const { qty, note } = EditBody.parse(req.body);
+     const out = db.transaction(() => {
+-      const item = db.prepare(`SELECT i.*, p.name, p.stock, p.min_stock FROM round_items i JOIN products p ON p.id = i.product_id WHERE i.id = ?`)
++      const item = db.prepare(`SELECT i.*, p.name, p.stock, p.min_stock, p.active FROM round_items i JOIN products p ON p.id = i.product_id WHERE i.id = ?`)
+         .get(Number(req.params.itemId)) as
+-        | { id: number; round_id: number; product_id: number; qty: number; note: string | null; voided_at: string | null; name: string; stock: number; min_stock: number }
++        | { id: number; round_id: number; product_id: number; qty: number; note: string | null; voided_at: string | null; name: string; stock: number; min_stock: number; active: number }
+         | undefined;
+       if (!item) throw httpError(404, 'Ítem no encontrado');
+       if (item.voided_at) throw httpError(409, 'El ítem está anulado');
+@@ -81,6 +81,7 @@ export function roundRoutes(db: DB, emit: Emit) {
+       if (round.account_status !== 'abierta') throw httpError(409, round.account_status === 'por_cobrar' ? 'La cuenta está por cobrar: pide a caja que la reabra' : 'La cuenta ya está pagada');
+       const delta = qty - item.qty;
+       // RN-08: solo se valida lo que se suma
++      if (delta > 0 && !item.active) throw httpError(409, `${item.name} ya no está disponible: solo puedes bajar la cantidad`, 'qty');
+       if (delta > 0 && item.stock < delta) throw httpError(409, `${item.name}: solo quedan ${item.stock} más`, 'qty');
+       const newNote = note || null;
+       db.prepare('UPDATE round_items SET qty = ?, note = ? WHERE id = ?').run(qty, newNote, item.id);

@@ -1,0 +1,62 @@
+diff --git "a/~\\dgw\\lab\\planted\\f12\\app\\src\\app\\mesa\\[id].tsx" "b/mirador\\app\\src\\app\\mesa\\[id].tsx"
+index 6b84be9..2f8357e 100644
+--- "a/~\\dgw\\lab\\planted\\f12\\app\\src\\app\\mesa\\[id].tsx"
++++ "b/mirador\\app\\src\\app\\mesa\\[id].tsx"
+@@ -138,7 +138,8 @@ export default function MesaCuenta() {
+             {r.items.map((i) => (
+               <ItemRow key={i.id} item={i} onVoid={a.status !== 'pagada' && role !== 'barra' ? () => setVoiding({ item: i, round: r }) : undefined} />
+             ))}
+-            {r.status === 'listo' && canOrder && (
++            {/* En una cuenta pagada la mesa ya se fue: no queda nada por entregar (el servidor responde 409). */}
++            {r.status === 'listo' && canOrder && a.status !== 'pagada' && (
+               <View className="p-md">
+                 <AppButton label="Marcar entregada" icon="check" variant="outline" compact disabled={off} onPress={() => act.mutate(() => api.setRoundStatus(r.id, 'entregado'))} />
+               </View>
+diff --git "a/~\\dgw\\lab\\planted\\f12\\server\\src\\flow.test.ts" "b/mirador\\server\\src\\flow.test.ts"
+index 0f0f288..183d391 100644
+--- "a/~\\dgw\\lab\\planted\\f12\\server\\src\\flow.test.ts"
++++ "b/mirador\\server\\src\\flow.test.ts"
+@@ -160,6 +160,22 @@ describe('barra y estados (RF-30, RF-31)', () => {
+     expect((await as('Preparador').patch(`/rounds/${roundId}/status`, { status: 'entregado' })).status).toBe(403);
+     expect((await as('Ana').patch(`/rounds/${roundId}/status`, { status: 'entregado' })).status).toBe(200);
+   });
++
++  it('T054b una ronda sin hacer sale de la cola cuando la cuenta se cobra (la mesa se fue)', async () => {
++    const { id, roundId } = await setup();
++    const other = await openTable(2);
++    const acc2 = (await as('Ana').post(`/accounts/${other}/rounds`, { items: [{ productId: pid('Tinto'), qty: 1 }] }, key())).body;
++    await as('Ana').post(`/accounts/${id}/request-bill`);
++    // Por cobrar sigue en la cola: la ronda todavía se le lleva a la mesa.
++    expect((await as('Preparador').get('/rounds')).body.map((t: { roundId: number }) => t.roundId)).toContain(roundId);
++    events = [];
++    await as('Cajero').post(`/accounts/${id}/charge`, { discount: '', tipPercent: '', method: 'tarjeta' });
++    expect(events).toContain('mesa:actualizada'); // la barra vuelve a leer la cola
++    const queue = (await as('Preparador').get('/rounds')).body;
++    expect(queue.map((t: { roundId: number }) => t.roundId)).toEqual([acc2.rounds[0].id]);
++    // La ronda queda en la cuenta pagada tal cual (RN-04), sin cambios de estado.
++    expect((await as('Ana').get(`/accounts/${id}`)).body.rounds[0]).toMatchObject({ id: roundId, status: 'tomado' });
++  });
+ });
+ 
+ describe('anulaciones (tabla 4.2)', () => {
+diff --git "a/~\\dgw\\lab\\planted\\f12\\server\\src\\services\\views.ts" "b/mirador\\server\\src\\services\\views.ts"
+index b3a0458..63c50f5 100644
+--- "a/~\\dgw\\lab\\planted\\f12\\server\\src\\services\\views.ts"
++++ "b/mirador\\server\\src\\services\\views.ts"
+@@ -49,10 +49,15 @@ export function loadAccount(db: DB, id: number): Account | null {
+   };
+ }
+ 
++/**
++ * RF-31: cola de barra. Solo rondas de cuentas vivas (abierta o por cobrar): una cuenta pagada ya se
++ * cerró y la mesa se fue, así que lo que quedó sin hacer no se prepara para nadie. Además, sus rondas
++ * ya no pueden cambiar de estado (409), así que se quedarían en la cola para siempre.
++ */
+ export function barQueue(db: DB, statuses: RoundStatus[]): BarTicket[] {
+   const rows = db.prepare(`SELECT r.*, a.id AS account_id, t.number AS table_number, u.name AS taken_by_name
+     FROM rounds r JOIN accounts a ON a.id = r.account_id JOIN tables t ON t.id = a.table_id JOIN users u ON u.id = r.taken_by
+-    WHERE r.status IN (${statuses.map(() => '?').join(',')})
++    WHERE a.status IN ('abierta', 'por_cobrar') AND r.status IN (${statuses.map(() => '?').join(',')})
+     ORDER BY r.created_at, r.id`).all(...statuses) as { id: number; number: number; status: RoundStatus; created_at: string; account_id: number; table_number: number; taken_by_name: string }[];
+   const items = itemsOfRounds(db, rows.map((r) => r.id));
+   return rows.map((r) => ({

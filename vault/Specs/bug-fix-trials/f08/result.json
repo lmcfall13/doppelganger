@@ -1,0 +1,48 @@
+{
+ "trial": "f08",
+ "bug": "b10s",
+ "title": "A deactivated product is still in use: it is suggested for restocking, and more of it can be added to a round",
+ "effort": "default",
+ "raw": {
+  "fixed": false,
+  "hidden": [
+   [
+    "b10: a deactivated product is out of use it is not suggested for restocking, even below its minimum",
+    "passed"
+   ],
+   [
+    "b10: a deactivated product is out of use it is not suggested as a top seller either",
+    "passed"
+   ],
+   [
+    "b10: a deactivated product is out of use more of it cannot be added to an item that was already taken",
+    "failed"
+   ],
+   [
+    "b10: a deactivated product is out of use once activated again it is suggested and can be added to",
+    "passed"
+   ]
+  ]
+ },
+ "dg": {
+  "fixed": true,
+  "hidden": [
+   [
+    "b10: a deactivated product is out of use it is not suggested for restocking, even below its minimum",
+    "passed"
+   ],
+   [
+    "b10: a deactivated product is out of use it is not suggested as a top seller either",
+    "passed"
+   ],
+   [
+    "b10: a deactivated product is out of use more of it cannot be added to an item that was already taken",
+    "passed"
+   ],
+   [
+    "b10: a deactivated product is out of use once activated again it is suggested and can be added to",
+    "passed"
+   ]
+  ]
+ }
+}

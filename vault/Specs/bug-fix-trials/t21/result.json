@@ -1,0 +1,56 @@
+{
+ "trial": "t21",
+ "bug": "b16s",
+ "title": "A removed (voided) item is still treated as if it were there: counted as sold in the restock suggestions, and it can be removed again or edited",
+ "effort": "default",
+ "raw": {
+  "fixed": false,
+  "hidden": [
+   [
+    "b16: a removed item is finished it is not counted as sold in the restock suggestions",
+    "passed"
+   ],
+   [
+    "b16: a removed item is finished what was sold and not removed still counts",
+    "passed"
+   ],
+   [
+    "b16: a removed item is finished it is removed once: the second time changes nothing",
+    "failed"
+   ],
+   [
+    "b16: a removed item is finished it cannot be edited: its quantity, its note and the stock stay",
+    "failed"
+   ],
+   [
+    "b16: a removed item is finished removing and editing work as before on an item that was not removed",
+    "passed"
+   ]
+  ]
+ },
+ "dg": {
+  "fixed": true,
+  "hidden": [
+   [
+    "b16: a removed item is finished it is not counted as sold in the restock suggestions",
+    "passed"
+   ],
+   [
+    "b16: a removed item is finished what was sold and not removed still counts",
+    "passed"
+   ],
+   [
+    "b16: a removed item is finished it is removed once: the second time changes nothing",
+    "passed"
+   ],
+   [
+    "b16: a removed item is finished it cannot be edited: its quantity, its note and the stock stay",
+    "passed"
+   ],
+   [
+    "b16: a removed item is finished removing and editing work as before on an item that was not removed",
+    "passed"
+   ]
+  ]
+ }
+}

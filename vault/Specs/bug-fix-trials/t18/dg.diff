@@ -1,0 +1,86 @@
+diff --git "a/~\\dgw\\lab\\planted\\t18\\server\\src\\inventory.test.ts" "b/mirador\\server\\src\\inventory.test.ts"
+index f36536b..3ad73fe 100644
+--- "a/~\\dgw\\lab\\planted\\t18\\server\\src\\inventory.test.ts"
++++ "b/mirador\\server\\src\\inventory.test.ts"
+@@ -138,6 +138,19 @@ describe('aviso de stock bajo (RF-50)', () => {
+     expect(stock('Águila 330 ml')).toBe(8);
+     expect(low()).toEqual([expect.objectContaining({ p: expect.objectContaining({ name: 'Águila 330 ml', stock: 8 }), roles: [] })]);
+   });
++
++  it('T134 no se sube la cantidad de un ítem cuyo producto se desactivó, pero sí se baja', async () => {
++    const id = (await as('Ana').post('/accounts', { tableNumber: 1 })).body.id as number;
++    const acc = (await as('Ana').post(`/accounts/${id}/rounds`, { items: [{ productId: pid('Águila 330 ml'), qty: 3 }] }, 'inv-off-xxxxxxxx')).body;
++    const item = acc.rounds[0].items[0].id as number;
++    await as('Dueño').patch(`/products/${pid('Águila 330 ml')}`, { active: false });
++    const up = await as('Ana').patch(`/rounds/items/${item}`, { qty: 5 });
++    expect(up.status).toBe(409);
++    expect(up.body).toMatchObject({ field: 'qty', error: expect.stringContaining('Águila 330 ml') });
++    expect(stock('Águila 330 ml')).toBe(45);
++    expect((await as('Ana').patch(`/rounds/items/${item}`, { qty: 2 })).status).toBe(200);
++    expect(stock('Águila 330 ml')).toBe(46);
++  });
+ });
+ 
+ describe('sugerencia de surtido (RF-51)', () => {
+@@ -177,4 +190,15 @@ describe('sugerencia de surtido (RF-51)', () => {
+     const s = (await as('Dueño').get('/inventory/suggestions')).body.find((x: { name: string }) => x.name === 'Club Colombia');
+     expect(s).toMatchObject({ sold7d: 25, stock: 5 });
+   });
++
++  it('T133 un producto inactivo no se sugiere, aunque esté sin stock o se haya vendido mucho', async () => {
++    const names = async () => ((await as('Dueño').get('/inventory/suggestions')).body as { name: string }[]).map((x) => x.name);
++    expect(await names()).toContain('Mojito'); // sin stock: se sugiere mientras está activo
++    await adjust({ productId: pid('Mojito'), type: 'entrada', qty: 30, reason: 'Compra' });
++    await sell(1, 'Mojito', 30); // el más vendido de la semana, y queda en 0
++    await as('Dueño').patch(`/products/${pid('Mojito')}`, { active: false });
++    expect(await names()).not.toContain('Mojito');
++    await as('Dueño').patch(`/products/${pid('Mojito')}`, { active: true }); // reactivado vuelve a contar
++    expect((await as('Dueño').get('/inventory/suggestions')).body[0]).toMatchObject({ name: 'Mojito', sold7d: 30, suggested: 30 });
++  });
+ });
+diff --git "a/~\\dgw\\lab\\planted\\t18\\server\\src\\modules\\inventory.routes.ts" "b/mirador\\server\\src\\modules\\inventory.routes.ts"
+index bd43bc6..170322f 100644
+--- "a/~\\dgw\\lab\\planted\\t18\\server\\src\\modules\\inventory.routes.ts"
++++ "b/mirador\\server\\src\\modules\\inventory.routes.ts"
+@@ -44,6 +44,7 @@ export function inventoryRoutes(db: DB, emit: Emit) {
+   }));
+ 
+   // RF-51: qué surtir. Entran los activos en o bajo el mínimo y los más vendidos de 7 días.
++  // Un producto inactivo nunca se sugiere (RF-14: tampoco se puede comprar) ni ocupa un puesto de los más vendidos.
+   // Vendido = ítems no anulados de cuentas con factura no anulada. Una cuenta unida (merged_into)
+   // no tiene factura y sus rondas ya pasaron a la otra cuenta, así que se cuentan una sola vez.
+   // Cantidad sugerida = max(2 × mínimo, vendido en 7 días) − stock; si da 0 o menos no se sugiere.
+@@ -56,6 +57,7 @@ export function inventoryRoutes(db: DB, emit: Emit) {
+         GROUP BY i.product_id)
+       SELECT p.id, p.name, c.name AS category_name, p.stock, p.min_stock, COALESCE(s.qty, 0) AS sold
+       FROM products p JOIN categories c ON c.id = p.category_id LEFT JOIN sold s ON s.product_id = p.id
++      WHERE p.active = 1
+       ORDER BY sold DESC, p.name`).all() as
+       { id: number; name: string; category_name: string; stock: number; min_stock: number; sold: number }[];
+     const top = new Set(rows.filter((x) => x.sold > 0).slice(0, TOP_SELLERS).map((x) => x.id));
+diff --git "a/~\\dgw\\lab\\planted\\t18\\server\\src\\modules\\rounds.routes.ts" "b/mirador\\server\\src\\modules\\rounds.routes.ts"
+index d400467..be59f0b 100644
+--- "a/~\\dgw\\lab\\planted\\t18\\server\\src\\modules\\rounds.routes.ts"
++++ "b/mirador\\server\\src\\modules\\rounds.routes.ts"
+@@ -70,9 +70,9 @@ export function roundRoutes(db: DB, emit: Emit) {
+   r.patch('/items/:itemId', requireRole('mesero', 'todo', 'caja'), route((req, res) => {
+     const { qty, note } = EditBody.parse(req.body);
+     const out = db.transaction(() => {
+-      const item = db.prepare(`SELECT i.*, p.name, p.stock, p.min_stock FROM round_items i JOIN products p ON p.id = i.product_id WHERE i.id = ?`)
++      const item = db.prepare(`SELECT i.*, p.name, p.stock, p.min_stock, p.active FROM round_items i JOIN products p ON p.id = i.product_id WHERE i.id = ?`)
+         .get(Number(req.params.itemId)) as
+-        | { id: number; round_id: number; product_id: number; qty: number; note: string | null; voided_at: string | null; name: string; stock: number; min_stock: number }
++        | { id: number; round_id: number; product_id: number; qty: number; note: string | null; voided_at: string | null; name: string; stock: number; min_stock: number; active: number }
+         | undefined;
+       if (!item) throw httpError(404, 'Ítem no encontrado');
+       if (item.voided_at) throw httpError(409, 'El ítem está anulado');
+@@ -80,7 +80,8 @@ export function roundRoutes(db: DB, emit: Emit) {
+       if (round.status !== 'tomado') throw httpError(409, 'Solo se editan ítems de una ronda tomada; barra ya la empezó');
+       if (round.account_status !== 'abierta') throw httpError(409, round.account_status === 'por_cobrar' ? 'La cuenta está por cobrar: pide a caja que la reabra' : 'La cuenta ya está pagada');
+       const delta = qty - item.qty;
+-      // RN-08: solo se valida lo que se suma
++      // RN-08: solo se valida lo que se suma. Un producto inactivo no se vende más (RF-14), pero sí se puede bajar.
++      if (delta > 0 && !item.active) throw httpError(409, `${item.name} ya no está disponible: solo se puede bajar la cantidad`, 'qty');
+       if (delta > 0 && item.stock < delta) throw httpError(409, `${item.name}: solo quedan ${item.stock} más`, 'qty');
+       const newNote = note || null;
+       db.prepare('UPDATE round_items SET qty = ?, note = ? WHERE id = ?').run(qty, newNote, item.id);

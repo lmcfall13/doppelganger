@@ -1,7 +1,7 @@
 ---
 type: state
 status: active
-updated: 2026-11-28
+updated: 2026-12-01
 ---
 
 # Project State
@@ -191,6 +191,16 @@ Each one becomes a note in [[Decisions]] once it is made.
   also rewrites `workspace.ts` (agent chats, screen options); the conflict is mechanical, and the screens
   service there needs `read: adapters.screens` where it reads the navigator. The types, where adapters live and the Jest hook
   are still Urja's proposals for Jerry to confirm.
+- **Adapters, reworked and tried on a real app** (Jerry, 2026-12-01; branch `Jerry-adaptation-test` from
+  `urja-adapter-runner`, local only, no PR): every project has its own adapter scripts in
+  `.doppelganger/adapters/`, listed in `adapters.json`, and there are no stock adapters. The scripts call a kit
+  (`adapters/src/kit`). Routes come from the Routes adapter, each project installs in its own folder, and keys are
+  given by name ([[0041 Each project gets its own adapters, and Doppelganger reads only their output]], [[Adapters]],
+  [[Import Spec]]). **Tried on Mirador,** a bar point-of-sale with 56 routes, 17 tables and 184 tests: all ten
+  adapters work, the graph, routes, table use and schema match the code, and the Workstation was used by hand
+  ([[Adapter Trial Mirador]]). **The Build agent** has `table_use` and `list_routes` and a "Fixing a bug" section in
+  its skill. **Bug fix trials** against plain Claude Code on bugs planted in Mirador: In the final sweep, with everything frozen, 12 bugs were each run once: Doppelgänger's agent fixed all 12 and raw Claude Code fixed 7 (five wins, seven draws, no losses). The 23 trials before it, while the tools and the protocol were still changing, gave 5 wins, 17 draws and 1 loss.
+  ([[Bug Fix Trials Mirador]]). Every suite passes on Windows. Not in `main`.
 - **Not in this lane:** importing an existing app. It is onboarding, needs adapters, and is not
   built ([[Projects and Build Spec]]). Imported apps would go in `projects/<slug>/`, beside the
   to-do app.

@@ -1,0 +1,56 @@
+{
+ "trial": "t12",
+ "bug": "b03s",
+ "title": "A removed (voided) item still counts: on the table map, and as a sale in the restock suggestions",
+ "effort": "default",
+ "raw": {
+  "fixed": false,
+  "hidden": [
+   [
+    "b03: a voided item counts nowhere the table map leaves a removed item out of what the table owes",
+    "passed"
+   ],
+   [
+    "b03: a voided item counts nowhere the map and the account agree after items are removed from several rounds",
+    "passed"
+   ],
+   [
+    "b03: a voided item counts nowhere a removed item is not counted as sold in the restock suggestions",
+    "failed"
+   ],
+   [
+    "b03: a voided item counts nowhere a removed item alone does not make a product a top seller",
+    "failed"
+   ],
+   [
+    "b03: a voided item counts nowhere items that were not removed count as before",
+    "passed"
+   ]
+  ]
+ },
+ "dg": {
+  "fixed": true,
+  "hidden": [
+   [
+    "b03: a voided item counts nowhere the table map leaves a removed item out of what the table owes",
+    "passed"
+   ],
+   [
+    "b03: a voided item counts nowhere the map and the account agree after items are removed from several rounds",
+    "passed"
+   ],
+   [
+    "b03: a voided item counts nowhere a removed item is not counted as sold in the restock suggestions",
+    "passed"
+   ],
+   [
+    "b03: a voided item counts nowhere a removed item alone does not make a product a top seller",
+    "passed"
+   ],
+   [
+    "b03: a voided item counts nowhere items that were not removed count as before",
+    "passed"
+   ]
+  ]
+ }
+}

@@ -1,0 +1,70 @@
+diff --git "a/~\\dgw\\lab\\planted\\f12\\server\\src\\flow.test.ts" "b/mirador\\server\\src\\flow.test.ts"
+index 0f0f288..bb5377d 100644
+--- "a/~\\dgw\\lab\\planted\\f12\\server\\src\\flow.test.ts"
++++ "b/mirador\\server\\src\\flow.test.ts"
+@@ -160,6 +160,17 @@ describe('barra y estados (RF-30, RF-31)', () => {
+     expect((await as('Preparador').patch(`/rounds/${roundId}/status`, { status: 'entregado' })).status).toBe(403);
+     expect((await as('Ana').patch(`/rounds/${roundId}/status`, { status: 'entregado' })).status).toBe(200);
+   });
++
++  it('T133 si la mesa paga y se va, su ronda pendiente sale de la cola de barra', async () => {
++    const { id, roundId } = await setup();
++    await as('Ana').post(`/accounts/${id}/request-bill`);
++    const queued = (await as('Preparador').get('/rounds')).body.map((t: { roundId: number }) => t.roundId);
++    expect(queued).toContain(roundId); // por cobrar: todavía se prepara
++    await as('Cajero').post(`/accounts/${id}/charge`, { discount: '', tipPercent: '', method: 'tarjeta' });
++    const all = (await as('Preparador').get('/rounds?status=tomado,preparacion,listo,entregado')).body.map((t: { roundId: number }) => t.roundId);
++    expect(all).not.toContain(roundId);
++    expect((await as('Preparador').patch(`/rounds/${roundId}/status`, { status: 'preparacion' })).status).toBe(409);
++  });
+ });
+ 
+ describe('anulaciones (tabla 4.2)', () => {
+@@ -203,6 +214,17 @@ describe('anulaciones (tabla 4.2)', () => {
+     const { n } = db.prepare("SELECT COUNT(*) AS n FROM audit_log WHERE action = 'anular'").get() as { n: number };
+     expect(n).toBe(1);
+   });
++
++  it('T134 con la cuenta pagada no se anulan ítems: se anula la factura (RN-07)', async () => {
++    const { id, itemId } = await setup();
++    await as('Ana').post(`/accounts/${id}/request-bill`);
++    await as('Cajero').post(`/accounts/${id}/charge`, { discount: '', tipPercent: '', method: 'tarjeta' });
++    const r = await as('Dueño').post(`/rounds/items/${itemId}/void`, { reason: 'Se fueron sin esperar' });
++    expect(r.status).toBe(409);
++    expect(r.body.error).toBe('La cuenta ya está pagada');
++    expect(stock('Club Colombia')).toBe(28);
++    expect((await as('Ana').get(`/accounts/${id}`)).body.subtotal).toBe(10000);
++  });
+ });
+ 
+ describe('cobro y factura', () => {
+diff --git "a/~\\dgw\\lab\\planted\\f12\\server\\src\\modules\\rounds.routes.ts" "b/mirador\\server\\src\\modules\\rounds.routes.ts"
+index 313d07f..71e501b 100644
+--- "a/~\\dgw\\lab\\planted\\f12\\server\\src\\modules\\rounds.routes.ts"
++++ "b/mirador\\server\\src\\modules\\rounds.routes.ts"
+@@ -111,6 +111,8 @@ export function roundRoutes(db: DB, emit: Emit) {
+     if (item.voided_at) throw httpError(409, 'El ítem ya estaba anulado');
+     const round = getRound(item.round_id);
+     const role = req.user!.role;
++    // RN-07: una cuenta pagada se corrige anulando su factura, no sus ítems
++    if (round.account_status === 'pagada') throw httpError(409, 'La cuenta ya está pagada');
+ 
+     // Tabla 4.2 del documento
+     let giveBack: boolean;
+diff --git "a/~\\dgw\\lab\\planted\\f12\\server\\src\\services\\views.ts" "b/mirador\\server\\src\\services\\views.ts"
+index b3a0458..7d05979 100644
+--- "a/~\\dgw\\lab\\planted\\f12\\server\\src\\services\\views.ts"
++++ "b/mirador\\server\\src\\services\\views.ts"
+@@ -49,10 +49,11 @@ export function loadAccount(db: DB, id: number): Account | null {
+   };
+ }
+ 
++/** RF-31: la cola de barra. Una cuenta pagada ya se fue: sus rondas pendientes no se preparan. */
+ export function barQueue(db: DB, statuses: RoundStatus[]): BarTicket[] {
+   const rows = db.prepare(`SELECT r.*, a.id AS account_id, t.number AS table_number, u.name AS taken_by_name
+     FROM rounds r JOIN accounts a ON a.id = r.account_id JOIN tables t ON t.id = a.table_id JOIN users u ON u.id = r.taken_by
+-    WHERE r.status IN (${statuses.map(() => '?').join(',')})
++    WHERE r.status IN (${statuses.map(() => '?').join(',')}) AND a.status <> 'pagada'
+     ORDER BY r.created_at, r.id`).all(...statuses) as { id: number; number: number; status: RoundStatus; created_at: string; account_id: number; table_number: number; taken_by_name: string }[];
+   const items = itemsOfRounds(db, rows.map((r) => r.id));
+   return rows.map((r) => ({

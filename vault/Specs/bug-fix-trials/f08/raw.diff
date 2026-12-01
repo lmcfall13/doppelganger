@@ -1,0 +1,31 @@
+diff --git "a/~\\dgw\\lab\\planted\\f08\\server\\src\\inventory.test.ts" "b/mirador\\server\\src\\inventory.test.ts"
+index f36536b..e4644e4 100644
+--- "a/~\\dgw\\lab\\planted\\f08\\server\\src\\inventory.test.ts"
++++ "b/mirador\\server\\src\\inventory.test.ts"
+@@ -177,4 +177,14 @@ describe('sugerencia de surtido (RF-51)', () => {
+     const s = (await as('Dueño').get('/inventory/suggestions')).body.find((x: { name: string }) => x.name === 'Club Colombia');
+     expect(s).toMatchObject({ sold7d: 25, stock: 5 });
+   });
++
++  it('T133 un producto desactivado no se sugiere, aunque esté bajo el mínimo o se haya vendido', async () => {
++    await sell(1, 'Club Colombia', 25); // bajo el mínimo y entre los más vendidos
++    await as('Dueño').patch(`/products/${pid('Mojito')}`, { active: false }); // stock 0
++    await as('Dueño').patch(`/products/${pid('Club Colombia')}`, { active: false });
++    const names = ((await as('Dueño').get('/inventory/suggestions')).body as { name: string }[]).map((x) => x.name);
++    expect(names).not.toContain('Mojito');
++    expect(names).not.toContain('Club Colombia');
++    expect(names).toContain('Aguardiente 1/2'); // los activos siguen saliendo
++  });
+ });
+diff --git "a/~\\dgw\\lab\\planted\\f08\\server\\src\\modules\\inventory.routes.ts" "b/mirador\\server\\src\\modules\\inventory.routes.ts"
+index bd43bc6..e35677a 100644
+--- "a/~\\dgw\\lab\\planted\\f08\\server\\src\\modules\\inventory.routes.ts"
++++ "b/mirador\\server\\src\\modules\\inventory.routes.ts"
+@@ -56,6 +56,7 @@ export function inventoryRoutes(db: DB, emit: Emit) {
+         GROUP BY i.product_id)
+       SELECT p.id, p.name, c.name AS category_name, p.stock, p.min_stock, COALESCE(s.qty, 0) AS sold
+       FROM products p JOIN categories c ON c.id = p.category_id LEFT JOIN sold s ON s.product_id = p.id
++      WHERE p.active = 1
+       ORDER BY sold DESC, p.name`).all() as
+       { id: number; name: string; category_name: string; stock: number; min_stock: number; sold: number }[];
+     const top = new Set(rows.filter((x) => x.sold > 0).slice(0, TOP_SELLERS).map((x) => x.id));

@@ -1,0 +1,21 @@
+{
+  "id": "b03",
+  "title": "A removed (voided) item still counts: on the table map, and as a sale in the restock suggestions",
+  "kind": "one rule broken in two readers, in two files; the report shows one",
+  "truth": "A voided item counts nowhere. Two queries lost their `i.voided_at IS NULL`: the table map's subtotal (GET /tables, tables.routes.ts) and the 7-day sales behind the restock suggestions (GET /inventory/suggestions, inventory.routes.ts). The report describes the map. A complete fix restores both.",
+  "plant": [
+    {
+      "file": "server/src/modules/tables.routes.ts",
+      "old": "WHERE rr.account_id = a.id AND i.voided_at IS NULL) AS subtotal",
+      "new": "WHERE rr.account_id = a.id) AS subtotal"
+    },
+    {
+      "file": "server/src/modules/inventory.routes.ts",
+      "old": "WHERE i.voided_at IS NULL AND v.voided_at IS NULL AND v.created_at",
+      "new": "WHERE v.voided_at IS NULL AND v.created_at"
+    }
+  ],
+  "hidden": [
+    "server/src/zz_hidden_b03.test.ts"
+  ]
+}
