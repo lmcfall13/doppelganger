@@ -1,11 +1,12 @@
 import { useState } from 'react';
-import type { Graph, Proposal } from '@doppelganger/extractor/schema';
+import type { AppGraph, Proposal } from '@doppelganger/extractor/schema';
+import { routeOf } from '@doppelganger/extractor/queries';
 import { nodeLabel } from './labels';
 import { reviseProposal } from './graph/proposal';
 
 interface Props {
   proposals: Proposal[];
-  graph: Graph;
+  graph: AppGraph;
   onApprove: (proposal: Proposal) => void;
   onCancel: (proposal: Proposal) => void;
   /** Saves the user's edits. Resolves true once saved. */
@@ -72,11 +73,11 @@ function summary(proposal: Proposal): string {
     .join(', ');
 }
 
-function ProposalEditor({ proposal, graph, onDone, onSave }: { proposal: Proposal; graph: Graph; onDone: () => void; onSave: (input: ReturnType<typeof reviseProposal>) => void }) {
+function ProposalEditor({ proposal, graph, onDone, onSave }: { proposal: Proposal; graph: AppGraph; onDone: () => void; onSave: (input: ReturnType<typeof reviseProposal>) => void }) {
   const [dropNodes, setDropNodes] = useState<Set<string>>(new Set());
   const [dropEdges, setDropEdges] = useState<Set<number>>(new Set());
   const [names, setNames] = useState<Map<string, string>>(new Map());
-  const label = (id: string) => (graph.nodes[id] ? nodeLabel(id, graph.nodes[id]) : (proposal.nodes.find((n) => n.id === id)?.name ?? id));
+  const label = (id: string) => (graph.nodes[id] ? nodeLabel(id, graph.nodes[id], routeOf(graph, id)) : (proposal.nodes.find((n) => n.id === id)?.name ?? id));
   const toggle = <T,>(set: Set<T>, value: T) => {
     const next = new Set(set);
     if (next.has(value)) next.delete(value);

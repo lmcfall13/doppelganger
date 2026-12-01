@@ -23,14 +23,8 @@ const graph: StockAdapter = (context): GraphOutput => {
 };
 
 const routes: StockAdapter = (context): RoutesOutput => {
-  const { graph } = graphOf(context);
-  const found: RoutesOutput = { routes: [], unresolved: [] };
-  for (const [id, node] of Object.entries(graph.nodes)) {
-    if (node.entry === undefined) continue;
-    const space = node.entry.indexOf(' ');
-    found.routes.push({ method: node.entry.slice(0, space), path: node.entry.slice(space + 1), handler: id });
-  }
-  found.routes.sort((a, b) => `${a.path} ${a.method}`.localeCompare(`${b.path} ${b.method}`));
+  const { graph, routes } = graphOf(context);
+  const found: RoutesOutput = { routes, unresolved: [] };
   // Whatever the graph could not follow stays visible here, with the file it was in.
   for (const [id, items] of Object.entries(graph.unresolved)) {
     for (const item of items) found.unresolved.push({ file: graph.nodes[id]?.file ?? id, ...item });
@@ -39,9 +33,9 @@ const routes: StockAdapter = (context): RoutesOutput => {
 };
 
 const interactions: StockAdapter = (context): InteractionsOutput => {
-  const { graph, repoRoot, root, layout } = graphOf(context);
+  const { routes, repoRoot, root, layout } = graphOf(context);
   return {
-    interactions: findRoutes({ repoRoot, root, client: layout.client, graph }).map(({ routes, ...rest }) => ({ ...rest, calls: routes })),
+    interactions: findRoutes({ repoRoot, root, client: layout.client, routes }).map(({ routes, ...rest }) => ({ ...rest, calls: routes })),
   };
 };
 

@@ -8,13 +8,14 @@ import { ADAPTER_TYPES } from '../src';
 // from the contracts in src/contracts.ts: every adapter type is there, and every field of every output is named.
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const code = readFileSync(path.join(here, '../src/contracts.ts'), 'utf8');
+// RouteEntry lives with the other graph types, in the extractor's schema.
+const code = ['../src/contracts.ts', '../../extractor/src/schema.ts'].map((file) => readFileSync(path.join(here, file), 'utf8')).join('\n');
 const doc = readFileSync(path.join(here, '../../server/agent-plugin/skills/adapt/contracts.md'), 'utf8');
 
 /** The field names of an exported interface in contracts.ts. */
 function fields(name: string): string[] {
   const body = new RegExp(`export interface ${name}(?: extends [^{]+)? \\{([\\s\\S]*?)\\n\\}`).exec(code)?.[1];
-  if (body === undefined) throw new Error(`no interface ${name} in contracts.ts`);
+  if (body === undefined) throw new Error(`no interface ${name} in contracts.ts or the schema`);
   return [...body.matchAll(/^ {2}(\w+)\??:/gm)].map((match) => match[1]);
 }
 

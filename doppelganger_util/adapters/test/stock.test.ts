@@ -40,17 +40,16 @@ describe('on the to-do app', () => {
     expect(Object.keys(found.graph.nodes).length).toBeGreaterThan(20);
   });
 
-  it('routes are the graph\'s handlers with an entry', async () => {
+  it('routes are the ones the extractor found, each with the node that serves it', async () => {
     const found = await output('routes');
-    const entries = Object.values(direct.graph.nodes).filter((node) => node.entry).map((node) => node.entry).sort();
-    expect(found.routes.map((route) => `${route.method} ${route.path}`).sort()).toEqual(entries);
+    expect(found.routes).toEqual(direct.routes);
     expect(found.routes.length).toBeGreaterThan(0);
-    for (const route of found.routes) expect(direct.graph.nodes[route.handler!]?.entry).toBe(`${route.method} ${route.path}`);
+    for (const route of found.routes) expect(direct.graph.nodes[route.handler!]).toBeDefined();
   });
 
   it('interactions are the extractor\'s, with routes called calls', async () => {
     const found = await output('interactions');
-    const expected = findRoutes({ repoRoot, root, client: PROJECT_LAYOUT.client, graph: direct.graph });
+    const expected = findRoutes({ repoRoot, root, client: PROJECT_LAYOUT.client, routes: direct.routes });
     expect(found.interactions).toEqual(expected.map(({ routes, ...rest }) => ({ ...rest, calls: routes })));
     expect(found.interactions.some((item) => item.calls.length > 0)).toBe(true);
   });

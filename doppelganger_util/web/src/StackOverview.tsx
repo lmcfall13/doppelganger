@@ -1,4 +1,4 @@
-import type { Graph } from '@doppelganger/extractor/schema';
+import type { AppGraph } from '@doppelganger/extractor/schema';
 import {
   Background,
   BackgroundVariant,
@@ -14,6 +14,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { buildView, expandedAt, groupPath, ROOT, type Gear, type View } from './collapse';
 import { DetailLever } from './DetailLever';
 import { DetailPanel } from './DetailPanel';
+import { routeOf } from '@doppelganger/extractor/queries';
 import { processDetail, processLabel } from './labels';
 import { layout, SIZES, type Layout } from './layout';
 import { ActionsContext, nodeTypes, type Actions } from './nodes';
@@ -21,7 +22,7 @@ import { edgeTypes } from './RoutedEdge';
 
 const EDGE_COLORS = { calls: '#8592a3', next: '#8a55d0' };
 
-export function StackOverview({ graph }: { graph: Graph }) {
+export function StackOverview({ graph }: { graph: AppGraph }) {
   return (
     <ReactFlowProvider>
       <Overview graph={graph} />
@@ -29,7 +30,7 @@ export function StackOverview({ graph }: { graph: Graph }) {
   );
 }
 
-function Overview({ graph }: { graph: Graph }) {
+function Overview({ graph }: { graph: AppGraph }) {
   const [gear, setGear] = useState<Gear>('process');
   // Groups clicked open or closed since the lever last moved. Moving it clears them.
   const [opened, setOpened] = useState<ReadonlySet<string>>(new Set());
@@ -133,7 +134,7 @@ function Overview({ graph }: { graph: Graph }) {
   );
 }
 
-function toFlow(graph: Graph, view: View, at: Layout, selected: string | null) {
+function toFlow(graph: AppGraph, view: View, at: Layout, selected: string | null) {
   const nodes: Node[] = [];
   const base = (id: string) => {
     const p = at.placed.get(id) ?? { x: 0, y: 0, width: 0, height: 0 };
@@ -159,7 +160,7 @@ function toFlow(graph: Graph, view: View, at: Layout, selected: string | null) {
       ...base(id),
       type: 'process',
       style: SIZES.process,
-      data: { node, label: processLabel(id, node), detail: processDetail(id, node), selected: id === selected },
+      data: { node, label: processLabel(id, node, routeOf(graph, id)), detail: processDetail(id, node), selected: id === selected },
     });
   }
 

@@ -1,8 +1,9 @@
-import type { Graph } from '@doppelganger/extractor/schema';
+import { routeOf } from '@doppelganger/extractor/queries';
+import type { AppGraph } from '@doppelganger/extractor/schema';
 import { roleFamily } from './collapse';
 import { processLabel } from './labels';
 
-export function DetailPanel(props: { graph: Graph; id: string; onSelect(id: string): void; onClose(): void }) {
+export function DetailPanel(props: { graph: AppGraph; id: string; onSelect(id: string): void; onClose(): void }) {
   const { graph, id, onSelect } = props;
   const node = graph.nodes[id];
   const out = (kind: 'calls' | 'next') => graph[kind][id] ?? [];
@@ -26,7 +27,7 @@ export function DetailPanel(props: { graph: Graph; id: string; onSelect(id: stri
                 onClick={() => onSelect(other)}
                 title={other}
               >
-                {processLabel(other, graph.nodes[other])}
+                {processLabel(other, graph.nodes[other], routeOf(graph, other))}
               </button>
             </li>
           ))}
@@ -37,7 +38,7 @@ export function DetailPanel(props: { graph: Graph; id: string; onSelect(id: stri
   return (
     <aside className="detail" aria-label="Process details">
       <header className="detail-header">
-        <h2>{processLabel(id, node)}</h2>
+        <h2>{processLabel(id, node, routeOf(graph, id))}</h2>
         <button type="button" className="close" onClick={props.onClose} aria-label="Close details">
           ×
         </button>
@@ -49,11 +50,11 @@ export function DetailPanel(props: { graph: Graph; id: string; onSelect(id: stri
         </dd>
         <dt>Phase</dt>
         <dd>{node.phase}</dd>
-        {node.entry ? (
+        {routeOf(graph, id) ? (
           <>
             <dt>Entry</dt>
             <dd>
-              <code>{node.entry}</code>
+              <code>{routeOf(graph, id)}</code>
             </dd>
           </>
         ) : null}

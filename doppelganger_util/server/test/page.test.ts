@@ -3,7 +3,7 @@ import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import type { Graph, InteractionRoutes } from '@doppelganger/extractor/schema';
+import type { AppGraph, Graph, InteractionRoutes } from '@doppelganger/extractor/schema';
 import { createApi } from '../src/api';
 import { pageRoutes } from '../src/api/page';
 import { createFeatureService } from '../src/featureView';
@@ -54,16 +54,17 @@ describe('the page and node routes', () => {
     const repoRoot = mkdtempSync(path.join(tmpdir(), 'dg-page-'));
     mkdirSync(path.join(repoRoot, 'app', 'server'), { recursive: true });
     writeFileSync(path.join(repoRoot, 'app', 'server', 'a.ts'), 'line 1\nfunction h() {\n  svc();\n}\nfunction svc() {}\n');
-    const graph: Graph = {
+    const graph: AppGraph = {
       root: 'app',
       packages: ['server'],
       nodes: {
-        h: { package: 'server', file: 'server/a.ts', lines: [2, 4], owner: null, role: 'handler', phase: 'request', entry: 'DELETE /todos/:id' },
+        h: { package: 'server', file: 'server/a.ts', lines: [2, 4], owner: null, role: 'handler', phase: 'request' },
         svc: { package: 'server', file: 'server/a.ts', lines: [5, 5], owner: null, role: 'plain', phase: 'request' },
       },
       calls: { h: ['svc'] },
       next: {},
       unresolved: {},
+      routes: [{ method: 'DELETE', path: '/todos/:id', handler: 'h' }],
     };
     const interaction: InteractionRoutes = {
       handler: null, routes: ['DELETE /todos/:id'], unresolved: [], key: KEY, file: 'm/Row.tsx', line: 1,

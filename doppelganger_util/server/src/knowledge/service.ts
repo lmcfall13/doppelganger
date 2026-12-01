@@ -6,7 +6,7 @@ import type {
   FeatureExplanation,
   FeatureKey,
   GlossaryTerm,
-  Graph,
+  AppGraph,
   Proposal,
   ProposedEdge,
   ProposedNode,
@@ -79,7 +79,7 @@ export function createKnowledgeService(options: {
   db: Database;
   /** The project these explanations belong to. */
   project: string;
-  graph: () => Graph;
+  graph: () => AppGraph;
   fingerprints: () => Record<string, string>;
   features: FeatureService;
 }): KnowledgeService {

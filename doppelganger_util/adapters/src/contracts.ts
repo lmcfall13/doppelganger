@@ -1,5 +1,5 @@
 import type { ScreenMap } from '@doppelganger/extractor';
-import type { Graph, Interaction, RouteProblem, TestList } from '@doppelganger/extractor/schema';
+import type { Graph, Interaction, RouteEntry, RouteProblem, TestList } from '@doppelganger/extractor/schema';
 
 // The contract of each adapter type: the one fixed format its output has, whatever the project.
 // vault/Specs/Adapters.md says what each type is for. Doppelgänger reads an adapter only through
@@ -81,14 +81,7 @@ export interface GraphOutput {
   fingerprints?: Record<string, string>;
 }
 
-export interface RouteEntry {
-  method: string;
-  /** The complete path, with every mount. */
-  path: string;
-  /** A graph node ID, or null when a library serves it (such as Swagger). */
-  handler: string | null;
-  note?: string;
-}
+export type { RouteEntry };
 
 export interface RoutesOutput {
   routes: RouteEntry[];

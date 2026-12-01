@@ -1,5 +1,5 @@
 import { featureSubgraph } from '@doppelganger/extractor/queries';
-import type { Feature, FeatureFile, FeatureKey, FeatureView, Graph, Interaction, InteractionRoutes, RouteProblem } from '@doppelganger/extractor/schema';
+import type { Feature, FeatureFile, FeatureKey, FeatureView, AppGraph, Interaction, InteractionRoutes, RouteProblem } from '@doppelganger/extractor/schema';
 import { emptyFeature, type FeatureStore } from './featureStore';
 
 /**
@@ -8,7 +8,7 @@ import { emptyFeature, type FeatureStore } from './featureStore';
  */
 /** What a feature's tables are worked out from: the graph, and the tables each of its functions touches. */
 export interface TableContext {
-  graph: Graph;
+  graph: AppGraph;
   tables: Record<string, string[]>;
 }
 

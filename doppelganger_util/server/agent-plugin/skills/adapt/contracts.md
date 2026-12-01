@@ -23,16 +23,17 @@ Optional: `checked` (things you saw work), `problems` (things worth knowing).
 ## graph
 
 `graph`: `{ root, packages, nodes, calls, next, unresolved }`. `root` is the project's path from the repo, `projects/<slug>`;
-`packages` the folders read. `nodes[id]` = `{ package, file, lines: [start, end], owner: string | null, role, phase, entry? }`;
-`role` is `handler`, `middleware`, `implements <x>` or `plain`; `phase` is `request`, `setup` or `unreached`; `entry` is
-`METHOD /full/path` on a route's handler. `calls[id]` = node IDs A calls and B returns to; `next[id]` = node IDs Express hands
+`packages` the folders read. `nodes[id]` = `{ package, file, lines: [start, end], owner: string | null, role, phase }`;
+`role` is `handler`, `middleware`, `implements <x>` or `plain`; `phase` is `request`, `setup` or `unreached`. A node carries
+no route: routes are the Routes adapter's, and nowhere else. `calls[id]` = node IDs A calls and B returns to; `next[id]` = node IDs Express hands
 the request to next. `unresolved[id]` = `[{ line, code, why }]`: code it could not follow, never guessed. Optional
 `fingerprints` (node ID to a hash of its code).
 
 ## routes
 
 `routes`: `[{ method, path, handler, note? }]`: `method` upper case, `path` complete with every mount (starts with `/`),
-`handler` a graph node ID, or `null` when a library serves it. `unresolved`: `[{ file, line, code, why }]`.
+`handler` the graph node ID of the function that answers it, or `null` when a library serves it. This is the only place
+routes are kept: Doppelgänger reads them here, never from the graph. `unresolved`: `[{ file, line, code, why }]`.
 
 ## interactions
 

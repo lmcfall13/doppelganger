@@ -12,8 +12,16 @@ export interface GraphNode {
   owner: string | null;
   role: Role;
   phase: Phase;
-  /** Handlers only: the HTTP method plus the full path. */
-  entry?: string;
+}
+
+/** A route the server answers, as the Routes adapter reports it: the one place routes are kept. */
+export interface RouteEntry {
+  method: string;
+  /** The complete path, with every mount. */
+  path: string;
+  /** A graph node ID, or null when a library serves it (such as Swagger). */
+  handler: string | null;
+  note?: string;
 }
 
 export interface Unresolved {
@@ -33,6 +41,11 @@ export interface Graph {
   next: Record<string, string[]>;
   /** Code the extractor could not follow. It is never guessed. */
   unresolved: Record<string, Unresolved[]>;
+}
+
+/** What the page and the server read: the graph, with the Routes adapter's routes beside it. */
+export interface AppGraph extends Graph {
+  routes: RouteEntry[];
 }
 
 // Interactions are what a person can do in the app. They are parsed from its

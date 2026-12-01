@@ -12,7 +12,7 @@ import {
   type AdapterType,
   type TestRunResult,
 } from '@doppelganger/adapters';
-import type { InteractionRoutes, TestList } from '@doppelganger/extractor/schema';
+import type { InteractionRoutes, RouteEntry, TestList } from '@doppelganger/extractor/schema';
 import { TestsUnavailable } from './miniAppTests';
 import type { ScreenMap } from '@doppelganger/extractor';
 
@@ -75,6 +75,12 @@ export function createProjectAdapters(options: { projectDir: string; log?: (mess
       const result = await hub.run('graph');
       if (result.status !== 'ok') throw new Error(`the graph adapter: ${describeResult(result)}`);
       return result.output;
+    },
+    /** The routes the Routes adapter reported: the only copy of the routes. Empty when it has nothing. */
+    async routes(): Promise<{ routes: RouteEntry[]; reason?: string }> {
+      const result = await hub.run('routes');
+      if (result.status !== 'ok') return { routes: [], reason: describeResult(result) };
+      return { routes: result.output.routes };
     },
     /** Runs every adapter the project lists again, remembering those whose files have not changed. */
     refresh: (types?: AdapterType[]) => hub.refresh(types),

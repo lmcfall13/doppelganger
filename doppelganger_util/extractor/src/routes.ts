@@ -1,7 +1,7 @@
 import { Node, SyntaxKind, type CallExpression, type Expression, type Project } from 'ts-morph';
 import { loadClient, scanInteractions, type InteractionOptions } from './interactions';
 import { findEntryNode } from './queries';
-import type { Graph, InteractionRoutes, RouteProblem } from './schema';
+import type { InteractionRoutes, RouteEntry, RouteProblem } from './schema';
 
 // Finds which server routes an interaction can reach, and which named function it
 // runs, from the source alone. Interactions that run the same named function are
@@ -15,15 +15,15 @@ import type { Graph, InteractionRoutes, RouteProblem } from './schema';
 // the route counts: a subgraph is everything an interaction can reach.
 
 export interface RouteOptions extends InteractionOptions {
-  /** The process graph. A route has to match a handler's `entry`. */
-  graph: Graph;
+  /** The server's routes, from the Routes adapter. A request has to match one that has a handler. */
+  routes: RouteEntry[];
 }
 
 const VERBS = /^(GET|POST|PUT|PATCH|DELETE)$/;
 
 export function findRoutes(options: RouteOptions): InteractionRoutes[] {
   const { project, appRoot } = loadClient(options);
-  const finder = new RouteFinder(project, appRoot, options.graph);
+  const finder = new RouteFinder(project, appRoot, options.routes);
   return scanInteractions(project, appRoot).map(({ interaction, attribute }) => {
     const initializer = attribute.getInitializer();
     const handler = initializer && Node.isJsxExpression(initializer) ? initializer.getExpression() : undefined;
@@ -52,7 +52,7 @@ class RouteFinder {
   constructor(
     private readonly project: Project,
     private readonly appRoot: string,
-    private readonly graph: Graph,
+    private readonly serverRoutes: RouteEntry[],
   ) {
     for (const sourceFile of project.getSourceFiles()) {
       for (const call of sourceFile.getDescendantsOfKind(SyntaxKind.CallExpression)) this.indexHook(call);
@@ -320,9 +320,9 @@ class RouteFinder {
       this.problem(call, 'The path is not written in the code');
       return true;
     }
-    const found = findEntryNode(this.graph, method.getLiteralText(), concrete);
-    const entry = found && this.graph.nodes[found.id].entry;
-    if (entry) this.routes.add(entry);
+    const found = findEntryNode(this.serverRoutes, method.getLiteralText(), concrete);
+    const entry = found && this.serverRoutes.find((route) => route.handler === found.id);
+    if (entry) this.routes.add(`${entry.method} ${entry.path}`);
     else this.problem(call, `No handler serves ${method.getLiteralText()} ${concrete}`);
     return true;
   }

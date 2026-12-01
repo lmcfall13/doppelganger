@@ -3,7 +3,7 @@ import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import type { Graph, GraphNode, InteractionRoutes, Proposal } from '@doppelganger/extractor/schema';
+import type { AppGraph, Graph, GraphNode, InteractionRoutes, Proposal } from '@doppelganger/extractor/schema';
 import { createApi } from '../src/api';
 import { createFeatureService } from '../src/featureView';
 import { createGraphService } from '../src/graphService';
@@ -21,12 +21,12 @@ afterEach(() => {
   while (cleanup.length > 0) cleanup.pop()!();
 });
 
-const node = (entry?: string): GraphNode => ({ package: 'server', file: 'server/a.ts', lines: [1, 2], owner: null, role: entry ? 'handler' : 'plain', phase: 'request', ...(entry ? { entry } : {}) });
+const node = (handler = false): GraphNode => ({ package: 'server', file: 'server/a.ts', lines: [1, 2], owner: null, role: handler ? 'handler' : 'plain', phase: 'request' });
 
 /** A feature that deletes a to-do: handler → service → store → conversion. `other` is outside it. */
-function makeGraph(nodes = ['h', 'svc', 'store', 'conv', 'other']): Graph {
-  const graph: Graph = { root: 'app', packages: ['server'], nodes: {}, calls: {}, next: {}, unresolved: {} };
-  for (const id of nodes) graph.nodes[id] = node(id === 'h' ? 'DELETE /todos/:id' : undefined);
+function makeGraph(nodes = ['h', 'svc', 'store', 'conv', 'other']): AppGraph {
+  const graph: AppGraph = { root: 'app', packages: ['server'], nodes: {}, calls: {}, next: {}, unresolved: {}, routes: [{ method: 'DELETE', path: '/todos/:id', handler: 'h' }] };
+  for (const id of nodes) graph.nodes[id] = node(id === 'h');
   const calls: [string, string][] = [['h', 'svc'], ['svc', 'store'], ['store', 'conv'], ['svc', 'renamedStore'], ['renamedStore', 'conv']];
   for (const [from, to] of calls) if (from in graph.nodes && to in graph.nodes) (graph.calls[from] ??= []).push(to);
   return graph;

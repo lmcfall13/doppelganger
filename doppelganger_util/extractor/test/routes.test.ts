@@ -4,12 +4,12 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { repoRoot, todoFixture } from '../src/config';
 import { findRoutes } from '../src/routes';
-import type { Graph } from '../src/schema';
+import type { AppGraph, RouteEntry } from '../src/schema';
 
-const graph: Graph = JSON.parse(readFileSync(todoFixture.graphFile, 'utf8'));
+const { routes: served }: AppGraph = JSON.parse(readFileSync(todoFixture.graphFile, 'utf8'));
 
 describe('the real todo app', () => {
-  const found = findRoutes({ repoRoot, root: todoFixture.root, client: todoFixture.client, graph });
+  const found = findRoutes({ repoRoot, root: todoFixture.root, client: todoFixture.client, routes: served });
   const routes = Object.fromEntries(found.map((item) => [item.key.slice(item.key.indexOf('#') + 1), item.routes]));
 
   // What the app really sent when each interaction was performed in a browser.
@@ -47,22 +47,18 @@ describe('the real todo app', () => {
   });
 
   it('gives the same result on every run', () => {
-    expect(findRoutes({ repoRoot, root: todoFixture.root, client: todoFixture.client, graph })).toEqual(found);
+    expect(findRoutes({ repoRoot, root: todoFixture.root, client: todoFixture.client, routes: served })).toEqual(found);
   });
 });
 
 describe('the rules', () => {
   const fixtures = path.dirname(fileURLToPath(new URL('./fixtures/routes/', import.meta.url)));
-  const handler = (entry: string) => ({ package: 'server', file: 'a', lines: [1, 2] as [number, number], owner: null, role: 'handler' as const, phase: 'request' as const, entry });
-  const stub: Graph = {
-    root: 'app',
-    packages: ['server'],
-    nodes: { a: handler('GET /a'), b: handler('GET /b'), del: handler('DELETE /a/:id') },
-    calls: {},
-    next: {},
-    unresolved: {},
-  };
-  const found = findRoutes({ repoRoot: fixtures, root: '.', client: 'routes', graph: stub });
+  const stub: RouteEntry[] = [
+    { method: 'GET', path: '/a', handler: 'a' },
+    { method: 'GET', path: '/b', handler: 'b' },
+    { method: 'DELETE', path: '/a/:id', handler: 'del' },
+  ];
+  const found = findRoutes({ repoRoot: fixtures, root: '.', client: 'routes', routes: stub });
   const named = (name: string) => {
     const item = found.find((candidate) => candidate.name === name);
     if (!item) throw new Error(`no interaction named ${name}`);

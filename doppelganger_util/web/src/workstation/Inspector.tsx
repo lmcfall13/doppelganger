@@ -1,10 +1,11 @@
-import type { FeatureExplanation, FeatureKey, FeatureView, GlossaryTerm, Graph } from '@doppelganger/extractor/schema';
+import type { FeatureExplanation, FeatureKey, FeatureView, GlossaryTerm, AppGraph } from '@doppelganger/extractor/schema';
+import { routeOf } from '@doppelganger/extractor/queries';
 import { featureLabel, fileRef, nodeLabel } from './labels';
 import { folderOf, roleFamily } from '../collapse';
 import { Icon } from './icons';
 
 interface Props {
-  graph: Graph;
+  graph: AppGraph;
   nodeId: string;
   features: FeatureView[];
   subgraphs: Map<FeatureKey, Set<string>>;
@@ -32,7 +33,7 @@ export function Inspector({
   const n = graph.nodes[nodeId];
   if (!n) return null;
 
-  const name = nodeLabel(nodeId, n);
+  const name = nodeLabel(nodeId, n, routeOf(graph, nodeId));
   const known = (ids: string[]) => ids.filter(id => graph.nodes[id]);
   const calls = known(graph.calls[nodeId] ?? []);
   const calledBy = known(into(graph.calls, nodeId));
@@ -48,7 +49,7 @@ export function Inspector({
       <div className="ws-nlinks">
         {ids.map(id => (
           <button key={id} className="ws-nlink" onClick={() => onOpenNode(id)}>
-            {nodeLabel(id, graph.nodes[id])}
+            {nodeLabel(id, graph.nodes[id], routeOf(graph, id))}
           </button>
         ))}
       </div>

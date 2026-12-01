@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { extract, repoRoot, todoFixture, toJson, type Graph } from '../src';
+import { extractWithFingerprints, repoRoot, todoFixture, toJson, type Graph, type RouteEntry } from '../src';
 
 // The expected graph for the toy server: vault/Specs/Graph and Feature Spec.md.
 const routes = 'server/src/routes/todoRoutes.ts#todoRoutes';
@@ -93,11 +93,12 @@ const count = (edges: Record<string, string[]>) => Object.values(edges).reduce((
 
 describe('the toy server', () => {
   let graph: Graph;
+  let served: RouteEntry[];
   let json: string;
 
   beforeAll(() => {
-    graph = extract({ repoRoot, root: todoFixture.root, packages: todoFixture.packages });
-    json = toJson(graph);
+    ({ graph, routes: served } = extractWithFingerprints({ repoRoot, root: todoFixture.root, packages: todoFixture.packages }));
+    json = toJson(graph, served);
   }, 120_000);
 
   it('has 34 nodes, 30 calls, 4 next and nothing unresolved', () => {
@@ -109,7 +110,10 @@ describe('the toy server', () => {
 
   it('gives every node the expected role, owner, phase and entry', () => {
     const actual = Object.fromEntries(
-      Object.entries(graph.nodes).map(([id, n]) => [id, n.entry ? [n.role, n.owner, n.phase, n.entry] : [n.role, n.owner, n.phase]]),
+      Object.entries(graph.nodes).map(([id, n]) => {
+        const route = served.find((candidate) => candidate.handler === id);
+        return [id, route ? [n.role, n.owner, n.phase, `${route.method} ${route.path}`] : [n.role, n.owner, n.phase]];
+      }),
     );
     expect(actual).toEqual(expectedNodes);
   });
@@ -131,7 +135,8 @@ describe('the toy server', () => {
   });
 
   it('gives byte-identical output on a second run', () => {
-    expect(toJson(extract({ repoRoot, root: todoFixture.root, packages: todoFixture.packages }))).toBe(json);
+    const again = extractWithFingerprints({ repoRoot, root: todoFixture.root, packages: todoFixture.packages });
+    expect(toJson(again.graph, again.routes)).toBe(json);
   }, 120_000);
 
   it('matches the committed graph.json (run `npm run dg:graph` if this fails)', () => {
@@ -142,9 +147,10 @@ describe('the toy server', () => {
 describe('code outside the supported patterns', () => {
   const file = 'unsupported/src/index.ts';
   let graph: Graph;
+  let served: RouteEntry[];
 
   beforeAll(() => {
-    graph = extract({ repoRoot, root: 'doppelganger_util/extractor/test/fixtures', packages: ['unsupported'] });
+    ({ graph, routes: served } = extractWithFingerprints({ repoRoot, root: 'doppelganger_util/extractor/test/fixtures', packages: ['unsupported'] }));
   }, 120_000);
 
   const whys = (id: string) => (graph.unresolved[id] ?? []).map((u) => u.why);
@@ -171,7 +177,8 @@ describe('code outside the supported patterns', () => {
 
   it('still follows the supported parts', () => {
     const handler = graph.nodes[`${file}#app.get('/count')`];
-    expect(handler).toMatchObject({ role: 'handler', phase: 'request', entry: 'GET /count' });
+    expect(handler).toMatchObject({ role: 'handler', phase: 'request' });
+    expect(served).toEqual([{ method: 'GET', path: '/count', handler: `${file}#app.get('/count')` }]);
     expect(graph.calls[`${file}#app.get('/count')`]).toEqual([`${file}#count`, 'unsupported/src/store.ts#memoryStore']);
     expect(graph.nodes['unsupported/src/store.ts#memoryStore.size']).toMatchObject({ role: 'implements Store' });
   });

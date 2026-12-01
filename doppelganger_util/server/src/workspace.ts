@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, readdirSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { PROJECT_LAYOUT, projectPaths, toJson } from '@doppelganger/extractor';
-import type { DatabaseDump, Graph } from '@doppelganger/extractor/schema';
+import type { AppGraph, DatabaseDump } from '@doppelganger/extractor/schema';
 import { createAgentRecords, type AgentRecords } from './agent/agentRecords';
 import type { ChatService } from './agent/chat';
 import type { AgentRole } from './agent/roles';
@@ -29,7 +29,7 @@ import { watchFolders } from './watch';
 export interface Workspace {
   project: ProjectInfo;
   graph: GraphService;
-  currentGraph: () => Graph;
+  currentGraph: () => AppGraph;
   features: FeatureService;
   knowledge: KnowledgeService;
   screens: ScreenService;
@@ -80,14 +80,17 @@ export async function openWorkspace(
     build: async () => {
       try {
         const output = await adapters.graph();
+        // The routes come from the Routes adapter alone. A project whose Routes adapter has nothing has none, and says why.
+        const found = await adapters.routes();
+        if (found.reason) log(`${project.name} has no routes: ${found.reason}`);
         fingerprints = output.fingerprints ?? {};
-        return toJson(output.graph);
+        return toJson(output.graph, found.routes);
       } catch (error) {
         // Keep the last graph if there is one. A project with none yet (its Graph adapter isn't written, or is unavailable)
         // gets an empty one, so the page is never sent an empty message, which it can't read as a graph.
         if (graph.current() !== '') throw error;
         log(`${project.name} has no graph yet: ${error instanceof Error ? error.message : error}`);
-        return toJson({ root, packages: [], nodes: {}, calls: {}, next: {}, unresolved: {} });
+        return toJson({ root, packages: [], nodes: {}, calls: {}, next: {}, unresolved: {} }, []);
       }
     },
     outFile: graphFile,
@@ -95,12 +98,12 @@ export async function openWorkspace(
   });
   await graph.refresh();
 
-  let parsed: { text: string; graph: Graph } | undefined;
-  const currentGraph = (): Graph => {
+  let parsed: { text: string; graph: AppGraph } | undefined;
+  const currentGraph = (): AppGraph => {
     const text = graph.current();
     // With no graph yet (its adapter is unavailable, or failed on the first run) the graph is empty.
-    if (text === '') return { root, packages: [], nodes: {}, calls: {}, next: {}, unresolved: {} };
-    if (parsed?.text !== text) parsed = { text, graph: JSON.parse(text) as Graph };
+    if (text === '') return { root, packages: [], nodes: {}, calls: {}, next: {}, unresolved: {}, routes: [] };
+    if (parsed?.text !== text) parsed = { text, graph: JSON.parse(text) as AppGraph };
     return parsed.graph;
   };
 
@@ -130,7 +133,7 @@ export async function openWorkspace(
     project: project.slug,
     projectDir,
     read: () => adapters.screens(),
-    handlers: () => Object.values(currentGraph().nodes).flatMap((node) => (node.entry ? [node.entry] : [])),
+    handlers: () => currentGraph().routes.map((route) => `${route.method} ${route.path}`),
     designEdits: (since) => records.editsSince('design', since),
   });
   // A new server route can close an open route in a brief's contract.

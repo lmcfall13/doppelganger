@@ -2,12 +2,12 @@ import { readFileSync } from 'node:fs';
 import { todoFixture } from '../src/config';
 import { describe, expect, it } from 'vitest';
 import { featureNodes, featureSubgraph, findEntryNode } from '../src/queries';
-import type { Graph } from '../src/schema';
+import type { AppGraph } from '../src/schema';
 
-const graph: Graph = JSON.parse(readFileSync(todoFixture.graphFile, 'utf8'));
+const graph: AppGraph = JSON.parse(readFileSync(todoFixture.graphFile, 'utf8'));
 
 const entry = (route: string) => {
-  const id = Object.keys(graph.nodes).find((node) => graph.nodes[node].entry === route);
+  const id = graph.routes.find((item) => `${item.method} ${item.path}` === route)?.handler;
   if (!id) throw new Error(`no handler for ${route}`);
   return id;
 };
@@ -15,7 +15,8 @@ const entry = (route: string) => {
 /** A node's short name: its route, or its function name without owner or closure mark. */
 const short = (id: string) => {
   const node = graph.nodes[id];
-  if (node.entry) return node.entry;
+  const route = graph.routes.find((item) => item.handler === id);
+  if (route) return `${route.method} ${route.path}`;
   const name = id.slice(id.indexOf('#') + 1);
   return (node.owner && name.startsWith(`${node.owner}.`) ? name.slice(node.owner.length + 1) : name).replace(/›.*$/, '');
 };
@@ -79,9 +80,9 @@ describe('featureSubgraph', () => {
 });
 
 describe('findEntryNode', () => {
-  it('matches a concrete request against node.entry and pulls out the params', () => {
-    expect(findEntryNode(graph, 'PATCH', '/todos/t_2')).toEqual({ id: entry('PATCH /todos/:id'), params: { id: 't_2' } });
-    expect(findEntryNode(graph, 'post', '/todos')?.id).toBe(entry('POST /todos'));
-    expect(findEntryNode(graph, 'POST', '/auth/register')).toBeNull();
+  it('matches a concrete request against the routes and pulls out the params', () => {
+    expect(findEntryNode(graph.routes, 'PATCH', '/todos/t_2')).toEqual({ id: entry('PATCH /todos/:id'), params: { id: 't_2' } });
+    expect(findEntryNode(graph.routes, 'post', '/todos')?.id).toBe(entry('POST /todos'));
+    expect(findEntryNode(graph.routes, 'POST', '/auth/register')).toBeNull();
   });
 });

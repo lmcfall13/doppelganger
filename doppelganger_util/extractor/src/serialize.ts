@@ -1,8 +1,8 @@
-import type { Graph, GraphNode } from './schema';
+import type { Graph, GraphNode, RouteEntry } from './schema';
 
 // One node, or one edge source, per line, with keys sorted by code point, so
 // the same graph always gives the same bytes and git diffs read line by line.
-export function toJson(graph: Graph): string {
+export function toJson(graph: Graph, routes?: RouteEntry[]): string {
   const out = [
     '{',
     `  "root": ${JSON.stringify(graph.root)},`,
@@ -14,6 +14,7 @@ export function toJson(graph: Graph): string {
     ...section('next', graph.next, (targets) => JSON.stringify(targets)),
     ',',
     ...section('unresolved', graph.unresolved, (items) => JSON.stringify(items)),
+    ...(routes ? [',', `  "routes": [${routes.map((route) => `\n    ${JSON.stringify(route)}`).join(',')}${routes.length ? '\n  ' : ''}]`] : []),
     '}',
   ];
   // Section closers and their commas share a line.
@@ -31,6 +32,6 @@ function section<T>(name: string, record: Record<string, T>, render: (value: T) 
 }
 
 function ordered(node: GraphNode): GraphNode {
-  const { package: pkg, file, lines, owner, role, phase, entry } = node;
-  return { package: pkg, file, lines, owner, role, phase, ...(entry === undefined ? {} : { entry }) };
+  const { package: pkg, file, lines, owner, role, phase } = node;
+  return { package: pkg, file, lines, owner, role, phase };
 }

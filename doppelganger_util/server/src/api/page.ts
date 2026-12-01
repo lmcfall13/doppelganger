@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
-import { featureSubgraph } from '@doppelganger/extractor/queries';
-import type { Graph } from '@doppelganger/extractor/schema';
+import { featureSubgraph, routeOf } from '@doppelganger/extractor/queries';
+import type { AppGraph } from '@doppelganger/extractor/schema';
 import type { FeatureService } from '../featureView';
 import type { PageChannel } from '../pageChannel';
 import { ApiError, isObject, match, readJson, readObject, send, text, type Routes } from './common';
@@ -16,7 +16,7 @@ import { ApiError, isObject, match, readJson, readObject, send, text, type Route
 // POST /api/page/replies/:id    a page answering a command
 // GET  /api/nodes/:id           a node, its source lines, callers, callees and the features that use it
 
-export function pageRoutes(options: { channel: PageChannel; features: FeatureService; graph: () => Graph; repoRoot: string }): Routes {
+export function pageRoutes(options: { channel: PageChannel; features: FeatureService; graph: () => AppGraph; repoRoot: string }): Routes {
   return async ({ req, res, method, pathname, checkWrite }) => {
     let p: Record<string, string> | null;
 
@@ -59,7 +59,7 @@ export function pageRoutes(options: { channel: PageChannel; features: FeatureSer
   };
 }
 
-function nodeDetails(id: string, graph: Graph, features: FeatureService, repoRoot: string) {
+function nodeDetails(id: string, graph: AppGraph, features: FeatureService, repoRoot: string) {
   const node = graph.nodes[id];
   if (!node) throw new ApiError(404, `No node ${id}`);
   const file = path.join(repoRoot, graph.root, node.file);
@@ -75,6 +75,8 @@ function nodeDetails(id: string, graph: Graph, features: FeatureService, repoRoo
   return {
     id,
     ...node,
+    // A route is the Routes adapter's, not the graph node's, so it is added here for the page.
+    ...(routeOf(graph, id) ? { entry: routeOf(graph, id) } : {}),
     source,
     callers: [...calls.in, ...next.in],
     callees: [...calls.out, ...next.out],

@@ -4,7 +4,7 @@ import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { entryFromManifest, manifestPath } from './manifestHelpers';
 import { repoRoot, templatesDir } from '@doppelganger/extractor';
-import type { Graph, TestList } from '@doppelganger/extractor/schema';
+import type { AppGraph, Graph, TestList } from '@doppelganger/extractor/schema';
 import { TestsUnavailable } from '../src/miniAppTests';
 import { ensureManifest } from '../src/projectAdapters';
 import { openDatabase } from '../src/store/db';
@@ -72,8 +72,9 @@ describe('opening a project laid out like the to-do app', () => {
 
     const graph = workspace.currentGraph();
     expect(graph.root).toBe('projects/demo');
-    expect(Object.values(graph.nodes).some((node) => node.entry === 'GET /health')).toBe(true);
-    expect(JSON.parse(workspace.graph.current()) as Graph).toEqual(graph);
+    expect(graph.routes.map((route) => `${route.method} ${route.path}`)).toContain('GET /health');
+    expect(Object.values(graph.nodes).some((node) => 'entry' in node)).toBe(false);
+    expect(JSON.parse(workspace.graph.current()) as AppGraph).toEqual(graph);
 
     expect((JSON.parse(workspace.tests.current()) as TestList).tests.map((test) => test.id)).toContain('T001');
     expect(workspace.screens.view().screens.map((screen) => screen.name)).toContain('Home');
@@ -110,7 +111,7 @@ describe('opening a project laid out like the to-do app', () => {
   it('reads a changed route again', async () => {
     const { repo, slug, projectDir } = repoWithProject();
     const { workspace } = await open(repo, slug);
-    const routes = () => Object.values(workspace.currentGraph().nodes).map((node) => node.entry).filter(Boolean);
+    const routes = () => workspace.currentGraph().routes.map((route) => `${route.method} ${route.path}`);
     expect(routes()).not.toContain('GET /ping');
     const file = path.join(projectDir, 'server', 'src', 'routes', 'healthRoutes.ts');
     writeFileSync(file, readFileSync(file, 'utf8').replace(/export (const|function)/, "export function pingHandler() { return 'pong'; }\nexport $1"));
