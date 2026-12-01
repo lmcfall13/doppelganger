@@ -40,7 +40,7 @@ export function DatabaseTab({ tables }: Props) {
 
   if (failed && !dump) return <Empty title="Could not read the database" text="The graph server did not answer." />;
   if (!dump) return <Empty title="Reading the database" />;
-  if (dump.missing) return <Empty title="The app has no database yet" text="It's created when the app's server first starts." />;
+  if (dump.missing) return <Empty title="The app has no database to show" text={dump.why ?? "It's created when the app's server first starts."} />;
 
   const filtered = tables !== null && !showAll;
   const shown = filtered ? dump.tables.filter((table) => tables.includes(table.name)) : dump.tables;

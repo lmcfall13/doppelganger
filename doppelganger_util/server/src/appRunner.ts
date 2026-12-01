@@ -1,9 +1,9 @@
 import path from 'node:path';
-import { createAdapterHub, stockAdapters } from '@doppelganger/adapters';
+import { createAdapterHub } from '@doppelganger/adapters';
 import { startFromRun } from './appStart';
 import { isAnswering, PortTaken, waitForFree } from './miniApp';
 import { neededEnv } from './projectEnv';
-import { describeResult, ensureManifest } from './projectAdapters';
+import { describeResult } from './projectAdapters';
 import type { ProjectInfo } from './projects';
 
 // Runs one project at a time, on the same ports, so the page's phone (/app/) always shows
@@ -41,8 +41,7 @@ export function createAppRunner(options: AppRunnerOptions) {
     await options.beforeStart?.(project);
     log(`starting ${project.name} from ${project.root}`);
     const projectDir = path.join(options.repoRoot, project.root);
-    ensureManifest(projectDir, log);
-    const found = await createAdapterHub({ projectDir, stock: stockAdapters, log }).run('run');
+    const found = await createAdapterHub({ projectDir, log }).run('run');
     if (found.status !== 'ok') {
       // Nothing to start. The project is still opened, so its other adapters can be read and its Run adapter written.
       log(`not starting ${project.name}: its Run adapter ${describeResult(found)}`);

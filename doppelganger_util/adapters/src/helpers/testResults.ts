@@ -6,8 +6,8 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { findNumberedTests } from '@doppelganger/extractor';
 import type { TestList } from '@doppelganger/extractor/schema';
 import type { RanFunction, TestResultsOutput, TestRunResult, TestStepResult } from '../contracts';
-import type { StockAdapter } from '../runner';
-import { where } from './where';
+import type { AdapterFunction } from '../runner';
+import { where } from './locate';
 
 // Runs a project's Vitest tests and says what happened to each, for a project laid out like the
 // to-do app. The tests are written through the helper that records each request's response and,
@@ -183,7 +183,7 @@ export function parseTestArgs(args: string[]): string[] | 'all' {
   throw new Error('Give --all, or --tests T001,T002 with test numbers');
 }
 
-export const testResults: StockAdapter = async (context): Promise<TestResultsOutput> => {
+export const testResults: AdapterFunction = async (context): Promise<TestResultsOutput> => {
   const { repoRoot, root, layout } = where(context);
   const ids = parseTestArgs(context.args);
   const list = findNumberedTests({ repoRoot, root, packages: layout.testPackages });

@@ -4,7 +4,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { DatabaseSync } from 'node:sqlite';
 import type { DatabaseRowsOutput, DatabaseSchemaOutput } from '../contracts';
-import type { StockAdapter } from '../runner';
+import type { AdapterFunction } from '../runner';
 
 // SQLite, for any project that keeps its data in it (vault/Specs/Adapters.md, "Database schema" and
 // "Database rows"). The schema is what the project's own SQL migrations make; rows are read from the
@@ -28,10 +28,16 @@ function strings(value: unknown): string[] | null {
 }
 
 /** The schema the project's SQL migrations make, applied in file-name order to an empty database in a process of its own. */
-export const databaseSchemaSqlite: StockAdapter = async ({ projectDir, settings }): Promise<DatabaseSchemaOutput | { unavailable: string }> => {
-  const folders = strings(settings.migrations);
-  if (!folders) throw new Error('settings.migrations must be the folder (or folders) holding the SQL migrations');
+export const databaseSchemaSqlite: AdapterFunction = async ({ projectDir, settings }): Promise<DatabaseSchemaOutput | { unavailable: string }> => {
   const timeoutMs = typeof settings.timeoutMs === 'number' ? settings.timeoutMs : 30_000;
+  // A project that makes its tables in code has no .sql to apply, so its schema is what its database file has: say `file` or `dir`.
+  if (settings.migrations === undefined && (settings.file !== undefined || settings.dir !== undefined)) {
+    const file = databaseFile(projectDir, settings);
+    if (!file || !existsSync(file)) return { unavailable: 'there is no database file yet (it is made when the app first runs), so its schema is not known' };
+    return await describeInProcess(JSON.stringify({ databaseFile: file }), timeoutMs);
+  }
+  const folders = strings(settings.migrations);
+  if (!folders) throw new Error('settings.migrations must be the folder (or folders) holding the SQL migrations, or settings.file / settings.dir the database to read');
 
   const files: { name: string; path: string }[] = [];
   for (const folder of folders) {
@@ -49,8 +55,13 @@ export const databaseSchemaSqlite: StockAdapter = async ({ projectDir, settings 
   }
   if (files.length === 0) return { unavailable: `there are no .sql files in ${folders.join(', ')}` };
 
+  return describeInProcess(JSON.stringify(files), timeoutMs);
+};
+
+/** Runs the worker, in a process of its own with a time limit, and reads the schema it prints. */
+async function describeInProcess(input: string, timeoutMs: number): Promise<DatabaseSchemaOutput | { unavailable: string }> {
   const result = await new Promise<{ ok: string } | { error: string }>((resolve) => {
-    const child = spawn(process.execPath, ['--no-warnings', WORKER, JSON.stringify(files)], { env: { PATH: process.env.PATH ?? '' }, shell: false, stdio: ['ignore', 'pipe', 'pipe'] });
+    const child = spawn(process.execPath, ['--no-warnings', WORKER, input], { env: { PATH: process.env.PATH ?? '' }, shell: false, stdio: ['ignore', 'pipe', 'pipe'] });
     let stdout = '';
     let stderr = '';
     const timer = setTimeout(() => {
@@ -71,7 +82,7 @@ export const databaseSchemaSqlite: StockAdapter = async ({ projectDir, settings 
   if ('error' in result) return { unavailable: result.error };
   const parsed = JSON.parse(result.ok) as DatabaseSchemaOutput | { unavailable: string };
   return 'unavailable' in parsed ? parsed : { tables: parsed.tables, enforcedBy: 'database' };
-};
+}
 
 const ROW_LIMIT = 500;
 
@@ -117,7 +128,7 @@ const displayable = (value: unknown): string | number | boolean | null => {
 };
 
 /** One page of one table's rows, read-only. The table name is checked against the database's own list before it is used. */
-export const databaseRowsSqlite: StockAdapter = ({ projectDir, settings, args }): DatabaseRowsOutput | { unavailable: string } => {
+export const databaseRowsSqlite: AdapterFunction = ({ projectDir, settings, args }): DatabaseRowsOutput | { unavailable: string } => {
   const request = parseRowsArgs(args);
   const file = databaseFile(projectDir, settings);
   if (!file || !existsSync(file)) return { unavailable: 'there is no database file yet (it is made when the app first runs)' };

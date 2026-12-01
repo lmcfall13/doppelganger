@@ -49,13 +49,24 @@ It can load TypeScript with `tsx` and read code with `ts-morph`: list them in
 always the type's `contract` (for example `routes@1`). The fields of each contract are in
 `contracts.md`, next to this file; if your output breaks one, `run_adapter` tells you where.
 
-**Stock adapters.** For a project laid out like the to-do app (a phone app in `mobile/`, a server in
-`server/`), list `"entry": "stock:graph"` (or `routes`, `interactions`, `screens`, `table-use`, `tests`) with
-`settings` for what differs (the settings are in `contracts.md`).
-Use them first: they are today's extractor. **But `status: ok` only means the output has the right shape, not that it is
-right.** They only read code written the way the to-do app is, and on a project that isn't they can return plausible, wrong
-answers (on TripN the stock table-use named `trip` for `trips`, and the stock interactions missed every button the app's own
-component wraps). Always check each against your own count of the code, and write your own where it misses.
+**Write the project's own adapter, and reuse the shared helpers where they fit.** There is no adapter that reads a project
+for you: every project, the to-do app included, is read through its own scripts in `.doppelganger/adapters/`. Some code is
+shared, and your script can call it through the kit:
+
+```js
+import { adapt } from '@doppelganger/adapters/kit';
+await adapt(async ({ projectDir, settings, args }, { helpers, extractor }) => ({ /* the output's fields */ }));
+```
+
+`adapt` runs your function, prints its fields with the `contract` line added, and turns a thrown error into a failed run.
+The helpers (their settings are in `contracts.md`): `helpers.testResultsRunner` runs any project's Jest or Vitest;
+`helpers.databaseSchemaSqlite` and `helpers.databaseRowsSqlite` read SQLite. `extractor` is the code reader behind the
+to-do app (Express with `app.get(...)`, React Native screens, a `request()` helper), which reads only code written that way.
+If the project is written that way you may call it, as the to-do app's own adapters do. **A helper returning something is
+not evidence that it is right**, and neither is `status: ok`, which only means the output has the right shape. On a project
+that isn't written like the to-do app the extractor returns plausible, wrong answers (on TripN it named `trip` for `trips`,
+and missed every button the app's own component wraps). Whatever you call, check every count against your own count of the
+code with Grep, and write your own reader where it misses.
 
 ## `adapters.json`
 
@@ -71,7 +82,7 @@ component wraps). Always check each against your own count of the code, and writ
 ```
 
 `reads` lists, as globs, every file the adapter depends on, so it is run again when they change; an
-adapter with no `reads` runs every time. `entry` is a file under `.doppelganger/`, or `stock:<name>`.
+adapter with no `reads` runs every time. `entry` is a file under `.doppelganger/`.
 
 ## The whole job, in order
 

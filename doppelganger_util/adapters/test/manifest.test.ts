@@ -17,7 +17,7 @@ describe('readManifest', () => {
 
   it('reads a good one', () => {
     const dir = makeProject();
-    writeManifest(dir, [entryFor('routes', 'adapters/routes.mjs', { reads: ['server/src/**/*.ts'] }), entryFor('graph', 'stock:graph', { settings: { packages: ['server'] } })]);
+    writeManifest(dir, [entryFor('routes', 'adapters/routes.mjs', { reads: ['server/src/**/*.ts'] }), entryFor('graph', 'adapters/graph.mjs', { settings: { packages: ['server'] } })]);
     const read = readManifest(dir);
     expect(read.ok && read.manifest.adapters.map((a) => a.type)).toEqual(['routes', 'graph']);
   });

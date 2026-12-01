@@ -276,56 +276,6 @@ describe('refresh', () => {
   });
 });
 
-describe('stock adapters', () => {
-  const stockProject = (more: Record<string, unknown> = {}) => {
-    const dir = makeProject();
-    writeManifest(dir, [entryFor('table-use', 'stock:table-use', more)]);
-    return dir;
-  };
-
-  it('runs in this process, with its settings, and is checked like any other', async () => {
-    const stock = vi.fn(({ settings, projectDir }) => ({ tables: { 'a#f': [String(settings.table)] }, seen: projectDir }));
-    const dir = stockProject({ settings: { table: 'todos' } });
-    const result = await createAdapterHub({ projectDir: dir, stock: { 'table-use': stock } }).run('table-use');
-    expect(result).toMatchObject({ status: 'ok', output: { contract: contractName('table-use'), tables: { 'a#f': ['todos'] } } });
-    expect(stock).toHaveBeenCalledWith({ projectDir: dir, settings: { table: 'todos' }, args: [] });
-  });
-
-  it('a stock adapter that throws is a failure', async () => {
-    const result = await createAdapterHub({ projectDir: stockProject(), stock: { 'table-use': () => { throw new Error('no tsconfig'); } } }).run('table-use');
-    expect(result).toMatchObject({ status: 'failed', message: 'stock:table-use threw: no tsconfig' });
-  });
-
-  it('a stock adapter\'s output is checked too', async () => {
-    const result = await createAdapterHub({ projectDir: stockProject(), stock: { 'table-use': () => ({ tables: { 'a#f': 'todos' } }) } }).run('table-use');
-    expect(result).toMatchObject({ status: 'invalid' });
-  });
-
-  it('a stock adapter can say it is unavailable', async () => {
-    const result = await createAdapterHub({ projectDir: stockProject(), stock: { 'table-use': () => ({ unavailable: 'SQL is built from a variable' }) } }).run('table-use');
-    expect(result).toMatchObject({ status: 'unavailable', reason: 'SQL is built from a variable' });
-  });
-
-  it('a name that is not shipped is a failure', async () => {
-    const result = await createAdapterHub({ projectDir: stockProject() }).run('table-use');
-    expect(result).toMatchObject({ status: 'failed', message: 'There is no stock adapter named "table-use"' });
-  });
-
-  it('is remembered like a file adapter', async () => {
-    const dir = makeProject({ 'src/a.ts': '' });
-    writeManifest(dir, [entryFor('table-use', 'stock:table-use', { reads: ['src/**/*.ts'] })]);
-    const stock = vi.fn(() => ({ tables: {} }));
-    const hub = createAdapterHub({ projectDir: dir, stock: { 'table-use': stock } });
-    await hub.run('table-use');
-    await hub.run('table-use');
-    expect(stock).toHaveBeenCalledTimes(1);
-    writeFileSync(path.join(dir, 'src/a.ts'), 'changed');
-    utimesSync(path.join(dir, 'src/a.ts'), new Date(), new Date(Date.now() + 5000));
-    await hub.run('table-use');
-    expect(stock).toHaveBeenCalledTimes(2);
-  });
-});
-
 describe('every type can be run', () => {
   it.each(Object.keys(MINIMAL) as (keyof typeof MINIMAL)[])('%s', async (type) => {
     const dir = makeProject({ '.doppelganger/adapters/a.mjs': printing(type) });

@@ -48,3 +48,16 @@ export const MINIMAL: Record<AdapterType, Record<string, unknown>> = {
 export function printing(type: AdapterType, fields: Record<string, unknown> = MINIMAL[type]): string {
   return `process.stdout.write(JSON.stringify({ contract: ${JSON.stringify(contractName(type))}, ...${JSON.stringify(fields)} }));\n`;
 }
+
+/** The kit an adapter script imports. A throwaway project is not under the repo, so its scripts name the kit by path. */
+export const KIT = new URL('../kit/index.mjs', import.meta.url).href;
+
+/**
+ * Writes an adapter script under the project that calls one of the shared helpers with the manifest's settings
+ * (`databaseSchemaSqlite`, `databaseRowsSqlite`, `testResultsRunner`), and gives its manifest entry.
+ */
+export function helperEntry(dir: string, type: AdapterType, helper: string, more: Record<string, unknown> = {}) {
+  mkdirSync(path.join(dir, '.doppelganger', 'adapters'), { recursive: true });
+  writeFileSync(path.join(dir, '.doppelganger', 'adapters', `${type}.mjs`), `import { adapt } from '${KIT}';\nawait adapt((context, { helpers }) => helpers.${helper}(context));\n`);
+  return entryFor(type, `adapters/${type}.mjs`, more);
+}

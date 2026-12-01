@@ -1,16 +1,17 @@
-// Applies a project's SQL migrations, in order, to an empty in-memory SQLite database and prints the
-// schema that results, as JSON. It runs in a process of its own, with a time limit set by whoever
+// Prints the schema of a SQLite database, as JSON: the one a project's SQL migrations make when applied, in order, to an
+// empty in-memory database, or (given `{ databaseFile }`) the one an existing file has, opened read-only. It runs in a process of its own, with a time limit set by whoever
 // starts it, because the SQL is the project's and a query can run forever. In memory, so nothing
 // is written; statements that reach for files are refused before anything runs.
 import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 
-const files = JSON.parse(process.argv[2]);
+const input = JSON.parse(process.argv[2]);
+const files = Array.isArray(input) ? input : [];
 const out = (value) => process.stdout.write(JSON.stringify(value));
 const FILE_ACCESS = /\b(ATTACH|VACUUM|load_extension|readfile|writefile)\b/i;
 
 function schema() {
-  const db = new DatabaseSync(':memory:');
+  const db = Array.isArray(input) ? new DatabaseSync(':memory:') : new DatabaseSync(input.databaseFile, { readOnly: true });
   try {
     for (const file of files) {
       const text = readFileSync(file.path, 'utf8');

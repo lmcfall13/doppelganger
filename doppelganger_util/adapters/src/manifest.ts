@@ -7,9 +7,9 @@ import { contractName, isAdapterType, type AdapterType } from './contracts';
 
 export interface ManifestEntry {
   type: AdapterType;
-  /** A file under .doppelganger/ (such as `adapters/routes.mjs`), or `stock:<name>` for a stock adapter. */
+  /** A file under .doppelganger/, such as `adapters/routes.mjs`: every project's adapters are its own. */
   entry?: string;
-  /** Handed to the adapter, as JSON in DG_ADAPTER_SETTINGS (or as `settings` to a stock adapter). */
+  /** Handed to the adapter, as JSON in DG_ADAPTER_SETTINGS . */
   settings?: Record<string, unknown>;
   /** Globs, relative to the project, of the files it reads. When they change, it is run again. */
   reads?: string[];
@@ -28,8 +28,6 @@ export const OWN_DIR = '.doppelganger';
 export const manifestPath = (projectDir: string) => path.join(projectDir, OWN_DIR, 'adapters.json');
 
 export type ManifestRead = { ok: true; manifest: Manifest } | { ok: false; missing: boolean; problems: string[] };
-
-const STOCK = /^stock:[a-z][a-z0-9-]*$/;
 
 /** True when `relative` stays inside `base` once resolved. */
 export function isInside(base: string, relative: string): boolean {
@@ -67,8 +65,8 @@ export function readManifest(projectDir: string): ManifestRead {
       if (typeof item.reason !== 'string' || item.reason.trim() === '') problems.push(`${at}.reason: an unavailable adapter must say why`);
     } else if (typeof item.entry !== 'string') {
       problems.push(`${at}.entry: an exact adapter needs an entry`);
-    } else if (!STOCK.test(item.entry) && !isInside(path.join(projectDir, OWN_DIR), item.entry)) {
-      problems.push(`${at}.entry: "${item.entry}" must be a file inside ${OWN_DIR}/, or stock:<name>`);
+    } else if (!isInside(path.join(projectDir, OWN_DIR), item.entry)) {
+      problems.push(`${at}.entry: "${item.entry}" must be a file inside ${OWN_DIR}/`);
     }
     if (item.reads !== undefined) {
       const ok = Array.isArray(item.reads) && item.reads.every((glob) => typeof glob === 'string' && isInside(projectDir, glob.replace(/\*+/g, 'x')));

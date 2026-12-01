@@ -5,7 +5,6 @@ import type { AppGraph, DatabaseDump } from '@doppelganger/extractor/schema';
 import { createAgentRecords, type AgentRecords } from './agent/agentRecords';
 import type { ChatService } from './agent/chat';
 import type { AgentRole } from './agent/roles';
-import { readDatabase } from './database';
 import { createFeatureService, type FeatureService } from './featureView';
 import { createGraphService, type GraphService } from './graphService';
 import { createKnowledgeService, type KnowledgeService } from './knowledge/service';
@@ -13,7 +12,7 @@ import { createTestRunner, type TestRunner } from './miniAppTests';
 import type { ProjectInfo } from './projects';
 import type { AdapterResult, AdapterType } from '@doppelganger/adapters';
 import type { AdapterFacts } from './importReport';
-import { createProjectAdapters, ensureManifest, type AdapterStatus } from './projectAdapters';
+import { createProjectAdapters, type AdapterStatus } from './projectAdapters';
 import { createScreenService, type ScreenService } from './screens';
 import type { Database } from './store/db';
 import { createSqliteFeatureStore, seedFeatures } from './store/features';
@@ -69,7 +68,6 @@ export async function openWorkspace(
   const featuresFile = path.join(projectDir, '.doppelganger', 'features.json');
   mkdirSync(path.dirname(graphFile), { recursive: true });
 
-  ensureManifest(projectDir, log);
   const adapters = createProjectAdapters({ projectDir, log });
   // Every adapter runs once up front, so the services below can read their output without waiting.
   await adapters.refresh();
@@ -178,6 +176,7 @@ export async function openWorkspace(
   log(`reading ${project.name}: watching ${watched.map((dir) => path.relative(repoRoot, dir) || '.').join(', ') || 'nothing'}`);
 
   const readRows = rowsReader();
+  let schemaAsked = 0;
   const chats = chatsFor(projectDir, records);
   const chat = chats.build;
   return {
@@ -199,12 +198,18 @@ export async function openWorkspace(
     }),
     runAdapter: (type, args) => adapters.hub.run(type, args),
     reload,
-    database: () => {
-      // A project whose Database schema adapter works is read through its adapters; one without (the to-do app) from its .sqlite file.
-      const schema = adapters.hub.output('database-schema');
+    // Every project's database is read through its Database adapters, whatever the database is.
+    database: async () => {
+      let schema = adapters.hub.output('database-schema');
+      // A database that did not exist when the project opened (an app's file is made when it first runs) is asked about again, but not on every poll.
+      if (!schema && Date.now() - schemaAsked > 5000) {
+        schemaAsked = Date.now();
+        await adapters.hub.run('database-schema');
+        schema = adapters.hub.output('database-schema');
+      }
       if (schema) return readRows(schema.tables, (table) => adapters.hub.run('database-rows', ['--table', table, '--limit', '200', '--offset', '0']));
-      const file = serverDatabase(path.join(projectDir, layout.packages[0]));
-      return file ? readDatabase(file) : { file: `${root}/${layout.packages[0]}/*.sqlite`, missing: true, tables: [] };
+      const status = adapters.statuses().find((item) => item.type === 'database-schema');
+      return { file: 'the Database adapters', missing: true, tables: [], why: status?.reason ?? 'The project lists no Database schema adapter' };
     },
     chat,
     chats,
@@ -246,19 +251,6 @@ export function rowsReader(): (tables: SchemaTables, rows: (table: string) => Pr
     cache = { at: Date.now(), key, dump };
     return dump;
   };
-}
-
-/**
- * The project's own database: the .sqlite file its server keeps in its folder, such as the
- * to-do app's server/todo.sqlite. The most recently changed one when there are several.
- */
-export function serverDatabase(serverDir: string): string | null {
-  if (!existsSync(serverDir)) return null;
-  const files = readdirSync(serverDir)
-    .filter((name) => name.endsWith('.sqlite'))
-    .map((name) => path.join(serverDir, name))
-    .sort((a, b) => statSync(b).mtimeMs - statSync(a).mtimeMs);
-  return files[0] ?? null;
 }
 
 /** Something whose changes the page listens to: graph, features, explanations, screens, tests. */

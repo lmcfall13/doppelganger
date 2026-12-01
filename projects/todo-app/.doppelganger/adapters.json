@@ -2,86 +2,106 @@
   "adapters": [
     {
       "type": "run",
-      "entry": "stock:run",
+      "entry": "adapters/run.mjs",
+      "contract": "run@1",
+      "status": "exact",
       "reads": [
         "server/package.json",
-        "server/src/index.ts",
         "mobile/package.json",
-        "server/src/**/*.ts",
-        "mobile/**/*.{ts,tsx}"
-      ],
-      "contract": "run@1",
-      "status": "exact"
+        ".doppelganger/adapters/run.mjs"
+      ]
     },
     {
       "type": "graph",
-      "entry": "stock:graph",
+      "entry": "adapters/graph.mjs",
+      "contract": "graph@1",
+      "status": "exact",
       "reads": [
         "server/src/**/*.ts",
         "server/tsconfig.json",
-        "server/package.json"
-      ],
-      "contract": "graph@1",
-      "status": "exact"
+        "server/package.json",
+        ".doppelganger/adapters/graph.mjs"
+      ]
     },
     {
       "type": "routes",
-      "entry": "stock:routes",
+      "entry": "adapters/routes.mjs",
+      "contract": "routes@1",
+      "status": "exact",
       "reads": [
         "server/src/**/*.ts",
         "server/tsconfig.json",
-        "server/package.json"
-      ],
-      "contract": "routes@1",
-      "status": "exact"
+        "server/package.json",
+        ".doppelganger/adapters/routes.mjs"
+      ]
     },
     {
       "type": "interactions",
-      "entry": "stock:interactions",
+      "entry": "adapters/interactions.mjs",
+      "contract": "interactions@1",
+      "status": "exact",
       "reads": [
         "server/src/**/*.ts",
         "server/tsconfig.json",
         "server/package.json",
         "mobile/**/*.{ts,tsx}",
-        "mobile/tsconfig.json"
-      ],
-      "contract": "interactions@1",
-      "status": "exact"
+        "mobile/tsconfig.json",
+        ".doppelganger/adapters/interactions.mjs"
+      ]
     },
     {
       "type": "screens",
-      "entry": "stock:screens",
+      "entry": "adapters/screens.mjs",
+      "contract": "screens@1",
+      "status": "exact",
       "reads": [
         "mobile/**/*.{ts,tsx}",
-        "mobile/tsconfig.json"
-      ],
-      "contract": "screens@1",
-      "status": "exact"
+        "mobile/tsconfig.json",
+        ".doppelganger/adapters/screens.mjs"
+      ]
     },
     {
       "type": "table-use",
-      "entry": "stock:table-use",
+      "entry": "adapters/table-use.mjs",
+      "contract": "table-use@1",
+      "status": "exact",
       "reads": [
         "server/src/**/*.ts",
         "server/tsconfig.json",
-        "server/package.json"
-      ],
-      "contract": "table-use@1",
+        "server/package.json",
+        ".doppelganger/adapters/table-use.mjs"
+      ]
+    },
+    {
+      "type": "database-schema",
+      "entry": "adapters/database-schema.mjs",
+      "contract": "database-schema@1",
+      "status": "exact",
+      "reads": [
+        "server/*.sqlite",
+        ".doppelganger/adapters/database-schema.mjs"
+      ]
+    },
+    {
+      "type": "database-rows",
+      "entry": "adapters/database-rows.mjs",
+      "contract": "database-rows@1",
       "status": "exact"
     },
     {
       "type": "tests",
-      "entry": "stock:tests",
+      "entry": "adapters/tests.mjs",
+      "contract": "tests@1",
+      "status": "exact",
       "reads": [
         "server/**/*.{ts,tsx}",
-        "shared/**/*.{ts,tsx}"
-      ],
-      "contract": "tests@1",
-      "status": "exact"
+        "shared/**/*.{ts,tsx}",
+        ".doppelganger/adapters/tests.mjs"
+      ]
     },
     {
       "type": "test-results",
-      "entry": "stock:test-results",
+      "entry": "adapters/test-results.mjs",
       "contract": "test-results@1",
       "status": "exact"
     }

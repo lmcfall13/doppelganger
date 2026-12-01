@@ -76,15 +76,20 @@ skipped), durationMs, message?, ran, ranNote?, testsApp, replaced?, steps?, valu
 `[{ status, body, ran? }]`: what each request got back and the functions that ran during it; `value` is what a test that calls one
 function got back. `ranNote` says why `ran` is unavailable, or that it may be incomplete.
 
-## Stock adapters and their settings
+## Shared helpers and their settings
 
-`stock:graph`, `stock:routes`, `stock:interactions`, `stock:screens`, `stock:table-use`, `stock:tests`, `stock:run` read a
-project laid out like the to-do app. They read every file a package's `tsconfig.json` includes, so they need no entry file.
-Settings (all optional): `packages` (server folders, default `["server"]`), `testPackages` (default `["server","shared"]`),
-`client` (the phone app, default `"mobile"`), `navigator` (default `"mobile/src/navigation/RootNavigator.tsx"`), `screensDir`
-(default `"mobile/src/screens"`). They read only TypeScript, not `.js`, and not expo-router, and they do not unwrap
-`asyncHandler(fn)`: check each against your own count, and write your own where it misses.
+A project's own adapter reaches shared code through `import { adapt } from '@doppelganger/adapters/kit'`; the function
+it gives `adapt` is handed `{ helpers, extractor }`. None of it is an adapter: it is code to call from yours.
 
-`stock:test-results-runner`: settings `runner` (`"jest"` or `"vitest"`), `cwd` (the folder the tests run in) or `cwds` (a list),
-`timeoutMs`. `stock:database-schema-sqlite`: `migrations` (a folder or folders of `.sql`), `timeoutMs`.
-`stock:database-rows-sqlite`: `file`, or `dir` (the most recently changed `.sqlite` or `.db` in it).
+`extractor` reads a project written like the to-do app (an Express server in `server/`, a phone app in `mobile/`); `helpers.where`
+says where the project is, with the settings (all optional) `packages` (server folders, default `["server"]`), `testPackages`
+(default `["server","shared"]`), `client` (the phone app, default `"mobile"`), `navigator` (default
+`"mobile/src/navigation/RootNavigator.tsx"`), `screensDir` (default `"mobile/src/screens"`). It reads only TypeScript, not `.js`,
+and not expo-router, and it does not unwrap `asyncHandler(fn)`: check what it gives against your own count, and write your
+own reader where it misses.
+
+`helpers.testResultsRunner(context)`: settings `runner` (`"jest"` or `"vitest"`), `cwd` (the folder the tests run in) or `cwds`
+(a list), `timeoutMs`. `helpers.databaseSchemaSqlite(context)`: settings `migrations` (a folder or folders of `.sql`), or `file` /
+`dir` to read the schema of an existing database; `timeoutMs`. `helpers.databaseRowsSqlite(context)`: `file`, or `dir` (the most
+recently changed `.sqlite` or `.db` in it). Each takes the `context` your function was given (`{ projectDir, settings, args }`),
+with `settings` replaced by your own if you like, and returns the output's fields (or `{ unavailable }`).

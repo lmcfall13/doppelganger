@@ -31,8 +31,8 @@ describe('contracts.md', () => {
     },
   );
 
-  it('has the stock settings the stock adapters really take', () => {
-    const where = readFileSync(path.join(here, '../src/stock/where.ts'), 'utf8');
+  it('has the settings the shared `where` helper really takes', () => {
+    const where = readFileSync(path.join(here, '../src/helpers/locate.ts'), 'utf8');
     for (const setting of ['client', 'navigator', 'screensDir', 'packages', 'testPackages']) {
       expect(where).toContain(`'${setting}'`);
       expect(doc).toContain(`\`${setting}\``);

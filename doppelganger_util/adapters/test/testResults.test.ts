@@ -1,10 +1,11 @@
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { findNumberedTests, PROJECT_LAYOUT, repoRoot } from '@doppelganger/extractor';
-import { checkOutput, createAdapterHub, parseTestArgs, stockAdapters } from '../src';
+import { checkOutput, createAdapterHub, parseTestArgs } from '../src';
 
 const projectDir = path.join(repoRoot, 'projects', 'todo-app');
-const hub = createAdapterHub({ projectDir, stock: stockAdapters });
+// The to-do app's own Test results adapter.
+const hub = createAdapterHub({ projectDir });
 const tests = findNumberedTests({ repoRoot, root: 'projects/todo-app', packages: PROJECT_LAYOUT.testPackages });
 
 async function results(args: string[]) {

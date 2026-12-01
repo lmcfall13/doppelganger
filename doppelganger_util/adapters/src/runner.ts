@@ -7,9 +7,10 @@ import { readManifest, resolveEntry, type ManifestEntry } from './manifest';
 
 // Finds a project's adapters, runs them and checks what they output. This is the only way
 // Doppelgänger reads a project (vault/Decisions/0041). An adapter is either a file in the
-// project's .doppelganger/ folder, run as its own `node` process, or a stock adapter, a
-// function Doppelgänger ships for projects shaped like the to-do app, run in this process.
-// Both come out the same way: one JSON document, checked against the type's contract.
+// project's .doppelganger/ folder, run as its own `node` process. Every project, the to-do app
+// included, is read the same way: through its own adapters. What comes out is one JSON document,
+// checked against the type's contract. Adapters may share code (the helpers in this package, reached
+// through `@doppelganger/adapters/kit`), but none is run on a project's behalf.
 
 export type AdapterResult<T extends AdapterType = AdapterType> =
   | { status: 'ok'; type: T; output: OutputOf[T]; ranAt: number; ms: number }
@@ -23,19 +24,18 @@ export type AdapterResult<T extends AdapterType = AdapterType> =
   /** It printed JSON that does not match the contract. The output is not used. */
   | { status: 'invalid'; type: T; problems: string[] };
 
-export interface StockContext {
+/** What an adapter is told when it runs: its project, its manifest `settings` and its command-line arguments. */
+export interface AdapterContext {
   projectDir: string;
   settings: Record<string, unknown>;
   args: string[];
 }
-/** A stock adapter returns the output's fields. The runner adds the `contract` line. */
-export type StockAdapter = (context: StockContext) => unknown | Promise<unknown>;
+/** What an adapter's code, or a helper it calls, returns: the output's fields. The kit adds the `contract` line. */
+export type AdapterFunction = (context: AdapterContext) => unknown | Promise<unknown>;
 
 export interface AdapterHubOptions {
   /** Absolute path of the project's folder. Adapters run with it as their working folder. */
   projectDir: string;
-  /** The stock adapters, by name (`stock:graph` runs `stock.graph`). */
-  stock?: Record<string, StockAdapter>;
   /** Time allowed for one run. Default 120 seconds, as for tests. */
   timeoutMs?: number;
   /** The most an adapter may print. Default 32 MB. */
@@ -94,12 +94,10 @@ export function createAdapterHub(options: AdapterHubOptions) {
     const files = fingerprintFiles(projectDir, entry.reads);
     if (files === null) return null;
     let code = entry.entry ?? '';
-    if (entry.entry && !entry.entry.startsWith('stock:')) {
-      const resolved = resolveEntry(projectDir, entry.entry);
-      if (resolved.ok) {
-        const stat = statSync(resolved.file);
-        code += `:${stat.size}:${stat.mtimeMs}`;
-      }
+    const resolved = resolveEntry(projectDir, entry.entry ?? '');
+    if (resolved.ok) {
+      const stat = statSync(resolved.file);
+      code += `:${stat.size}:${stat.mtimeMs}`;
     }
     return createHash('sha256').update(JSON.stringify([code, entry.settings ?? {}, args, files])).digest('hex');
   }
@@ -109,27 +107,15 @@ export function createAdapterHub(options: AdapterHubOptions) {
     const started = Date.now();
     let raw: unknown;
 
-    if (entry.entry?.startsWith('stock:')) {
-      const name = entry.entry.slice('stock:'.length);
-      const stock = options.stock?.[name];
-      if (!stock) return { status: 'failed', type, message: `There is no stock adapter named "${name}"` };
-      try {
-        const fields = (await stock({ projectDir, settings: entry.settings ?? {}, args })) as Record<string, unknown>;
-        raw = { contract: entry.contract, ...fields };
-      } catch (error) {
-        return { status: 'failed', type, message: `stock:${name} threw: ${error instanceof Error ? error.message : String(error)}` };
-      }
-    } else {
-      const resolved = resolveEntry(projectDir, entry.entry ?? '');
-      if (!resolved.ok) return { status: 'failed', type, message: resolved.why };
-      const spawned = await runProcess(resolved.file, args, entry);
-      if (spawned.kind === 'timeout') return { status: 'timeout', type, message: `${type} took longer than ${Math.round(timeoutMs / 1000)} seconds and was stopped` };
-      if (spawned.kind === 'failed') return { status: 'failed', type, message: spawned.message };
-      try {
-        raw = JSON.parse(spawned.stdout);
-      } catch {
-        return { status: 'failed', type, message: `${type} did not print one JSON document: ${spawned.stdout.slice(0, 120).replace(/\s+/g, ' ')}` };
-      }
+    const resolved = resolveEntry(projectDir, entry.entry ?? '');
+    if (!resolved.ok) return { status: 'failed', type, message: resolved.why };
+    const spawned = await runProcess(resolved.file, args, entry);
+    if (spawned.kind === 'timeout') return { status: 'timeout', type, message: `${type} took longer than ${Math.round(timeoutMs / 1000)} seconds and was stopped` };
+    if (spawned.kind === 'failed') return { status: 'failed', type, message: spawned.message };
+    try {
+      raw = JSON.parse(spawned.stdout);
+    } catch {
+      return { status: 'failed', type, message: `${type} did not print one JSON document: ${spawned.stdout.slice(0, 120).replace(/\s+/g, ' ')}` };
     }
 
     const checked = checkOutput(type, raw);
@@ -149,8 +135,9 @@ export function createAdapterHub(options: AdapterHubOptions) {
         DG_ADAPTER_TYPE: entry.type,
         DG_ADAPTER_SETTINGS: JSON.stringify(entry.settings ?? {}),
       });
+      // `--no-warnings`: stderr is where an adapter says what went wrong, and Node's notes about experimental modules would bury it.
       // No shell: the arguments reach the adapter exactly as given, so nothing in them can become a command.
-      const child = spawn(process.execPath, [file, ...args], { cwd: projectDir, env, shell: false, stdio: ['ignore', 'pipe', 'pipe'] });
+      const child = spawn(process.execPath, ['--no-warnings', file, ...args], { cwd: projectDir, env, shell: false, stdio: ['ignore', 'pipe', 'pipe'] });
       const out: Buffer[] = [];
       let size = 0;
       let stderr = '';

@@ -1,12 +1,12 @@
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import { afterEach, describe, expect, it } from 'vitest';
 import { entryFromManifest, manifestPath } from './manifestHelpers';
 import { repoRoot, templatesDir } from '@doppelganger/extractor';
 import type { AppGraph, Graph, TestList } from '@doppelganger/extractor/schema';
 import { TestsUnavailable } from '../src/miniAppTests';
-import { ensureManifest } from '../src/projectAdapters';
 import { openDatabase } from '../src/store/db';
 import { openWorkspace, type Workspace } from '../src/workspace';
 
@@ -65,10 +65,11 @@ async function eventually<T>(read: () => T, done: (value: T) => boolean, ms = 15
 const statuses = (workspace: Workspace) => Object.fromEntries(workspace.adapters().map((item) => [item.type, item.status]));
 
 describe('opening a project laid out like the to-do app', () => {
-  it('reads its graph, tests and screens (and how to run it) through the stock adapters', async () => {
+  it('reads its graph, tests and screens (and how to run it) through its own adapters', async () => {
     const { repo, slug } = repoWithProject();
     const { workspace } = await open(repo, slug);
-    expect(statuses(workspace)).toEqual({ run: 'ok', 'test-results': 'on-request', graph: 'ok', routes: 'ok', interactions: 'ok', screens: 'ok', 'table-use': 'ok', tests: 'ok' });
+    // The template has no database file yet, so its Database schema adapter is unavailable and says so.
+    expect(statuses(workspace)).toEqual({ run: 'ok', 'test-results': 'on-request', 'database-rows': 'on-request', 'database-schema': 'unavailable', graph: 'ok', routes: 'ok', interactions: 'ok', screens: 'ok', 'table-use': 'ok', tests: 'ok' });
 
     const graph = workspace.currentGraph();
     expect(graph.root).toBe('projects/demo');
@@ -170,37 +171,29 @@ describe('what an adapter says it cannot do', () => {
   }, 60_000);
 });
 
-describe('ensureManifest', () => {
-  it('gives a project made before adapters the stock ones, once', () => {
-    const { projectDir } = repoWithProject('demo', (dir) => rmSync(path.join(dir, '.doppelganger'), { recursive: true, force: true }));
-    expect(existsSync(manifestPath(projectDir))).toBe(false);
-    expect(ensureManifest(projectDir)).toBe(true);
-    expect(entryFromManifest(projectDir, 'graph')).toMatchObject({ entry: 'stock:graph', status: 'exact' });
-    expect(ensureManifest(projectDir)).toBe(false);
-  });
-
-  it('leaves an imported project alone, even if it looks like the to-do app', () => {
-    const { projectDir } = repoWithProject('demo', (dir) => {
-      rmSync(path.join(dir, '.doppelganger'), { recursive: true, force: true });
-      mkdirSync(path.join(dir, '.doppelganger'));
-      writeFileSync(path.join(dir, '.doppelganger', 'import.json'), '{}');
-    });
-    expect(ensureManifest(projectDir)).toBe(false);
-    expect(existsSync(manifestPath(projectDir))).toBe(false);
-  });
-
-  it('leaves a project that is not laid out like the to-do app alone', () => {
-    const { projectDir } = repoWithProject('demo', (dir) => {
-      rmSync(path.join(dir, '.doppelganger'), { recursive: true, force: true });
-      rmSync(path.join(dir, 'mobile'), { recursive: true, force: true });
-    });
-    expect(ensureManifest(projectDir)).toBe(false);
-  });
-
-  it('leaves an existing adapters.json alone', () => {
+describe('a project made from the template', () => {
+  it('has adapters of its own, none of them stock, and nothing is given to a project that has none', async () => {
     const { projectDir } = repoWithProject();
-    const before = readFileSync(manifestPath(projectDir), 'utf8');
-    expect(ensureManifest(projectDir)).toBe(false);
-    expect(readFileSync(manifestPath(projectDir), 'utf8')).toBe(before);
-  });
+    expect(readFileSync(manifestPath(projectDir), 'utf8')).not.toContain('stock:');
+    expect(entryFromManifest(projectDir, 'graph')).toMatchObject({ entry: 'adapters/graph.mjs', status: 'exact' });
+    const bare = repoWithProject('bare', (dir) => rmSync(path.join(dir, '.doppelganger'), { recursive: true, force: true }));
+    const { workspace } = await open(bare.repo, bare.slug);
+    expect(existsSync(manifestPath(bare.projectDir))).toBe(false);
+    expect(workspace.adapters()).toEqual([]);
+  }, 60_000);
+
+  it('shows its database through its Database adapters, and says why when there is none yet', async () => {
+    const { repo, slug, projectDir } = repoWithProject();
+    const { workspace } = await open(repo, slug);
+    expect(await workspace.database()).toMatchObject({ missing: true, why: expect.stringContaining('no database file yet') });
+
+    const db = new DatabaseSync(path.join(projectDir, 'server', 'app.sqlite'));
+    db.exec("CREATE TABLE notes (id INTEGER PRIMARY KEY, body TEXT); INSERT INTO notes (body) VALUES ('hello');");
+    db.close();
+    // The Database schema adapter reads server/*.sqlite, so the new file is noticed when the project is read again.
+    await workspace.reload();
+    const dump = await workspace.database();
+    expect(dump).toMatchObject({ missing: false });
+    expect((dump as { tables: unknown[] }).tables).toEqual([{ name: 'notes', columns: ['id', 'body'], rows: [[1, 'hello']], truncated: false }]);
+  }, 60_000);
 });

@@ -6,7 +6,6 @@ import { DatabaseSync } from 'node:sqlite';
 import { describe, expect, it } from 'vitest';
 import type { TestList } from '@doppelganger/extractor/schema';
 import { findNumberedTests, repoRoot } from '@doppelganger/extractor';
-import { readDatabase } from '../src/database';
 import type { Graph } from '@doppelganger/extractor/schema';
 import { runVitestTests } from '@doppelganger/adapters';
 import { createTestRunner, ranToNodes, TestRunBusy, UnknownTests } from '../src/miniAppTests';
@@ -102,47 +101,3 @@ describe('running tests', () => {
   }, 60_000);
 });
 
-describe('viewing the database', () => {
-  function makeDatabase() {
-    const file = path.join(mkdtempSync(path.join(tmpdir(), 'dg-db-')), 'app.sqlite');
-    const db = new DatabaseSync(file);
-    db.exec(`CREATE TABLE users (id TEXT PRIMARY KEY, username TEXT);
-             INSERT INTO users VALUES ('u1', 'luke');
-             CREATE TABLE "odd ""name" (n INTEGER);`);
-    db.close();
-    return file;
-  }
-
-  it('reads every table with its columns and rows', () => {
-    const dump = readDatabase(makeDatabase());
-    expect(dump.missing).toBe(false);
-    expect(dump.tables).toEqual([
-      { name: 'odd "name', columns: ['n'], rows: [], truncated: false },
-      { name: 'users', columns: ['id', 'username'], rows: [['u1', 'luke']], truncated: false },
-    ]);
-  });
-
-  it('marks a table cut off at the row limit', () => {
-    const file = makeDatabase();
-    const db = new DatabaseSync(file);
-    db.exec('BEGIN');
-    for (let i = 0; i < 201; i++) db.prepare('INSERT INTO "odd ""name" VALUES (?)').run(i);
-    db.exec('COMMIT');
-    db.close();
-    const table = readDatabase(file).tables[0];
-    expect(table.rows).toHaveLength(200);
-    expect(table.truncated).toBe(true);
-  });
-
-  it('reports a database that does not exist yet, and does not create one', () => {
-    const file = path.join(mkdtempSync(path.join(tmpdir(), 'dg-db-')), 'none.sqlite');
-    expect(readDatabase(file)).toEqual({ file, missing: true, tables: [] });
-    expect(readDatabase(file).missing).toBe(true);
-  });
-
-  it('connects read-only, the same way the view does', () => {
-    const db = new DatabaseSync(makeDatabase(), { readOnly: true });
-    expect(() => db.exec("INSERT INTO users VALUES ('u2', 'urja')")).toThrow(/readonly/);
-    db.close();
-  });
-});

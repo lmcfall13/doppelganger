@@ -3,7 +3,8 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { afterEach, describe, expect, it } from 'vitest';
-import { checkOutput, createAdapterHub, parseRowsArgs, stockAdapters, type AdapterType } from '../src';
+import { checkOutput, createAdapterHub, parseRowsArgs, type AdapterType } from '../src';
+import { helperEntry } from './helpers';
 
 const cleanup: string[] = [];
 afterEach(() => {
@@ -18,12 +19,13 @@ function project(files: Record<string, string> = {}) {
   }
   return dir;
 }
-function adapt(dir: string, type: AdapterType, entry: string, settings: Record<string, unknown>) {
-  mkdirSync(path.join(dir, '.doppelganger'), { recursive: true });
-  writeFileSync(path.join(dir, '.doppelganger', 'adapters.json'), JSON.stringify({ adapters: [{ type, entry, settings, contract: `${type}@1`, status: 'exact' }] }));
-  return createAdapterHub({ projectDir: dir, stock: stockAdapters });
+/** An adapter that calls one of the SQLite helpers, as a project's own adapter would. */
+function adapt(dir: string, type: AdapterType, helper: string, settings: Record<string, unknown>) {
+  const entry = helperEntry(dir, type, helper, { settings });
+  writeFileSync(path.join(dir, '.doppelganger', 'adapters.json'), JSON.stringify({ adapters: [entry] }));
+  return createAdapterHub({ projectDir: dir });
 }
-const schema = (dir: string, settings: Record<string, unknown>) => adapt(dir, 'database-schema', 'stock:database-schema-sqlite', settings).run('database-schema');
+const schema = (dir: string, settings: Record<string, unknown>) => adapt(dir, 'database-schema', 'databaseSchemaSqlite', settings).run('database-schema');
 
 describe('the schema the SQL migrations make', () => {
   const MIGRATIONS = {
@@ -133,7 +135,7 @@ describe('a page of rows', () => {
     for (let i = 1; i <= 7; i++) insert.run(`todo ${i}`, i === 1 ? new Uint8Array([1, 2, 3]) : null, i === 2 ? 9007199254740993n : i, i === 3 ? null : 'n');
     db.close();
   }
-  const rows = (dir: string, settings: Record<string, unknown>, ...args: string[]) => adapt(dir, 'database-rows', 'stock:database-rows-sqlite', settings).run('database-rows', args);
+  const rows = (dir: string, settings: Record<string, unknown>, ...args: string[]) => adapt(dir, 'database-rows', 'databaseRowsSqlite', settings).run('database-rows', args);
 
   it('reads the columns, a page of rows, and how many there are in all', async () => {
     const dir = project();

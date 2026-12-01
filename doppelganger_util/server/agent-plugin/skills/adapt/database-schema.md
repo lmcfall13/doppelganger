@@ -6,11 +6,13 @@ and `enforcedBy`: `database`, or `application` where the schema lives in the app
 **May:** read where the project defines its tables: migrations, models, SQL files, templates. **May not:** connect
 to a live database, or fill a gap from what the code queries.
 
-**For SQLite with `.sql` migrations, use the stock adapter:** `"entry": "stock:database-schema-sqlite"` with
-`"settings": { "migrations": "path/to/migrations" }` (a list of folders is allowed). It applies them in file-name order and
-reads the result. It is `unavailable` if a migration is code, doesn't apply, or reaches for files: say that, don't work
-around it, unless you can read the SQL out of the code exactly. For rows: `stock:database-rows-sqlite` with
-`{ "file": "path/to/app.sqlite" }` or `{ "dir": "path/to/folder" }`.
+**For SQLite with `.sql` migrations, call the shared helper from your own adapter:**
+`await adapt((context, { helpers }) => helpers.databaseSchemaSqlite(context))`, with `"settings": { "migrations": "path/to/migrations" }`
+in its `adapters.json` entry (a list of folders is allowed). It applies them in file-name order and reads the result. It is
+`unavailable` if a migration is code, doesn't apply, or reaches for files: say that, don't work around it, unless you can read the
+SQL out of the code exactly. If the tables are made in code, `"settings": { "dir": "server" }` (or `file`) reads the schema of the
+database file the app makes: that is exact once the file exists, and `unavailable` before. For rows, the same way with
+`helpers.databaseRowsSqlite` and `{ "file": "path/to/app.sqlite" }` or `{ "dir": "path/to/folder" }`.
 
 **Mongoose (MongoDB):** the schema lives in the app's models, so `enforcedBy` is `application`. Each model is a
 collection, named as Mongoose names it (`Trip` is `trips`, `Activity` is `activities`: use Mongoose's own pluralizer from

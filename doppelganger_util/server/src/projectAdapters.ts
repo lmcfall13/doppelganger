@@ -1,12 +1,9 @@
-import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import {
   createAdapterHub,
   manifestPath,
   OWN_DIR,
   readManifest,
-  stockAdapters,
-  todoShapedManifest,
   watchedFolders,
   type AdapterResult,
   type AdapterType,
@@ -43,25 +40,9 @@ export function describeResult(result: AdapterResult): string {
   }
 }
 
-/**
- * A project made before adapters, laid out like the to-do app (a phone app in mobile/ and a
- * server in server/), is given the stock adapters, written down in its adapters.json so
- * that it is plain what reads it. A project that was imported, or has any adapters.json at
- * all, is left alone: nothing guesses that its code is shaped like the to-do app's.
- */
-export function ensureManifest(projectDir: string, log: (message: string) => void = () => undefined): boolean {
-  if (existsSync(manifestPath(projectDir))) return false;
-  if (existsSync(path.join(projectDir, OWN_DIR, 'import.json'))) return false;
-  if (!existsSync(path.join(projectDir, 'server', 'tsconfig.json')) || !existsSync(path.join(projectDir, 'mobile', 'package.json'))) return false;
-  mkdirSync(path.dirname(manifestPath(projectDir)), { recursive: true });
-  writeFileSync(manifestPath(projectDir), JSON.stringify(todoShapedManifest(), null, 2) + '\n');
-  log(`gave ${path.basename(projectDir)} the stock adapters: it is laid out like the to-do app`);
-  return true;
-}
-
 export function createProjectAdapters(options: { projectDir: string; log?: (message: string) => void }) {
   const log = options.log ?? (() => undefined);
-  const hub = createAdapterHub({ projectDir: options.projectDir, stock: stockAdapters, log });
+  const hub = createAdapterHub({ projectDir: options.projectDir, log });
 
   const reason = (type: AdapterType): string => {
     const result = hub.current(type);

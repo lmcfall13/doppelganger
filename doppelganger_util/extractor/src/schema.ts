@@ -338,4 +338,6 @@ export interface DatabaseDump {
   file: string;
   missing: boolean;
   tables: DatabaseTable[];
+  /** When `missing`: why the Database adapters have nothing, in their words. */
+  why?: string;
 }

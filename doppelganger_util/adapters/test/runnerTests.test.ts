@@ -4,8 +4,9 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { repoRoot } from '@doppelganger/extractor';
-import { checkOutput, createAdapterHub, findConfig, findReplaced, joinResults, normalizeName, parseRunnerSettings, stockAdapters } from '../src';
-import type { Recorded, ReportedTest } from '../src/stock/runnerTests';
+import { checkOutput, createAdapterHub, findConfig, findReplaced, joinResults, normalizeName, parseRunnerSettings } from '../src';
+import { helperEntry } from './helpers';
+import type { Recorded, ReportedTest } from '../src/helpers/runnerTests';
 
 const cleanup: string[] = [];
 afterEach(() => {
@@ -191,9 +192,13 @@ it('T004 only talks to a stand-in', () => { expect(go()).toBe(42); });
     });
     return dir;
   }
-  const hub = (dir: string) => createAdapterHub({ projectDir: dir, stock: stockAdapters });
+  // The project's own Test results adapter, which calls the shared runner.
+  const hub = (dir: string) => {
+    helperEntry(dir, 'test-results', 'testResultsRunner');
+    return createAdapterHub({ projectDir: dir });
+  };
   const adapt = (dir: string) => {
-    write(dir, { '.doppelganger/adapters.json': JSON.stringify({ adapters: [{ type: 'test-results', entry: 'stock:test-results-runner', settings: { runner: 'vitest', cwd: 'pkg' }, contract: 'test-results@1', status: 'exact' }] }) });
+    write(dir, { '.doppelganger/adapters.json': JSON.stringify({ adapters: [{ type: 'test-results', entry: 'adapters/test-results.mjs', settings: { runner: 'vitest', cwd: 'pkg' }, contract: 'test-results@1', status: 'exact' }] }) });
     return hub(dir);
   };
 
@@ -238,14 +243,14 @@ it('T004 only talks to a stand-in', () => { expect(go()).toBe(42); });
 
   it('is unavailable, with why, when the runner is not installed', async () => {
     const dir = temp('dg-vt-');
-    write(dir, { 'pkg/package.json': '{}', '.doppelganger/adapters.json': JSON.stringify({ adapters: [{ type: 'test-results', entry: 'stock:test-results-runner', settings: { runner: 'jest', cwd: 'pkg' }, contract: 'test-results@1', status: 'exact' }] }) });
+    write(dir, { 'pkg/package.json': '{}', '.doppelganger/adapters.json': JSON.stringify({ adapters: [{ type: 'test-results', entry: 'adapters/test-results.mjs', settings: { runner: 'jest', cwd: 'pkg' }, contract: 'test-results@1', status: 'exact' }] }) });
     const result = await hub(dir).run('test-results', ['--all']);
     expect(result).toMatchObject({ status: 'unavailable', reason: 'jest is not installed for pkg: install the project first' });
   });
 
   it('is unavailable when the folder is outside the project, or the config is a kind it can not extend', async () => {
     const dir = temp('dg-vt-');
-    write(dir, { 'pkg/package.json': '{}', '.doppelganger/adapters.json': JSON.stringify({ adapters: [{ type: 'test-results', entry: 'stock:test-results-runner', settings: { runner: 'vitest', cwd: '../elsewhere' }, contract: 'test-results@1', status: 'exact' }] }) });
+    write(dir, { 'pkg/package.json': '{}', '.doppelganger/adapters.json': JSON.stringify({ adapters: [{ type: 'test-results', entry: 'adapters/test-results.mjs', settings: { runner: 'vitest', cwd: '../elsewhere' }, contract: 'test-results@1', status: 'exact' }] }) });
     expect(await hub(dir).run('test-results', ['--all'])).toMatchObject({ status: 'unavailable', reason: expect.stringContaining('not a folder inside the project') });
   });
 
@@ -261,7 +266,7 @@ it('T004 only talks to a stand-in', () => { expect(go()).toBe(42); });
         [`packages/${pkg}/test/${pkg}.test.ts`]: `import { expect, it } from 'vitest';\nimport { ${pkg}Go } from '../src/lib';\nit('${pkg === 'a' ? 'T001' : 'T002'} ${pkg} goes', () => { expect(${pkg}Go()).toBe(1); });\n`,
       });
     }
-    write(dir, { '.doppelganger/adapters.json': JSON.stringify({ adapters: [{ type: 'test-results', entry: 'stock:test-results-runner', settings: { runner: 'vitest', cwds: ['packages/a', 'packages/b'] }, contract: 'test-results@1', status: 'exact' }] }) });
+    write(dir, { '.doppelganger/adapters.json': JSON.stringify({ adapters: [{ type: 'test-results', entry: 'adapters/test-results.mjs', settings: { runner: 'vitest', cwds: ['packages/a', 'packages/b'] }, contract: 'test-results@1', status: 'exact' }] }) });
     const adapters = hub(dir);
 
     const all = await adapters.run('test-results', ['--all']);
@@ -278,7 +283,7 @@ it('T004 only talks to a stand-in', () => { expect(go()).toBe(42); });
 
   it('is unavailable when any one of the folders can not be run, and says which', async () => {
     const dir = temp('dg-vt-');
-    write(dir, { 'a/package.json': '{}', 'b/package.json': '{}', '.doppelganger/adapters.json': JSON.stringify({ adapters: [{ type: 'test-results', entry: 'stock:test-results-runner', settings: { runner: 'vitest', cwds: ['a', 'b'] }, contract: 'test-results@1', status: 'exact' }] }) });
+    write(dir, { 'a/package.json': '{}', 'b/package.json': '{}', '.doppelganger/adapters.json': JSON.stringify({ adapters: [{ type: 'test-results', entry: 'adapters/test-results.mjs', settings: { runner: 'vitest', cwds: ['a', 'b'] }, contract: 'test-results@1', status: 'exact' }] }) });
     expect(await hub(dir).run('test-results', ['--all'])).toMatchObject({ status: 'unavailable', reason: 'a: vitest is not installed for a: install the project first' });
   });
 
