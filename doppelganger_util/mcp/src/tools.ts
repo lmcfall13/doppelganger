@@ -1,4 +1,5 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import { ADAPTER_TYPES } from '@doppelganger/adapters/contracts';
 import { z } from 'zod';
 import { ApiFailure, segment, type Api } from './client';
 
@@ -254,6 +255,98 @@ export function createDoppelgangerServer(api: Api): McpServer {
         const shown = await api<Record<string, unknown>>('POST', '/api/page/show-scope', { scope: scope.id });
         return { ...scope, ...shown };
       }),
+  );
+
+  // Adapters: how Doppelgänger reads this project (vault/Specs/Adapters.md)
+
+  server.registerTool(
+    'list_adapters',
+    {
+      description:
+        "The open project's adapters, each with whether it is working: ok, unavailable (it says it cannot read this exactly, and why), missing, failed, timeout or invalid (its output does not match the contract). Doppelgänger reads the project only through these.",
+    },
+    () => call(() => api('GET', '/api/adapters')),
+  );
+
+  server.registerTool(
+    'run_adapter',
+    {
+      description:
+        "Runs one of the open project's adapters now and tells you whether it worked, with counts to check against your own count of the project's code (routes, functions, actions, tables, tests). An adapter that cannot read something exactly must list it as unresolved or say it is unavailable, never approximate. If the output breaks the contract you get the problems. The project is read again through the adapter afterwards.",
+      inputSchema: {
+        type: z.enum(ADAPTER_TYPES).describe('Which adapter type to run'),
+        args: z.array(z.string()).max(20).optional().describe('Command-line arguments for the adapter, such as ["--table", "todos", "--limit", "50"] for database-rows'),
+        full: z.boolean().optional().describe('Also return the whole output. It can be large, so ask only when you need it'),
+      },
+    },
+    ({ type, args, full }) => call(() => api('POST', `/api/adapters/${segment(type)}/run`, { args, full })),
+  );
+
+  server.registerTool(
+    'log_change',
+    {
+      description:
+        "Logs one change you made to an imported project, the only way to write the adaptation log: which adapter it is for, the files you touched (relative to the project) and one line of why. Log every change, including the adapters you write and each test file you number. A file you changed that is not logged, or logged without changing, is reported by adaptation_status.",
+      inputSchema: {
+        adapter: z.enum(ADAPTER_TYPES).describe('The adapter type the change is for'),
+        files: z.array(z.string()).min(1).describe('The files you touched, such as ["server/test/todo.test.ts"] or [".doppelganger/adapters/routes.mjs"]'),
+        reason: z.string().describe('One line: why'),
+      },
+    },
+    ({ adapter, files, reason }) => call(() => api('POST', '/api/adaptation/log', { adapter, files, reason })),
+  );
+
+  server.registerTool(
+    'propose_adaptation',
+    {
+      description:
+        "Proposes the plan for adapting the open imported project, for the person to approve once. Give a few plain lines (at most 12), each with a summary and its details under it: for example \"Write a database adapter for Supabase\", or \"Number the 43 server tests T001 to T043\" with the files listed as details. Do not list every change. You may read the project but not change it until the person approves, and nothing is installed before then. A new proposal replaces one that is still open.",
+      inputSchema: {
+        lines: z
+          .array(z.object({ summary: z.string().describe('One plain line'), details: z.array(z.string()).describe('What it means: the files, the counts, the commands') }))
+          .min(1)
+          .max(12),
+      },
+    },
+    ({ lines }) => call(() => api('POST', '/api/adaptation/plan', { lines })),
+  );
+
+  server.registerTool(
+    'install_project',
+    {
+      description:
+        "Installs the open imported project's packages, by the install steps its Run adapter lists (each an argument list, run in a folder of the project). Only after the person approved your plan, which told them what installing runs. It runs the project's own install scripts and can take a few minutes. Answers with each step's result; if one fails, read the end of its output, fix the Run adapter, and call this again.",
+    },
+    () => call(() => api('POST', '/api/adaptation/install')),
+  );
+
+  server.registerTool(
+    'check_tests',
+    {
+      description:
+        "Runs all of the open imported project's own tests through its Test results adapter, to make sure your changes did not change them. Call it with \"before\" once the Test results adapter works and before you change any test (it is refused after the project has changed), and with \"after\" when you are done. A test that passes and fails on its own is noticed and left out of the comparison. Not for a project with no tests.",
+      inputSchema: { when: z.enum(['before', 'after']).describe('before: the baseline, before any change to a test. after: compare with it') },
+    },
+    ({ when }) => call(() => api('POST', when === 'before' ? '/api/adaptation/baseline' : '/api/adaptation/verify')),
+  );
+
+  server.registerTool(
+    'finish_adaptation',
+    {
+      description:
+        "Says you are done, which tells the person. Give a few plain sentences: what each adapter reads, and what could not be read exactly and why. Refused until the plan is approved, every change is logged, nothing outside adapters and test files changed, and, for a project with tests, they have been run again with check_tests.",
+      inputSchema: { summary: z.string().describe('A few plain sentences for the person, not a list of files') },
+    },
+    ({ summary }) => call(() => api('POST', '/api/adaptation/finish', { summary })),
+  );
+
+  server.registerTool(
+    'adaptation_status',
+    {
+      description:
+        "The plan, and the adaptation log, of the open imported project, checked against its files as they were when imported: files changed but not logged, files logged but not changed, and changed files that are not test files (the app's own code must not change). Run it before you propose.",
+    },
+    () => call(() => api('GET', '/api/adaptation')),
   );
 
   server.registerTool(

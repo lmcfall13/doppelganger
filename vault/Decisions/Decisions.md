@@ -99,6 +99,10 @@ merged. 0019 (features stored in `features.json`) was replaced by 0024.
   `proposed`. The Build tab becomes Design. Three setups of the one agent: Design (frontend only,
   on fakes), Build (Jerry's skill, after Approve) and Test. Design hands off with a brief whose
   contract is the fake routes no server route answers yet. Amends 0033; replaces part of 0036.
+- [[0041 Each project gets its own adapters, and Doppelganger reads only their output]]:
+  `proposed`. Each project gets its own adapters and Doppelgänger reads only their output. Rules are
+  Jerry's (no guessing, no refactoring the app, one install per project, one Approve); the 10 types are
+  Urja's proposal. Would amend 0031.
 
 ---
 

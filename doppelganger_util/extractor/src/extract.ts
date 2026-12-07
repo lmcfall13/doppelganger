@@ -11,7 +11,7 @@ import {
   type Type,
   type VariableDeclaration,
 } from 'ts-morph';
-import type { Graph, GraphNode, Phase, Role, Unresolved } from './schema';
+import type { Graph, GraphNode, Phase, Role, RouteEntry, Unresolved } from './schema';
 
 // Builds the process graph from TypeScript source, deterministically.
 // The rules are in vault/Specs/Graph and Feature Spec.md. Code outside the
@@ -30,6 +30,8 @@ export interface ExtractOptions {
 export interface Extraction {
   graph: Graph;
   fingerprints: Record<string, string>;
+  /** The routes the server answers, with the node that serves each. The graph itself carries none. */
+  routes: RouteEntry[];
 }
 
 export function extract(options: ExtractOptions): Graph {
@@ -40,6 +42,7 @@ export function extractWithFingerprints(options: ExtractOptions): Extraction {
   const appRoot = path.resolve(options.repoRoot, options.root);
   const ids = new Set<string>();
   const fingerprints: Record<string, string> = {};
+  const routes: RouteEntry[] = [];
   const graph: Graph = {
     root: options.root.split(path.sep).join('/'),
     packages: [...options.packages],
@@ -60,7 +63,10 @@ export function extractWithFingerprints(options: ExtractOptions): Extraction {
         role: proc.role,
         phase: 'unreached',
       };
-      if (proc.entry !== undefined) node.entry = proc.entry;
+      if (proc.entry !== undefined) {
+        const space = proc.entry.indexOf(' ');
+        routes.push({ method: proc.entry.slice(0, space), path: proc.entry.slice(space + 1), handler: proc.id });
+      }
       graph.nodes[proc.id] = node;
       fingerprints[proc.id] = fingerprint(proc.node);
     }
@@ -72,7 +78,8 @@ export function extractWithFingerprints(options: ExtractOptions): Extraction {
   }
 
   assignPhases(graph);
-  return { graph, fingerprints };
+  routes.sort((a, b) => `${a.path} ${a.method}`.localeCompare(`${b.path} ${b.method}`));
+  return { graph, fingerprints, routes };
 }
 
 /**

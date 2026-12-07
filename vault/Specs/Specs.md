@@ -1,7 +1,7 @@
 ---
 type: map
 status: active
-updated: 2026-11-24
+updated: 2026-11-28
 ---
 
 # Specs
@@ -19,8 +19,15 @@ the spec links to it.
 - [[Build Agent Spec]]: a design-only agent on Build, with skills for phone screens' input layouts,
   layouts kept as records, and boxes and comments drawn on the phone. Proposed by Luke on
   2026-11-24, not built. `draft`.
+- [[Adapters]]: the 10 adapter types a project needs, each with its output contract, what it may and
+  may not do, and a skill outline; and where adapter code lives. Partly built on `urja-adapter-runner`. `draft`.
+- [[Adapter Trial lab1-todoApp]]: the evidence: the first adapter list tried on lab1-todoApp, its
+  accuracy numbers, and how each problem is handled under adapters. `draft`.
+- [[Import Spec]]: importing an existing project from a GitHub URL by writing its adapters. Partly built on
+  `urja-adapter-runner`. `draft`.
 - [[Toy App Spec]]: the app the first graph is built from, which Doppelgänger runs as the mini-app.
   Built 2026-10-11 in `projects/todo-app/`, with its tests and its known security holes.
+- [[Case Study UltimateHealth Backend]]: the candidate for the report's qualitative part: a real backend with failing tests, run on a clone (draft).
 
 ---
 

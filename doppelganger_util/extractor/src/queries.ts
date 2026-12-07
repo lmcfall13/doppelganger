@@ -1,4 +1,4 @@
-import type { Graph } from './schema';
+import type { AppGraph, Graph, RouteEntry } from './schema';
 
 // Pure questions about a graph. Only type imports, so the page can use this
 // module without bundling ts-morph.
@@ -29,11 +29,11 @@ export function featureNodes(graph: Graph, entryId: string): Set<string> {
 }
 
 /** A feature's subgraph: everything reached from each route it calls. Unknown routes add nothing. */
-export function featureSubgraph(graph: Graph, routes: readonly string[]): Set<string> {
+export function featureSubgraph(graph: AppGraph, routes: readonly string[]): Set<string> {
   const out = new Set<string>();
   for (const route of routes) {
-    const id = Object.keys(graph.nodes).find((node) => graph.nodes[node].entry === route);
-    if (!id) continue;
+    const id = graph.routes.find((entry) => `${entry.method} ${entry.path}` === route)?.handler;
+    if (!id || !graph.nodes[id]) continue;
     for (const node of featureNodes(graph, id)) out.add(node);
   }
   return out;
@@ -79,12 +79,18 @@ export function matchEntry(entry: string, method: string, path: string): Record<
   return params;
 }
 
-/** The handler node that serves `method path`, if the graph has one. */
-export function findEntryNode(graph: Graph, method: string, path: string): { id: string; params: Record<string, string> } | null {
-  for (const [id, node] of Object.entries(graph.nodes)) {
-    if (!node.entry) continue;
-    const params = matchEntry(node.entry, method, path);
-    if (params) return { id, params };
+/** The route a handler answers, written `METHOD /path`, or undefined when the node is not a route's handler. */
+export function routeOf(graph: { routes?: readonly RouteEntry[] }, id: string): string | undefined {
+  const route = graph.routes?.find((item) => item.handler === id);
+  return route ? `${route.method} ${route.path}` : undefined;
+}
+
+/** The handler node that serves `method path`, if one of the routes does. */
+export function findEntryNode(routes: readonly RouteEntry[], method: string, path: string): { id: string; params: Record<string, string> } | null {
+  for (const route of routes) {
+    if (!route.handler) continue;
+    const params = matchEntry(`${route.method} ${route.path}`, method, path);
+    if (params) return { id: route.handler, params };
   }
   return null;
 }

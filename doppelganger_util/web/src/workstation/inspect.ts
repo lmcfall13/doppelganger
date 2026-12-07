@@ -73,9 +73,18 @@ function nameOf(type: unknown): string | null {
   if (typeof type === 'string') return type;
   if (typeof type === 'function' || typeof type === 'object') {
     const value = type as { displayName?: string; name?: string; render?: unknown; type?: unknown };
-    return value.displayName || value.name || nameOf(value.render) || nameOf(value.type) || null;
+    const name = value.displayName || value.name || nameOf(value.render) || nameOf(value.type) || null;
+    return name && withoutRoute(name);
   }
   return null;
+}
+
+/**
+ * Expo Router renames a screen to `RegisterScreen(./(auth)/register.tsx)`, adding the file
+ * it came from. The code, and so the interactions, say `RegisterScreen`.
+ */
+export function withoutRoute(name: string): string {
+  return name.replace(/\(\.\/.*\)$/, '') || name;
 }
 
 /**

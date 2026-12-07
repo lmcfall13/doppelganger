@@ -61,6 +61,10 @@ export function createChatService(options: {
   mcpEntry: string;
   /** Build's MCP server's entry file, run with tsx. Left out, the agent has only the graph's tools. */
   buildMcpEntry?: string;
+  /** The skills the agent loads. Default: the doppelganger skill. An import adds `doppelganger:adapt`. */
+  skills?: string[];
+  /** Says why a file may not be changed, or null when it may. An import limits the agent to adapters and tests. */
+  mayEdit?: (file: string) => string | null;
   /** Where the MCP server reaches Doppelganger's API. */
   apiUrl: string;
   emit: (event: ChatEvent) => void;
@@ -86,6 +90,9 @@ export function createChatService(options: {
       const relative = within(options.appRoot, file);
       if (relative === null) return { behavior: 'deny', message: `Only files inside the app's folder (${options.appRoot}) can be changed.` };
       if (!setup.canEdit(relative)) return { behavior: 'deny', message: `${relative}: ${setup.editRefusal}` };
+      // An import limits the agent further, to adapters and tests.
+      const why = options.mayEdit?.(file);
+      if (why) return { behavior: 'deny', message: why };
       options.onEdit?.(relative);
       return { behavior: 'allow', updatedInput: input };
     }
@@ -102,7 +109,7 @@ export function createChatService(options: {
       includePartialMessages: true,
       settingSources: [],
       plugins: setup.plugins.map((dir) => ({ type: 'local' as const, path: dir, skipMcpDiscovery: true })),
-      skills: setup.skills,
+      skills: options.skills ?? setup.skills,
       tools: BUILT_IN,
       allowedTools: ['Read', 'Glob', 'Grep', 'Skill', 'mcp__doppelganger', ...(options.buildMcpEntry ? ['mcp__doppelganger_build'] : [])],
       disallowedTools: ['Bash', 'WebFetch', 'WebSearch'],

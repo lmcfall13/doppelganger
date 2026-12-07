@@ -1,0 +1,252 @@
+/* The Import page. It uses the start screen's classes (ws-hero, ws-prompt-box, ws-steps, ws-btn) and tokens; these are only
+   what that screen does not have: a scrolling column, a card, the plan, and a table. */
+.ws-root .ws-imp-page {
+  height: 100%;
+  overflow: auto;
+  padding: 56px 24px 72px;
+  display: flex;
+  justify-content: center;
+}
+.ws-root .ws-imp-col {
+  width: min(680px, 100%);
+  animation: ws-viewIn 0.7s var(--ws-ease);
+}
+.ws-root .ws-imp-col .ws-home-title {
+  margin: 6px 0 0;
+}
+.ws-root .ws-imp-card {
+  margin-top: 28px;
+  padding: 20px 22px;
+  background: var(--ws-surface);
+  border-radius: 16px;
+  box-shadow: var(--ws-shadow-sm);
+}
+.ws-root .ws-imp-plan {
+  list-style: none;
+  margin: 12px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 4px;
+}
+.ws-root .ws-imp-plan li {
+  padding: 8px 0;
+  border-top: 1px solid var(--ws-line);
+}
+.ws-root .ws-imp-plan li:first-child {
+  border-top: 0;
+}
+.ws-root .ws-imp-plan summary {
+  cursor: pointer;
+  font-size: 14.5px;
+  font-weight: 500;
+  letter-spacing: -0.012em;
+  color: var(--ws-ink);
+}
+.ws-root .ws-imp-plan ul {
+  margin: 8px 0 2px 18px;
+  padding: 0;
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: var(--ws-ink-3);
+}
+.ws-root .ws-imp-warn {
+  margin: 14px 0 0;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--ws-ink-3);
+}
+.ws-root .ws-imp-actions {
+  display: flex;
+  gap: 10px;
+  margin-top: 18px;
+}
+.ws-root .ws-imp-actions .ws-cta {
+  width: auto;
+  padding: 0 22px;
+}
+.ws-root .ws-imp-note {
+  margin: 12px 0 0;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--ws-ink-3);
+}
+.ws-root .ws-compose-inner .ws-imp-note,
+.ws-root .ws-compose-inner .ws-imp-error {
+  text-align: center;
+}
+.ws-root .ws-imp-error,
+.ws-root .ws-imp-bad {
+  color: #b42318;
+}
+.ws-root .ws-imp-error {
+  margin: 12px 0 0;
+  font-size: 13px;
+  line-height: 1.5;
+}
+@media (prefers-color-scheme: dark) {
+  .ws-root .ws-imp-error,
+  .ws-root .ws-imp-bad {
+    color: #f4857a;
+  }
+}
+.ws-root .ws-imp-done .ws-imp-summary {
+  margin: 10px 0 0;
+  font-size: 14px;
+  line-height: 1.55;
+  color: var(--ws-ink-2);
+  white-space: pre-wrap;
+}
+.ws-root .ws-imp-table {
+  width: 100%;
+  margin-top: 10px;
+  border-collapse: collapse;
+  font-size: 13.5px;
+  font-variant-numeric: tabular-nums;
+}
+.ws-root .ws-imp-table th,
+.ws-root .ws-imp-table td {
+  text-align: left;
+  padding: 7px 12px 7px 0;
+  border-top: 1px solid var(--ws-line);
+  font-weight: 400;
+  color: var(--ws-ink-2);
+}
+.ws-root .ws-imp-table thead th {
+  border-top: 0;
+  font-size: 12px;
+  color: var(--ws-ink-3);
+}
+.ws-root .ws-imp-table tbody th {
+  font-weight: 500;
+  color: var(--ws-ink);
+}
+.ws-root .ws-imp-log summary {
+  cursor: pointer;
+  font-size: 13.5px;
+  font-weight: 500;
+  color: var(--ws-ink-2);
+}
+.ws-root .ws-imp-log ul {
+  list-style: none;
+  margin: 12px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+  font-size: 13px;
+  color: var(--ws-ink-2);
+}
+.ws-root .ws-imp-log code {
+  display: block;
+  margin-top: 2px;
+  font-size: 11.5px;
+  color: var(--ws-ink-3);
+  word-break: break-all;
+}
+.ws-root .ws-imp-another {
+  margin-top: 28px;
+}
+
+/* The agent's work, live */
+.ws-root .ws-imp-feed-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.ws-root .ws-imp-feed .ws-s-spin {
+  width: 14px;
+  height: 14px;
+}
+.ws-root .ws-imp-tools {
+  list-style: none;
+  margin: 14px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+.ws-root .ws-imp-tools li {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  font-size: 13px;
+  color: var(--ws-ink-2);
+  animation: ws-phIn 0.35s var(--ws-ease);
+}
+.ws-root .ws-imp-tools li:last-child {
+  color: var(--ws-ink);
+}
+.ws-root .ws-imp-tools code {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 11.5px;
+  color: var(--ws-ink-3);
+}
+.ws-root .ws-imp-live {
+  margin: 14px 0 0;
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--ws-ink-2);
+  white-space: pre-wrap;
+  max-height: 18em;
+  overflow: hidden;
+}
+.ws-root .ws-imp-live.ws-typing::after {
+  content: '';
+  display: inline-block;
+  width: 7px;
+  height: 1em;
+  margin-left: 2px;
+  vertical-align: text-bottom;
+  background: var(--ws-ink-3);
+  animation: ws-blink 1s steps(2, start) infinite;
+}
+@keyframes ws-blink {
+  to {
+    visibility: hidden;
+  }
+}
+
+/* Keys the app needs */
+.ws-root .ws-imp-keys {
+  list-style: none;
+  margin: 14px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 14px;
+}
+.ws-root .ws-imp-key-head {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+}
+.ws-root .ws-imp-key-head code {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--ws-ink);
+}
+.ws-root .ws-imp-given {
+  font-size: 12px;
+  color: var(--ws-ink-3);
+}
+.ws-root .ws-imp-key-form {
+  display: flex;
+  gap: 8px;
+  margin-top: 8px;
+}
+.ws-root .ws-imp-key-form input {
+  flex: 1;
+  min-width: 0;
+  height: 32px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--ws-track);
+  font: inherit;
+  font-size: 13px;
+  color: var(--ws-ink);
+}
+.ws-root .ws-imp-key-form input:focus-visible {
+  outline: 2px solid var(--ws-ink-3);
+  outline-offset: 1px;
+}

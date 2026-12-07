@@ -1,0 +1,23 @@
+{
+  "name": "@doppelganger/adapters",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./contracts": "./src/contracts.ts",
+    "./kit": "./kit/index.mjs"
+  },
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@doppelganger/extractor": "*",
+    "@jridgewell/trace-mapping": "^0.3.31",
+    "tsx": "^4.23.15"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.5"
+  }
+}

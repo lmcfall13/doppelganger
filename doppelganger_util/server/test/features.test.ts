@@ -4,7 +4,7 @@ import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import type { Graph, GraphNode, InteractionRoutes } from '@doppelganger/extractor/schema';
+import type { AppGraph, Graph, GraphNode, InteractionRoutes } from '@doppelganger/extractor/schema';
 import { createApi } from '../src/api';
 import { buildFeatureView, createFeatureService } from '../src/featureView';
 import { createGraphService } from '../src/graphService';
@@ -349,14 +349,15 @@ describe('the feature view', () => {
   });
 
   it("works out a feature's tables from the functions in its subgraph", () => {
-    const node = (entry?: string): GraphNode => ({ package: 'server', file: 'a', lines: [1, 2], owner: null, role: entry ? 'handler' : 'plain', phase: 'request', ...(entry ? { entry } : {}) });
-    const graph: Graph = {
+    const node = (handler = false): GraphNode => ({ package: 'server', file: 'a', lines: [1, 2], owner: null, role: handler ? 'handler' : 'plain', phase: 'request' });
+    const graph: AppGraph = {
       root: 'app',
       packages: ['server'],
-      nodes: { list: node('GET /todos'), owner: node(), read: node(), unrelated: node() },
+      nodes: { list: node(true), owner: node(), read: node(), unrelated: node() },
       calls: { list: ['owner'], owner: ['read'] },
       next: {},
       unresolved: {},
+      routes: [{ method: 'GET', path: '/todos', handler: 'list' }],
     };
     const tables = { read: ['todos'], owner: ['users'], unrelated: ['secrets'] };
     const view = buildFeatureView([interaction('a', ['GET /todos']), interaction('b')], { features: {} }, { graph, tables });

@@ -5,6 +5,10 @@ import { agentSetups, AGENT_ROLES, type AgentRole } from './agent/roles';
 import { createApi } from './api';
 import { chatRoutes } from './api/chat';
 import { pageRoutes } from './api/page';
+import { adapterRoutes } from './api/adapters';
+import { adaptationRoutes } from './api/adaptation';
+import { createImportGuard } from './adaptation';
+import { readImportRecord } from './importProject';
 import { projectRoutes } from './api/projects';
 import { annotationRoutes } from './api/annotations';
 import { briefRoutes } from './api/briefs';
@@ -44,6 +48,10 @@ const chatsFor: ChatsFor = (projectRoot, records) =>
         appRoot: projectRoot,
         pluginDir: path.join(serverDir, 'agent-plugin'),
         setup: setups[role],
+        // While an import runs, every agent may change only adapters and tests, and the Build agent also has
+        // the adapt skill. The guard lifts itself when the import finishes.
+        mayEdit: createImportGuard(projectRoot),
+        ...(role === 'build' && readImportRecord(projectRoot) ? { skills: [...setups.build.skills, 'doppelganger:adapt'] } : {}),
         owns: (session) => records.owns(role, session),
         onSession: (session) => records.remember(role, session),
         onEdit: (file) => records.edited(role, file),
@@ -83,6 +91,8 @@ const api = createApi({
     chatRoutes(open.chats.design, '/api/design-chat'),
     chatRoutes(open.chats.test, '/api/test-chat'),
     projectRoutes({ projects, runner, open }),
+    adapterRoutes(open.adapters),
+    adaptationRoutes({ projects, projectsDir, projectDir: () => path.join(repoRoot, open.project().root), runAdapter: () => open.adapters.run('run', []), runTests: () => open.adapters.run('test-results', ['--all']), facts: () => open.adapters.facts(), onFinished: () => runner.restart(open.project()), onKeysChanged: () => runner.restart(open.project()) }),
     screenRoutes({ screens: open.screens, projectDir: () => path.join(repoRoot, open.project().root), projectName: () => open.project().name, repoRoot }),
     dataRoutes({ screens: open.screens }),
     annotationRoutes({ screens: open.screens, projectName: () => open.project().name }),

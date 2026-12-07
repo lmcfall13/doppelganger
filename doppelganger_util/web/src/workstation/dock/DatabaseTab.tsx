@@ -40,7 +40,7 @@ export function DatabaseTab({ tables }: Props) {
 
   if (failed && !dump) return <Empty title="Could not read the database" text="The graph server did not answer." />;
   if (!dump) return <Empty title="Reading the database" />;
-  if (dump.missing) return <Empty title="The app has no database yet" text="It's created when the app's server first starts." />;
+  if (dump.missing) return <Empty title="The app has no database to show" text={dump.why ?? "It's created when the app's server first starts."} />;
 
   const filtered = tables !== null && !showAll;
   const shown = filtered ? dump.tables.filter((table) => tables.includes(table.name)) : dump.tables;
@@ -64,8 +64,9 @@ export function DatabaseTab({ tables }: Props) {
       {shown.map((table) => (
         <section key={table.name} className="ws-db-table">
           <h4>
-            {table.name} <span className="ws-muted">{table.rows.length} {table.rows.length === 1 ? 'row' : 'rows'}{table.truncated ? ', first 200 shown' : ''}</span>
+            {table.name} <span className="ws-muted">{table.why ? 'rows unavailable' : `${table.rows.length} ${table.rows.length === 1 ? 'row' : 'rows'}${table.truncated ? ', first 200 shown' : ''}`}</span>
           </h4>
+          {table.why && <p className="ws-test-warning">Rows not shown: {table.why}</p>}
           <div className="ws-db-scroll">
             <table>
               <thead>

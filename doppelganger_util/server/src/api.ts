@@ -4,7 +4,7 @@ import { ApiError, isLocalHost, isObject, LOCAL_NAMES, match, readJson, safeUrl,
 import { knowledgeRoutes } from './api/knowledge';
 import type { FeatureService } from './featureView';
 import { KnowledgeError, type KnowledgeService } from './knowledge/service';
-import { TestRunBusy, UnknownTests, type TestRunner } from './miniAppTests';
+import { TestRunBusy, TestsUnavailable, UnknownTests, type TestRunner } from './miniAppTests';
 
 export { isLocalHost } from './api/common';
 
@@ -23,7 +23,7 @@ export interface ApiOptions {
   features: FeatureService;
   /** Only listing and running: the page follows the list on the `tests` stream instead. */
   tests: Pick<TestRunner, 'list' | 'run'>;
-  database: () => DatabaseDump;
+  database: () => DatabaseDump | Promise<DatabaseDump>;
   knowledge?: KnowledgeService;
   /** More groups of routes, tried in order after these. */
   routes?: Routes[];
@@ -91,14 +91,14 @@ export function createApi(options: ApiOptions) {
         send(res, 200, { results: await options.tests.run(ids) });
       } catch (error) {
         if (error instanceof UnknownTests) throw new ApiError(400, error.message);
-        if (error instanceof TestRunBusy) throw new ApiError(409, error.message);
+        if (error instanceof TestRunBusy || error instanceof TestsUnavailable) throw new ApiError(409, error.message);
         throw error;
       }
       return true;
     }
 
     if (pathname === '/api/database' && method === 'GET') {
-      send(res, 200, options.database());
+      send(res, 200, await options.database());
       return true;
     }
 

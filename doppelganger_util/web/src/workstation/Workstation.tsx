@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ReactFlowProvider, useReactFlow } from '@xyflow/react';
-import { featureNodes, featureSubgraph } from '@doppelganger/extractor/queries';
-import type { EdgeRef, FeatureKey, Graph, Interaction, Proposal, TestId, TestInfo, TestList, TestResult, TestStep } from '@doppelganger/extractor/schema';
+import { featureNodes, featureSubgraph, routeOf } from '@doppelganger/extractor/queries';
+import type { EdgeRef, FeatureKey, AppGraph, Interaction, Proposal, TestId, TestInfo, TestList, TestResult, TestStep } from '@doppelganger/extractor/schema';
 import { onEvent } from '../events';
 import { useExplanations, useFeatures } from '../useFeatures';
 import { api, seg } from './api';
@@ -34,7 +34,7 @@ export interface WorkstationLayout {
 }
 
 interface WorkstationProps {
-  graph: Graph;
+  graph: AppGraph;
   layout: WorkstationLayout;
 }
 
@@ -562,7 +562,7 @@ function WorkstationView({ graph, layout }: WorkstationProps) {
               </div>
               {replay.plan.visits.length > 0 && (
                 <div className="ws-replay-order" title="The order the data went through the code that ran">
-                  {replayOrder(replay.plan, (id) => nodeLabel(id, graph.nodes[id]))}
+                  {replayOrder(replay.plan, (id) => nodeLabel(id, graph.nodes[id], routeOf(graph, id)))}
                 </div>
               )}
               <div className="ws-replay-actions">

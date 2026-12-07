@@ -46,6 +46,8 @@ T001, and package names `@<slug>/…`, filled in on copy (`doppelganger_util/ser
 
 ### Importing an existing app (not built)
 
+The plan for it is [[Import Spec]], and the adapter study behind it is [[Adapters]].
+
 New project is the only way a project is made today. Each project is saved as a folder in
 `projects/<slug>/`, beside `projects/todo-app/`, and the list of projects finds it there.
 
@@ -55,8 +57,7 @@ onboarding, and much harder than New project:
   above (`mobile/`, `server/`, `shared/`), with package names no other project uses.
 - **Adapters:** apps are written in ways Build and the graph don't read, such as tabs, nested
   navigators, file-based routing (expo-router), a login that swaps the navigator's screens, or a
-  server that isn't Express. Each needs an adapter, and which adapters are needed is not worked
-  out.
+  server that isn't Express. Each project gets its own adapters ([[Adapters]]).
 - **What Build shows for it:** its pages, listed, and nothing more (the rule in [[0033 Build designs proposed screens, and only the agent writes code]]).
 
 ## Screens on Build

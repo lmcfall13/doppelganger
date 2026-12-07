@@ -1,4 +1,5 @@
-import type { Graph, GraphNode } from '@doppelganger/extractor/schema';
+import type { AppGraph, GraphNode } from '@doppelganger/extractor/schema';
+import { routeOf } from '@doppelganger/extractor/queries';
 import { nodeLabel } from '../labels';
 import { folderOf } from '../../collapse';
 import type { Positions } from '../layout';
@@ -35,13 +36,13 @@ export interface Frame {
 }
 
 /** The Workstation shows the code a request runs through; setup and unreached code stay out. */
-export function canvasNodes(graph: Graph): CanvasNode[] {
+export function canvasNodes(graph: AppGraph): CanvasNode[] {
   return Object.entries(graph.nodes)
     .filter(([, n]) => n.phase === 'request')
-    .map(([id, node]) => ({ id, node, label: nodeLabel(id, node), folder: folderOf(node) }));
+    .map(([id, node]) => ({ id, node, label: nodeLabel(id, node, routeOf(graph, id)), folder: folderOf(node) }));
 }
 
-export function canvasEdges(graph: Graph, shown: Set<string>): CanvasEdge[] {
+export function canvasEdges(graph: AppGraph, shown: Set<string>): CanvasEdge[] {
   const out: CanvasEdge[] = [];
   for (const kind of ['calls', 'next'] as const) {
     for (const [source, targets] of Object.entries(graph[kind])) {

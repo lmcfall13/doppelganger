@@ -37,8 +37,8 @@ export interface ProjectsOptions {
   /** The folder a new project is copied from. */
   templateDir: string;
   db: Database;
-  /** Links a new project's packages into the repo's install. Defaults to npm install at the root; tests pass a stand-in. */
-  install?: (repoRoot: string) => Promise<void>;
+  /** Installs a new project's packages, in its own folder. Defaults to npm install there; tests pass a stand-in. */
+  install?: (projectDir: string) => Promise<void>;
 }
 
 /** Text files in the template whose placeholders are filled in when a project is made. */
@@ -49,17 +49,17 @@ export function createProjects(options: ProjectsOptions) {
   const rowOf = (slug: string) =>
     db.prepare('SELECT name, description, opened FROM project WHERE id = ?').get(slug) as { name: string; description: string; opened: string | null } | undefined;
 
-  /** Every folder in projects/ with a phone app, by name. A folder seen for the first time gets a row. */
+  /** Every project in projects/, by name: a folder with a phone app, or with adapters, or that was imported. A folder seen for the first time gets a row. */
   function list(): ProjectInfo[] {
     if (!existsSync(projectsDir)) return [];
     return readdirSync(projectsDir, { withFileTypes: true })
-      .filter((entry) => entry.isDirectory() && existsSync(path.join(projectsDir, entry.name, PROJECT_LAYOUT.client, 'package.json')))
+      .filter((entry) => entry.isDirectory() && !entry.name.startsWith('.') && isProject(path.join(projectsDir, entry.name)))
       .map((entry) => read(entry.name))
       .sort((a, b) => a.name.localeCompare(b.name));
   }
 
   function read(slug: string): ProjectInfo {
-    if (!rowOf(slug)) ensureProject(db, slug, appName(path.join(projectsDir, slug)) ?? slug);
+    if (!rowOf(slug)) ensureProject(db, slug, appName(path.join(projectsDir, slug)) ?? importedName(path.join(projectsDir, slug)) ?? slug);
     const row = rowOf(slug)!;
     return {
       slug,
@@ -79,8 +79,8 @@ export function createProjects(options: ProjectsOptions) {
   /**
    * Makes a project from the template, in a folder named after it. The name is made unique
    * by a number at the end, for the folder and for its package names alike, so two
-   * projects never share either. Its packages are linked into the repo's install before it
-   * is returned.
+   * projects never share either. It installs its own packages, in its own folder, before it
+   * is returned: no project shares an environment with another.
    */
   async function create(input: { name: string; description?: string }): Promise<ProjectInfo> {
     const name = input.name.trim();
@@ -101,7 +101,7 @@ export function createProjects(options: ProjectsOptions) {
     }
     ensureProject(db, slug, name);
     db.prepare('UPDATE project SET name = ?, description = ? WHERE id = ?').run(name, description, slug);
-    await install();
+    await install(dir);
     return read(slug);
   }
 
@@ -121,10 +121,10 @@ export function createProjects(options: ProjectsOptions) {
     return taken;
   }
 
-  // One install at a time: two projects made in a row share the repo's node_modules.
+  // One install at a time, so two projects made in a row don't compete for the network and the disk.
   let installing: Promise<void> = Promise.resolve();
-  function install(): Promise<void> {
-    const next = installing.then(() => (options.install ?? npmInstall)(options.repoRoot));
+  function install(projectDir: string): Promise<void> {
+    const next = installing.then(() => (options.install ?? npmInstall)(projectDir));
     installing = next.catch(() => undefined);
     return next;
   }
@@ -133,6 +133,11 @@ export function createProjects(options: ProjectsOptions) {
     list,
     get,
     create,
+    /** Gives a project that was just imported its row, named after it. */
+    adopt(slug: string, name: string): ProjectInfo {
+      ensureProject(db, slug, name);
+      return read(slug);
+    },
     /** Records that the project was opened now. */
     opened(slug: string) {
       db.prepare('UPDATE project SET opened = ? WHERE id = ?').run(new Date().toISOString(), slug);
@@ -146,6 +151,21 @@ export function createProjects(options: ProjectsOptions) {
 }
 
 export type Projects = ReturnType<typeof createProjects>;
+
+/** A folder is a project if it has a phone app laid out like the to-do app's, or adapters, or was imported. */
+function isProject(dir: string): boolean {
+  return [path.join(PROJECT_LAYOUT.client, 'package.json'), path.join('.doppelganger', 'adapters.json'), path.join('.doppelganger', 'import.json')].some((file) => existsSync(path.join(dir, file)));
+}
+
+/** An imported project's name: the repository's, from where it was cloned. */
+function importedName(dir: string): string | null {
+  try {
+    const source = (JSON.parse(readFileSync(path.join(dir, '.doppelganger', 'import.json'), 'utf8')) as { source?: string }).source;
+    return source ? path.basename(source).replace(/\.git$/, '') : null;
+  } catch {
+    return null;
+  }
+}
 
 /** The app's name in its Expo config, if it has one. */
 function appName(dir: string): string | null {
@@ -171,14 +191,14 @@ function jsonSafe(text: string): string {
   return JSON.stringify(text).slice(1, -1);
 }
 
-function npmInstall(repoRoot: string): Promise<void> {
+function npmInstall(projectDir: string): Promise<void> {
   // npm is a .cmd file on Windows, which Node only starts through a shell.
   const windows = process.platform === 'win32';
   return new Promise((resolve, reject) => {
     execFile(
       windows ? 'npm.cmd' : 'npm',
       ['install', '--prefer-offline', '--no-audit', '--no-fund'],
-      { cwd: repoRoot, timeout: 600_000, maxBuffer: 16 * 1024 * 1024, shell: windows },
+      { cwd: projectDir, timeout: 600_000, maxBuffer: 16 * 1024 * 1024, shell: windows },
       (error, _stdout, stderr) => {
         if (error) reject(new ProjectError(500, `npm install failed: ${stderr.trim().split('\n').slice(-3).join(' ') || error.message}`));
         else resolve();

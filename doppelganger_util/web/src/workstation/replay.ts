@@ -1,5 +1,5 @@
 import { findEntryNode } from '@doppelganger/extractor/queries';
-import type { Graph } from '@doppelganger/extractor/schema';
+import type { AppGraph } from '@doppelganger/extractor/schema';
 
 // Replaying one step of a test: the order in which the data went through the code.
 // Which functions ran comes from the run itself; the order between them comes from
@@ -25,9 +25,9 @@ export interface ReplayPlan {
   hops: Hop[];
 }
 
-export function replayPlan(graph: Graph, request: { method: string; path: string }, counts: Record<string, number>): ReplayPlan {
+export function replayPlan(graph: AppGraph, request: { method: string; path: string }, counts: Record<string, number>): ReplayPlan {
   const ran = new Set(Object.keys(counts).filter((id) => graph.nodes[id]));
-  const entry = findEntryNode(graph, request.method, request.path)?.id ?? null;
+  const entry = findEntryNode(graph.routes, request.method, request.path)?.id ?? null;
   if (!entry || !ran.has(entry)) return { entry, ran, visits: [], hops: [] };
 
   // The middleware that handed the request on, back to the first one that ran.

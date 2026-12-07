@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { PROJECT_LAYOUT, projectPaths, projectsDir, repoRoot } from './config';
-import { extract } from './extract';
+import { extractWithFingerprints } from './extract';
 import { toJson } from './serialize';
 
 // Writes each project's graph, projects/<slug>/.doppelganger/graph.json, from its server.
@@ -19,9 +19,9 @@ const count = (edges: Record<string, string[]>) => Object.values(edges).reduce((
 for (const slug of slugs) {
   const { root, graphFile } = projectPaths(slug);
   if (!existsSync(path.join(repoRoot, root))) throw new Error(`There is no project at ${root}`);
-  const graph = extract({ repoRoot, root, packages: PROJECT_LAYOUT.packages });
+  const { graph, routes } = extractWithFingerprints({ repoRoot, root, packages: PROJECT_LAYOUT.packages });
   mkdirSync(path.dirname(graphFile), { recursive: true });
-  writeFileSync(graphFile, toJson(graph));
+  writeFileSync(graphFile, toJson(graph, routes));
   console.log(
     `wrote ${path.relative(repoRoot, graphFile)}: ${Object.keys(graph.nodes).length} nodes, ` +
       `${count(graph.calls)} calls, ${count(graph.next)} next, ` +

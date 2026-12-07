@@ -122,7 +122,7 @@ function run(
 }
 
 // These commands start children of their own, so the whole tree has to go.
-function killTree(child: ChildProcess) {
+export function killTree(child: ChildProcess) {
   if (child.pid === undefined || child.exitCode !== null) return;
   try {
     if (process.platform === 'win32') {

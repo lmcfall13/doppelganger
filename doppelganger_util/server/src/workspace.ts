@@ -1,16 +1,18 @@
 import { existsSync, mkdirSync, readdirSync, statSync } from 'node:fs';
 import path from 'node:path';
-import { extractWithFingerprints, findNumberedTests, findRoutes, findTables, PROJECT_LAYOUT, projectPaths, toJson } from '@doppelganger/extractor';
-import type { DatabaseDump, Graph } from '@doppelganger/extractor/schema';
+import { PROJECT_LAYOUT, projectPaths, toJson } from '@doppelganger/extractor';
+import type { AppGraph, DatabaseDump } from '@doppelganger/extractor/schema';
 import { createAgentRecords, type AgentRecords } from './agent/agentRecords';
 import type { ChatService } from './agent/chat';
 import type { AgentRole } from './agent/roles';
-import { readDatabase } from './database';
 import { createFeatureService, type FeatureService } from './featureView';
 import { createGraphService, type GraphService } from './graphService';
 import { createKnowledgeService, type KnowledgeService } from './knowledge/service';
 import { createTestRunner, type TestRunner } from './miniAppTests';
 import type { ProjectInfo } from './projects';
+import type { AdapterResult, AdapterType } from '@doppelganger/adapters';
+import type { AdapterFacts } from './importReport';
+import { createProjectAdapters, type AdapterStatus } from './projectAdapters';
 import { createScreenService, type ScreenService } from './screens';
 import type { Database } from './store/db';
 import { createSqliteFeatureStore, seedFeatures } from './store/features';
@@ -20,17 +22,26 @@ import { watchFolders } from './watch';
 // explanations, its Build screens (its rows in Doppelgänger's one database), its tests, its
 // own database and the agent panel's chat. Opening another project closes this one and
 // builds a new one, and `createSwitchable` makes the page, the API and the MCP tools follow
-// whichever is open. Every project has the same layout (PROJECT_LAYOUT).
+// whichever is open. Doppelgänger reads a project's code only through its adapters
+// (vault/Decisions/0041), listed in its .doppelganger/adapters.json.
 
 export interface Workspace {
   project: ProjectInfo;
   graph: GraphService;
-  currentGraph: () => Graph;
+  currentGraph: () => AppGraph;
   features: FeatureService;
   knowledge: KnowledgeService;
   screens: ScreenService;
   tests: TestRunner;
-  database: () => DatabaseDump;
+  /** Each of the project's adapters, and whether it is working. */
+  adapters: () => AdapterStatus[];
+  /** The last good output of the adapters the accuracy table compares with the code. */
+  adapterOutputs: () => AdapterFacts;
+  /** Runs one adapter now. `args` go to it as command-line arguments. */
+  runAdapter: (type: AdapterType, args: string[]) => Promise<AdapterResult>;
+  /** Reads the project again through its adapters, and everything that follows from them. */
+  reload: () => Promise<void>;
+  database: () => DatabaseDump | Promise<DatabaseDump>;
   /** The Build agent's chat, the Workstation's. */
   chat: ChatService;
   /** Each agent's chat (vault/Decisions/0040). */
@@ -49,28 +60,48 @@ export async function openWorkspace(
   db: Database,
   log: (message: string) => void = console.log,
 ): Promise<Workspace> {
-  const { root, graphFile, featuresFile } = projectPaths(project.slug);
+  const { root } = projectPaths(project.slug);
   const layout = PROJECT_LAYOUT;
   const projectDir = path.join(repoRoot, root);
+  // Doppelgänger's own files for the project, in the repo this workspace was opened on.
+  const graphFile = path.join(projectDir, '.doppelganger', 'graph.json');
+  const featuresFile = path.join(projectDir, '.doppelganger', 'features.json');
   mkdirSync(path.dirname(graphFile), { recursive: true });
 
-  // Fingerprints of each function's code, from the latest extraction. Kept in memory only.
+  const adapters = createProjectAdapters({ projectDir, log });
+  // Every adapter runs once up front, so the services below can read their output without waiting.
+  await adapters.refresh();
+
+  // Fingerprints of each function's code, from the latest graph. Kept in memory only.
   let fingerprints: Record<string, string> = {};
   const graph = createGraphService({
-    build: () => {
-      const extraction = extractWithFingerprints({ repoRoot, root, packages: layout.packages });
-      fingerprints = extraction.fingerprints;
-      return toJson(extraction.graph);
+    build: async () => {
+      try {
+        const output = await adapters.graph();
+        // The routes come from the Routes adapter alone. A project whose Routes adapter has nothing has none, and says why.
+        const found = await adapters.routes();
+        if (found.reason) log(`${project.name} has no routes: ${found.reason}`);
+        fingerprints = output.fingerprints ?? {};
+        return toJson(output.graph, found.routes);
+      } catch (error) {
+        // Keep the last graph if there is one. A project with none yet (its Graph adapter isn't written, or is unavailable)
+        // gets an empty one, so the page is never sent an empty message, which it can't read as a graph.
+        if (graph.current() !== '') throw error;
+        log(`${project.name} has no graph yet: ${error instanceof Error ? error.message : error}`);
+        return toJson({ root, packages: [], nodes: {}, calls: {}, next: {}, unresolved: {} }, []);
+      }
     },
     outFile: graphFile,
     log,
   });
   await graph.refresh();
 
-  let parsed: { text: string; graph: Graph } | undefined;
-  const currentGraph = (): Graph => {
+  let parsed: { text: string; graph: AppGraph } | undefined;
+  const currentGraph = (): AppGraph => {
     const text = graph.current();
-    if (parsed?.text !== text) parsed = { text, graph: JSON.parse(text) as Graph };
+    // With no graph yet (its adapter is unavailable, or failed on the first run) the graph is empty.
+    if (text === '') return { root, packages: [], nodes: {}, calls: {}, next: {}, unresolved: {}, routes: [] };
+    if (parsed?.text !== text) parsed = { text, graph: JSON.parse(text) as AppGraph };
     return parsed.graph;
   };
 
@@ -78,8 +109,8 @@ export async function openWorkspace(
   if (seeded) log(`filled ${project.name}'s features from ${path.relative(repoRoot, featuresFile)}: ${seeded}`);
 
   const features = createFeatureService({
-    interactions: () => findRoutes({ repoRoot, root, client: layout.client, graph: currentGraph() }),
-    context: () => ({ graph: currentGraph(), tables: findTables({ repoRoot, root, packages: layout.packages, graph: currentGraph() }) }),
+    interactions: () => adapters.interactions(),
+    context: () => ({ graph: currentGraph(), tables: adapters.tables() }),
     store: createSqliteFeatureStore(db, project.slug),
     log,
   });
@@ -93,13 +124,14 @@ export async function openWorkspace(
 
   const records = createAgentRecords(db, project.slug);
 
-  // Build's screens: proposed ones from the database, built ones from the navigator. A design
+  // Build's screens: proposed ones from the database, built ones from the screens adapter. A design
   // brief's contract compares the app's fake routes with the graph's handlers.
   const screens = createScreenService({
     db,
     project: project.slug,
     projectDir,
-    handlers: () => Object.values(currentGraph().nodes).flatMap((node) => (node.entry ? [node.entry] : [])),
+    read: () => adapters.screens(),
+    handlers: () => currentGraph().routes.map((route) => `${route.method} ${route.path}`),
     designEdits: (since) => records.editsSince('design', since),
   });
   // A new server route can close an open route in a brief's contract.
@@ -107,27 +139,44 @@ export async function openWorkspace(
 
   const tests = createTestRunner({
     appRoot: projectDir,
-    vitest: path.join(repoRoot, 'node_modules', 'vitest', 'vitest.mjs'),
-    list: () => findNumberedTests({ repoRoot, root, packages: layout.testPackages }),
+    results: (ids) => adapters.testResults(ids),
+    list: () => adapters.tests(),
     graph: currentGraph,
   });
 
-  const packageDirs = layout.packages.map((pkg) => path.join(projectDir, pkg)).filter((dir) => existsSync(dir));
-  // Tests can also live in a package the graph isn't built from (shared/), so it is watched too.
-  const testOnlyDirs = layout.testPackages.map((pkg) => path.join(projectDir, pkg)).filter((dir) => existsSync(dir) && !packageDirs.includes(dir));
-  const clientDir = path.join(projectDir, layout.client);
-  const stopGraph = watchFolders(packageDirs, () => {
-    tests.refresh();
-    void graph.refresh().then(() => knowledge.reconcile());
-  });
-  const stopTests = watchFolders(testOnlyDirs, () => tests.refresh());
-  const stopClient = watchFolders([clientDir], () => {
-    features.refresh();
-    knowledge.reconcile();
-    screens.reconcile();
-  });
-  log(`reading ${project.name}: watching ${[...packageDirs, ...testOnlyDirs, clientDir].map((dir) => path.relative(repoRoot, dir) || '.').join(', ')}`);
+  // Watch whatever the adapters say they read. When it changes, they run again (those whose
+  // files did not change answer from memory), and everything that follows from them is read again.
+  let reloading: Promise<void> | undefined;
+  let again = false;
+  const reload = (): Promise<void> => {
+    if (reloading) {
+      again = true;
+      return reloading;
+    }
+    reloading = (async () => {
+      do {
+        again = false;
+        await adapters.refresh();
+        tests.refresh();
+        await graph.refresh();
+        features.refresh();
+        knowledge.reconcile();
+        screens.reconcile();
+      } while (again);
+    })()
+      .catch((error) => log(`could not read ${project.name} again: ${error instanceof Error ? error.message : error}`))
+      .finally(() => {
+        reloading = undefined;
+      });
+    return reloading;
+  };
+  const watched = adapters.watchFolders();
+  // The graph file and Doppelgänger's other files are written under .doppelganger/, so changes there are not changes to the project.
+  const stopWatching = watchFolders(watched, () => void reload(), 200, (name) => !/(^|[\\/])(\.doppelganger|\.git)([\\/]|$)|\.sqlite/.test(name));
+  log(`reading ${project.name}: watching ${watched.map((dir) => path.relative(repoRoot, dir) || '.').join(', ') || 'nothing'}`);
 
+  const readRows = rowsReader();
+  let schemaAsked = 0;
   const chats = chatsFor(projectDir, records);
   const chat = chats.build;
   return {
@@ -138,16 +187,34 @@ export async function openWorkspace(
     knowledge,
     screens,
     tests,
-    database: () => {
-      const file = serverDatabase(path.join(projectDir, layout.packages[0]));
-      return file ? readDatabase(file) : { file: `${root}/${layout.packages[0]}/*.sqlite`, missing: true, tables: [] };
+    adapters: () => adapters.statuses(),
+    adapterOutputs: () => ({
+      needs: adapters.hub.output('run')?.needs,
+      routes: adapters.hub.output('routes')?.routes.length,
+      tests: ((tests) => (tests ? tests.tests.tests.length + tests.tests.unnumbered.length : undefined))(adapters.hub.output('tests')),
+      actions: adapters.hub.output('interactions')?.interactions.length,
+      tables: adapters.hub.output('database-schema')?.tables.length,
+      statuses: adapters.statuses(),
+    }),
+    runAdapter: (type, args) => adapters.hub.run(type, args),
+    reload,
+    // Every project's database is read through its Database adapters, whatever the database is.
+    database: async () => {
+      let schema = adapters.hub.output('database-schema');
+      // A database that did not exist when the project opened (an app's file is made when it first runs) is asked about again, but not on every poll.
+      if (!schema && Date.now() - schemaAsked > 5000) {
+        schemaAsked = Date.now();
+        await adapters.hub.run('database-schema');
+        schema = adapters.hub.output('database-schema');
+      }
+      if (schema) return readRows(schema.tables, (table) => adapters.hub.run('database-rows', ['--table', table, '--limit', '200', '--offset', '0']));
+      const status = adapters.statuses().find((item) => item.type === 'database-schema');
+      return { file: 'the Database adapters', missing: true, tables: [], why: status?.reason ?? 'The project lists no Database schema adapter' };
     },
     chat,
     chats,
     close() {
-      stopGraph();
-      stopTests();
-      stopClient();
+      stopWatching();
       unsubscribe();
       unsubscribeRoutes();
       for (const each of Object.values(chats)) void each.stop().catch(() => undefined);
@@ -155,17 +222,35 @@ export async function openWorkspace(
   };
 }
 
+type SchemaTables = { name: string; columns: { name: string }[] }[];
+
 /**
- * The project's own database: the .sqlite file its server keeps in its folder, such as the
- * to-do app's server/todo.sqlite. The most recently changed one when there are several.
+ * Reads a project's tables through its adapters: the Schema adapter lists them and the Rows
+ * adapter gives each one's rows. A table whose rows can't be read says why. One reader per open
+ * project, so two projects with the same table names never share rows.
  */
-export function serverDatabase(serverDir: string): string | null {
-  if (!existsSync(serverDir)) return null;
-  const files = readdirSync(serverDir)
-    .filter((name) => name.endsWith('.sqlite'))
-    .map((name) => path.join(serverDir, name))
-    .sort((a, b) => statSync(b).mtimeMs - statSync(a).mtimeMs);
-  return files[0] ?? null;
+export function rowsReader(): (tables: SchemaTables, rows: (table: string) => Promise<AdapterResult>) => Promise<DatabaseDump> {
+  let cache: { at: number; key: string; dump: DatabaseDump } | undefined;
+  return async (tables, rows) => {
+    const key = tables.map((table) => table.name).join(',');
+    // The page asks every 2 seconds; a live database is asked at most every 5.
+    if (cache && cache.key === key && Date.now() - cache.at < 5000) return cache.dump;
+    const read = await Promise.all(
+      tables.map(async (table) => {
+        const result = await rows(table.name);
+        if (result.status === 'ok' && result.type === 'database-rows') {
+          const out = result.output as { columns: string[]; rows: (string | number | boolean | null)[][]; total: number };
+          return { name: table.name, columns: out.columns, rows: out.rows.map((row) => row.map((value) => (typeof value === 'boolean' ? String(value) : value))), truncated: out.total > out.rows.length };
+        }
+        const why =
+          result.status === 'unavailable' || result.status === 'missing' ? result.reason : result.status === 'invalid' ? result.problems.join('; ') : 'message' in result ? result.message : 'could not be read';
+        return { name: table.name, columns: table.columns.map((column) => column.name), rows: [], truncated: false, why };
+      }),
+    );
+    const dump: DatabaseDump = { file: 'through the Database adapters', missing: false, tables: read };
+    cache = { at: Date.now(), key, dump };
+    return dump;
+  };
 }
 
 /** Something whose changes the page listens to: graph, features, explanations, screens, tests. */
@@ -227,6 +312,12 @@ export function createSwitchable(first: Workspace) {
       test: follow((ws) => ws.chats.test),
     },
     currentGraph: () => current.currentGraph(),
+    adapters: {
+      list: () => current.adapters(),
+      run: (type: AdapterType, args: string[]) => current.runAdapter(type, args),
+      facts: () => current.adapterOutputs(),
+      reload: () => current.reload(),
+    },
     database: () => current.database(),
     project: () => current.project,
     /** Make `next` the open workspace, close the old one, and tell every listener. */

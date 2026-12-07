@@ -15,9 +15,10 @@ Doppelgänger's tests don't read this folder: they read a frozen copy in
 
 ## Run it
 
-Needs Node 22.13 or later, for the built-in `node:sqlite`. From the repo root, after `npm install`:
+Needs Node 22.13 or later, for the built-in `node:sqlite`. The app has its own install, in this folder (its `package.json` lists `shared/`, `server/` and `mobile/` as workspaces; nothing is shared with Doppelgänger's or any other project's). From the repo root:
 
 ```bash
+npm run todo:install     # once: installs this app's packages into projects/todo-app/node_modules
 npm run todo:server      # API on http://localhost:3000
 npm run todo:web         # client on http://localhost:8081
 npm run todo:test        # the server's tests (shared has none)

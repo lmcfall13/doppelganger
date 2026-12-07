@@ -2,8 +2,8 @@ import type { FeatureView, GraphNode } from '@doppelganger/extractor/schema';
 import { plainEvent } from './inspect';
 
 /** What to call a node on screen: the route for handlers, otherwise the function name. */
-export function nodeLabel(id: string, node: GraphNode | undefined): string {
-  if (node?.entry) return node.entry;
+export function nodeLabel(id: string, node: GraphNode | undefined, route?: string): string {
+  if (route) return route;
   let name = id.slice(id.indexOf('#') + 1);
   if (node?.owner && name.startsWith(`${node.owner}.`)) name = name.slice(node.owner.length + 1);
   return name.replace(/›.*$/, '') || name;

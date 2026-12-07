@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { onEvent } from './events';
+import { parseOrNull } from './json';
 
 // The projects in the repo's projects/ folder, which one is open, and the Build tab's
 // screens and links in it. See server/src/api/projects.ts and server/src/api/screens.ts.
@@ -233,7 +234,14 @@ export function useProjects() {
 /** The open project's screens, kept live by the server's `screens` stream. */
 export function useScreens(): ScreenMap | null {
   const [map, setMap] = useState<ScreenMap | null>(null);
-  useEffect(() => onEvent('screens', (data) => setMap(JSON.parse(data) as ScreenMap)), []);
+  useEffect(
+    () =>
+      onEvent('screens', (data) => {
+        const next = parseOrNull<ScreenMap>(data);
+        if (next) setMap(next);
+      }),
+    [],
+  );
   return map;
 }
 

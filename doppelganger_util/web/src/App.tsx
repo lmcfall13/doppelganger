@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { BuildView } from './builder/BuildView';
+import { ImportView } from './ImportView';
 import { projectsApi, useProjects, type ProjectInfo } from './projects';
 import { StackOverview } from './StackOverview';
 import { useGraph, type Connection } from './useGraph';
@@ -11,7 +12,7 @@ import { Icon } from './workstation/icons';
 import { clamp, Splitter, useStoredSize } from './workstation/Splitter';
 import { Workstation, type WorkstationLayout } from './workstation/Workstation';
 
-type Tab = 'start' | 'design' | 'stack' | 'workstation';
+type Tab = 'start' | 'design' | 'stack' | 'workstation' | 'import';
 
 export function App() {
   const { graph, connection, updatedAt } = useGraph();
@@ -122,6 +123,9 @@ export function App() {
           <TabButton current={tab === 'start'} onClick={() => showStart('projects')}>
             Projects
           </TabButton>
+          <TabButton current={tab === 'import'} onClick={() => setTab('import')}>
+            Import
+          </TabButton>
           <TabButton current={tab === 'design'} onClick={() => setTab('design')}>
             Design
           </TabButton>
@@ -169,6 +173,33 @@ export function App() {
               projects={projects.state}
               onOpen={open}
               onBuilt={() => void projects.refresh().then(() => setTab('design'))}
+            />
+          ) : tab === 'import' ? (
+            <ImportView
+              activeSlug={active?.slug ?? null}
+              activeName={active?.name ?? null}
+              onChanged={() => void projects.refresh()}
+              onImported={(slug, handoff) => {
+                // The agent works on the project that is open, so the imported one is opened here, the agent panel is shown,
+                // and the agent is sent its first message: the person types nothing.
+                setOpening(slug);
+                projectsApi
+                  .open(slug)
+                  .then(() => projects.refresh())
+                  .then(() => {
+                    setWorkAgent('build');
+                    setChatOpen(true);
+                    void chats.build.send(handoff);
+                  })
+                  .catch((e: Error) => window.alert(e.message))
+                  .finally(() => setOpening(null));
+              }}
+              onApproved={(handoff) => {
+                setWorkAgent('build');
+                setChatOpen(true);
+                void chats.build.send(handoff);
+              }}
+              onOpen={() => setTab('workstation')}
             />
           ) : tab === 'design' ? (
             active ? (
