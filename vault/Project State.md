@@ -175,32 +175,25 @@ Each one becomes a note in [[Decisions]] once it is made.
   `review`.
 - **Next:** Jerry decides when `Jerry` goes to `main`. Sharing Build screens and descriptions
   between teammates is not designed (each person's database is local).
-- **Adapters, partly built** (2026-11-27): PR #9 is the plan after Jerry's review: 10 types
-  ([[Adapters]]), the lab1 and TripN evidence ([[Adapter Trial lab1-todoApp]]), the Import plan
-  ([[Import Spec]]) and the draft [[0041 Each project gets its own adapters, and Doppelganger reads only their output]].
-  Branch `urja-adapter-runner` (no PR yet) builds the runner, the contracts, six stock adapters and the
-  agent's `list_adapters` and `run_adapter`; the workspace reads the graph, interactions, table use, tests
-  and screens only through them, and the to-do app opens that way with the same graph. Also built there: the
-  import core (clone, out of git, `log_change`, the log check, the agent's write guard). Also built: `propose_adaptation`, one Approve, and the install step. The app runner now
-  starts a project from its Run adapter. The tests now run through a stock Test results adapter (contract with per-step
-  data), and any project's Jest or Vitest through `stock:test-results-runner` (lab1: 430 Jest tests, 10 not
-  testing the app; 43 Vitest tests, 35 with stand-ins). Also built: the before and after test check and the accuracy table
-  (API calls). The SQLite Database adapters (schema from `.sql` migrations, rows from a file) exist. The Import page (a tab) shows all this.
-  Not built or not tried: the database viewer going through the adapters; the page in a browser; the model agent
-  on a real import (the whole chain has been run on lab1-todoApp with scripted steps in its place). Merge note: `Luke-build`
-  also rewrites `workspace.ts` (agent chats, screen options); the conflict is mechanical, and the screens
-  service there needs `read: adapters.screens` where it reads the navigator. The types, where adapters live and the Jest hook
-  are still Urja's proposals for Jerry to confirm.
-- **Adapters, reworked and tried on a real app** (Jerry, 2026-12-01; branch `Jerry-adaptation-test` from
-  `urja-adapter-runner`, local only, no PR): every project has its own adapter scripts in
-  `.doppelganger/adapters/`, listed in `adapters.json`, and there are no stock adapters. The scripts call a kit
-  (`adapters/src/kit`). Routes come from the Routes adapter, each project installs in its own folder, and keys are
-  given by name ([[0041 Each project gets its own adapters, and Doppelganger reads only their output]], [[Adapters]],
-  [[Import Spec]]). **Tried on Mirador,** a bar point-of-sale with 56 routes, 17 tables and 184 tests: all ten
-  adapters work, the graph, routes, table use and schema match the code, and the Workstation was used by hand
-  ([[Adapter Trial Mirador]]). **The Build agent** has `table_use` and `list_routes` and a "Fixing a bug" section in
-  its skill. **Bug fix trials** against plain Claude Code on bugs planted in Mirador: In the final sweep, with everything frozen, 12 bugs were each run once: Doppelgänger's agent fixed all 12 and raw Claude Code fixed 7 (five wins, seven draws, no losses). The 23 trials before it, while the tools and the protocol were still changing, gave 5 wins, 17 draws and 1 loss.
-  ([[Bug Fix Trials Mirador]]). Every suite passes on Windows. Not in `main`.
+- **Adapters, built and in `main`** (2026-12-10). PR #9 was the plan after Jerry's review: 10 types ([[Adapters]]),
+  the lab1 and TripN evidence ([[Adapter Trial lab1-todoApp]]) and the Import plan ([[Import Spec]]). Urja built the runner,
+  the contracts, the import core (clone, out of git, `log_change`, the log check, the write guard), `propose_adaptation`,
+  one Approve, the install step, the Run adapter, test runs, the before and after check, the accuracy table and the Import
+  page (PR #11, `urja-adapter-runner`). Imports done there: lab1-todoApp (scripted), TripN (all ten adapters), QueueLess
+  (no tests, needs `MONGO_URI`).
+  **Reworked on `Jerry-adaptation-test` and merged into `main` on 2026-12-10**, replacing the branch's own take on the
+  same review items ([[0041 Each project gets its own adapters, and Doppelganger reads only their output]], accepted):
+  every project has its own adapter scripts, which call a kit (`adapters/src/kit`, loaded from `DG_KIT`); routes and
+  what runs for a request come only from the Routes adapter (`graph@2`, `routes@2`); each project installs in its own
+  folder; keys are kept outside the project and given to an adapter only by name (`needs`). **Tried on Mirador,** a bar
+  point-of-sale with 56 routes, 17 tables and 184 tests: all ten adapters work, the graph, routes, table use and schema
+  match the code, and the Workstation was used by hand ([[Adapter Trial Mirador]]). **The Build agent** has `table_use`
+  and `list_routes` and a "Fixing a bug" section in its skill. **Bug fix trials** against plain Claude Code on bugs
+  planted in Mirador: in the final sweep, with everything frozen, 12 bugs were each run once: Doppelgänger's agent fixed
+  all 12 and raw Claude Code fixed 7 (five wins, seven draws, no losses). The 23 trials before it, while the tools and the
+  protocol were still changing, gave 5 wins, 17 draws and 1 loss ([[Bug Fix Trials Mirador]]).
+  **Open:** what Design does on an imported app (it writes `RootNavigator.tsx` and reads `fake.ts`), for Luke and Urja.
+  **Case study for the report:** [[Case Study UltimateHealth Backend]] (a real backend with failing tests, not yet imported).
 - **Not in this lane:** importing an existing app. It is onboarding, needs adapters, and is not
   built ([[Projects and Build Spec]]). Imported apps would go in `projects/<slug>/`, beside the
   to-do app.

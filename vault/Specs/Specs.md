@@ -31,6 +31,7 @@ the spec links to it.
   `urja-adapter-runner`. `draft`.
 - [[Toy App Spec]]: the app the first graph is built from, which Doppelgänger runs as the mini-app.
   Built 2026-10-11 in `projects/todo-app/`, with its tests and its known security holes.
+- [[Case Study UltimateHealth Backend]]: the candidate for the report's qualitative part: a real backend with failing tests, run on a clone (draft).
 
 ---
 

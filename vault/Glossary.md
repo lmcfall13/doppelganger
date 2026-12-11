@@ -1,7 +1,7 @@
 ---
 type: note
 status: active
-updated: 2026-11-24
+updated: 2026-12-10
 ---
 
 # Glossary
@@ -24,9 +24,9 @@ pins each term down. Add terms as they come up. To change a definition, record t
 | **Package** | A folder with its own `package.json`, listed in the root `package.json` `workspaces`. The unit that is built and run on its own |
 | **Owner** | The nearest enclosing class or function process. Module-level functions have none |
 | **File** | An attribute of a process: where it is written (`file` and `lines`). Not a collapse level |
-| **Role** | An attribute of a process, detected from a fixed table of framework patterns: `handler`, `middleware`, `implements <Interface>`, or `plain`. Shown as color |
-| **Phase** | `request` if a process is a handler or middleware, or reachable from one. Otherwise `setup` if module-level code reaches it. Otherwise `unreached` |
-| **Entry** | A handler's HTTP method and full path, for example `PATCH /todos/:id`. A route's identity in the graph |
+| **Role** | An attribute of a process: `handler` or `middleware` when the Routes adapter names it as a route's handler or as running before one (`before`, `global`); otherwise `implements <Interface>` or `plain`, from the Graph adapter. Shown as color |
+| **Phase** | Worked out by Doppelgänger from the routes, never written by an adapter: `request` if a process is a handler or middleware, or reachable from one. Otherwise `setup` if module-level code reaches it. Otherwise `unreached` |
+| **Route** | A handler's HTTP method and full path, for example `PATCH /todos/:id`. Read from the project's Routes adapter, which gives method, full path and the handler's node; the graph carries none |
 | **Unresolved** | What the extractor or the route finder reports for code outside its supported patterns, instead of guessing |
 | **Unreached** | A process nothing reaches: dead code, code only tests call, or code behind an unresolved call. Shown faded |
 | **Encode** | Code → graph. The extractor reads source and emits the process graph |
@@ -45,7 +45,7 @@ pins each term down. Add terms as they come up. To change a definition, record t
 | **Current / new / stale** | A feature's status. Current: in the code and saved. New: in the code, not saved yet. Stale: saved, but its triggers are gone from the code |
 | **Description** | One plain-words sentence per feature, stored in Doppelgänger's database. Edited from the feature card, or written by the agent |
 | **Route finder** | `doppelganger_util/extractor/src/routes.ts`. Reads which routes a client function can call, following calls, props, contexts and state into effects ([[0018 Routes and tables are read from the code, never stored]]) |
-| **Feature routes** | The entries a feature's triggers can call, found by the route finder. Computed, never stored |
+| **Feature routes** | The routes a feature's triggers can call, found by the route finder. Computed, never stored |
 | **Subgraph** | A feature's graph mapping: for each of its routes, the handler, the middleware that hands off into it, and every process reachable from there. The union of every outcome for any input. Computed, never stored. Also called its reachable set |
 | **Path** | What one test step actually ran: the processes recorded during the step, in the order the graph's edges give. Not an HTTP route ([[0021 Test steps record which functions ran, and Replay shows only those]]) |
 | **Constraint** | A rule a feature must keep, mapped to the tests that check it. Not built yet. The access rule (users only see and change their own todos) is the expected first one |
@@ -134,7 +134,8 @@ pins each term down. Add terms as they come up. To change a definition, record t
 | **Screen description** | What a person uses a screen for. `generated` when the agent wrote it; `person` once someone writes it, and then the truth, given to the agent as the requirement ([[0033 Build designs proposed screens, and only the agent writes code]]) |
 | **Unlisted screen** | A `*Screen.tsx` file in `mobile/src/screens` whose component the navigator doesn't use, so the app can't open it. A dashed card on the map, with **Add to app** |
 | **Scope** | The part of the graph the agent chose to show with `set_scope`, when no feature covers the work: a title, node IDs (none to start from scratch) and the Build screen it is for. Proposals can be drawn over it ([[0034 The agent chooses what the graph shows with a scope]]) |
-| **Adapter** | Code written for one project that gives Doppelgänger one thing it needs from it, such as its schema or its tests. Doppelgänger reads only adapters' output. 10 types are planned in [[Adapters]]. The runner and six stock adapters are built; the Import flow is not |
+| **Adapter** | Code written for one project that gives Doppelgänger one thing it needs from it, such as its schema or its tests. Doppelgänger reads only adapters' output. 10 types, each with a contract ([[Adapters]]). Every project has its own, the to-do app included, in its `.doppelganger/adapters/` |
+| **Kit** | The code adapters share (`doppelganger_util/adapters/src/kit`): the extractor's readers, a Jest and Vitest runner, SQLite readers. An adapter loads it from `DG_KIT` |
 | **Contract** | The one fixed output format of an adapter type, so Doppelgänger reads any project's adapter of that type the same way ([[Adapters]]) |
 | **Import** | Bringing an existing project in from a GitHub URL and writing its adapters, planned in [[Import Spec]]. Not built |
 | **Adaptation log** | The agent's list of every change it made to an imported project, each with its adapter, the files touched and a one-line reason ([[Import Spec]]) |

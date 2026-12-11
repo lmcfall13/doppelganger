@@ -1,7 +1,7 @@
 ---
 type: spec
 status: active
-updated: 2026-11-20
+updated: 2026-12-10
 ---
 
 # Graph and Feature Spec
@@ -69,9 +69,10 @@ because whether it runs is not knowable. Nothing is ever guessed.
 | `id` | File path (relative to the app root), `#`, and the qualified name | `server/src/routes/todoRoutes.ts#todoRoutes.patch('/:id')` |
 | `package`, `file`, `lines` | Where the process is written. A location, **not** a collapse level | `server`, `server/src/routes/todoRoutes.ts`, 24–36 |
 | `owner` | The nearest enclosing class or function process. Empty for module-level functions | `todoRoutes` |
-| `role` | From the role table below. Shown as the node's **color** | `handler` |
-| `phase` | `request` if it is a handler or middleware, or reachable from one. Otherwise `setup` if reachable from module-level code. Otherwise `unreached` | `request` |
-| `entry` | Handlers only: method plus the full path | `PATCH /todos/:id` |
+| `role` | `handler` and `middleware` from the Routes adapter (a route's handler, or what runs `before` it); `implements <Interface>` or `plain` from the Graph adapter. Shown as the node's **color** | `handler` |
+| `phase` | Worked out by Doppelgänger from the routes (`adapters/src/assemble.ts`): `request` if it is a handler or middleware, or reachable from one. Otherwise `setup` if reachable from module-level code. Otherwise `unreached` | `request` |
+
+A node has no route attribute: routes (method, full path and the handler's node) come from the project's Routes adapter, the one place they are read from ([[Adapters]]).
 
 `unreached` means nothing reaches the process: dead code, code only tests call, or code behind an
 `unresolved` call. A view shows it faded, so missing edges stay visible.

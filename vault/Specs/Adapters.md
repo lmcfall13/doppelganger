@@ -1,7 +1,7 @@
 ---
 type: spec
 status: active
-updated: 2026-12-01
+updated: 2026-12-10
 ---
 
 # Adapters
@@ -187,7 +187,7 @@ where adapters live is below. Contracts that exist today are links to the code; 
 - **Way:** A.
 - **How the step recorder hooks into Jest (tried on lab1's Jest client tests: all 430 pass, and 7 checked by hand):** the adapter runs Jest in one process (`--runInBand`) with its own config that extends the
   project's and adds `setupFilesAfterEnv` pointing at a small file that loads the recorder
-  (`doppelganger_util/adapters/src/stock/stepRecorder.ts`), and adds the adapter's folder to
+  (`doppelganger_util/adapters/src/kit/stepRecorder.ts`), and adds the adapter's folder to
   `transformIgnorePatterns`. The setup file resets V8's coverage counters in `beforeEach` and reads them in
   `afterEach`, filing the result under the test's name. Jest's Babel transform supplies the source maps.
   Babel's async wrappers map to a neighbouring line, so **a mapped line counts only where the original
@@ -249,14 +249,14 @@ is what the kit's readers were written for. A run takes 1 to 3 seconds, and at m
 **Finding and running:** when a project opens, Doppelgänger reads `adapters.json`. With none, every tab
 is empty and says so. For each `exact` adapter it starts `node <entry>` with the project as the working
 folder, an argument list and no shell, a time limit, and only the environment the person supplied. It
-takes one JSON document from stdout (`{ "contract": "routes@1", … }`, or `{ "contract": …, "unavailable":
+takes one JSON document from stdout (`{ "contract": "routes@2", … }`, or `{ "contract": …, "unavailable":
 "why" }`) and checks it against the contract. A bad document is shown as
 "does not match the contract", never repaired. Outputs are kept in memory, as routes and tables are
 today ([[0018 Routes and tables are read from the code, never stored]]).
 
 ## What is built
 
-**On `Jerry-adaptation-test` (2026-12-01), on top of the list below:**
+**From `Jerry-adaptation-test` (2026-12-01; in `main` since 2026-12-10), on top of the list below:**
 
 - No adapters inside Doppelgänger. The to-do app and the template have their own scripts; a project
   made from the template before this is given a copy of the template's.
@@ -270,24 +270,23 @@ today ([[0018 Routes and tables are read from the code, never stored]]).
   the owner React records, the page's storage, unique groups in the schema, every table in one run,
   recording functions only for small test runs, and a brief feature list for the agent.
 
-**Where the list below says `stock:<name>`, read "the kit's reader, called from the project's own
-adapter script".** It was written on `urja-adapter-runner`, with tests (`npm run dg:test`):
+Built first on `urja-adapter-runner`, with tests (`npm run dg:test`), and brought in line with the above:
 
 - **`doppelganger_util/adapters/`** (`@doppelganger/adapters`): `src/contracts.ts` (the 10 types and a
   check for each output), `src/manifest.ts` (`adapters.json`, and refusing an entry that leaves
   `.doppelganger/`), `src/runner.ts` (runs file adapters as `node` processes with no shell, a trimmed
-  environment, a time and size limit; runs stock adapters in process; checks every output; remembers it
-  until what it reads changes) and `src/stock/` (run, graph, routes, interactions, screens, table-use, tests, test-results).
-  On the to-do app each stock adapter's output is tested equal to calling the extractor directly.
-- **Running tests** (`adapters/src/stock/testResults.ts`, `server/src/miniAppTests.ts`): the Vitest runner and the
-  step recorder moved into the adapters package as the stock Test results adapter, asked for `--tests T001,T002`
+  environment, a time and size limit; checks every output; remembers it
+  until what it reads changes, with at most three running at once), `src/assemble.ts` (puts the Graph and Routes outputs
+  together) and `src/kit/` (the code adapters share). The to-do app's adapters are tested equal to calling the extractor directly.
+- **Running tests** (`adapters/src/kit/testResults.ts`, `server/src/miniAppTests.ts`): the Vitest runner and the
+  step recorder moved into the adapters package as the kit's Test results reader, asked for `--tests T001,T002`
   or `--all`. The contract now carries each request's response and the app's functions that ran during it
   (`steps`), or the value a one-function test returned. The server's runner asks the adapter and maps the
   functions to graph nodes, so the API and the page see what they always did; an unavailable adapter answers 409
   with why. The recorder now leaves out test code, its own functions and `.doppelganger/`, so `ran` is only the
   app's. Not yet: `--all` and `testsApp` are used by nothing but the adapter, and the `replaced` list is not read.
-- **Running any project's tests** (`adapters/src/stock/runnerTests.ts`, `hooks/`): the stock adapter
-  `stock:test-results-runner`, with settings `{ "runner": "jest" | "vitest", "cwd": "client" }`, runs a project's own
+- **Running any project's tests** (`adapters/src/kit/runnerTests.ts`, `hooks/`): `kit.runTests`
+  (an adapter calls it with `{ "runner": "jest" | "vitest", "cwd": "client" }`), runs a project's own
   Jest or Vitest from the folder it is installed in, with a config of Doppelgänger's own that extends the project's
   (the `jest` key of `package.json`, `jest.config.js`, or `vitest.config.*`; a `.ts` or `.mjs` Jest config is
   `unavailable`, with that said) and adds the recorder. Its working files go in `<cwd>/.doppelganger/hooks-*`, which
@@ -298,12 +297,12 @@ adapter script".** It was written on `urja-adapter-runner`, with tests (`npm run
   was placed, false only if nothing at all ran, and null otherwise. On lab1-todoApp: the Jest client, 430 tests,
   420 run app code and 10 don't (all `AvatarUpload`), 91 carry a note; the Vitest server, 43 tests, 35 replace app
   files with stand-ins.
-- **SQLite** (`adapters/src/stock/sqlite.ts`): `stock:database-schema-sqlite` (settings `migrations`, a folder or
+- **SQLite** (`adapters/src/kit/sqlite.ts`): `kit.sqliteSchema` (`migrations`, a folder or
   folders) applies the project's `.sql` migrations in file-name order to an empty in-memory database, in a process of
   its own with a time limit, and reads the schema that results (columns, types, keys, references, nullability), so it
   is exact for what the SQL says. It is `unavailable`, naming the file, when a migration is code (it would mean
   running the project), fails to apply, never finishes, or uses `ATTACH`, `VACUUM`, `load_extension` and the like,
-  which reach outside the database. `stock:database-rows-sqlite` (settings `file`, or `dir` for the most recently
+  which reach outside the database. `kit.sqliteRows` (`file`, or `dir` for the most recently
   changed `.sqlite` or `.db`) reads a page of one table, read-only, with the table name checked against the
   database's own list, integers read as BigInt so none is rounded, and no database made if there is none. On
   Actual Budget's own migrations it is `unavailable`: both migration folders mix `.sql` with `.js` and `.ts`
@@ -324,12 +323,13 @@ adapter script".** It was written on `urja-adapter-runner`, with tests (`npm run
   import is opened but not started, which is what produced a 502 in the phone preview.
 - **Keys the app needs** (`server/src/projectEnv.ts`, the Keys card on the Import page): an app's Run adapter says which keys it needs, by
   name (a database address, a login secret); the person gives the values on the page, which keeps them in one file in the
-  project's own folder (`.doppelganger/env`, out of git, readable only by the person), and the app restarts with them. The app gets
-  only the keys its Run adapter names, and none of Doppelgänger's own or the person's others; a value is never sent back to the
+  person's home folder (`~/.doppelganger/keys/`, outside the project and the repo, readable only by the person), and the app restarts with them. The app gets
+  only the keys its Run adapter names, an adapter only the ones its `adapters.json` entry lists under `needs`, and none of Doppelgänger's own or the person's others; a value is never sent back to the
   page; the page can only set a key the app said it needs.
-- **Imports stay out of the shared install:** an import's folder is `projects/imported-<name>`, and the root `package.json`
-  excludes `projects/imported-*/**` from its workspaces. Without that, two imports with a `server` package (the same repo
-  twice) made every npm command in the repo fail.
+- **One environment per project:** the root `package.json` workspaces are `doppelganger_util/*` only, and each project
+  (an import, the to-do app and a new project alike) installs in its own folder through its Run adapter's `install` steps
+  ([[0041 Each project gets its own adapters, and Doppelganger reads only their output]]). That also ends the failure where two
+  imports with a `server` package (the same repo twice) made every npm command in the repo fail.
 - **Flaky tests in the check:** a run with failures (the before) is repeated once, and a differing after is repeated
   once; the tests that disagree with themselves are marked flaky, left out of the comparison, and listed (`ignored`) on
   the page. A difference that stays on the second run is real.
@@ -353,13 +353,13 @@ adapter script".** It was written on `urja-adapter-runner`, with tests (`npm run
   counted. Tried on lab1-todoApp, the counters give 12 routes, 49 actions and 43 server tests, as counted by hand.
 - **Starting a project** (`appStart.ts`, `appRunner.ts`): the app runner now starts a project from its Run
   adapter's output (each step an argument list, in its own folder inside the project, with a short environment,
-  the ports filled in), not from the fixed layout. The stock Run adapter writes down the two commands the runner
+  the ports filled in), not from the fixed layout. The project's Run adapter writes down the two commands the runner
   always used and lists the environment variables the code reads (with whether each has a fallback). A project
   with no working Run adapter is opened but not started, and the log says why. Checked by starting the real
   to-do server from it.
 - **The workspace** (`doppelganger_util/server/src/workspace.ts`, `projectAdapters.ts`) reads only through the
-  hub and watches whatever the adapters say they read. A project laid out like the to-do app and made
-  before adapters is given the stock `adapters.json` once, when opened; an imported one never is. Adapter
+  hub and watches whatever the adapters say they read. A project made
+  before adapters is given the template's adapters once, when opened; an imported one never is. Adapter
   status is `workspace.adapters()`.
 - **For the agent:** `GET /api/adapters`, `POST /api/adapters/:type/run`, the `list_adapters` and
   `run_adapter` tools, and the `adapt` skill (`doppelganger_util/server/agent-plugin/skills/adapt/`).
@@ -372,11 +372,10 @@ adapter script".** It was written on `urja-adapter-runner`, with tests (`npm run
   refuses every write until then, and `POST /api/adaptation/install`, which after Approve runs the Run adapter's
   `install` steps in the project's own folder (argument lists, no shell, a trimmed environment, a time limit).
 
-**Not built:** the database viewer going through the Database adapters (it still reads the to-do app's file directly);
-the Database adapters for anything but SQLite (Postgres, MongoDB, Supabase: an agent writes those per project);
-`replaced` and `testsApp` are shown to nobody yet; Luke's Design rework is not merged, so the Import tab sits beside
-the old Build tab; the Import page has not been used in a browser, and the language-model agent has not been run on a real import (the whole
-chain has, on lab1-todoApp, with scripted steps in its place).
+**Not built:** the Database adapters for anything but SQLite (Postgres, MongoDB, Supabase: an agent writes those per project,
+and gets the database's address through `needs`);
+`replaced` and `testsApp` are shown to nobody yet; the Import page has been used in a browser (2026-11-28) but the
+language-model agent has only been run on real imports of TripN and QueueLess, not yet on a project with a live database.
 
 ---
 

@@ -1,15 +1,16 @@
 ---
 type: decision
 status: accepted
-updated: 2026-12-01
+updated: 2026-12-10
 decided-by: jerry
 ---
 
 # 0041 Each project gets its own adapters, and Doppelganger reads only their output
 
 The rules are Jerry's, from his reviews of PR #9 and PR #11. Urja built the adapter runner, the
-contracts and the Import flow (`urja-adapter-runner`). The branch `Jerry-adaptation-test` applies the
-PR #11 review and adapts a real app, Mirador ([[Adapter Trial Mirador]]). What each adapter type
+contracts and the Import flow (`urja-adapter-runner`, PR #11). The branch `Jerry-adaptation-test` applied the
+PR #11 review and adapted a real app, Mirador ([[Adapter Trial Mirador]]); it is in `main` since
+2026-12-10 (see the last section for what that changed). What each adapter type
 outputs is in [[Adapters]]; how a project is imported is in [[Import Spec]].
 
 ## Context
@@ -73,6 +74,38 @@ own code. Jerry's answer was to move the abstraction up a level: each project ge
   has to be fixed. The Build agent has the `adapt` skill on an imported project for that.
 - Open, for Luke and Urja: what the Design tab does on an imported app.
 - Revisit if most adapters of real apps end `unavailable`.
+
+## What changed in `main` on 2026-12-10
+
+PR #11 had applied review items 1–4 and 6 in its own way before it was merged into `main`
+(2026-12-06). `Jerry-adaptation-test` applied the same items, then adapted Mirador. The two met in
+`main` on 2026-12-10, and the second was kept wherever they differed, for these reasons:
+
+- **Routes in one place, finished.** In PR #11's `graph@1`, a handler no longer carried `entry`, but the
+  Graph adapter still set each node's `role` (`handler`, `middleware`) and `phase`, and gave `next`
+  (the order Express hands a request on). That is still a second account of which functions answer
+  requests, and it can disagree with the Routes adapter. Now `graph@2` gives only functions and calls,
+  and refuses `entry`, `phase`, `next` and those two roles. `routes@2` adds `before` (what runs before
+  a route's handler) and `global` (such as an error handler). Doppelgänger works out role and phase
+  from the two (`adapters/src/assemble.ts`). An adapter written for one version fails the other's check.
+- **Keys by name.** In PR #11 adapters got no keys (the runner could pass extra environment, but the
+  server passed none), so an adapter could not reach a live database; the app's keys were kept in the
+  project's own `.doppelganger/env`, where agents and adapters work. Now keys are kept outside the
+  project (`~/.doppelganger/keys/`), and an adapter gets only the ones its entry lists under `needs`.
+  This answers review item 5 for adapters.
+- **The kit is handed to the adapter.** In PR #11 an adapter imported `@doppelganger/adapters/kit`,
+  which a project finds only by sitting inside this repo. Now Doppelgänger passes the kit's address in
+  `DG_KIT` and loads TypeScript for it, and the kit offers plain calls (`kit.main`, `kit.extractor`,
+  `kit.runTests`, `kit.sqliteSchema`, `kit.sqliteRows`, `kit.tsMorph`).
+- **What a real app needed**, each an optional field, so older outputs still pass: `web.storage` on Run
+  (Mirador keeps its server's address in the page's storage); `writes`, `operations` and `unresolved`
+  on Table use (who changes a table, which the Build agent's `table_use` and the bug-fix trials rely
+  on); `unique` and `uniqueWhere` on Database schema (Mirador's rules live in such indexes); several
+  tables in one Database rows run; `needs` and `timeoutMs` in `adapters.json`; at most three adapters
+  running at once.
+- **Kept from PR #11's side:** the import guard, built the same way on both sides; the README wording
+  about one install per project; the UltimateHealth case study and the week's log. The evals added to
+  `main` are untouched.
 
 ---
 

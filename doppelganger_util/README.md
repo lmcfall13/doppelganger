@@ -38,7 +38,7 @@ decisions 0012–0014 in `vault/Decisions/`.
 
 ## Run it
 
-Needs Node 22.13 or later. From the repo root, after `npm install`:
+Needs Node 22.13 or later. From the repo root, after `npm install` (which installs Doppelgänger only: every project, the to-do app included, has its own install in its own folder, made by its Run adapter's install steps, or with `npm run todo:install` for the to-do app):
 
 ```bash
 npm run dg             # build the page and start everything on http://localhost:4000
@@ -50,8 +50,8 @@ npm run dg:mcp-build   # Build's MCP server on its own, the same way
 ```
 
 **The page opens on the list of projects.** The switcher at the top left opens another. An existing
-project opens on the Workstation; **New project** makes `projects/<slug>/` from the template, links
-its packages with `npm install` (a few seconds), and opens it on Build. A new project's folder shows
+project opens on the Workstation; **New project** makes `projects/<slug>/` from the template, installs
+its own packages with `npm install` in its folder (a minute or so), and opens it on Build. A new project's folder shows
 in `git status` until you commit it or remove it. `DG_PROJECT=<slug>` chooses which project the
 server reads first; otherwise it is the one opened last.
 
@@ -129,7 +129,7 @@ its data. The header is what runs, and Doppelgänger reads it to show the test's
 - `unitTest({ id, name, call, input, expect })`: one function called with fixed input.
 - Either can add `check` for anything the header can't say as data.
 
-When Doppelgänger runs the tests, Node loads `adapters/src/stock/stepRecorder.ts` into the test process. It reads V8's
+When Doppelgänger runs the tests, Node loads `adapters/src/kit/stepRecorder.ts` into the test process. It reads V8's
 coverage counters around each step, so every step's result also says which of the app's functions ran. In the
 Tests tab, **Replay** on a step sends a dot through the graph along exactly those functions, in call order, and
 shows what came back. Only what ran lights up: an empty title stops at the handler.
